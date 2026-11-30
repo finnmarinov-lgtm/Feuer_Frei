@@ -333,6 +333,8 @@ function setupMenus(game, input, audio) {
   onProgress(({ task, done }) => {
     if (!done) return;
     freshSkins.push(task);
+    // Aufgabe, die eine Waffe freischaltet: nichts anzulegen
+    if (task.weapon) return;
     const looks = cleanLooks(settings.looks, true);
     const [target, skin] = task.reward;
     if (skinOf(looks, target) !== 'standard') return;
@@ -374,7 +376,10 @@ function setupMenus(game, input, audio) {
   });
   // jeder Fortschritt (Abschüsse, Aufgaben) geht gesammelt ins Konto
   onProgressSaved(() => konto.merken('fortschritt'));
-  const skinLabel = (t) => `${LOCKER.find((l) => l.id === t.reward[0]).name} · ${FINISHES[t.reward[1]].name}`;
+  const skinLabel = (t) => {
+    const name = LOCKER.find((l) => l.id === t.reward[0]).name;
+    return t.weapon ? `Neue Waffe · ${name}` : `${name} · ${FINISHES[t.reward[1]].name}`;
+  };
   function showNewSkins() {
     // Münzen aus dieser Partie
     const gain = takeCoinGain();
@@ -385,8 +390,10 @@ function setupMenus(game, input, audio) {
     freshSkins = [];
     $('res-gift').hidden = !list.length;
     if (!list.length) return;
-    $('res-gift-title').textContent = list.length === 1 ? 'Neuer Skin freigeschaltet!' : `${list.length} neue Skins freigeschaltet!`;
-    $('res-gift-text').textContent = `${list.map(skinLabel).join(', ')}. Auswählen kannst du alle Skins unter „Skins & Aufgaben“.`;
+    const gun = list.length === 1 && list[0].weapon;
+    $('res-gift-title').textContent = gun ? 'Neue Waffe freigeschaltet!' : list.length === 1 ? 'Neuer Skin freigeschaltet!' : `${list.length} neue Skins freigeschaltet!`;
+    $('res-gift-text').textContent = gun ? `${skinLabel(list[0])}. Du findest sie ab jetzt im Kaufmenü.`
+      : `${list.map(skinLabel).join(', ')}. Auswählen kannst du alle Skins unter „Skins & Aufgaben“.`;
     audio.play('specialReady');
   }
 

@@ -288,12 +288,24 @@ export class TeamMatch extends Duel {
   }
 
   // ---------- Host: Runde entscheiden ----------
-  _hostEndRound(win, why, lv = this.lives, by = undefined) {
+  _hostEndRound(win, why, lv = this.lives, by = undefined, tm = DUEL.roundEndTime) {
     const w = { ...this.wins };
     if (win !== 'draw') w[win]++;
-    const patch = { ph: 'end', tm: DUEL.roundEndTime, w: [w.rot, w.blau], lv: { ...lv }, win, why };
+    const patch = { ph: 'end', tm, w: [w.rot, w.blau], lv: { ...lv }, win, why };
     if (by) patch.by = by;
     this._hostPhase(patch);
+  }
+
+  // Atombombe: alle Gegner des Piloten haben keine Leben mehr
+  _nukeLives(owner) {
+    const team = this.teamOf(owner);
+    const lv = { ...this.lives };
+    for (const e of this.roster.values()) if (e.team !== team) lv[e.key] = 0;
+    return lv;
+  }
+
+  _nukeScore(by) {
+    this._score(this.me, by);
   }
 
   _hostDefuse(by) {
@@ -360,6 +372,7 @@ export class TeamMatch extends Duel {
       case 'bomb': return won ? 'Eure Bombe ist explodiert' : 'Die Bombe ist explodiert';
       case 'defuse': return msg.by === this.me ? 'Du hast die Bombe entschärft' : `${this.name(msg.by)} hat die Bombe entschärft`;
       case 'time-bomb': return won ? `Zeit abgelaufen · ${them} hat die Bombe nicht gelegt` : 'Zeit abgelaufen · keine Bombe gelegt';
+      case 'nuke': return msg.by === this.me ? 'Deine Atombombe hat alles ausgelöscht' : `Die Atombombe von ${this.name(msg.by)} hat alles ausgelöscht`;
       default: return 'Zeit abgelaufen · Gleichstand';
     }
   }
@@ -668,6 +681,11 @@ export class TeamMatch extends Duel {
       case 'air':
         g.airstrikes.start(unpack(ev.p), ev.s, (ev.y || 0) / 1000, from);
         break;
+      case 'dr':
+      case 'dh':
+      case 'nk':
+        this._onStreakEvent(ev, from);
+        break;
       case 'f':
         if (r) this._onFire(ev, r);
         break;
@@ -699,6 +717,12 @@ export class TeamMatch extends Duel {
     const p = g.player;
     let dealt = 0;
     const friendly = from !== this.me && this.teamOf(from) === this.team;
+    // Treffer auf den eigenen Bomber (abgeschossen: Flight._shotDown meldet den Tod selbst)
+    if (ev.z === 'plane') {
+      dealt = this.phase === 'live' && !friendly ? g.flight.damage(ev.d, from, ev.w) : 0;
+      this._queue({ t: 'ack', to: from, id: ev.id, n: dealt, z: ev.z, k: p.alive ? 0 : 1 }, true);
+      return;
+    }
     if (p.alive && !this.immune && !friendly) {
       dealt = p.applyDamage(ev.d, { armorPen: ev.p, head: ev.z === 'head', legs: ev.z === 'legs' });
       if (dealt > 0) {
@@ -949,7 +973,7 @@ export class TeamMatch extends Duel {
     const inv = g.weapons.inv;
     const data = {
       code: this.net.code, key: this.me, cfg: this.cfg, host: this.isHost, hostKey: this.hostKey,
-      money: this.money, lossStreak: this.lossStreak, stats: this.stats, rounds: this.rounds, special: this.special,
+      money: this.money, lossStreak: this.lossStreak, stats: this.stats, rounds: this.rounds, sk: this.streakState(),
       loadoutArmor: this.loadoutArmor, armor: p.armor, helmet: p.helmet, health: p.health, alive: p.alive,
       inv: SLOT_KEYS.filter((k) => inv.slots[k]).map((k) => [k, inv.slots[k].id, inv.slots[k].mag, inv.slots[k].reserve]),
       current: inv.current,

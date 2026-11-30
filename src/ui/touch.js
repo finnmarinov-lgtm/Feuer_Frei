@@ -1,10 +1,10 @@
-import { SLOT_KEYS, SPECIAL } from '../config.js';
-import { MAP } from '../world/map.js';
+import { SLOT_KEYS, STREAK_IDS } from '../config.js';
+import { streakIcon } from './icons.js';
 
 // Touch-Steuerung fürs Handy (quer halten): linker Daumen bewegt über einen Stick, der dort
 // erscheint, wo man hintippt (ganz nach vorne geschoben = Sprinten). Rechter Daumen wischt zum
 // Umsehen. Knöpfe für Schießen, Zielen, Springen, Ducken, Nachladen, Waffen, Kaufen, Bombe,
-// Luftschlag und Pause. Alles läuft über Pointer Events, damit mehrere Finger gleichzeitig gehen.
+// Abschussserien und Pause. Alles läuft über Pointer Events, damit mehrere Finger gleichzeitig gehen.
 
 const $ = (id) => document.getElementById(id);
 const STICK_R = 54;
@@ -37,10 +37,11 @@ export class TouchControls {
 
     this.el = {
       move: $('t-move'), look: $('t-look'), base: $('t-stick'), knob: $('t-knob'),
-      use: $('t-use'), special: $('t-special'), buy: $('t-buy'), chat: $('t-chat'), ping: $('t-ping'),
+      use: $('t-use'), special: $('t-special'), specialIcon: $('t-special-icon'), buy: $('t-buy'), chat: $('t-chat'), ping: $('t-ping'),
       crouch: $('t-crouch'), slots: $('t-slots'), rotate: $('rotate-hint'),
     };
     this._bind();
+    this._bindStreaks();
   }
 
   setEnabled(on) {
@@ -157,6 +158,16 @@ export class TouchControls {
       this.g.match.sendChat?.(Number(row.dataset.chat));
       this.g.hud.toggleChat(false);
     }, opt);
+  }
+
+  _bindStreaks() {
+    // Liste der Abschussserien: Eintrag antippen
+    $('streak-menu').addEventListener('pointerdown', (e) => {
+      const row = e.target.closest('[data-streak]');
+      if (!row || !this.enabled) return;
+      e.preventDefault();
+      this.g.useStreak(row.dataset.streak);
+    }, { passive: false });
   }
 
   _hold(action, on) {
@@ -304,17 +315,24 @@ export class TouchControls {
     this._toggle(this.el.chat, g.mode === 'duel');
     // Markieren gibt es nur im Team-Spiel (Stelle in der Bildmitte, wie mit der Taste)
     this._toggle(this.el.ping, !!m.teamMode && !m.spectator);
-    // Luftschlag: Ring füllt sich mit der Abschussserie
-    const k = Math.min(1, (m.special || 0) / SPECIAL.streak);
+    // Abschussserie: zeigt die nächste (Ring füllt sich mit den Abschüssen) bzw. die beste, die bereit ist
+    const opts = m.streakOptions();
+    const ids = STREAK_IDS.filter((id) => m.streakAllowed(id));
+    const next = opts.length ? opts[opts.length - 1].id : ids.find((id) => m.needFor(id) > m.streak) || ids[0];
+    const k = opts.length ? 1 : Math.min(1, m.streak / m.needFor(next));
     const sp = this.el.special;
-    const pct = `${Math.round(k * 100)}`;
+    const pct = `${next}${Math.round(k * 100)}`;
     if (sp._pct !== pct) {
+      if (sp._icon !== next) {
+        sp._icon = next;
+        this.el.specialIcon.innerHTML = streakIcon(next);
+      }
       sp._pct = pct;
       sp.style.setProperty('--k', `${k * 360}deg`);
     }
-    sp.classList.toggle('ready', m.specialReady);
-    this._toggle(sp, !!MAP.airstrike);
-    sp.classList.toggle('on', g.airstrikes.targeting);
+    sp.classList.toggle('ready', opts.length > 0);
+    this._toggle(sp, !m.spectator);
+    sp.classList.toggle('on', g.airstrikes.targeting || g.hud.streaksOpen);
     this._slots();
   }
 

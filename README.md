@@ -61,7 +61,7 @@ Regeln im 1 gegen 1:
 
 ### Team-Spiel
 
-Alles wie im 1 gegen 1 (Geld, Kaufen, Leben pro Runde, Kill-Cam, Bombenmodus, Luftschlag), nur mit Teams:
+Alles wie im 1 gegen 1 (Geld, Kaufen, Leben pro Runde, Kill-Cam, Bombenmodus, Abschussserien), nur mit Teams:
 
 - **Team Rot startet im Westen, Team Blau im Osten**, jeder Spieler auf seinem eigenen Platz im Spawn. Team Rot hat Karambits, Team Blau Butterflymesser.
 - **Kein Eigenbeschuss:** Kugeln fliegen an Mitspielern vorbei, Granaten und Luftschläge des eigenen Teams schaden einem nicht (die eigenen schon, wie bisher).
@@ -89,12 +89,24 @@ Alles wie im 1 gegen 1 (Geld, Kaufen, Leben pro Runde, Kill-Cam, Bombenmodus, Lu
 - Die Explosion ist bis etwa 10 m tödlich (auch für den, der sie gelegt hat). Wer dabei stirbt, verliert wie sonst am Rundenende seine Ausrüstung.
 - Legen und Entschärfen bringen je 300 $.
 
-### Abschussserie und Luftschlag
+### Abschussserien
 
-- Den **Luftschlag** gibt es für eine **Abschussserie**: 3 Abschüsse hintereinander, ohne selbst zu sterben (im Training zählen die Klappziele). Rechts über der Munition zeigen drei Punkte, wie weit man ist. Stirbt man, fängt die Serie von vorne an. Ein schon verdienter Luftschlag bleibt aber, bis man ihn einsetzt. Die Serie läuft über die Runden weiter, Abschüsse mit dem Luftschlag selbst zählen nicht.
-- Ist die Serie geschafft, **X** drücken und das Ziel anschauen: ein Kreis zeigt, wohin der Jet feuert. **Linksklick** bestätigt, **Rechtsklick** oder **X** bricht ab. Beim Zielen kann man weiterlaufen. Das Ziel muss unter freiem Himmel liegen (nicht im Tunnel). Man darf es auch direkt neben sich setzen, muss dann aber rechtzeitig aus dem Kreis laufen. Auf der Karte Lagerhalle gibt es keinen Luftschlag.
-- Am Ziel steigt roter Rauch auf, alle hören eine Warnung. Der Warnkreis hat keinen Rand: in der Mitte ist er kräftig rot, nach außen immer blasser, genau so verteilt sich auch der Schaden. Nach 3,2 Sekunden kommt ein Jet im Sturzflug und feuert mit der **Bordkanone** („Drrrrrt“, 48 Granaten in 1,2 Sekunden). Die Einschläge wandern in Flugrichtung durch den Kreis, mit Leuchtspuren, Feuer und Sandfontänen. In der Mitte ist das fast immer tödlich, 3 m daneben kostet es im Schnitt gut 90 Lebenspunkte, am Rand kaum noch etwas. Deckung schützt. Wer rechtzeitig aus dem Kreis läuft, überlebt. Auch der eigene Luftschlag trifft einen selbst.
-- Ein Abschuss mit dem Luftschlag bringt 300 $, zählt aber nicht für die nächste Serie. Nach dem Einsatz fängt die Serie wieder bei 0 an. Der Luftschlag geht im Training und im Mehrspieler. Den Luftschlag eines Mitspielers kündigt eine eigene Meldung an, er schadet einem nicht.
+Wer mehrere Gegner hintereinander ausschaltet, ohne selbst zu sterben (im Training zählen die Klappziele), bekommt **Abschussserien**:
+
+| Serie | Abschüsse | Was sie macht |
+|---|---|---|
+| **Spähdrohne** | 2 | steigt bei einem auf, kreist 20 Sekunden über der Karte und sucht alle 2,4 Sekunden nach Gegnern. Das eigene Team sieht sie dann auf dem Radar und als rotes Zeichen, auch durch Wände. Wer erfasst wird, bekommt eine Warnung. Gegner können sie abschießen (70 Trefferpunkte), das bringt 200 $ |
+| **Luftschlag** | 3 | ein Jet (einer F-16 nachempfunden) feuert mit der Bordkanone in einen Kreis. Auf der Karte Lagerhalle gibt es ihn nicht |
+| **Atombombe** | 5 (Team-Spiel: 7) | man steigt selbst in den Bomber, fliegt über die Karte und wirft die Bombe ab. Trifft sie, ist das gegnerische Team ausgelöscht und die Runde gewonnen |
+
+- Rechts über der Munition stehen drei Symbole, der Ring darum zeigt, wie weit man ist. **X** setzt eine Serie ein: Ist nur eine bereit, geht es sofort los, sonst öffnet sich eine Liste (`1` bis `3`, am Handy antippen). Stirbt man, fängt die Zählung von vorne an, schon verdiente Serien bleiben aber, bis man sie einsetzt. Die Zählung läuft über die Runden weiter und beginnt nach der Atombombe neu. Abschüsse mit Luftschlag und Atombombe zählen nicht mit.
+- Aus **Kisten** gibt es Serien auch als Gutschein zum einmaligen Einsetzen (siehe dort). Jede Art geht einmal pro Partie, höchstens ein Gutschein pro Runde, und vor dem Einlösen kommt immer erst die Liste.
+- **Luftschlag:** Das Ziel wählt man auf der großen Karte. **Linksklick** bestätigt, **Rechtsklick** oder **X** bricht ab. Es muss unter freiem Himmel liegen. Man darf es auch direkt neben sich setzen, muss dann aber rechtzeitig aus dem Kreis laufen. Am Ziel steigt roter Rauch auf, alle hören eine Warnung. Der Warnkreis hat keinen Rand: in der Mitte ist er kräftig rot, nach außen immer blasser, genau so verteilt sich auch der Schaden. Nach 3,2 Sekunden kommt der Jet im Sturzflug und feuert („Drrrrrt“, 48 Granaten in 1,2 Sekunden). In der Mitte ist das fast immer tödlich, 3 m daneben kostet es im Schnitt gut 90 Lebenspunkte, am Rand kaum noch etwas. Deckung schützt. Auch der eigene Luftschlag trifft einen selbst, der eines Mitspielers nicht. Ein Abschuss bringt 300 $.
+- **Atombombe, der Flug:** Man startet gut einen Kilometer entfernt in 300 m Höhe. Die Maus (am Handy Wischen) verschiebt den Zielkreis, der Bomber legt sich in die Kurve und folgt. `W`/`S` geben Schub und bremsen, `A`/`D` drehen, **Rechtsklick** zeigt das Bombenvisier, **Linksklick** oder **Leertaste** wirft ab. Der gelbe Ring am Boden zeigt, wo die Bombe einschlagen würde; liegt er im roten Kreis, wird er grün und man darf abwerfen. Nach 45 Sekunden übernimmt der Autopilot und wirft selbst ab. Endet die Runde vorher, steht man wieder am Boden und behält die Bombe.
+- **Abschießen:** Solange man fliegt, ist der Körper nicht am Boden (unsichtbar und nicht zu treffen). Die Gegner sehen den Bomber am Himmel mit Entfernung und Trefferpunkten (420) und können ihn abschießen, am besten mit Gewehren. Dann ist man ausgeschaltet.
+- **Einschlag:** Die Bombe fällt 6,5 Sekunden am Fallschirm, unten heult die Sirene. Wer sie abgeworfen hat, sieht ihr nach. Beim Einschlag sehen alle die Explosion von weitem: Blitz, Feuerball, Druckwelle (sie drückt die Häuser rund um die Karte platt) und Atompilz. Danach kommt das Rundenende. Im Training legt sie alle Ziele um, dann geht es am Startpunkt weiter.
+- Die **KI** setzt Spähdrohne und Luftschlag selbst ein, einen Bomber fliegt sie nicht.
+- **Technik:** Werte in `STREAKS`, `DRONE`, `NUKE` und `SPECIAL` (`src/config.js`), Zählung in `src/game/match.js`, dazu `drone.js`, `airstrike.js`, `flight.js` (Flug), `nuke.js` (Fall, Kamera) und `src/effects/nuke.js` (Pilz). Übertragen werden nur Start, Treffer, Abwurf und die Lage des Bombers (`plane.js`), alles andere rechnet jedes Spiel für sich gleich. Den Einschlag wertet der Host (`_hostEndRound` mit `why: 'nuke'`). Die Umgebung, die man aus der Luft sieht (`src/world/landscape.js`: Wüste, Grünland oder Küste), wird nur im Flug und bei der Explosion gezeichnet und kostet sonst nichts. Auf Intel UHD in Full HD laufen Flug und Explosion schneller als das Spiel am Boden (gemessen: Boden 146, Flug 369, Pilz 250 bis 360 Bilder pro Sekunde auf Niedrig).
 
 ## Radar
 
@@ -141,19 +153,22 @@ Die KI hält sich an denselben Modus (bei „Nur Pistolen“ kauft sie öfter di
 
 ## Skins und Aufgaben
 
-Unter **Skins & Aufgaben** im Hauptmenü stehen links die Waffen (Natter, Kobra, Falke, Keiler, Wolf, Luchs, Adler), das Messer und die eigene Figur, daneben ihre Skins. Rechts im Bild dreht sich die Waffe (oder der Soldat) mit dem Skin, zur Vorschau auch mit gesperrten Skins (einfach mit der Maus darüberfahren). Ein Klick auf einen freigeschalteten Skin legt ihn an. Gesperrte Skins zeigen ihre Aufgabe mit Fortschrittsbalken. Der zweite Reiter **Alle Aufgaben** listet alles, offene zuerst.
+Unter **Skins & Aufgaben** im Hauptmenü stehen links die Waffen (Natter, Kobra, Hornisse, Falke, Keiler, Wolf, Luchs, Adler), das Messer und die eigene Figur, daneben ihre Skins. Rechts im Bild dreht sich die Waffe (oder der Soldat) mit dem Skin, zur Vorschau auch mit gesperrten Skins (einfach mit der Maus darüberfahren). Ein Klick auf einen freigeschalteten Skin legt ihn an. Gesperrte Skins zeigen ihre Aufgabe mit Fortschrittsbalken. Der zweite Reiter **Alle Aufgaben** listet alles, offene zuerst.
 
 | Waffe | Skins (Aufgabe) |
 |---|---|
 | Natter | Wüstentarn (5 Abschüsse), Kirschrot (3 Kopfschüsse), Neon (25 Abschüsse) |
 | Kobra | Nachttarn (5 Abschüsse), Gold (5 Kopfschüsse), Lava (eine Partie „Nur Pistolen“ gewinnen) |
+| Hornisse | Wüstentarn (8 Abschüsse), Nachttarn (5 Kopfschüsse), Neon (3 feindliche Spähdrohnen abschießen) |
 | Falke | Waldtarn (10), Ozeanblau (5 Kopfschüsse), Galaxie (40) |
 | Keiler | Waldtarn (5), Kupfer (15), Lava (40) |
 | Wolf | Arktis (10), Gold (10 Kopfschüsse), Regenbogen (50) |
 | Luchs | Nachttarn (10), Chrom (8 Kopfschüsse), Neon (40) |
 | Adler | Arktis (3), Kupfer (15), Galaxie (eine Partie „Scharfschützen“ gewinnen) |
 | Messer | Gold (3 Messer-Abschüsse), Galaxie (10), Regenbogen (die KI auf „Schwer“ besiegen) |
-| Spieler | Wüstentarn (3 Siege), Waldtarn (5 Bomben legen), Nachttarn (3 Bomben entschärfen), Arktis (100 Klappziele im Training), Gold (3 Luftschlag-Abschüsse), Galaxie (3 Online-Siege) |
+| Spieler | Wüstentarn (3 Siege), Waldtarn (5 Bomben legen), Nachttarn (3 Bomben entschärfen), Arktis (100 Klappziele im Training), Kupfer (3 Luftschlag-Abschüsse), Galaxie (3 Online-Siege), Strahlung (eine Atombombe zünden), Gold (goldene Banane) |
+
+Die Aufgabe „25 Abschüsse mit Pistolen“ schaltet keinen Skin frei, sondern die Waffe **Hornisse** (früher gemachte Abschüsse mit Natter und Kobra zählen mit).
 
 - **Zählen:** Abschüsse und Kopfschüsse zählen im Mehrspieler (auch gegen KI-Spieler) und gegen die KI. Ein Kopfschuss ist hier ein Abschuss mit Kopftreffer. Siege zählen nicht, wenn der Gegner einfach geht.
 - **Live im Spiel:** Links oben steht die nächste Aufgabe zur Waffe in der Hand mit Fortschritt (im Training die Klappziele). Tut sich etwas, leuchtet sie kurz auf. Wird ein Skin frei, erscheint oben eine Einblendung mit Regenbogen-Rahmen. Steht der Platz noch auf „Standard“, trägt man den neuen Skin sofort. Die Auswertung am Ende listet alle neuen Skins der Partie.
@@ -164,16 +179,17 @@ Unter **Skins & Aufgaben** im Hauptmenü stehen links die Waffen (Natter, Kobra,
 
 ## Kisten
 
-Unter **Kisten** im Hauptmenü gibt es weitere Skins, die es nur dort gibt. Eine Kiste kostet 250 **Münzen**; die verdient man beim Spielen. Echtes Geld gibt es nirgends.
+Unter **Kisten** im Hauptmenü gibt es Skins, die es nur dort gibt, dazu Abschussserien zum einmaligen Einsetzen und die Waffe Hornisse. Eine Kiste kostet 250 **Münzen**; die verdient man beim Spielen. Echtes Geld gibt es nirgends.
 
-- **Münzen:** Abschuss 10, Kopfschuss zusätzlich 5, Bombe legen oder entschärfen 15, Sieg 100, goldene Banane 100.000. Training gibt nichts. Abschüsse und Siege zählen je nach Gegner (`COIN_RATE`): KI Anfänger ×0,5, Leicht ×1, Mittel ×1,5, Schwer ×2,5, Menschen ×2 (im Team-Spiel je ausgeschaltetem Gegner; der Sieg zählt als Mensch, wenn im anderen Team einer mitgespielt hat). Der Bildschirm „Gegen KI“ zeigt die Münzen zur gewählten Stärke. Jeder startet mit 250 (eine Kiste geschenkt). Die Auswertung nach der Partie zeigt die verdienten Münzen, der Knopf im Hauptmenü den Stand (er leuchtet, wenn es für eine Kiste reicht).
+- **Münzen:** Abschuss 10, Kopfschuss zusätzlich 5, Bombe legen oder entschärfen 15, feindliche Spähdrohne abschießen 15, Atombombe 250, Sieg 100, goldene Banane 100.000. Training gibt nichts. Abschüsse und Siege zählen je nach Gegner (`COIN_RATE`): KI Anfänger ×0,5, Leicht ×1, Mittel ×1,5, Schwer ×2,5, Menschen ×2 (im Team-Spiel je ausgeschaltetem Gegner; der Sieg zählt als Mensch, wenn im anderen Team einer mitgespielt hat). Der Bildschirm „Gegen KI“ zeigt die Münzen zur gewählten Stärke. Jeder startet mit 250 (eine Kiste geschenkt). Die Auswertung nach der Partie zeigt die verdienten Münzen, der Knopf im Hauptmenü den Stand (er leuchtet, wenn es für eine Kiste reicht).
 - **Geschenk fürs Konto:** Wer ein Konto hat, bekommt 1.000 Münzen dazu (`CASE.account`). Sie werden nirgends gespeichert, sondern zählen mit, solange man angemeldet ist: so gibt es sie pro Konto genau einmal, auf jedem Gerät. Im Kisten-Bildschirm wirbt ein Knopf dafür, solange man nicht angemeldet ist. Nach dem Abmelden gibt es auf dem Gerät kein Startguthaben mehr (`feuer-frei-kein-startgeld`), sonst ließe sich damit immer wieder eine Kiste gratis öffnen.
 - **Geschenke für einzelne Konten:** `ACCOUNT_GIFTS` in `cosmetics.js` (Name klein geschrieben), zählt wie das Konto-Geschenk nur angemeldet mit. Eingetragen ist Finns eigenes Konto mit 1.000.000.
-- **Inhalt:** 50 Skins in vier Stufen. Die Chancen stehen offen im Bildschirm: **Selten** 60 % (Minze, Violett, Signalorange, Pink, Mattschwarz, Titan), **Episch** 28 % (Stadttarn, Bonbon, Smaragd, Rubin, Karbon, Zebra, Tiger), **Legendär** 10 % (Plasma, Giftgrün, Blutmond: bewegte Energie), **Jackpot** 2 %.
-- **Jackpot:** ein **Diamant**-Skin (funkelnde Facetten), den man noch nicht hat, und 1.000 Münzen dazu. Hat man alle neun, gibt es 2.500 Münzen.
+- **Inhalt:** 55 Skins, drei Abschussserien und eine Waffe in fünf Stufen. Die Chancen stehen offen im Bildschirm: **Selten** 50 % (Minze, Violett, Signalorange, Pink, Mattschwarz, Titan), **Episch** 26 % (Stadttarn, Bonbon, Smaragd, Rubin, Karbon, Zebra, Tiger), **Spezial** 12 % (Spähdrohne, Luftschlag, Hornisse und ganz selten die Atombombe, gewichtet 46 : 32 : 16 : 6), **Legendär** 10 % (Plasma, Giftgrün, Blutmond: bewegte Energie), **Jackpot** 2 %.
+- **Spezial:** Abschussserien aus Kisten sind Gutscheine, einer pro Einsatz. Die Hornisse bleibt für immer (hat man sie schon, kommt stattdessen eine Serie).
+- **Jackpot:** ein **Diamant**-Skin (funkelnde Facetten), den man noch nicht hat, und 1.000 Münzen dazu. Hat man alle zehn, gibt es 2.500 Münzen.
 - **Doppelte** geben Münzen zurück: 50, 100 oder 250 je nach Stufe.
 - **Öffnen:** Eine Rolle mit Karten läuft durch und bleibt auf dem Gewinn stehen (Klick überspringt). Gewürfelt und gespeichert wird schon beim Klick auf „Kiste öffnen“, die Rolle zeigt nur das Ergebnis. Danach dreht sich der Skin rechts im Bild, „Ausrüsten“ legt ihn an.
-- **Technik:** Werte in `CASE`, `TIERS`, `CASE_SKINS` und `COIN_FOR` in `src/game/cosmetics.js`, Bildschirm in `src/ui/kisten.js`. Gespeichert wird im Fortschritt (`feuer-frei-aufgaben`): Zähler `m:plus` (verdient), `m:minus` (ausgegeben), `kisten` (geöffnet) und die Skins als `k:<waffe>:<skin>` in `done`. Das Konto führt das ohne Änderung an der Datenbank zusammen. In der Waffenkammer stehen Kisten-Skins mit „Nur aus Kisten“ und ihrer Stufe.
+- **Technik:** Werte in `CASE`, `TIERS`, `CASE_SKINS` und `COIN_FOR` in `src/game/cosmetics.js`, Bildschirm in `src/ui/kisten.js`. Gespeichert wird im Fortschritt (`feuer-frei-aufgaben`): Zähler `m:plus` (verdient), `m:minus` (ausgegeben), `kisten` (geöffnet) und die Skins als `k:<waffe>:<skin>` in `done`. Gutscheine für Serien zählen als `g:<serie>` (gezogen) und `b:<serie>` (benutzt), die freigeschaltete Waffe steht als `w:hornisse` in `done`. Das Konto führt das ohne Änderung an der Datenbank zusammen. In der Waffenkammer stehen Kisten-Skins mit „Nur aus Kisten“ und ihrer Stufe.
 
 ## Konto
 
@@ -194,7 +210,7 @@ Die KI spielt nach denselben Regeln wie ein Freund im 1 gegen 1 (sie ist dabei d
 - Sie kauft in der Kaufzeit mit ihrem eigenen Geld (Gewehr, MP oder Schrotflinte, Weste, mit viel Geld auch Helm) und verliert ihre Waffen, wenn sie am Rundenende tot ist.
 - Sie läuft über ein Wegenetz um Wände und Kisten herum und nimmt jede Runde einen anderen Weg (Gassen oben und unten, Tunnel, am Gebäude vorbei).
 - Sie sieht nur, was in ihrem Blickfeld und nicht hinter Wänden oder im Rauch liegt, hört rennende Schritte und Schüsse und dreht sich um, wenn sie getroffen wird. Blendgranaten blenden auch sie.
-- Sie zielt mit Reaktionszeit und Zielfehler, schießt Feuerstöße, lädt nach, wechselt im Notfall zur Pistole und fordert nach 3 Abschüssen in Folge (wie man selbst) Luftschläge an. Aus Luftschlag-Kreisen und von der Bombe kurz vor der Explosion läuft sie weg.
+- Sie zielt mit Reaktionszeit und Zielfehler, schießt Feuerstöße, lädt nach, wechselt im Notfall zur Pistole und setzt nach 2 bzw. 3 Abschüssen in Folge (wie man selbst) Spähdrohne und Luftschlag ein. Aus Luftschlag-Kreisen, aus dem Feuer und von der Bombe kurz vor der Explosion läuft sie weg.
 - Im Kampf-Modus zieht sie sich nach einem Abschuss ein paar Sekunden zurück und sucht dich nicht direkt an deinem Startpunkt. Solange du Spawn-Schutz hast, schießt sie nicht (außer auf Leicht).
 - Im Bombenmodus legt sie die Bombe auf deinem Platz und bewacht sie, oder sie hält ihren eigenen Platz und entschärft deine Bombe.
 
@@ -223,7 +239,7 @@ Auf Handy und Tablet schaltet sich die Touch-Steuerung von selbst ein (in den Ei
 - **Kreis:** Zielen an und aus. Beim Messer ist das der Stich, bei Granaten der kurze Wurf.
 - **Pfeile:** springen und ducken (Ducken schaltet um). Der runde Pfeil lädt nach.
 - **Waffenleiste unten:** Waffe antippen. **Kaufen** (oben links) in der Kaufzeit, **Sprechblase** für Schnellnachrichten, oben rechts Statistik und Pause.
-- **Flugzeug:** Luftschlag. Der Ring füllt sich mit der Abschussserie, der rote Knopf bestätigt das Ziel.
+- **Knopf über dem Feuerknopf:** Abschussserie. Der Ring füllt sich mit den Abschüssen; sind mehrere bereit, öffnet sich eine Liste zum Antippen. Beim Luftschlag bestätigt der rote Knopf das Ziel, im Bomber lenkt Wischen, der Stick gibt Schub, der rote Knopf wirft ab.
 - **Bombe legen / Entschärfen:** Der Knopf erscheint auf dem Bombenplatz bzw. an der Bombe und wird gehalten.
 - **Stecknadel** (oben rechts, nur im Team-Spiel): markiert die Stelle in der Bildmitte fürs Team.
 
@@ -288,7 +304,7 @@ Die Tabelle zeigt die Standardbelegung. **Eigene Tastenbelegung:** In den Einste
 | `T`, dann `1` – `6` | Schnellnachricht (im Mehrspieler) |
 | Mausrad drücken (`Maus 3`) oder `V` | Markieren fürs Team (Stelle oder Gegner im Fadenkreuz, im Team-Spiel) |
 | `E` halten | Bombe legen bzw. entschärfen (Bombenmodus) |
-| `X` | Luftschlag, nach 3 Abschüssen hintereinander |
+| `X` | Abschussserie einsetzen (Spähdrohne, Luftschlag, Atombombe) |
 | `Esc` | Pause; in den Menüs zurück (wie der Zurück-Knopf, in der Auswertung zum Hauptmenü); schließt auch Kaufmenü und Schnellnachrichten |
 | `^` (änderbar) | Notizblock: sofort ein weißes Notizblatt, Spiel pausiert, Ton aus, der Tab heißt wie die Notiz und die Adresse zeigt `…/notizen` statt des Spiels (die Domain selbst lässt sich nicht ändern); nochmal drücken zum Zurückschalten |
 
@@ -297,7 +313,7 @@ Die Tabelle zeigt die Standardbelegung. **Eigene Tastenbelegung:** In den Einste
 | Waffe in der Hand | Laufen | Sprinten |
 |---|---|---|
 | Messer | 6,2 | 8,8 |
-| Natter, Granaten | 6,0 | 8,0 |
+| Natter, Hornisse, Granaten | 6,0 | 8,0 |
 | Kobra | 5,8 | 7,8 |
 | Falke | 5,8 | 7,6 |
 | Keiler, Wolf, Luchs | 5,5 | 7,1 |
@@ -315,6 +331,7 @@ Das Spiel geht beim Start in den Vollbildmodus. `Esc` verlässt ihn (das macht d
 |---|---|---|---|
 | Natter | Pistole | 200 $ | Startwaffe, 30 Schaden (Kopf 72); moderne Polymerpistole mit Bronzelauf und Visier mit drei weißen Punkten |
 | Kobra | Schwere Pistole | 700 $ | Kopftreffer tödlich |
+| Hornisse | Kleine Maschinenpistole | 500 $ | passt in den Platz der Pistole, 950 Schuss pro Minute, 16 Schaden: nah stark, weit weg kaum zu halten. Erst freischalten (Kiste oder 25 Abschüsse mit Pistolen), im Training für alle |
 | Falke | Maschinenpistole | 1.250 $ | Genau auch im Laufen; Geisterring-Visier (dünner Ring mit großer Öffnung), 1,3-facher Zoom |
 | Keiler | Pump-Schrotflinte | 1.050 $ | 9 Schrotkugeln, auf kurze Distanz ein Treffer, lädt Patrone für Patrone; erhöhte Laufschiene mit Messingkorn, im Anschlag liegt das Gehäuse knapp 3 cm unter der Visierlinie |
 | Wolf | Sturmgewehr | 2.700 $ | Stark, festes Rückstoßmuster; Kimme und Korn 1,6 cm höher als beim Vorbild, schmaler Kimmenfuß: im Anschlag bleibt der Gehäusedeckel unten aus dem Bild |
@@ -322,7 +339,7 @@ Das Spiel geht beim Start in den Vollbildmodus. `Esc` verlässt ihn (das macht d
 | Adler | Scharfschützengewehr | 4.500 $ | Ein Kopftreffer reicht immer, auch mit Helm. Am Körper 88 Schaden (wie die Scout in CS): Es bleiben je nach Entfernung und Weste 12 bis 22 Lebenspunkte, ein zweiter Treffer oder ein Pistolenschuss erledigt den Rest. Zielfernrohr nur beim Halten |
 | Messer | Nahkampf | frei | Karambit oder Butterfly (siehe unten). Hieb (links, 60) und Stich (rechts, 90): zwei Treffer reichen immer, auch gegen eine Weste |
 
-Dazu Schutzweste, Weste mit Helm und drei Granaten (Splitter, Blend, Rauch) für die zwei Extra-Slots. Die Splittergranate macht direkt daneben 130 Schaden (1 m: 105, 2 m: 82, 3 m: 60, 4 m: 41), eine Weste hält die Hälfte ab.
+Dazu Schutzweste, Weste mit Helm und vier Granaten (Splitter, Blend, Rauch, Brand) für die zwei Extra-Slots. Die Splittergranate macht direkt daneben 130 Schaden (1 m: 105, 2 m: 82, 3 m: 60, 4 m: 41), eine Weste hält die Hälfte ab. Die **Brandgranate** (400 $) zündet beim ersten Aufschlag am Boden und brennt 7 Sekunden im Umkreis von gut 3 m: 32 Schaden pro Sekunde, eine Weste hilft nicht. Das Feuer geht nicht durch Wände, Rauch löscht es, und es trifft auch einen selbst (Mitspieler nicht).
 
 Die Weste hat **50 Punkte** (früher 100, die hat in einem Leben nie jemand aufgebraucht). Jeder Treffer am Körper kostet sie die Hälfte des Schadens, den sie abhält. Bis zum Tod reicht sie trotzdem fast immer: Die Zahl der Treffer bis zum Tod ist mit 50 Punkten dieselbe wie mit 100. Schneller leer ist sie nur bei vielen Treffern hintereinander, etwa im Luftschlag, oder wenn man mit einer angeschlagenen Weste in die nächste Runde geht (nachkaufen füllt sie wieder auf 50).
 
@@ -337,6 +354,7 @@ Die Weste hat **50 Punkte** (früher 100, die hat in einem Leben nie jemand aufg
 | Adler | 5 + 15 |
 | Natter | 20 + 120 |
 | Kobra | 7 + 35 |
+| Hornisse | 25 + 75 |
 
 Beim Nachladen einer Waffe mit Magazin kippt die Waffe zur Seite, das leere Magazin fällt heraus und die linke Hand steckt ein neues ein. Die Keiler lädt weiter Patrone für Patrone.
 
@@ -362,14 +380,14 @@ Alle Werte (Waffen, Rückstoßmuster, Streuung, Preise, Rundenzeiten, Training) 
 | Ordner / Datei | Zweck |
 |---|---|
 | `src/config.js` | Alle Spielwerte an einem Ort |
-| `src/game/` | Spielkern, Runden und Geld, Klappziele, 1 gegen 1 mit Bombenmodus (`duel.js`), Team-Spiel (`teams.js`, Teams und Startplätze in `sides.js`), die anderen Spieler im eigenen Spiel (`remote.js`), Kill-Cam und Zuschauen (`killcam.js`), der Luftschlag (`airstrike.js`) sowie Skins und Aufgaben (`cosmetics.js`) |
+| `src/game/` | Spielkern, Runden und Geld, Klappziele, 1 gegen 1 mit Bombenmodus (`duel.js`), Team-Spiel (`teams.js`, Teams und Startplätze in `sides.js`), die anderen Spieler im eigenen Spiel (`remote.js`), Kill-Cam und Zuschauen (`killcam.js`), die Abschussserien (`drone.js`, `airstrike.js`, `flight.js`, `nuke.js`) sowie Skins und Aufgaben (`cosmetics.js`) |
 | `src/net/` | Verbindung zwischen zwei Browsern (Trystero und Supabase Realtime), Tab-Speicher für den Wiedereinstieg, Liste der offenen Lobbys (`lobbylist.js`) |
 | `src/names.js` | Namensfilter: grobe Wörter werden zu „Spieler NN“ |
 | `src/ai/` | KI-Spieler: Wegenetz (`nav.js`), Verhalten (`bot.js`), die Verbindung zum Duell ohne Netz (`botnet.js`) und die KI-Spieler im Team-Spiel beim Host (`squad.js`) |
 | `src/player/` | Bewegung wie in der Source-Engine (Beschleunigung, Reibung, Luftsteuerung, Ducken) |
 | `src/weapons/` | Inventar mit 5 Slots, Schießen, Rückstoß, Waffe in der Hand, Granaten, Oberflächen der Skins (`finishes.js`) |
-| `src/world/` | Karten Hof und Lagerhalle mit Auf- und Abbau (`map.js`), der Hafen (`hafen.js`), der Uhrturm im Hof (`clocktower.js`), Bauteile für mehrere Karten wie Seecontainer und Gabelstapler (`parts.js`), Himmel und Licht, Bombenplätze und Bombe (`bombsites.js`) |
-| `src/effects/` | Einschusslöcher, Funken, Staub, Leuchtspuren, Explosionen |
+| `src/world/` | Karten Hof und Lagerhalle mit Auf- und Abbau (`map.js`), der Hafen (`hafen.js`), der Uhrturm im Hof (`clocktower.js`), Bauteile für mehrere Karten wie Seecontainer und Gabelstapler (`parts.js`), die Umgebung für die Luftansicht (`landscape.js`), sparsame Oberflächen (`simple.js`), Himmel und Licht, Bombenplätze und Bombe (`bombsites.js`) |
+| `src/effects/` | Einschusslöcher, Funken, Staub, Leuchtspuren, Explosionen, Atompilz (`nuke.js`) |
 | `src/engine/` | Grafik, Physik, Steuerung, Ton (alle Geräusche werden per WebAudio erzeugt) |
 | `src/ui/` | HUD, Radar (`radar.js`), Kaufmenü, Lobby, Touch-Steuerung (`touch.js`) und die Waffenkammer „Skins & Aufgaben“ (`locker.js`) |
 | `blender/` | Python-Skripte, die alle eigenen 3D-Modelle in Blender bauen |
@@ -378,7 +396,7 @@ Alle Werte (Waffen, Rückstoßmuster, Streuung, Preise, Rundenzeiten, Training) 
 
 ## 3D-Modelle und Texturen
 
-- **Eigene Modelle** (Waffen mit Händen, Granaten, Kisten, Klappziel, Soldat für das 1 gegen 1) entstehen per Skript in Blender:
+- **Eigene Modelle** (Waffen mit Händen, Granaten, Kisten, Klappziel, Soldat, dazu Jet, Bomber, Atombombe und Drohne in `blender/fluggeraet.py`) entstehen per Skript in Blender:
 
   ```
   npm run models
@@ -399,15 +417,18 @@ Alle Werte (Waffen, Rückstoßmuster, Streuung, Preise, Rundenzeiten, Training) 
 
 ## Grafik und Leistung
 
-Das Spiel startet auf **Niedrig**, damit es auch auf schwachen Laptops (Intel-Grafik) flüssig läuft. In den Einstellungen gibt es:
+Voreingestellt ist **Automatisch** (seit 30.11.2026): Beim ersten Laden zeichnet das Spiel hinter dem Ladebildschirm ein paar Probebilder, misst, was der Rechner schafft, und wählt danach Grafikstufe und Auflösung. So ist es von der ersten Sekunde an flüssig, statt erst hoch anzufangen und dann herunterzuregeln. Das Ergebnis steht im Browser (`feuer-frei-leistung`) und gilt 21 Tage, solange Grafikchip und Bildschirmgröße passen. Starke Grafikkarten (am Namen erkannt) überspringen die Messung. In den Einstellungen gibt es:
 
 | Stufe | Was sie macht |
 |---|---|
+| Sehr niedrig | für schwache Grafikchips: sparsame Oberflächen der Arena (nur Farbe, Sonne und Schatten, `src/world/simple.js`), kein Licht von Mündungsfeuer und Explosionen, weniger Partikel, einfacherer Raumklang |
 | Niedrig | ohne Kantenglättung und Umgebungsverdeckung, Schatten der Arena werden nur einmal berechnet (Bewegliches wirft keinen Schatten), wenig Texturfilterung |
 | Mittel | Schatten in jedem Bild, 4-fache Kantenglättung |
 | Hoch | dazu Umgebungsverdeckung (weiche Kontaktschatten), schärfere Schatten, höhere Auflösung auf hochauflösenden Bildschirmen |
 
-Dazu die **Auflösung** (Automatisch, 100 %, 85 %, 70 %, 50 %): weniger Pixel sind der größte Hebel für schwache Grafikchips, das Bild wird dafür etwas unschärfer. Voreingestellt ist **Automatisch**: Das Spiel misst beim Spielen die Bilder pro Sekunde und zeichnet unter 40 eine Stufe kleiner (100 → 85 → 70 → 50 %). Bringt eine Stufe nichts (dann bremst der Prozessor, nicht die Grafik, oder der Browser zeigt im Stromsparmodus ohnehin nur 30 Bilder), geht es eine zurück und bleibt dabei. Wieder hoch geht es erst beim nächsten Laden der Seite. Wer vorher die Voreinstellung 100 % hatte, ist einmalig auf Automatisch umgestellt; eine eigene Wahl bleibt.
+Dazu die **Auflösung** (Automatisch, 100 %, 85 %, 70 %, 50 %, 35 %): weniger Pixel sind der größte Hebel für schwache Grafikchips, das Bild wird dafür etwas unschärfer. Bei **Automatisch** regelt das Spiel beim Spielen nach (`src/engine/leistung.js`): Es misst, wie lange die Grafikkarte wirklich braucht, und geht nur dann herunter, wenn weniger Pixel auch helfen.
+
+Was sonst noch Zeit spart: Der Himmel wird zuletzt gezeichnet (nur wo nichts davor ist), auf schwachen Chips zeichnet das Spiel direkt auf die Leinwand ohne Zwischenbild, die KI rechnet 60-mal statt 120-mal pro Sekunde, und an der Kamera hängt nur die Waffe in der Hand. Gemessen auf der Intel UHD eines Laptops in Full HD, ohne Grenze durch den Bildschirm: Hof 103 → 129 Bilder pro Sekunde auf Niedrig und 368 auf Sehr niedrig; mit künstlich sechsfach gebremstem Prozessor 1 gegen 1 36 → 64 und 4 gegen 4 als Host 20 → 30. Nachmessen: `scripts/testlauf/leistung.mjs` (startet ein eigenes Chrome auf dem schwachen Grafikchip)
 
 **Shader vorab übersetzen:** Beim Laden und nach jedem Kartenwechsel übersetzt das Spiel alle Shader auf einmal (`precompile` in `src/game/game.js`): Arena, Figuren mit allen Waffen, Mündungsfeuer, Funken, Granaten, Rauch und Jet. Sonst übersetzt sie der Browser erst, wenn etwas zum ersten Mal zu sehen ist, und das Bild hängt kurz (auf einer RTX 4060 13 bis 17 ms, auf schwachen Laptops ein Vielfaches). Übersetzt wird für den Zwischenpuffer, in den das Spiel zeichnet: Die Fassung für die direkte Ausgabe auf den Bildschirm ist eine andere und wurde bis zum 30.09.2026 umsonst übersetzt (gut 20 Shader), die richtigen kamen erst mitten im Spiel dazu. Nach einem Kartenwechsel läuft das Übersetzen neben dem Spiel her; bis es fertig ist (meist Bruchteile einer Sekunde, höchstens 3 s), bleibt das letzte Bild stehen, statt dass alles stillsteht.
 

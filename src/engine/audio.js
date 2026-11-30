@@ -3,6 +3,7 @@
 const GUN = {
   pistol: { crack: 2600, crackDecay: 0.06, body: 950, bodyDecay: 0.12, thump: 150, thumpDecay: 0.07, gain: 0.75, tail: 0.35 },
   heavy: { crack: 1900, crackDecay: 0.09, body: 620, bodyDecay: 0.22, thump: 85, thumpDecay: 0.15, gain: 1.0, tail: 0.7 },
+  hornet: { crack: 3500, crackDecay: 0.035, body: 1350, bodyDecay: 0.06, thump: 175, thumpDecay: 0.045, gain: 0.55, tail: 0.2 },
   smg: { crack: 3000, crackDecay: 0.045, body: 1150, bodyDecay: 0.085, thump: 160, thumpDecay: 0.055, gain: 0.62, tail: 0.28 },
   rifle: { crack: 2100, crackDecay: 0.07, body: 720, bodyDecay: 0.16, thump: 105, thumpDecay: 0.1, gain: 0.9, tail: 0.55 },
   sniper: { crack: 1500, crackDecay: 0.11, body: 430, bodyDecay: 0.32, thump: 62, thumpDecay: 0.22, gain: 1.15, tail: 1.1 },
@@ -42,6 +43,10 @@ export class Audio {
     const wet = ctx.createGain();
     wet.gain.value = 0.28;
     this.reverb.connect(wet).connect(this.master);
+    // Dauergeräusche (Motoren, Drohne, Feuer): eigener Regler, in der Pause stumm
+    this.loopBus = ctx.createGain();
+    this.loopBus.connect(this.master);
+    this.loopsOn = true;
 
     const len = ctx.sampleRate * 2;
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -226,6 +231,118 @@ export class Audio {
     growl.stop(end);
     // Nachhall über den Hof
     this._noise(o, t + dur, { type: 'lowpass', freq: 700, freqEnd: 150, q: 0.6, gain: 0.45, attack: 0.02, decay: 1.2 });
+  }
+
+  /** Dauergeräusche an oder (in der Pause) aus */
+  setLoops(on) {
+    if (!this.ctx || on === this.loopsOn) return;
+    this.loopsOn = on;
+    this.loopBus.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.05);
+  }
+
+  /**
+   * Dauergeräusch: 'bomber' (Triebwerke), 'drone' (Rotoren), 'fire' (Flammen). position = Ort in der Welt
+   * (sonst überall gleich laut), ref = Abstand, ab dem es leiser wird. Liefert { move, set, stop }.
+   */
+  loop(name, { position = null, ref = 5 } = {}) {
+    if (!this.ctx) return null;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.value = 0.0001;
+    let panner = null;
+    let head = out;
+    if (position) {
+      panner = ctx.createPanner();
+      panner.panningModel = this.hrtf ? 'HRTF' : 'equalpower';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = ref;
+      panner.rolloffFactor = 1.1;
+      panner.positionX.value = position.x;
+      panner.positionY.value = position.y;
+      panner.positionZ.value = position.z;
+      out.connect(panner);
+      head = panner;
+    }
+    head.connect(this.loopBus);
+    const nodes = [];
+    const noise = (type, freq, q, gain) => {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.value = gain;
+      src.connect(f).connect(g).connect(out);
+      src.start(t, Math.random());
+      nodes.push(src);
+      return { src, f, g };
+    };
+    const tone = (type, freq, gain) => {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.value = freq;
+      const g = ctx.createGain();
+      g.gain.value = gain;
+      o.connect(g).connect(out);
+      o.start(t);
+      nodes.push(o);
+      return o;
+    };
+    let vol = 1;
+    const tuned = [];
+    if (name === 'bomber') {
+      vol = position ? 1.5 : 0.5;
+      noise('lowpass', 210, 0.7, 1.1);
+      noise('bandpass', 620, 0.8, 0.28);
+      tuned.push([tone('sawtooth', 58, 0.06), 58], [tone('sawtooth', 59.3, 0.06), 59.3], [tone('triangle', 116, 0.08), 116]);
+    } else if (name === 'drone') {
+      vol = 0.5;
+      tuned.push([tone('sawtooth', 182, 0.12), 182], [tone('sawtooth', 187, 0.12), 187], [tone('triangle', 366, 0.12), 366]);
+      noise('bandpass', 1900, 1.4, 0.16);
+    } else {
+      // Feuer: Prasseln aus Rauschen, dessen Lautstärke flackert
+      vol = 0.9;
+      noise('lowpass', 480, 0.6, 0.7);
+      const crackle = noise('bandpass', 2400, 0.9, 0.22);
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sawtooth';
+      lfo.frequency.value = 13.7;
+      const depth = ctx.createGain();
+      depth.gain.value = 0.2;
+      lfo.connect(depth).connect(crackle.g.gain);
+      lfo.start(t);
+      nodes.push(lfo);
+    }
+    out.gain.setTargetAtTime(vol, t, 0.25);
+    let stopped = false;
+    return {
+      /** Ort nachführen */
+      move: (p) => {
+        if (!panner || stopped) return;
+        const now = ctx.currentTime;
+        panner.positionX.setTargetAtTime(p.x, now, 0.03);
+        panner.positionY.setTargetAtTime(p.y, now, 0.03);
+        panner.positionZ.setTargetAtTime(p.z, now, 0.03);
+      },
+      /** Drehzahl (um 0,7 normal): höher und lauter */
+      set: (k) => {
+        if (stopped) return;
+        for (const [o, f] of tuned) o.frequency.setTargetAtTime(f * (0.72 + 0.4 * k), ctx.currentTime, 0.2);
+        out.gain.setTargetAtTime(vol * (0.7 + 0.4 * k), ctx.currentTime, 0.2);
+      },
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        const now = ctx.currentTime;
+        out.gain.setTargetAtTime(0.0001, now, 0.12);
+        for (const n of nodes) n.stop(now + 0.7);
+        setTimeout(() => head.disconnect(), 900);
+      },
+    };
   }
 
   /** Schuss; mit position (Gegner) räumlich und mit mehr Hall */
@@ -654,6 +771,108 @@ export class Audio {
         this._tone(o, t, { freq: 95, freqEnd: 40, gain: 0.7, decay: 0.18 });
         break;
       }
+      // ---------- Spähdrohne ----------
+      case 'droneUp': {
+        const o = this._out(pos, 0.6 * vol, 0.2, 5);
+        this._tone(o, t, { type: 'sawtooth', freq: 90, freqEnd: 190, gain: 0.3, attack: 0.5, decay: 0.5 });
+        this._noise(o, t, { type: 'bandpass', freq: 900, freqEnd: 2000, q: 1.2, gain: 0.3, attack: 0.5, decay: 0.5 });
+        break;
+      }
+      // Suchlauf: heller Ton, der nach unten gleitet, mit Echo
+      case 'scan': {
+        const o = this._out(pos, 0.5 * vol, 0.7, 16);
+        for (const [d, g] of [[0, 0.6], [0.16, 0.25], [0.32, 0.1]]) {
+          this._tone(o, t + d, { type: 'sine', freq: 1760, freqEnd: 1180, gain: g, attack: 0.01, decay: 0.28 });
+        }
+        break;
+      }
+      case 'scanned': {
+        const o = this._out(null, 0.16 * vol, 0.05);
+        for (const d of [0, 0.09, 0.18]) this._tone(o, t + d, { type: 'square', freq: 1480, gain: 0.35, decay: 0.06 });
+        break;
+      }
+      case 'droneDown': {
+        const o = this._out(pos, 1.0 * vol, 0.8, 10);
+        this._noise(o, t, { type: 'bandpass', freq: 1500, q: 0.7, gain: 1, decay: 0.18 });
+        this._noise(o, t, { type: 'lowpass', freq: 900, freqEnd: 120, q: 0.8, gain: 1, decay: 0.6 });
+        this._tone(o, t + 0.05, { type: 'sawtooth', freq: 420, freqEnd: 70, gain: 0.3, decay: 0.7 });
+        break;
+      }
+      // ---------- Bomber und Atombombe ----------
+      // Atombombe verdient: tiefer, bedrohlicher Akkord, der anschwillt
+      case 'nukeReady': {
+        const o = this._out(null, 0.34 * vol, 0.5);
+        [110, 165, 220, 277].forEach((f, i) => this._tone(o, t + i * 0.05, { type: 'sawtooth', freq: f, gain: 0.16, attack: 0.35, decay: 1.2 }));
+        [880, 1109, 1319].forEach((f, i) => this._tone(o, t + 0.45 + i * 0.12, { type: 'triangle', freq: f, gain: 0.5, decay: 0.5 }));
+        break;
+      }
+      case 'planeHit': {
+        const o = this._out(null, 0.6 * vol, 0.2);
+        this._noise(o, t, { type: 'bandpass', freq: 900 + Math.random() * 500, q: 2.5, gain: 1, decay: 0.12 });
+        this._tone(o, t, { freq: 310, freqEnd: 120, gain: 0.5, decay: 0.16 });
+        break;
+      }
+      // Haken auf, die Bombe fällt: metallischer Schlag und Pfeifen nach unten
+      case 'bombRelease': {
+        const o = this._out(null, 0.6 * vol, 0.3);
+        this._noise(o, t, { type: 'bandpass', freq: 1300, q: 3, gain: 1, decay: 0.09 });
+        this._tone(o, t, { freq: 180, freqEnd: 90, gain: 0.8, decay: 0.25 });
+        this._tone(o, t + 0.4, { type: 'sine', freq: 1500, freqEnd: 520, gain: 0.14, attack: 0.6, decay: 5 });
+        break;
+      }
+      // Luftschutzsirene: auf- und abschwellendes Heulen aus zwei Tönen
+      case 'siren': {
+        const dur = opt.duration || 5;
+        const o = this._out(null, 0.2 * vol, 0.6);
+        const ctx = this.ctx;
+        for (const k of [1, 1.335]) {
+          const osc = ctx.createOscillator();
+          osc.type = 'sawtooth';
+          const g = ctx.createGain();
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 1700;
+          osc.frequency.setValueAtTime(180 * k, t);
+          for (let s = 0; s < dur; s += 3) {
+            osc.frequency.linearRampToValueAtTime(460 * k, t + s + 1.3);
+            osc.frequency.linearRampToValueAtTime(330 * k, t + s + 3);
+          }
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(0.4, t + 0.5);
+          g.gain.setValueAtTime(0.4, t + Math.max(0.6, dur - 0.5));
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.4);
+          osc.connect(lp).connect(g).connect(o);
+          osc.start(t);
+          osc.stop(t + dur + 0.5);
+        }
+        break;
+      }
+      // Blitz der Atombombe: kurzes Zischen, danach ist es einen Moment still
+      case 'nukeFlash': {
+        const o = this._out(null, 0.5 * vol, 0.4);
+        this._noise(o, t, { type: 'highpass', freq: 3200, q: 0.5, gain: 0.8, attack: 0.005, decay: 0.5 });
+        this._tone(o, t, { freq: 3520, gain: 0.12, attack: 0.02, decay: 1.4 });
+        break;
+      }
+      // die Druckwelle kommt an: gewaltiger Schlag, langes Grollen, darunter ein tiefer Ton
+      case 'nukeBlast': {
+        const o = this._out(null, 1.5 * vol, 1.4);
+        this._noise(o, t, { type: 'lowpass', freq: 2400, freqEnd: 60, q: 0.6, gain: 1.6, attack: 0.01, decay: 4.2 });
+        this._noise(o, t, { type: 'bandpass', freq: 900, q: 0.5, gain: 1.3, decay: 0.35 });
+        this._tone(o, t, { freq: 48, freqEnd: 16, gain: 1.8, attack: 0.02, decay: 4.5 });
+        this._tone(o, t + 0.1, { type: 'triangle', freq: 82, freqEnd: 24, gain: 0.9, attack: 0.02, decay: 2.4 });
+        this._noise(o, t + 0.6, { type: 'lowpass', freq: 260, freqEnd: 90, q: 0.7, gain: 1.1, attack: 0.8, decay: 6 });
+        this._noise(o, t + 1.2, { type: 'bandpass', freq: 520, freqEnd: 180, q: 0.5, gain: 0.35, attack: 1, decay: 5 });
+        break;
+      }
+      // Brandgranate zerspringt und fängt Feuer
+      case 'ignite': {
+        const o = this._out(pos, 1.0 * vol, 0.5, 5);
+        this._noise(o, t, { type: 'highpass', freq: 3600, q: 0.8, gain: 0.9, decay: 0.09 });
+        this._noise(o, t + 0.02, { type: 'lowpass', freq: 500, freqEnd: 1500, q: 0.7, gain: 1, attack: 0.12, decay: 0.7 });
+        this._tone(o, t, { freq: 95, freqEnd: 45, gain: 0.7, decay: 0.3 });
+        break;
+      }
       // ---------- Kisten ----------
       // die Rolle tickt von Karte zu Karte
       case 'caseTick': {
@@ -672,7 +891,7 @@ export class Audio {
       }
       // Gewinn: je seltener, desto mehr Töne nach oben
       case 'caseWin': {
-        const steps = { selten: [523, 784], episch: [523, 659, 988], legendaer: [523, 659, 784, 1047, 1319] }[opt.tier] || [523, 784];
+        const steps = { selten: [523, 784], episch: [523, 659, 988], spezial: [587, 740, 880, 1175], legendaer: [523, 659, 784, 1047, 1319] }[opt.tier] || [523, 784];
         const o = this._out(null, 0.26 * vol, 0.3);
         steps.forEach((f, i) => this._tone(o, t + i * 0.08, { type: 'triangle', freq: f, gain: 0.7, decay: i === steps.length - 1 ? 0.7 : 0.25 }));
         if (opt.tier === 'legendaer') this._tone(o, t + 0.4, { type: 'sine', freq: 2637, gain: 0.35, attack: 0.01, decay: 0.9 });

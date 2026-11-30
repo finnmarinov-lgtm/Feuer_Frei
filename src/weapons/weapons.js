@@ -5,6 +5,8 @@ import { shotEnd } from '../game/duel.js';
 
 const DEG = Math.PI / 180;
 const MAX_RANGE = 250;
+// am Bomber lässt der Schaden nur bis zu dieser Entfernung nach (er fliegt ohnehin weit weg)
+const PLANE_FALLOFF = 160;
 
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -395,15 +397,19 @@ export class WeaponSystem {
   }
 
   /**
-   * Nächster Treffer auf einem Klappziel oder einem Gegner (vor der Wand in maxDist). Mitspieler
-   * im eigenen Team zählen nicht: Kugeln fliegen an ihnen vorbei (kein Eigenbeschuss).
+   * Nächster Treffer auf einem Klappziel, einem Gegner, einer feindlichen Spähdrohne oder einem
+   * feindlichen Bomber (vor der Wand in maxDist). Mitspieler im eigenen Team zählen nicht: Kugeln
+   * fliegen an ihnen vorbei (kein Eigenbeschuss).
    */
   _hitscan(eye, dir, maxDist) {
-    let best = this.g.targets.raycast(eye, dir, maxDist);
-    for (const r of this.g.foes) {
+    const g = this.g;
+    let best = g.targets.raycast(eye, dir, maxDist);
+    for (const r of g.foes) {
       const h = r.raycast(eye, dir, best ? best.distance : maxDist);
       if (h) best = h;
     }
+    if (g.drones.list.length) best = g.drones.raycast(eye, dir, best ? best.distance : maxDist) || best;
+    if (g.flight.reach) best = g.flight.raycast(eye, dir, best ? best.distance : maxDist) || best;
     return best;
   }
 
@@ -414,11 +420,14 @@ export class WeaponSystem {
   }
 
   _trace(eye, dir, def, ends) {
-    const world = this.g.physics.raycast(eye, dir, MAX_RANGE);
-    const worldDist = world ? world.distance : MAX_RANGE;
+    const range = Math.max(MAX_RANGE, this.g.flight.reach);
+    const world = this.g.physics.raycast(eye, dir, range);
+    const worldDist = world ? world.distance : range;
     const hit = this._hitscan(eye, dir, worldDist);
     if (hit) {
-      if (hit.remote) this._hitRemote(hit, def, this._rawDamage(def, hit));
+      if (hit.drone) this._hitDrone(hit, def, def.damage);
+      else if (hit.plane) this._hitPlane(hit, def, def.damage * Math.pow(def.rangeMod, Math.min(hit.distance, PLANE_FALLOFF) / 10));
+      else if (hit.remote) this._hitRemote(hit, def, this._rawDamage(def, hit));
       else if (hit.zone) this._damageTarget(hit, def, this._rawDamage(def, hit));
       else {
         this.g.effects.impact(hit.point, hit.normal, 'metal');
@@ -445,6 +454,8 @@ export class WeaponSystem {
     const hits = new Map();
     // an jedem Gegner pro Zone zusammenzählen, weil Weste und Helm je Zone anders schützen
     const remotes = new Map();
+    // an einer Spähdrohne und am Bomber alles zusammen
+    const flying = new Map();
     let firstImpact = null;
     for (let i = 0; i < def.pellets; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -453,7 +464,13 @@ export class WeaponSystem {
       const world = this.g.physics.raycast(eye, _pdir, MAX_RANGE);
       const worldDist = world ? world.distance : MAX_RANGE;
       const hit = this._hitscan(eye, _pdir, worldDist);
-      if (hit?.remote) {
+      if (hit?.drone || hit?.plane) {
+        const key = hit.drone || hit.who;
+        const f = flying.get(key) || { hit, damage: 0 };
+        f.damage += def.damage * Math.pow(def.rangeMod, hit.distance / 10);
+        flying.set(key, f);
+        ends.push(shotEnd(hit.point));
+      } else if (hit?.remote) {
         let rh = remotes.get(hit.who);
         if (!rh) {
           rh = { head: 0, body: 0, legs: 0, point: hit.point.clone() };
@@ -482,6 +499,10 @@ export class WeaponSystem {
       }
     }
     if (firstImpact) this.g.audio.play('impact', { position: firstImpact.point, surface: firstImpact.surface });
+    for (const f of flying.values()) {
+      if (f.hit.drone) this._hitDrone(f.hit, def, f.damage);
+      else this._hitPlane(f.hit, def, f.damage);
+    }
     for (const h of hits.values()) {
       const res = this.g.targets.damage(h.target, Math.round(h.damage));
       this.g.audio.play(h.head ? 'dingHead' : 'ding', { position: h.point });
@@ -511,6 +532,30 @@ export class WeaponSystem {
         }
       }
     }
+  }
+
+  // Treffer an einer feindlichen Spähdrohne: zählt sofort, die anderen bekommen ihn gemeldet
+  _hitDrone(hit, def, raw) {
+    const g = this.g;
+    const damage = Math.max(1, Math.round(raw));
+    const d = hit.drone;
+    g.effects.impact(hit.point, hit.normal, 'metal', false);
+    g.audio.play('hitBody');
+    g.hud.hitmarker(false, d.hp <= damage);
+    g.hud.damageNumber(hit.point, Math.min(damage, Math.ceil(d.hp)), false);
+    g.match.onHit(0, false);
+    g.match.droneHit?.(d, damage);
+    g.drones.damage(d.owner, d.seed, damage, g.myKey);
+  }
+
+  // Treffer an einem feindlichen Bomber: den Schaden zieht sein Pilot ab und meldet ihn zurück
+  _hitPlane(hit, def, raw) {
+    const g = this.g;
+    g.effects.impact(hit.point, hit.normal, 'metal', false);
+    g.audio.play('hitBody');
+    g.hud.hitmarker(false, false);
+    g.match.onHit(0, false);
+    g.match.sendHit?.(Math.max(1, raw), 'plane', def, hit.point, hit.who);
   }
 
   // Treffer am Gegner: sofort Rückmeldung, den Schaden rechnet sein Spiel aus.
@@ -578,7 +623,7 @@ export class WeaponSystem {
       const world = this.g.physics.raycast(_eye, _dir, attack.range);
       const limit = world ? world.distance : attack.range;
       const t = this._hitscan(_eye, _dir, limit);
-      if (t && t.zone) { best = { t }; break; }
+      if (t && t.zone && !t.plane) { best = { t }; break; }
       if (!best && world) best = { world, point: _eye.clone().addScaledVector(_dir, world.distance) };
     }
     if (!best) return;

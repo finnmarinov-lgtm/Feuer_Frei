@@ -41,7 +41,7 @@ const smooth = (t) => {
 };
 
 /** Figur kann man gerade ansehen (aktiv, verbunden, lebt) */
-const watchable = (r) => !!r && r.active && !r.hidden && r.shown && !r.dead;
+const watchable = (r) => !!r && r.active && !r.hidden && r.shown && !r.dead && !r.pilot;
 
 export class KillCam {
   constructor(game) {

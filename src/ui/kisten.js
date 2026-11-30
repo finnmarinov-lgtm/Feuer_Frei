@@ -1,21 +1,29 @@
 import {
-  CASE, CASE_ITEMS, LOCKER, TIERS, casesOpened, cleanLooks, coins, openCase, ownsCaseItem, rollItem, skinOf,
+  CASE, CASE_ITEMS, LOCKER, TIERS, casesOpened, cleanLooks, coins, openCase, ownsCaseItem, rollItem, skinOf, vouchers,
 } from '../game/cosmetics.js';
+import { STREAKS, WEAPONS } from '../config.js';
 import { FINISHES } from '../weapons/finishes.js';
 import { locale } from '../i18n.js';
+import { streakIcon, weaponIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const NAME = Object.fromEntries(LOCKER.map((l) => [l.id, l.name]));
 const num = (v) => Math.round(v).toLocaleString(locale());
-// seltenste Stufe zuerst (für die Inhaltsliste)
-const TIER_ORDER = Object.keys(TIERS).reverse();
+// Inhaltsliste: erst Spezial (Serien und die Waffe), dann die seltenste Stufe zuerst
+const TIER_ORDER = ['spezial', ...Object.keys(TIERS).reverse().filter((t) => t !== 'spezial')];
 
 // Die Rolle: so viele Karten laufen durch, die Karte an der Stelle WIN ist der Gewinn
 const REEL = { cards: 48, win: 42, dur: 5600 };
 
-const card = (item, cls = '') => `<div class="kcard tier-${item.tier} ${cls}" data-id="${item.id}">`
-  + `<i class="swatch sw-${item.skin}"></i><span>${esc(NAME[item.target])}</span><b>${esc(FINISHES[item.skin].name)}</b></div>`;
+// Beschriftung: Skins nach Waffe und Muster, Abschussserien und die Waffe nach ihrem Namen
+const head = (i) => (i.kind === 'serie' ? 'Abschussserie' : i.kind === 'waffe' ? 'Neue Waffe' : NAME[i.target]);
+const name = (i) => (i.kind === 'serie' ? STREAKS[i.target].name : i.kind === 'waffe' ? WEAPONS[i.target].name : FINISHES[i.skin].name);
+const swatchClass = (i) => `swatch sw-${i.kind === 'skin' ? i.skin : `${i.kind}-${i.target}`}`;
+const swatchIcon = (i) => (i.kind === 'serie' ? streakIcon(i.target) : i.kind === 'waffe' ? weaponIcon(i.target) : '');
+
+const card = (item, cls = '', n = 0) => `<div class="kcard tier-${item.tier} ${cls}" data-id="${item.id}"${n ? ` data-n="×${n}"` : ''}>`
+  + `<i class="${swatchClass(item)}">${swatchIcon(item)}</i><span>${esc(head(item))}</span><b>${esc(name(item))}</b></div>`;
 
 // Kisten: links Münzen, die Kiste mit Preis, die Chancen und der ganze Inhalt; rechts im Bild
 // dreht sich die Vorschau (wie in der Waffenkammer). Beim Öffnen läuft eine Rolle mit Karten
@@ -101,21 +109,26 @@ export class Kisten {
     $('kisten-konto-n').textContent = num(CASE.account);
     $('kisten-odds').innerHTML = Object.entries(TIERS).map(([id, t]) => (
       `<span class="odd tier-${id}"><b>${esc(t.name)}</b><em data-roh>${num(t.chance * 100)} %</em></span>`)).join('');
-    const owned = CASE_ITEMS.filter(ownsCaseItem).length;
-    $('kisten-have').textContent = `${owned} / ${CASE_ITEMS.length}`;
+    // Serien sind zum Verbrauchen da und zählen nicht zur Sammlung
+    const items = CASE_ITEMS.filter((i) => i.kind !== 'serie');
+    $('kisten-have').textContent = `${items.filter(ownsCaseItem).length} / ${items.length}`;
     const sorted = [...CASE_ITEMS].sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier));
-    $('kisten-items').innerHTML = sorted.map((i) => card(i, `${ownsCaseItem(i) ? 'own' : ''} ${i.id === this.picked ? 'picked' : ''}`)).join('');
+    $('kisten-items').innerHTML = sorted.map((i) => {
+      const n = i.kind === 'serie' ? vouchers(i.target) : 0;
+      return card(i, `${ownsCaseItem(i) ? 'own' : ''} ${n ? 'ticket' : ''} ${i.id === this.picked ? 'picked' : ''}`, n);
+    }).join('');
     this._preview();
   }
 
-  // Vorschau rechts: Karte unter der Maus, sonst die angeklickte, sonst der Gewinn, sonst der Jackpot
+  // Vorschau rechts: Karte unter der Maus, sonst die angeklickte, sonst der Gewinn, sonst die Atombombe
   _preview() {
     const id = this.hover || this.picked;
     const item = (id && CASE_ITEMS.find((i) => i.id === id)) || this.result?.item
-      || CASE_ITEMS.find((i) => i.target === 'wolf' && i.tier === 'jackpot');
+      || CASE_ITEMS.find((i) => i.target === 'atombombe');
     this.g.setShowcase({ target: item.target, skin: item.skin });
-    $('kisten-label').innerHTML = `${esc(NAME[item.target])} <b>${esc(FINISHES[item.skin].name)}</b>`
-      + `<small class="tier-${item.tier}">${esc(TIERS[item.tier].name)}</small>`;
+    $('kisten-label').innerHTML = `<span>${esc(head(item))}</span> <b>${esc(name(item))}</b>`
+      + `<small class="tier-${item.tier}">${esc(TIERS[item.tier].name)}</small>`
+      + (item.kind === 'serie' ? `<small class="info">${esc(STREAKS[item.target].info)}</small>` : '');
   }
 
   // ---------- Öffnen ----------
@@ -204,11 +217,14 @@ export class Kisten {
     $('roll-stage').hidden = true;
     $('roll-result').hidden = false;
     $('roll-tier').textContent = jackpot ? 'JACKPOT!' : TIERS[item.tier].name;
-    $('roll-swatch').className = `swatch sw-${item.skin}`;
-    $('roll-target').textContent = NAME[item.target];
-    $('roll-name').textContent = FINISHES[item.skin].name;
+    $('roll-swatch').className = swatchClass(item);
+    $('roll-swatch').innerHTML = swatchIcon(item);
+    $('roll-target').textContent = head(item);
+    $('roll-name').textContent = name(item);
     const plus = (n) => `<b class="plus" data-roh>+${num(n)}</b> <span>Münzen</span>`;
     let note = fresh ? '<span>Neuer Skin!</span>' : '<span>Schon in deiner Sammlung</span>';
+    if (item.kind === 'serie') note = '<span>Einmal einsetzen, ganz ohne Abschüsse: in der Partie mit der Taste für Abschussserien</span>';
+    else if (item.kind === 'waffe') note = '<span>Ab jetzt für immer im Kaufmenü</span>';
     if (refund) note += ` ${plus(refund)}`;
     if (bonus) note += ` ${plus(bonus)}`;
     $('roll-note').innerHTML = note;
@@ -220,6 +236,8 @@ export class Kisten {
   // Knopf "Ausrüsten": zeigt, ob der Gewinn schon getragen wird
   _equipState() {
     const { item } = this.result;
+    $('btn-roll-equip').hidden = item.kind !== 'skin';
+    if (item.kind !== 'skin') return;
     const worn = skinOf(cleanLooks(this.getLooks(), true), item.target) === item.skin;
     $('btn-roll-equip').disabled = worn;
     $('btn-roll-equip').textContent = worn ? '✓ Ausgerüstet' : 'Ausrüsten';

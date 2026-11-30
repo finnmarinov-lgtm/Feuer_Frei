@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KILLERS, SPECIAL } from '../config.js';
 import { muzzleTexture } from '../effects/textures.js';
+import { flattenParts } from '../engine/merge.js';
 import { MAP } from '../world/map.js';
 
 // Luftschlag (nach einer Abschussserie, Taste X): erst Ziel auf der großen Karte oben links wählen
@@ -23,8 +24,8 @@ const CLIMB = Math.tan((14 * Math.PI) / 180);
 const PASS_AFTER = 0.35;
 // Leuchtspur der Bordkanone: Tempo und Länge des Strichs
 const TRACER = { width: 9, speed: 900, streak: 14 };
-// Mündung der Kanone am Jet (Nase zeigt nach -Z)
-const NOSE = new THREE.Vector3(0, -0.35, -8.6);
+// Mündung der Kanone am Jet, links hinter dem Cockpit (Knoten "Muzzle" im Modell; Nase zeigt nach -Z)
+const NOSE = new THREE.Vector3(-0.87, 0.4, -3.6);
 // Zielen auf der Karte: von hier oben wird nach dem Boden unter dem Zielkreuz gesucht (Meter)
 const SKY = 60;
 
@@ -79,42 +80,26 @@ function markerMesh(radius, color) {
   return mesh;
 }
 
-/** Jet aus einfachen Formen, die Nase zeigt nach -Z; dazu das Mündungsfeuer der Bordkanone */
-function planeModel() {
+/**
+ * Jet (Modell aus Blender, einer F-16 nachempfunden; Nase zeigt nach -Z): ein Zeichenaufruf, dazu das
+ * Glühen im Triebwerk und das Mündungsfeuer der Bordkanone
+ */
+function planeModel(src) {
   const g = new THREE.Group();
   g.name = 'Jet';
   g.rotation.order = 'YXZ';
-  const body = new THREE.MeshStandardMaterial({ color: 0x5f666d, roughness: 0.45, metalness: 0.5 });
-  // beidseitig: die gespiegelten Flügel haben umgedrehte Flächen
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2d3136, roughness: 0.5, metalness: 0.4, side: THREE.DoubleSide });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x1b2a33, roughness: 0.1, metalness: 0.6 });
-  const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    m.castShadow = true;
-    g.add(m);
-    return m;
-  };
-  add(new THREE.CylinderGeometry(0.55, 0.75, 11, 12), body, 0, 0, 0, Math.PI / 2);
-  add(new THREE.ConeGeometry(0.75, 3.2, 12), body, 0, 0, -7.1, -Math.PI / 2);
-  add(new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), glass, 0, 0.45, -3.8).scale.set(1, 0.8, 2.2);
-  // Pfeilflügel und Leitwerk
-  const wing = new THREE.Shape([new THREE.Vector2(0, -1.5), new THREE.Vector2(7.5, 2.6), new THREE.Vector2(7.5, 3.6), new THREE.Vector2(0, 3.2)]);
-  const wingGeo = new THREE.ExtrudeGeometry(wing, { depth: 0.18, bevelEnabled: false }).rotateX(Math.PI / 2);
-  add(wingGeo, dark, 0.3, 0.05, -0.6);
-  add(wingGeo.clone().scale(-1, 1, 1), dark, -0.3, 0.05, -0.6);
-  const tail = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(2.4, 1.8), new THREE.Vector2(2.4, 2.7), new THREE.Vector2(0, 1.4)]);
-  const tailGeo = new THREE.ExtrudeGeometry(tail, { depth: 0.14, bevelEnabled: false }).rotateX(Math.PI / 2);
-  add(tailGeo, dark, 0.2, 0, 3.6);
-  add(tailGeo.clone().scale(-1, 1, 1), dark, -0.2, 0, 3.6);
-  const fin = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0, 2.8), new THREE.Vector2(-1, 2.8), new THREE.Vector2(-3, 0)]);
-  add(new THREE.ExtrudeGeometry(fin, { depth: 0.16, bevelEnabled: false }), dark, -0.08, 0.3, 5.4, 0, -Math.PI / 2);
-  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.6, 0.5) }));
-  glow.position.set(0, 0, 5.52);
-  g.add(glow);
-  // Rohr der Kanone unter der Nase, davor das Mündungsfeuer
-  add(new THREE.CylinderGeometry(0.09, 0.11, 1.4, 8), dark, 0, -0.35, -8.0, Math.PI / 2);
+  const jet = flattenParts(src.clone(), [], ['Muzzle', 'Glow']);
+  jet.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.add(jet);
+  const at = jet.getObjectByName('Glow');
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.46, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.6, 0.5) }));
+  at.add(glow);
+  // Flamme hinter dem Triebwerk: kurz und hell
+  const burn = new THREE.Mesh(
+    new THREE.ConeGeometry(0.42, 3.4, 14, 1, true).rotateX(Math.PI / 2).translate(0, 0, 1.75),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.1, 0.35), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+  );
+  at.add(burn);
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({
     map: muzzleTexture(), color: new THREE.Color(4, 2.3, 1.1), transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -138,7 +123,7 @@ export class Airstrikes {
     this.cursor = new THREE.Vector2();
     this.aim = markerMesh(SPECIAL.radius, 0xffb23d);
     game.scene.add(this.aim);
-    this.planeTemplate = planeModel();
+    this.planeTemplate = planeModel(game.assets.models.jet);
   }
 
   // ---------- Ziel wählen (auf der Karte) ----------

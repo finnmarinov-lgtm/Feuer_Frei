@@ -7,6 +7,7 @@ const fmtMoney = geld;
 const INFO = {
   natter: 'Standardpistole, genau im Stand',
   kobra: 'Kopftreffer sind tödlich',
+  hornisse: 'Feuert schnell, passt in den Pistolenplatz',
   falke: 'Genau auch im Laufen',
   keiler: 'Nah ein Treffer, weit schwach',
   wolf: 'Stark, aber mit Rückstoß',
@@ -17,6 +18,7 @@ const INFO = {
   he: 'Schaden im Umkreis',
   flash: 'Blendet, wer hinsieht',
   smoke: '16 Sekunden Sichtschutz',
+  brand: '7 Sekunden Feuer am Boden',
 };
 
 export class BuyMenu {

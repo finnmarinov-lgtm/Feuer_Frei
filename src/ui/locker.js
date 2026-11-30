@@ -1,4 +1,5 @@
-import { LOCKER, TASKS, TIERS, cleanLooks, isDone, skinOf, stat, taskFor, unlocked } from '../game/cosmetics.js';
+import { LOCKER, TASKS, TIERS, cleanLooks, isDone, skinOf, stat, taskFor, unlockTask, unlocked, weaponUnlocked } from '../game/cosmetics.js';
+import { WEAPONS } from '../config.js';
 import { FINISHES } from '../weapons/finishes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -62,7 +63,8 @@ export class Locker {
       if (!b) return;
       this.tab = 'skins';
       this.cat = b.dataset.target;
-      this.picked = b.dataset.skin;
+      // Aufgabe, die eine Waffe freischaltet: kein Skin, nur die Waffe zeigen
+      this.picked = b.dataset.skin === 'waffe' ? null : b.dataset.skin;
       this.render();
     });
   }
@@ -119,7 +121,7 @@ export class Locker {
       const [target, skin] = t.reward;
       const done = isDone(t);
       return `<button class="trow ${done ? 'done' : ''}" data-target="${target}" data-skin="${skin}">`
-        + `<span class="what">${esc(t.text)}</span><span class="rew">${esc(NAME[target])} · ${esc(FINISHES[skin].name)}</span>`
+        + `<span class="what">${esc(t.text)}</span><span class="rew">${t.weapon ? `Neue Waffe · ${esc(WEAPONS[t.weapon].name)}` : `${esc(NAME[target])} · ${esc(FINISHES[skin].name)}`}</span>`
         + (done ? '<span class="ok">✓ geschafft</span>' : progressHtml(t)) + '</button>';
     }).join('');
     this._preview();
@@ -131,6 +133,10 @@ export class Locker {
     const skin = this.hover || this.picked || skinOf(looks, this.cat);
     this.g.setShowcase({ target: this.cat, skin });
     const name = skin === 'standard' ? 'Standard' : FINISHES[skin].name;
-    $('locker-label').innerHTML = `${esc(NAME[this.cat])} <b>${esc(name)}</b>${unlocked(this.cat, skin) ? '' : '<small>noch gesperrt</small>'}`;
+    // die Waffe selbst gibt es erst aus einer Kiste oder über ihre Aufgabe
+    const task = unlockTask(this.cat);
+    const gun = task && !weaponUnlocked(this.cat)
+      ? `<small><span>Waffe noch gesperrt: aus Kisten oder</span> <span>${esc(task.text)}</span> <span data-roh>(${Math.min(task.goal, stat(task.stat))}/${task.goal})</span></small>` : '';
+    $('locker-label').innerHTML = `${esc(NAME[this.cat])} <b>${esc(name)}</b>${unlocked(this.cat, skin) ? '' : '<small>noch gesperrt</small>'}${gun}`;
   }
 }

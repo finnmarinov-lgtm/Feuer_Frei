@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMS, BANANA, BOMB, DUEL, ECONOMY, KILLERS, KNIFE_SKINS, QUICK_CHAT, SLOT_KEYS, SPECIAL, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
+import { ARMS, BANANA, BOMB, DUEL, ECONOMY, KILLERS, KNIFE_SKINS, NUKE, QUICK_CHAT, SLOT_KEYS, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
 import { BOMB_SITES, MAPS, SPAWNS } from '../world/map.js';
 import { PROTOCOL } from '../net/net.js';
 import { session } from '../net/session.js';
@@ -174,9 +174,9 @@ export class Duel extends Match {
   }
 
   // Schaden gibt es nur in der laufenden Runde, nicht direkt nach dem Wiedereinstieg
-  // und nicht, solange auf den Gegner gewartet wird
+  // und nicht, solange auf den Gegner gewartet wird; im Bomber zählen nur Treffer auf den Bomber
   get immune() {
-    return this.phase !== 'live' || this.protectT > 0 || this.waiting;
+    return this.phase !== 'live' || this.protectT > 0 || this.waiting || this.g.flight.busy;
   }
 
   get roundLabel() {
@@ -276,7 +276,7 @@ export class Duel extends Match {
 
   /** aktueller Stand der Partie als Rundenmeldung (auch für den Wiedereinstieg) */
   _currentPhase() {
-    return this._phaseMsg({ win: this.lastPhase?.win, why: this.lastPhase?.why });
+    return this._phaseMsg({ win: this.lastPhase?.win, why: this.lastPhase?.why, by: this.lastPhase?.by });
   }
 
   _applyPhase(msg) {
@@ -319,6 +319,9 @@ export class Duel extends Match {
     this.roundStats = { kills: 0, heads: 0, shots: 0, hits: 0, deaths: 0, reward: 0 };
     g.killcam.stop();
     g.grenades.clear();
+    g.drones.clear();
+    g.flight.clear();
+    g.nuke.clear();
     const sp = this._spawnPoint();
     g.player.spawn(sp.pos, sp.yaw);
     g.player.health = 100;
@@ -497,6 +500,39 @@ export class Duel extends Match {
     }
   }
 
+  // ---------- Atombombe (Abschussserie) ----------
+  /** Einschlag: der Host beendet die Runde, das Team des Piloten gewinnt */
+  onNukeImpact(owner) {
+    if (this.isHost && this.phase === 'live') this._hostEndRound(this.teamOf(owner), 'nuke', this._nukeLives(owner), owner, NUKE.endTime);
+  }
+
+  /** Leben nach der Atombombe: die Gegner des Piloten haben keine mehr */
+  _nukeLives(owner) {
+    return { ...this.lives, [other(owner)]: 0 };
+  }
+
+  // Runde durch eine Atombombe vorbei: wer zum anderen Team gehört, ist ausgeschaltet
+  _nukeHit(msg) {
+    const g = this.g;
+    g.nuke.hitNow();
+    const p = g.player;
+    if (msg.win !== this.myTeam && p.alive && !this.spectator) {
+      g.flight.abort();
+      p.alive = false;
+      p.health = 0;
+      g.viewmodel.root.visible = false;
+      this.stats.deaths++;
+      if (this.roundStats) this.roundStats.deaths++;
+      this._queue({ t: 'dead', by: msg.by, w: 'atombombe', h: 0 }, true);
+      this._feed(msg.by, this.me, 'atombombe', false);
+      this._nukeScore(msg.by);
+    }
+    if (msg.by === this.me) count('nuke', 1, this.coinRate());
+  }
+
+  /** Team-Spiel: Tabelle */
+  _nukeScore() {}
+
   // ---------- Goldene Banane (Host würfelt und entscheidet, wer sie bekommt) ----------
   /** Banane in die Rundenmeldung: Ort, Kennung und (falls schon eingesammelt) wer sie hat */
   _bananaField(msg) {
@@ -599,7 +635,9 @@ export class Duel extends Match {
     g.banana.hide();
     const draw = msg.win === 'draw';
     const won = msg.win === this.myTeam;
+    const nuke = msg.why === 'nuke';
     if (msg.why === 'bomb') this._explodeBomb();
+    else if (nuke) this._nukeHit(msg);
     else if (msg.why === 'defuse' && this.bomb) {
       this.bomb.done = true;
       this.bomb.defused = true;
@@ -622,8 +660,10 @@ export class Duel extends Match {
     this.addMoney(bonus);
     this.rounds.push({ won, draw, why: msg.why, kills: this.roundStats.kills, deaths: this.roundStats.deaths });
     const last = Math.max(msg.w[0], msg.w[1]) >= this.cfg.wins;
-    g.hud.roundEnd(won, this._reason(msg), bonus, last, draw);
-    g.audio.play(won ? 'roundWin' : 'roundLose');
+    // nach einer Atombombe erst die Explosion zeigen
+    const wait = nuke ? 5.5 : 0;
+    g.hud.roundEnd(won, this._reason(msg), bonus, last, draw, wait);
+    g.audio.play(won ? 'roundWin' : 'roundLose', { delay: wait });
     g.player.frozen = true;
     this.respawnT = 0;
     if (!g.player.alive) {
@@ -644,6 +684,7 @@ export class Duel extends Match {
       case 'bomb': return won ? 'Deine Bombe ist explodiert' : 'Die Bombe ist explodiert';
       case 'defuse': return won ? 'Du hast die Bombe entschärft' : `${them} hat die Bombe entschärft`;
       case 'time-bomb': return won ? `Zeit abgelaufen · ${them} hat die Bombe nicht gelegt` : 'Zeit abgelaufen · keine Bombe gelegt';
+      case 'nuke': return won ? 'Deine Atombombe hat alles ausgelöscht' : `Die Atombombe von ${them} hat alles ausgelöscht`;
       default: return 'Zeit abgelaufen · Gleichstand';
     }
   }
@@ -685,7 +726,8 @@ export class Duel extends Match {
       if (this.bombMode) this._tickBomb(dt);
       this._tickBanana(dt);
       // liegt die Bombe, zählt nur noch ihre Zeit
-      if (this.isHost && this.phase === 'live' && !this.bomb && this.timer <= 0) this._hostTimeUp();
+      // (und fällt gerade eine Atombombe, entscheidet sie)
+      if (this.isHost && this.phase === 'live' && !this.bomb && this.timer <= 0 && !g.nuke.falling) this._hostTimeUp();
     } else if (this.phase === 'end') {
       if (this.bomb) this.g.bombSites.update(dt, this.bomb.t, this.g.audio, this.bomb.defused);
       this.timer = Math.max(0, this.timer - dt);
@@ -719,10 +761,12 @@ export class Duel extends Match {
     this._hostEndRound(win, why);
   }
 
-  _hostEndRound(win, why, lv = this.lives) {
+  _hostEndRound(win, why, lv = this.lives, by = undefined, tm = DUEL.roundEndTime) {
     const w = { ...this.wins };
     if (win !== 'draw') w[win]++;
-    this._hostPhase({ ph: 'end', tm: DUEL.roundEndTime, w: [w.host, w.guest], lv: [lv.host, lv.guest], win, why });
+    const patch = { ph: 'end', tm, w: [w.host, w.guest], lv: [lv.host, lv.guest], win, why };
+    if (by !== undefined) patch.by = by;
+    this._hostPhase(patch);
   }
 
   _hostDeath(victim) {
@@ -807,10 +851,11 @@ export class Duel extends Match {
       this.roundStats.reward += def.reward;
     }
     this.addMoney(def.reward);
-    if (def.id !== 'luftschlag') this.addStreak();
+    if (!KILLERS[def.id]) this.addStreak();
     // Aufgaben: Abschüsse und Kopfschüsse je Waffe
     const rate = this.coinRate(victim);
     count(`kill:${def.id}`, 1, rate);
+    if (def.id === 'natter' || def.id === 'kobra') count('pistolen');
     if (head) count(`head:${def.id}`, 1, rate);
   }
 
@@ -865,6 +910,36 @@ export class Duel extends Match {
     this._queue({ t: 'air', p: pack(point), s: seed, y: Math.round(yaw * 1000) }, true);
   }
 
+  /** eigene Spähdrohne gestartet */
+  droneFx(from, seed) {
+    this._queue({ t: 'dr', p: pack(from), s: seed }, true);
+  }
+
+  /** fremde Spähdrohne getroffen: alle ziehen ihr die Trefferpunkte ab */
+  droneHit(drone, damage) {
+    this._queue({ t: 'dh', o: drone.owner, s: drone.seed, d: damage }, true);
+  }
+
+  /** Atombombe: eingestiegen ('go') oder abgeworfen ('drop') */
+  nukeFx(ev) {
+    this._queue(ev.a === 'drop' ? { t: 'nk', a: 'drop', p: pack(ev.p), v: pack(ev.v), i: pack(ev.i) } : { t: 'nk', a: 'go' }, true);
+  }
+
+  // Abschussserien eines anderen (from: Rolle bzw. Kennung): Drohne, Treffer auf eine Drohne, Atombombe
+  _onStreakEvent(ev, from) {
+    const g = this.g;
+    if (ev.t === 'dr') g.drones.start(unpack(ev.p), ev.s, from);
+    else if (ev.t === 'dh') g.drones.damage(ev.o, ev.s, Math.min(200, Math.max(0, Number(ev.d) || 0)), from);
+    else if (ev.a === 'drop') {
+      if (Array.isArray(ev.p) && Array.isArray(ev.v) && Array.isArray(ev.i)) g.nuke.drop({ p: unpack(ev.p), v: unpack(ev.v), i: unpack(ev.i) }, from);
+    } else if (this.teamOf(from) === this.myTeam) {
+      g.hud.message('Bomber deines Teams', `${this.name(from)} fliegt die Atombombe`, 3);
+    } else {
+      g.hud.message('Feindlicher Bomber im Anflug!', 'Schieß ihn ab, bevor er die Atombombe abwirft', 3.5);
+      g.audio.play('siren', { duration: 3 });
+    }
+  }
+
   // ---------- Netz ----------
   _queue(ev, urgent = false) {
     this.queue.push(ev);
@@ -895,11 +970,13 @@ export class Duel extends Match {
     if (p.sprinting) f |= FLAG.SPRINT;
     if (this.protectT > 0 && this.phase === 'live') f |= FLAG.PROTECT;
     if (this.busy) f |= FLAG.BUSY;
+    if (g.flight.busy) f |= FLAG.PILOT;
     const msg = {
       t: 's', k: Math.round(g.simNow || performance.now()), p: pack(p.feet),
       y: Math.round(p.yaw * 1000), a: Math.round(p.pitch * 1000), d: Math.round(p.duckAmount * 100),
       w: ws.active ? WEAPON_IDS.indexOf(ws.active.id) : -1, f, hp: Math.ceil(p.health),
     };
+    if (g.flight.busy) msg.pl = g.flight.packed();
     // für die Kill-Cam: so hat einen der Gegner gesehen
     g.killcam.noteSelf(msg);
     if (this.queue.length) {
@@ -1005,6 +1082,11 @@ export class Duel extends Match {
       case 'air':
         g.airstrikes.start(unpack(ev.p), ev.s, (ev.y || 0) / 1000, this.them);
         break;
+      case 'dr':
+      case 'dh':
+      case 'nk':
+        this._onStreakEvent(ev, this.them);
+        break;
       case 'f': this._onFire(ev); break;
       case 'k':
         g.remote.jabMove();
@@ -1029,6 +1111,12 @@ export class Duel extends Match {
     const g = this.g;
     const p = g.player;
     let dealt = 0;
+    // Treffer auf den eigenen Bomber (abgeschossen: _shotDown meldet den Tod selbst)
+    if (ev.z === 'plane') {
+      dealt = this.phase === 'live' ? g.flight.damage(ev.d, this.them, ev.w) : 0;
+      this._queue({ t: 'ack', id: ev.id, n: dealt, z: ev.z, k: p.alive ? 0 : 1 }, true);
+      return;
+    }
     if (p.alive && !this.immune) {
       dealt = p.applyDamage(ev.d, { armorPen: ev.p, head: ev.z === 'head', legs: ev.z === 'legs' });
       if (dealt > 0) {
@@ -1182,7 +1270,9 @@ export class Duel extends Match {
     if (!k) return;
     let m = msg;
     if (msg.t === 'ph') m = this._teamPhase(msg);
-    else if (msg.ev) m = { ...msg, ev: msg.ev.map((ev) => (ev.t === 'dead' && k[ev.by] ? { ...ev, by: k[ev.by] } : ev)) };
+    else if (msg.ev) {
+      m = { ...msg, ev: msg.ev.map((ev) => (ev.t === 'dead' && k[ev.by] ? { ...ev, by: k[ev.by] } : ev.t === 'dh' && k[ev.o] ? { ...ev, o: k[ev.o] } : ev)) };
+    }
     const fw = { t: 'fw', k: k[role], m };
     if (m.t === 's' && !m.ev) this.net.sendFast(fw, [...this.spectators.keys()]);
     else this.net.send(fw, [...this.spectators.keys()]);
@@ -1236,7 +1326,7 @@ export class Duel extends Match {
     if (saved) {
       this.money = saved.money ?? this.money;
       this.lossStreak = saved.lossStreak ?? 0;
-      this.special = Math.min(SPECIAL.streak, saved.special || 0);
+      this.loadStreaks(saved.sk);
       Object.assign(this.stats, saved.stats || {});
       this.rounds = saved.rounds || [];
       this.loadoutArmor = saved.loadoutArmor || this.loadoutArmor;
@@ -1259,6 +1349,9 @@ export class Duel extends Match {
     this._readScores(sync);
     this.lastPhase = sync;
     g.airstrikes.clear();
+    g.drones.clear();
+    g.flight.clear();
+    g.nuke.clear();
     g.bombSites.remove();
     g.bombSites.show(this.bombMode ? this.siteSide : null);
     if (sync.ph === 'live') this._syncBomb(sync.bm);
@@ -1301,7 +1394,7 @@ export class Duel extends Match {
     const inv = g.weapons.inv;
     session.setDuel({
       code: this.net.code, role: this.me, cfg: this.cfg, keys: this.keys,
-      money: this.money, lossStreak: this.lossStreak, stats: this.stats, rounds: this.rounds, special: this.special,
+      money: this.money, lossStreak: this.lossStreak, stats: this.stats, rounds: this.rounds, sk: this.streakState(),
       loadoutArmor: this.loadoutArmor, armor: p.armor, helmet: p.helmet, health: p.health, alive: p.alive,
       inv: SLOT_KEYS.filter((k) => inv.slots[k]).map((k) => [k, inv.slots[k].id, inv.slots[k].mag, inv.slots[k].reserve]),
       current: inv.current,

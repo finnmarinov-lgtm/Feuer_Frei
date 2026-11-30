@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMOR, ARMS, BOMB, DUEL, ECONOMY, GRENADES, KILLERS, MOVE, SPECIAL, WEAPONS, WEAPON_IDS } from '../config.js';
+import { ARMOR, ARMS, BOMB, DUEL, ECONOMY, GRENADES, KILLERS, MOVE, SPECIAL, STREAKS, WEAPONS, WEAPON_IDS } from '../config.js';
 import { BOMB_SITES, MAP, SPAWNS } from '../world/map.js';
 import { Player } from '../player/player.js';
 import { FLAG } from '../game/remote.js';
@@ -8,7 +8,7 @@ import { flashAmount } from '../weapons/grenades.js';
 
 // KI-Spieler. Er spielt wie ein Mensch: eigener Körper mit derselben Bewegung, Kaufen in der
 // Kaufzeit, Sehen (Blickfeld, Wände, Rauch) und Hören (Schritte, Schüsse), Zielen mit Reaktionszeit
-// und Zielfehler, Feuerstöße, Nachladen, Bombe legen und entschärfen, Luftschlag. Mit dem Spiel
+// und Zielfehler, Feuerstöße, Nachladen, Bombe legen und entschärfen, Spähdrohne, Luftschlag. Mit dem Spiel
 // spricht er über dieselben Nachrichten wie ein Mensch übers Netz.
 //
 // Wer Gegner und Mitspieler sind, sagt ihm seine "Welt" (world): im 1 gegen 1 gegen die KI nur der
@@ -154,7 +154,9 @@ export class Bot {
   resetMatch() {
     this.money = ECONOMY.startMoney;
     this.lossStreak = 0;
-    this.special = 0;
+    // Abschussserie und verdiente Serien (eine Atombombe fliegt die KI nicht)
+    this.kills = 0;
+    this.earned = { drohne: 0, luftschlag: 0 };
     this.round = 0;
     this.phase = 'idle';
     this.lives = 0;
@@ -172,7 +174,7 @@ export class Bot {
     const f = b.feet;
     return {
       k: this.key, a: b.alive ? 1 : 0, hp: Math.ceil(b.health), p: [f.x, f.y, f.z].map((v) => Math.round(v * 100)),
-      y: Math.round(b.yaw * 1000), m: this.money, ls: this.lossStreak, sp: this.special, bt: this.bought ? 1 : 0,
+      y: Math.round(b.yaw * 1000), m: this.money, ls: this.lossStreak, sp: [this.kills, this.earned.drohne, this.earned.luftschlag], bt: this.bought ? 1 : 0,
       inv: [this.inv.primary?.id || null, this.inv.secondary?.id || null], ar: [b.armor, b.helmet ? 1 : 0],
     };
   }
@@ -188,7 +190,11 @@ export class Bot {
     if (s) {
       if (Number.isFinite(s.m)) this.money = s.m;
       if (Number.isFinite(s.ls)) this.lossStreak = s.ls;
-      if (Number.isFinite(s.sp)) this.special = s.sp;
+      if (Array.isArray(s.sp)) {
+        this.kills = s.sp[0] || 0;
+        this.earned.drohne = s.sp[1] || 0;
+        this.earned.luftschlag = s.sp[2] || 0;
+      }
       const [primary, secondary] = Array.isArray(s.inv) ? s.inv : [];
       if (WEAPONS[primary]) this.inv.primary = this._weapon(primary);
       if (WEAPONS[secondary]) this.inv.secondary = this._weapon(secondary);
@@ -264,6 +270,7 @@ export class Bot {
     this.stuckT = 0;
     this.stuckCount = 0;
     this.airT = 0;
+    this.droneT = 0;
     this.chatT = 0;
     this.retreatUntil = 0;
     this.retreat = null;
@@ -296,9 +303,11 @@ export class Bot {
     this.money = Math.max(0, Math.min(ECONOMY.maxMoney, this.money + v));
   }
 
-  /** eigener Abschuss: zählt für die Abschussserie (Luftschlag) */
+  /** eigener Abschuss: zählt für die Abschussserien (nach der letzten fängt sie von vorne an) */
   _streak() {
-    if (this.special < SPECIAL.streak) this.special++;
+    this.kills++;
+    for (const id of Object.keys(this.earned)) if (this.kills === STREAKS[id].kills) this.earned[id] = 1;
+    if (this.kills >= STREAKS.luftschlag.kills) this.kills = 0;
   }
 
   _hear(pos, range) {
@@ -401,6 +410,8 @@ export class Bot {
 
   _roundEnd(msg) {
     const won = msg.win === this.team;
+    // Atombombe der Gegner: ausgelöscht
+    if (msg.why === 'nuke' && !won && this.body.alive) this._die(msg.by, 'atombombe', false);
     if (won) {
       this._earn(ECONOMY.roundWin);
       this.lossStreak = 0;
@@ -437,7 +448,7 @@ export class Bot {
         if (ev.by === this.key && ev.w !== 'bombe') {
           const def = WEAPONS[ev.w] || KILLERS[ev.w];
           if (def) this._earn(def.reward);
-          if (ev.w !== 'luftschlag') this._streak();
+          if (!KILLERS[ev.w]) this._streak();
           if (Math.random() < (this.world.duel ? 0.15 : 0.06)) this._chat(4);
         }
         break;
@@ -489,8 +500,8 @@ export class Bot {
     b.collider.setEnabled(false);
     this.respawnT = DUEL.respawnTime;
     this.plantT = this.defuseT = 0;
-    // die Abschussserie fängt von vorne an (ein schon verdienter Luftschlag bleibt)
-    if (this.special < SPECIAL.streak) this.special = 0;
+    // die Abschussserie fängt von vorne an (schon verdiente Serien bleiben)
+    this.kills = 0;
     this.seeing = false;
     this._event({ t: 'dead', by, w, h: head ? 1 : 0 });
     if (this.world.duel && by !== this.key && head && Math.random() < 0.3) this._chat(1);
@@ -637,6 +648,10 @@ export class Bot {
         this.inv.primary = this._weapon(id);
         m -= WEAPONS[id].price;
         this._switch('primary');
+      } else if (m >= WEAPONS.hornisse.price && this.inv.secondary.id === 'natter' && ok('hornisse') && !this.L.weak && Math.random() < 0.3) {
+        this.inv.secondary = this._weapon('hornisse');
+        m -= WEAPONS.hornisse.price;
+        this._switch('secondary');
       } else if (m >= 700 && this.inv.secondary.id === 'natter' && ok('kobra') && Math.random() < (allow ? 0.7 : 0.4)) {
         this.inv.secondary = this._weapon('kobra');
         m -= WEAPONS.kobra.price;
@@ -727,6 +742,7 @@ export class Bot {
       this.reloadT -= dt;
       if (this.reloadT <= 0) this._finishReload();
     }
+    this._maybeDrone();
     this._maybeAirstrike();
     const flee = this._danger();
     const fight = this.seeing && !!this.foe?.alive;
@@ -1004,9 +1020,19 @@ export class Bot {
     this._event({ t: 'defused' });
   }
 
-  /** Gefahr: im Kreis eines Luftschlags oder zu nah an der Bombe kurz vor der Explosion */
+  /** Gefahr: im Kreis eines Luftschlags, im Feuer oder zu nah an der Bombe kurz vor der Explosion */
   _danger() {
     const b = this.body;
+    for (const f of this.g.grenades.fires) {
+      // das Feuer der eigenen Seite schadet ihr nicht (das eigene schon)
+      if (f.owner !== this.key && this.world.teamOf(f.owner) === this.team) continue;
+      const dx = b.feet.x - f.center.x, dz = b.feet.z - f.center.z;
+      const d = Math.hypot(dx, dz);
+      const r = GRENADES.brand.radius + 0.7;
+      if (d > r || Math.abs(b.feet.y - f.center.y) > 2) continue;
+      const a = d > 0.2 ? Math.atan2(dz, dx) : Math.random() * Math.PI * 2;
+      return this.nav.snap(f.center.x + Math.cos(a) * (r + 2), f.center.z + Math.sin(a) * (r + 2));
+    }
     for (const s of this.g.airstrikes.list) {
       if (s.next >= s.hits.length) continue;
       const dx = b.feet.x - s.point.x, dz = b.feet.z - s.point.z;
@@ -1031,9 +1057,30 @@ export class Bot {
     return null;
   }
 
+  /** Spähdrohne losschicken, wenn die Serie geschafft und gerade niemand zu sehen ist */
+  _maybeDrone() {
+    if (!this.earned.drohne || this.seeing || this.time < this.droneT) return;
+    this.droneT = this.time + 1.2;
+    if (this.time - this.seenAt < 2.5 || Math.random() > this.L.air) return;
+    this.earned.drohne--;
+    this.protectT = 0;
+    // so lange weiß sie nach jedem Suchlauf, wo die Gegner sind (siehe scanned)
+    this._event({ t: 'dr', p: pack(this.body.feet), s: Math.floor(Math.random() * 100000) });
+  }
+
+  /** die Spähdrohne des eigenen Teams hat gesucht: sie weiß jetzt ungefähr, wo der nächste Gegner steckt */
+  scanned() {
+    if (!this.body.alive || this.seeing) return;
+    const near = this._nearestFoe();
+    if (!near) return;
+    this.heard.set(near.feet.x + rand(-1.5, 1.5), near.feet.y, near.feet.z + rand(-1.5, 1.5));
+    this.heardAt = this.time;
+    if (this.plan) this.plan.lane = null;
+  }
+
   /** Luftschlag anfordern, wenn die Abschussserie geschafft ist und der Gegner sich irgendwo versteckt */
   _maybeAirstrike() {
-    if (!MAP.airstrike || this.special < SPECIAL.streak || this.seeing || this.time < this.airT) return;
+    if (!MAP.airstrike || !this.earned.luftschlag || this.seeing || this.time < this.airT) return;
     this.airT = this.time + 1.5;
     let known = null;
     if (this.time - this.seenAt < 8) known = this.lastSeen;
@@ -1046,7 +1093,7 @@ export class Bot {
     const point = new THREE.Vector3(x, hit ? y0 - hit.distance : 0, z);
     // unter einem Dach kommt der Jet nicht hin: lieber warten
     if (!this.g.airstrikes.openSky(point)) return;
-    this.special = 0;
+    this.earned.luftschlag--;
     this.protectT = 0;
     this._event({ t: 'air', p: pack(point), s: Math.floor(Math.random() * 2147483647), y: Math.round(this.body.yaw * 1000) });
   }

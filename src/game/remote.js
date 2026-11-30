@@ -5,6 +5,7 @@ import { flattenParts, skinParts, worldMaterial } from '../engine/merge.js';
 import { muzzleTexture } from '../effects/textures.js';
 import { applyFinish } from '../weapons/finishes.js';
 import { PAINT, emptyLooks, skinOf } from './cosmetics.js';
+import { mixPlane, unpackPlane } from './plane.js';
 
 // Farben der beiden Seiten (sRGB). Im 1 gegen 1 heißen sie nach den Rollen (Host = Rot), im
 // Team-Spiel nach den Teams.
@@ -13,8 +14,8 @@ const BLUE = { name: 'Blau', uniform: '#34455f', helmet: '#262f3d', mark: '#2346
 export const TEAMS = { host: RED, guest: BLUE, rot: RED, blau: BLUE };
 
 // Bits im Zustand, den jeder Spieler 30-mal pro Sekunde schickt
-// BUSY: legt oder entschärft gerade die Bombe
-export const FLAG = { ALIVE: 1, GROUND: 2, RELOAD: 4, ADS: 8, WALK: 16, PROTECT: 32, SPRINT: 64, BUSY: 128 };
+// BUSY: legt oder entschärft gerade die Bombe, PILOT: sitzt im Bomber (siehe flight.js)
+export const FLAG = { ALIVE: 1, GROUND: 2, RELOAD: 4, ADS: 8, WALK: 16, PROTECT: 32, SPRINT: 64, BUSY: 128, PILOT: 256 };
 
 const DOWN = { x: 0, y: -1, z: 0 };
 const THIGH = 0.43;
@@ -72,6 +73,7 @@ export function sampleSnaps(snaps, rt, s) {
   s.t = a.t;
   s.f = a.f;
   s.w = a.w;
+  s.pl = a.pl;
   if (!b) {
     s.pos.copy(a.pos);
     s.yaw = a.yaw;
@@ -86,6 +88,8 @@ export function sampleSnaps(snaps, rt, s) {
     return true;
   }
   const k = (rt - a.t) / (b.t - a.t);
+  // Bomber: Lage überblenden (beim Einsteigen gleich die neue)
+  if (a.pl || b.pl) s.pl = b.pl ? mixPlane(a.pl, b.pl, k) : null;
   if (a.pos.distanceToSquared(b.pos) > 9) {
     // Sprung (Wiederbelebung, neue Runde): nicht quer durch die Arena gleiten
     s.pos.copy(b.pos);
@@ -205,7 +209,7 @@ export class RemotePlayer {
     this.looks = emptyLooks();
     this.snaps = [];
     this.history = [];
-    this.state = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, duck: 0, f: 0, w: -1, t: 0 };
+    this.state = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, duck: 0, f: 0, w: -1, t: 0, pl: null };
     this._reset();
   }
 
@@ -235,6 +239,9 @@ export class RemotePlayer {
     this.busy = 0;
     this.busyT = 0;
     this.hidden = false;
+    // sitzt gerade im Bomber (der Körper ist so lange weg)
+    this.pilot = false;
+    this.state.pl = null;
     for (const m of this.bodyMaterials ?? []) m.emissive.setRGB(0, 0, 0);
     // Waffe aus der letzten Partie weglegen, sonst bliebe sie in der Hand sichtbar, egal was
     // der Gegner gerade hält (weaponId fängt ja wieder bei null an)
@@ -351,6 +358,7 @@ export class RemotePlayer {
     const snap = {
       t: msg.k, pos: new THREE.Vector3(msg.p[0] / 100, msg.p[1] / 100, msg.p[2] / 100),
       yaw: msg.y / 1000, pitch: msg.a / 1000, duck: msg.d / 100, f: msg.f, w: msg.w,
+      pl: msg.pl ? unpackPlane(msg.pl) : null,
     };
     this.snaps.push(snap);
     if (this.snaps.length > 40) this.snaps.shift();
@@ -447,6 +455,15 @@ export class RemotePlayer {
       this.root.position.copy(s.pos);
     }
     this.root.visible = !this.firstPerson;
+    // im Bomber: kein Körper am Boden, nicht zu sehen und nicht zu treffen
+    this.pilot = aliveFlag && !this.dead && (s.f & FLAG.PILOT) !== 0;
+    if (this.pilot) {
+      this.root.visible = false;
+      this.root.position.copy(s.pos);
+      this.lastFlags = s.f;
+      if (this.collider?.isEnabled()) this.collider.setEnabled(false);
+      return;
+    }
 
     _prev.copy(this.root.position);
     this.root.position.copy(s.pos);
@@ -577,7 +594,7 @@ export class RemotePlayer {
 
   /** Strahl gegen die Trefferzonen. Liefert den nächsten Treffer bis maxDist. */
   raycast(origin, dir, maxDist) {
-    if (!this.active || !this.alive || this.hidden) return null;
+    if (!this.active || !this.alive || this.hidden || this.pilot) return null;
     this.root.updateMatrixWorld(true);
     this.raycaster.set(origin, dir);
     this.raycaster.far = maxDist;

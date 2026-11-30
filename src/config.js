@@ -99,11 +99,48 @@ export const BANANA = {
   reach: 1.1,
 };
 
-// Luftschlag als Abschussserie: nach streak Abschüssen hintereinander, ohne selbst zu sterben (auch
-// Klappziele im Training), gibt es einen Luftschlag (X): Ziel wählen, nach kurzer Warnung feuert ein
-// Jet mit der Bordkanone in den roten Kreis. In der Mitte tödlich, am Rand kaum noch Schaden.
+// Abschussserien: so viele Abschüsse hintereinander, ohne selbst zu sterben (auch Klappziele im
+// Training). Verdiente Serien bleiben über den Tod und die Runden, bis man sie einsetzt (X). Bei der
+// Atombombe hängt die Zahl davon ab, wie viele Gegner es gibt. Danach fängt die Zählung von vorne an.
+export const STREAKS = {
+  drohne: { id: 'drohne', name: 'Spähdrohne', kills: 2, info: 'Zeigt deinem Team 20 Sekunden lang alle Gegner auf der Karte' },
+  luftschlag: { id: 'luftschlag', name: 'Luftschlag', kills: 3, info: 'Ein Jet feuert mit der Bordkanone in den Kreis' },
+  atombombe: {
+    id: 'atombombe', name: 'Atombombe', kills: { training: 5, duel: 5, team: 7 },
+    info: 'Du fliegst den Bomber selbst. Wer getroffen wird, verliert die Runde',
+  },
+};
+export const STREAK_IDS = Object.keys(STREAKS);
+
+// Spähdrohne: fliegt time Sekunden über der Karte und sucht alle every Sekunden nach Gegnern. Wer sie
+// sieht, kann sie abschießen (hp), dafür gibt es reward.
+export const DRONE = { time: 20, every: 2.4, hp: 70, rise: 1.7, radius: 0.75, reward: 200 };
+
+// Atombombe: Anflug im Bomber (siehe game/flight.js). Wirkung: Das gegnerische Team ist ausgelöscht,
+// die Runde ist gewonnen. Der Bomber hat hp Trefferpunkte; wird er abgeschossen, ist es vorbei.
+export const NUKE = {
+  // so lange darf man fliegen (Sekunden), dann fällt die Bombe von selbst über dem Ziel
+  flyTime: 45,
+  // Start: Abstand von der Kartenmitte und Höhe (Meter)
+  start: 1050,
+  height: 300,
+  // Abwurf erlaubt, wenn der Einschlag höchstens so weit von der Kartenmitte entfernt ist
+  zone: 110,
+  // Fallzeit der Bombe und wie weit sie vom Schwung des Bombers getragen wird (Sekunden)
+  fall: 6.5,
+  carry: 2.1,
+  hp: 420,
+  // so lange dauert das Rundenende mit der Explosion
+  endTime: 11,
+  // Kamera von weitem: so lange nach dem Einschlag
+  cine: 7.5,
+  // im Training: so lange, bis es weitergeht
+  trainTime: 8,
+};
+
+// Luftschlag (Abschussserie): Ziel wählen, nach kurzer Warnung feuert ein Jet mit der Bordkanone in den
+// roten Kreis. In der Mitte tödlich, am Rand kaum noch Schaden.
 export const SPECIAL = {
-  streak: 3,
   maxRange: 90,
   // Ziel auf der Karte: höher als das gibt es kein Ziel (Hausdächer, Mauerkronen, Containerstapel);
   // begehbar sind höchstens das Dach der Hafenmeisterei (3,6 m) und die Podeste im Hof (2,4 m)
@@ -123,15 +160,15 @@ export const SPECIAL = {
 
 // Waffen-Modus im 1 gegen 1 (Lobby bzw. Gegen KI): was man kaufen darf. allow = erlaubte Dinge
 // (fehlt es, ist alles erlaubt), free = gibt es zu jeder Runde geschenkt.
-const UTILITY = ['messer', 'he', 'flash', 'smoke', 'vest', 'helmet'];
+const UTILITY = ['messer', 'he', 'flash', 'smoke', 'brand', 'vest', 'helmet'];
 export const ARMS = {
   alle: { name: 'Alle Waffen', info: 'Alles darf gekauft werden.' },
   pistolen: {
-    name: 'Nur Pistolen', allow: ['natter', 'kobra', ...UTILITY],
-    info: 'Nur Natter und Kobra, dazu Granaten und Weste. Wer trifft, gewinnt.',
+    name: 'Nur Pistolen', allow: ['natter', 'kobra', 'hornisse', ...UTILITY],
+    info: 'Nur Natter, Kobra und Hornisse, dazu Granaten und Weste. Wer trifft, gewinnt.',
   },
   adler: {
-    name: 'Scharfschützen', allow: ['natter', 'kobra', 'adler', ...UTILITY], free: 'adler',
+    name: 'Scharfschützen', allow: ['natter', 'kobra', 'hornisse', 'adler', ...UTILITY], free: 'adler',
     info: 'Jede Runde gibt es ein Adler geschenkt, sonst nur Pistolen, Granaten und Weste.',
   },
 };
@@ -140,6 +177,7 @@ export const ARMS = {
 export const KILLERS = {
   luftschlag: { id: 'luftschlag', name: 'Luftschlag', reward: 300 },
   bombe: { id: 'bombe', name: 'Bombe', reward: 0 },
+  atombombe: { id: 'atombombe', name: 'Atombombe', reward: 0 },
 };
 
 // Schnellnachrichten im 1 gegen 1 (T, dann 1 bis 6). Übertragen wird nur die Nummer.
@@ -184,6 +222,12 @@ const LUCHS_PATTERN = [
   [0.03, 0.4], [0, 0.3], [0.03, -0.2], [0, -0.35], [0.03, -0.2], [0, 0.25], [0, 0.3],
 ];
 
+// Hornisse: steigt schnell und reißt dann nach beiden Seiten aus, nur kurze Feuerstöße sitzen
+const HORNISSE_PATTERN = [
+  [0, 0], [0.45, 0.04], [0.55, -0.06], [0.6, 0.1], [0.55, 0.2], [0.45, 0.3], [0.35, -0.2], [0.25, -0.5], [0.18, -0.55],
+  [0.12, 0.3], [0.1, 0.6], [0.08, 0.55], [0.06, -0.2], [0.05, -0.6], [0.05, -0.55], [0.05, 0.35], [0.05, 0.6],
+];
+
 // Aus der Hüfte geschossen schlägt die Waffe stärker aus als im Anschlag (rechte Maustaste): aim gilt
 // für die Trefferlage (Muster bzw. Hochschlagen), view für das Wackeln der Ansicht. Im Anschlag
 // bleibt alles wie gehabt (Ansicht 0,65), dazwischen wird überblendet.
@@ -209,6 +253,18 @@ export const WEAPONS = {
     ads: { eye: 0.42, zoom: 1.15, time: 0.16, speed: 0.72, spread: 0.45 },
     view: { pos: [0.13, -0.16, -0.47], rot: [0.03, 0.12, -0.04] },
     sound: 'heavy', tracer: 0, anim: 'pistol', slide: 0.03,
+  },
+  // kleine Maschinenpistole, passt in den Platz der Pistole; gibt es erst, wenn man sie freigeschaltet hat
+  // (aus einer Kiste oder über die Aufgabe, siehe cosmetics.js), im Training immer
+  hornisse: {
+    name: 'Hornisse', type: 'Kleine Maschinenpistole', slot: 'secondary', price: 500, reward: 250, model: 'hornisse',
+    auto: true, rpm: 950, damage: 16, headMul: 2.4, armorPen: 0.5, rangeMod: 0.76,
+    mag: 25, reserve: 75, reload: 2.1, draw: 0.5, speed: 6.0, sprint: 8.0, sprintOut: 0.12,
+    spread: { base: 10, move: 15, air: 60, fire: 6, recovery: 0.24 },
+    recoil: { pattern: HORNISSE_PATTERN, up: 0.05, side: 0.45, decay: 12, viewKick: 0.5 },
+    ads: { eye: 0.3, zoom: 1.15, time: 0.14, speed: 0.78, spread: 0.55 },
+    view: { pos: [0.13, -0.155, -0.42], rot: [0.03, 0.12, -0.04] },
+    sound: 'hornet', tracer: 3, anim: 'pistol', kick: [0.018, 0.024], slide: 0.024, unlock: true,
   },
   falke: {
     name: 'Falke', type: 'Maschinenpistole', slot: 'primary', price: 1250, reward: 300, model: 'falke',
@@ -289,6 +345,11 @@ export const WEAPONS = {
     grenade: 'smoke', draw: 0.5, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
     view: { pos: [0.15, -0.125, -0.33], rot: [0.15, 0.25, -0.1] }, anim: 'grenade',
   },
+  brand: {
+    name: 'Brandgranate', type: 'Granate', slot: 'utility', price: 400, reward: 150, model: 'brand',
+    grenade: 'brand', draw: 0.5, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
+    view: { pos: [0.15, -0.125, -0.33], rot: [0.15, 0.25, -0.1] }, anim: 'grenade',
+  },
 };
 
 // Messer: Team Rot (im 1 gegen 1 der Host) hat ein Karambit, Team Blau (Gast) ein Butterflymesser, im
@@ -311,6 +372,9 @@ export const GRENADES = {
   // maxBlind = längste Blendung in Sekunden (die erste Hälfte davon ganz weiß)
   flash: { fuse: 1.6, radius: 40, full: 10, maxBlind: 6.5 },
   smoke: { fuse: 1.8, radius: 3.6, duration: 16, stopSpeed: 0.25 },
+  // Brandgranate: zündet beim ersten Aufschlag am Boden (spätestens nach fuse), brennt duration Sekunden
+  // im Umkreis radius; alle tick Sekunden damage Schaden, Westen helfen nicht. Rauch löscht das Feuer.
+  brand: { fuse: 2.6, radius: 3.1, duration: 7, spread: 0.7, tick: 0.25, damage: 8, height: 1.7 },
   throwSpeed: 15.5,
   lobSpeed: 7.0,
   bodyRadius: 0.04,
@@ -318,11 +382,11 @@ export const GRENADES = {
 
 // Reihenfolge im Kaufmenü
 export const SHOP = [
-  { title: 'Pistolen', items: ['natter', 'kobra'] },
+  { title: 'Pistolen', items: ['natter', 'kobra', 'hornisse'] },
   { title: 'MP & Schrot', items: ['falke', 'keiler'] },
   { title: 'Gewehre', items: ['wolf', 'luchs', 'adler'] },
   { title: 'Ausrüstung', items: ['vest', 'helmet'] },
-  { title: 'Granaten', items: ['he', 'flash', 'smoke'] },
+  { title: 'Granaten', items: ['he', 'flash', 'smoke', 'brand'] },
 ];
 
 export const SLOT_KEYS = ['primary', 'secondary', 'knife', 'util1', 'util2'];

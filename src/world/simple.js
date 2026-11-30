@@ -51,6 +51,9 @@ void main() {
   #ifdef USE_COLOR
   base *= color;
   #endif
+  #ifdef USE_INSTANCING_COLOR
+  base *= instanceColor;
+  #endif
   float toSun = max(0.0, dot(n, uSunDir));
   vAmb = max(vec3(0.0), uAmb0 + uAmbX * n.x + uAmbY * n.y + uAmbZ * n.z + uGlare * toSun) * base;
   vSun = uSunColor * toSun * base;

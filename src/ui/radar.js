@@ -72,6 +72,11 @@ export class Radar {
     this.spotT = 0;
   }
 
+  /** Gegner, den die Spähdrohne des eigenen Teams gerade erfasst hat */
+  spotted(f) {
+    this.seen.set(f, { t: this.time, x: f.root.position.x, z: f.root.position.z });
+  }
+
   // Weltkoordinaten -> Pixel: Norden (-z) ist oben, Westen links
   _layout() {
     const b = MAP.bounds;
@@ -162,13 +167,13 @@ export class Radar {
   _spot() {
     const g = this.g;
     const eyes = [];
-    if (g.player.alive) eyes.push([g.player.eyePosition(new THREE.Vector3()), g.player.yaw]);
+    if (g.player.alive && !g.flight.busy) eyes.push([g.player.eyePosition(new THREE.Vector3()), g.player.yaw]);
     for (const r of g.others) {
-      if (g.foes.includes(r) || !r.alive || r.hidden) continue;
+      if (g.foes.includes(r) || !r.alive || r.hidden || r.pilot) continue;
       eyes.push([r.headPosition(new THREE.Vector3()), r.root.rotation.y]);
     }
     for (const f of g.foes) {
-      if (!f.alive || f.hidden) continue;
+      if (!f.alive || f.hidden || f.pilot) continue;
       f.headPosition(_head);
       _chest.copy(f.root.position);
       _chest.y += 1.15;
@@ -224,6 +229,8 @@ export class Radar {
     c.clearRect(0, 0, this.w, this.h);
     c.drawImage(this.bg, 0, 0, this.w, this.h);
     this._strikes(c, as);
+    this._fires(c);
+    this._drones(c);
     if (m.duel) {
       this.spotT -= passed;
       if (this.spotT <= 0) {
@@ -240,7 +247,7 @@ export class Radar {
       c.fillStyle = '#ff9a3d';
       for (const t of g.targets.standing()) c.fillRect(this._sx(t.root.position.x) - 2, this._sy(t.root.position.z) - 2, 4, 4);
     }
-    if (g.player.alive) this._arrow(c, g.player.feet.x, g.player.feet.z, g.player.yaw, ME, 6.5 * this.u);
+    if (g.player.alive && !g.flight.busy) this._arrow(c, g.player.feet.x, g.player.feet.z, g.player.yaw, ME, 6.5 * this.u);
     if (big) this._cursor(c, as);
   }
 
@@ -254,6 +261,41 @@ export class Radar {
       c.fill();
       c.lineWidth = 1.5;
       c.strokeStyle = 'rgba(255, 60, 40, 0.95)';
+      c.stroke();
+    }
+  }
+
+  // brennende Flächen (Brandgranate)
+  _fires(c) {
+    for (const f of this.g.grenades.fires) {
+      c.beginPath();
+      c.arc(this._sx(f.center.x), this._sy(f.center.z), Math.max(3, GRENADES.brand.radius * this.k), 0, Math.PI * 2);
+      c.fillStyle = 'rgba(255, 120, 30, 0.45)';
+      c.fill();
+    }
+  }
+
+  // Spähdrohnen: Punkt mit Ring, der sich bei jedem Suchlauf ausbreitet
+  _drones(c) {
+    for (const d of this.g.drones.list) {
+      const sx = this._sx(d.pos.x), sy = this._sy(d.pos.z);
+      const color = `#${d.color.getHexString()}`;
+      if (d.pulse >= 0) {
+        c.beginPath();
+        c.arc(sx, sy, 4 + d.pulse * 60 * this.u, 0, Math.PI * 2);
+        c.globalAlpha = Math.max(0, 0.8 - d.pulse * 0.75);
+        c.lineWidth = 1.4;
+        c.strokeStyle = color;
+        c.stroke();
+        c.globalAlpha = 1;
+      }
+      c.beginPath();
+      c.moveTo(sx - 5, sy - 5);
+      c.lineTo(sx + 5, sy + 5);
+      c.moveTo(sx + 5, sy - 5);
+      c.lineTo(sx - 5, sy + 5);
+      c.lineWidth = 2;
+      c.strokeStyle = color;
       c.stroke();
     }
   }
@@ -344,7 +386,7 @@ export class Radar {
   _players(c, m) {
     const g = this.g;
     for (const r of g.others) {
-      if (!r.alive || r.hidden || g.foes.includes(r)) continue;
+      if (!r.alive || r.hidden || r.pilot || g.foes.includes(r)) continue;
       this._dot(c, r.root.position.x, r.root.position.z, TEAM_COLOR[r.team], '#fff', 1, r.root.rotation.y);
     }
     for (const f of g.foes) {
@@ -352,7 +394,7 @@ export class Radar {
       if (!s) continue;
       const age = this.time - s.t;
       // tot oder lange nicht gesehen: weg damit
-      if (!f.alive || age > FADE) {
+      if (!f.alive || f.pilot || age > FADE) {
         this.seen.delete(f);
         continue;
       }

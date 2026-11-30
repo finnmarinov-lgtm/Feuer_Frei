@@ -17,8 +17,9 @@ function playerActor(game, match) {
   return {
     key: match.me,
     team: match.team,
+    // im Bomber ist der Körper nicht am Boden
     get alive() {
-      return game.player.alive && match.phase !== 'idle';
+      return game.player.alive && match.phase !== 'idle' && !game.flight.busy;
     },
     get feet() {
       return game.player.feet;
@@ -42,7 +43,7 @@ function remoteActor(r) {
     key: r.key,
     team: r.team,
     get alive() {
-      return r.alive && !r.hidden;
+      return r.alive && !r.hidden && !r.pilot;
     },
     get feet() {
       return r.root.position;
@@ -129,8 +130,14 @@ export class Squad {
     this._flash = (pos) => {
       for (const b of this.bots.values()) b.flash(pos);
     };
+    // eine Spähdrohne hat gesucht: ihr Team unter den KI-Spielern erfährt es
+    this._scan = (owner) => {
+      const team = match.teamOf(owner);
+      for (const b of this.bots.values()) if (b.team === team) b.scanned();
+    };
     game.onBlast = this._blast;
     game.onFlash = this._flash;
+    game.onScan = this._scan;
   }
 
   /** Nachricht der Partie (from: Absender) an alle KI-Spieler außer dem Absender selbst */
@@ -188,6 +195,7 @@ export class Squad {
   dispose() {
     if (this.g.onBlast === this._blast) this.g.onBlast = null;
     if (this.g.onFlash === this._flash) this.g.onFlash = null;
+    if (this.g.onScan === this._scan) this.g.onScan = null;
     for (const b of this.bots.values()) b.dispose();
     this.bots.clear();
   }

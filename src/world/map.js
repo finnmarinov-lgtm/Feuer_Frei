@@ -132,6 +132,10 @@ const HOF = {
     ['Crate_L', -22.9, -0.72, 0.04, 0], ['Crate_L', -22.95, 0.62, -0.06, 0],
     ['Crate_S', -22.85, -0.55, 0.12, 1.3], ['Crate_S', -22.95, 0.5, -0.2, 1.3],
   ],
+  // Bahn der Spähdrohne: Halbachsen und Höhe (um den Uhrturm herum)
+  drone: { rx: 17, rz: 11.5, y: 10.5 },
+  // Umgebung, die man aus dem Bomber sieht (world/landscape.js)
+  land: 'wueste',
   // Rundflug hinter dem Hauptmenü
   menu: { rx: 24, rz: 17, y: 9, look: [0, 4, 0] },
   // KI: Wegpunkte für verschiedene Wege (sie ist immer der Gast im Osten) und wohin sie beim
@@ -314,6 +318,9 @@ const HALLE = {
     ['Barrel_01', -29, -8.5, 0.4, 0], ['barrel_03', -28.3, -9.1, 1.2, 0], ['wooden_crate_02', -21.5, 10.5, 0.2, 0],
     ['concrete_road_barrier', -19.5, -12.3, Math.PI / 2, 0], ['Crate_S', -25.5, 16.5, 0.3, 0],
   ],
+  // in der Halle: unter den Lampen, über den Regalen
+  drone: { rx: 11.5, rz: 12, y: 5.7 },
+  land: 'gruen',
   menu: { rx: 11, rz: 9, y: 5.2, look: [0, 1.8, 0] },
   bot: {
     lanes: [[0, 13], [0, -13], [0, 4.2], [0, -4.2], [-6, 9]],

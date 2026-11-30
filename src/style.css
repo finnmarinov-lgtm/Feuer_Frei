@@ -75,14 +75,93 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; border: 1px so
 .vital.lives svg { fill: #ff8f7f; }
 .vital.bomb svg { width: 22px; height: 22px; fill: #ff9a7a; stroke: #ff9a7a; }
 
-/* Abschussserie (Luftschlag) über der Munitionsanzeige */
-#special { position: absolute; right: 22px; bottom: 112px; display: flex; align-items: center; gap: 8px; background: var(--panel); padding: 5px 10px; border-radius: 6px; font-size: 15px; font-weight: 700; color: var(--muted); }
-#special .pips { display: flex; gap: 6px; }
-#special .pips i { width: 12px; height: 12px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); }
-#special .pips i.on { background: linear-gradient(135deg, #ffb23d, #d0602a); box-shadow: 0 0 6px rgba(255, 178, 61, 0.6); }
+/* Abschussserien über der Munitionsanzeige: je ein Symbol, der Ring zeigt die Abschüsse bis dahin */
+#special { position: absolute; right: 22px; bottom: 112px; display: flex; align-items: center; gap: 8px; background: var(--panel); padding: 5px 10px 5px 7px; border-radius: 8px; font-size: 15px; font-weight: 700; color: var(--muted); }
+#special-list { display: flex; gap: 5px; }
+.sk { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(#f2b33d var(--k, 0deg), rgba(255, 255, 255, 0.16) 0); }
+.sk::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #171a1e; }
+.sk svg { position: relative; width: 20px; height: 20px; fill: #8d9298; }
+.sk em { position: absolute; right: -4px; bottom: -4px; font: 700 11px var(--font); font-style: normal; color: #1a1407; background: #7fd4ff; border-radius: 6px; padding: 0 3px; text-shadow: none; }
+.sk em:empty { display: none; }
+.sk.has svg { fill: #7fd4ff; }
+.sk.ready svg { fill: #1a1407; }
+.sk.ready::before { background: #f2b33d; }
+.sk.ready { box-shadow: 0 0 12px rgba(242, 179, 61, 0.7); }
+.sk.ready[data-id='atombombe']::before { background: #d8ff3a; }
+.sk.ready[data-id='atombombe'] { background: #d8ff3a; box-shadow: 0 0 16px rgba(216, 255, 58, 0.8); }
 #special kbd { opacity: 0.35; margin: 0; }
-#special.ready { color: var(--accent); animation: glow 0.9s infinite alternate; }
-#special.ready kbd { opacity: 1; }
+#special.ready { animation: glow 0.9s infinite alternate; }
+#special.ready kbd { opacity: 1; color: var(--accent); }
+/* Liste, wenn mehrere Serien bereit sind */
+#streak-menu { position: absolute; right: 22px; bottom: 166px; width: 330px; background: var(--panel-strong); padding: 8px 12px 10px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.45); }
+#streak-menu .head { color: var(--accent); font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+#streak-menu .row { display: grid; grid-template-columns: auto 24px 1fr auto; align-items: center; gap: 2px 9px; padding: 5px 4px; border-radius: 6px; font-size: 18px; }
+#streak-menu .row + .row { border-top: 1px solid rgba(255, 255, 255, 0.08); }
+#streak-menu kbd { grid-column: 1; margin: 0; }
+#streak-menu svg { grid-column: 2; width: 22px; height: 22px; fill: var(--accent); }
+#streak-menu b { grid-column: 3; }
+#streak-menu em { grid-column: 4; font-style: normal; font-size: 13px; color: #7fd4ff; }
+#streak-menu em i { font-style: normal; }
+#streak-menu small { grid-column: 2 / -1; font-size: 13px; color: var(--muted); line-height: 1.2; }
+#scanned { position: absolute; left: 50%; top: 148px; transform: translateX(-50%); padding: 4px 16px; border-radius: 6px; font-size: 19px; font-weight: 700; color: #ffd9d2; background: rgba(150, 24, 14, 0.82); animation: blink 0.28s infinite alternate; }
+/* Atombombe fällt: Sekunden bis zum Einschlag */
+#nuke-warn { position: absolute; left: 50%; top: 60vh; transform: translateX(-50%); display: flex; align-items: baseline; gap: 12px; padding: 6px 24px 8px; border-radius: 8px; font-size: 26px; font-weight: 700; color: #fff3d6; background: rgba(150, 20, 10, 0.85); box-shadow: 0 0 30px rgba(255, 60, 20, 0.55); }
+#nuke-warn b { font-size: 46px; line-height: 1; min-width: 28px; text-align: center; color: #ffe45c; }
+/* Bomber am Himmel: Zeichen mit Entfernung und Trefferpunkten */
+#pings .plane-tag { position: absolute; left: 0; top: 0; width: 90px; margin: 14px 0 0 -45px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 700; color: #a9ceff; will-change: transform; }
+#pings .plane-tag.foe { color: #ff8a76; }
+#pings .plane-tag svg { width: 22px; height: 22px; fill: currentColor; filter: drop-shadow(0 1px 2px #000); }
+#pings .plane-tag span { background: var(--panel); padding: 0 8px; border-radius: 4px; }
+#pings .plane-tag div { width: 64px; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.5); overflow: hidden; }
+#pings .plane-tag div i { display: block; height: 100%; width: 100%; background: currentColor; }
+/* von der eigenen Spähdrohne erfasst: rotes Zeichen über dem Gegner */
+#pings .spot { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; }
+#pings .spot i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border: 2px solid #ff5a42; border-radius: 3px; transform: rotate(45deg); box-shadow: 0 0 8px rgba(255, 60, 40, 0.9), inset 0 0 6px rgba(255, 60, 40, 0.7); }
+#pings .spot i::after { content: ''; position: absolute; left: 4px; top: 4px; width: 4px; height: 4px; background: #ff5a42; }
+
+/* Anzeige im Bomber */
+#flight-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; }
+#flight-hud.go { --fc: #58ff7a; }
+#flight-hud.far { --fc: #ff7a5a; }
+.fl-dot { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+#fl-aim::before { content: ''; position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 4px rgba(0, 0, 0, 0.7), inset 0 0 4px rgba(0, 0, 0, 0.5); }
+#fl-aim::after { content: ''; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+#fl-nose::before, #fl-nose::after { content: ''; position: absolute; background: var(--fc); box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); }
+#fl-nose::before { left: -11px; top: -1px; width: 22px; height: 2px; }
+#fl-nose::after { left: -1px; top: -11px; width: 2px; height: 22px; }
+.fl-goal { position: absolute; left: 0; top: 0; width: 120px; margin: -14px 0 0 -60px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 16px; will-change: transform; }
+.fl-goal i { width: 20px; height: 20px; border: 3px solid #ff5a3d; transform: rotate(45deg); box-shadow: 0 0 8px rgba(255, 90, 61, 0.8); }
+.fl-goal span { background: var(--panel); padding: 0 8px; border-radius: 4px; }
+.fl-top { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); text-align: center; background: var(--panel); padding: 5px 22px 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.fl-top b { display: block; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.fl-top span { font-size: 24px; color: var(--fc); white-space: nowrap; }
+#flight-hud.go .fl-top { box-shadow: inset 0 0 0 2px #58ff7a, 0 0 22px rgba(88, 255, 122, 0.45); }
+.fl-box { position: absolute; top: 50%; transform: translateY(-50%); background: var(--panel); padding: 6px 14px 8px; border-radius: 7px; border-left: 3px solid var(--fc); min-width: 104px; }
+.fl-box.left { left: calc(50% - 330px); }
+.fl-box.right { left: calc(50% + 226px); }
+.fl-box small { display: block; font-size: 13px; color: var(--muted); }
+.fl-box b { font-size: 23px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fl-low { position: absolute; left: 22px; right: 22px; bottom: 22px; display: flex; justify-content: space-between; pointer-events: none; }
+.fl-bar { width: 210px; background: var(--panel); padding: 4px 12px 9px; border-radius: 7px; }
+.fl-bar small { font-size: 13px; color: var(--muted); }
+.fl-bar div { height: 8px; margin-top: 2px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.fl-bar i { display: block; height: 100%; width: 100%; background: #8fe36b; }
+.fl-bar.time i { background: var(--accent); }
+.fl-hint { transition: opacity 0.6s; position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); font-size: 15px; font-weight: 600; color: var(--muted); white-space: nowrap; background: var(--panel); padding: 3px 14px; border-radius: 6px; }
+.fl-sight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 34vh, rgba(0, 0, 0, 0.82) 34.3vh); }
+.fl-sight i { position: absolute; left: 50%; top: 50%; background: rgba(88, 255, 122, 0.85); }
+.fl-sight i:first-child { width: 60vh; height: 1px; margin-left: -30vh; }
+.fl-sight i:last-child { width: 1px; height: 60vh; margin-top: -30vh; }
+/* im Bomber und bei der Explosion ist am Boden nichts anzuzeigen */
+body.flying #crosshair, body.flying #vitals, body.flying #ammo, body.flying #slots, body.flying #special, body.flying #money,
+body.flying #buyhint, body.flying #radar, body.flying #tasks-hud, body.flying #waypoint, body.flying #useprompt, body.flying #usebar,
+body.flying #protect, body.flying #name-tags, body.flying #pings, body.flying #scanned, body.flying #nuke-warn, body.flying #topbar, body.flying #net-status,
+body.aerial #crosshair, body.aerial #vitals, body.aerial #ammo, body.aerial #slots, body.aerial #special, body.aerial #money,
+body.aerial #buyhint, body.aerial #radar, body.aerial #tasks-hud, body.aerial #waypoint, body.aerial #useprompt, body.aerial #usebar,
+body.aerial #protect, body.aerial #name-tags, body.aerial #pings, body.aerial #scanned, body.aerial #topbar, body.aerial #net-status,
+body.aerial #spectate, body.aerial #dmgdir, body.aerial #scope { display: none !important; }
+body.cine #center-msg { top: 78%; }
+body.cine #round-end { top: auto; bottom: 11vh; }
 @keyframes glow { from { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.6); } to { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 1), 0 0 14px rgba(242, 179, 61, 0.55); } }
 
 #damage-layer { position: absolute; inset: 0; overflow: hidden; }
@@ -496,6 +575,23 @@ body.touch { touch-action: none; -webkit-touch-callout: none; -webkit-user-selec
 .t-jump { right: 136px; bottom: 30px; width: 62px; height: 62px; }
 .t-crouch { right: 210px; bottom: 16px; width: 52px; height: 52px; }
 .t-reload { right: 210px; bottom: 84px; width: 52px; height: 52px; }
+body.touch #streak-menu { right: 110px; bottom: 160px; width: 300px; transform: scale(0.86); transform-origin: bottom right; pointer-events: auto; z-index: 6; }
+body.touch #streak-menu .row { grid-template-columns: 24px 1fr auto; padding: 9px 4px; }
+body.touch #streak-menu svg { grid-column: 1; }
+body.touch #streak-menu b { grid-column: 2; }
+body.touch #streak-menu em { grid-column: 3; }
+body.touch #streak-menu small { grid-column: 1 / -1; }
+body.touch #nuke-warn { top: 56vh; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+body.touch #scanned { top: 92px; transform: translateX(-50%) scale(0.8); }
+body.touch .fl-top { top: 6px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+body.touch .fl-box { transform: translateY(-50%) scale(0.72); }
+body.touch .fl-box.left { left: calc(50% - 235px); }
+body.touch .fl-box.right { left: calc(50% + 130px); }
+body.touch .fl-low { left: 14px; right: auto; top: 10px; bottom: auto; flex-direction: column; gap: 8px; transform: scale(0.66); transform-origin: top left; }
+body.cine .t-fire, body.cine .t-aim, body.cine #t-move { display: none !important; }
+body.touch .fl-hint { bottom: 8px; transform: translateX(-50%) scale(0.78); transform-origin: bottom center; }
+body.aerial .t-jump, body.aerial .t-crouch, body.aerial .t-reload, body.aerial .t-special, body.aerial .t-use, body.aerial .t-buy, body.aerial .t-chat, body.aerial .t-ping, body.aerial #t-slots { display: none !important; }
+#t-special-icon { display: grid; place-items: center; width: 100%; height: 100%; }
 .t-special { right: 44px; bottom: 170px; width: 60px; height: 60px; background: conic-gradient(rgba(242, 179, 61, 0.55) var(--k, 0deg), rgba(12, 14, 17, 0.36) 0); }
 .t-special.ready { border-color: var(--accent); animation: glow 0.9s infinite alternate; }
 .t-special.on { background: rgba(242, 179, 61, 0.6); }
@@ -772,6 +868,7 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 /* Seltenheitsstufen: --tier ist die Farbe der Stufe */
 .tier-selten { --tier: #4f8fff; }
 .tier-episch { --tier: #a862ff; }
+.tier-spezial { --tier: #7fd4ff; }
 .tier-legendaer { --tier: #ff4d6a; }
 .tier-jackpot { --tier: #ffcf3d; }
 .coin { display: inline-block; width: 1em; height: 1em; border-radius: 50%; flex-shrink: 0; vertical-align: -0.14em;
@@ -829,8 +926,10 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 .kisten-items .kcard:not(.own) { opacity: 0.55; }
 .kisten-items .kcard:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
 .kisten-items .kcard.own::after { content: '✓'; position: absolute; right: 6px; top: 3px; font-size: 12px; color: var(--money); }
+.kisten-items .kcard.ticket.own::after { content: attr(data-n); color: #7fd4ff; font-weight: 700; font-size: 14px; }
 .kisten-items .kcard.picked { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
 #kisten-label small { color: var(--tier); text-transform: uppercase; letter-spacing: 2px; font-weight: 700; }
+#kisten-label small.info { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 600; display: block; max-width: 420px; }
 /* Waffenkammer: Skins aus Kisten */
 .skin .tier { grid-column: 2 / 4; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--tier); }
 .skin[class*="tier-"] .swatch { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 0 2px var(--tier); }
@@ -895,6 +994,14 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 .sw-plasma { background: radial-gradient(circle at 30% 35%, #35d6ff 4%, #7a2cff 22%, transparent 46%), radial-gradient(circle at 72% 68%, #b56bff 5%, #7a2cff 20%, transparent 42%), #0a0418; }
 .sw-gift { background: radial-gradient(circle at 30% 35%, #d8ff3a 4%, #3fd11f 22%, transparent 46%), radial-gradient(circle at 72% 68%, #9cff4a 5%, #3fd11f 20%, transparent 42%), #07140a; }
 .sw-blutmond { background: radial-gradient(circle at 30% 35%, #ff7a3a 4%, #c4121c 22%, transparent 46%), radial-gradient(circle at 72% 68%, #ff4a3a 5%, #c4121c 20%, transparent 42%), #120204; }
+.sw-strahlung { background: radial-gradient(circle at 30% 35%, #eaff3c 4%, #93b400 22%, transparent 46%), radial-gradient(circle at 72% 68%, #d8ff3a 5%, #7f9d00 20%, transparent 42%), #0c1002; }
+/* Kisten: Abschussserien und die Waffe (Symbol statt Farbe) */
+.swatch.sw-serie-drohne, .swatch.sw-serie-luftschlag, .swatch.sw-serie-atombombe, .swatch.sw-waffe-hornisse { display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #2f5f7c, #10202b 75%); }
+.swatch.sw-serie-atombombe { background: radial-gradient(circle at 50% 35%, #5f6d12, #1a2003 75%); }
+.swatch.sw-waffe-hornisse { background: radial-gradient(circle at 50% 35%, #7c5a1c, #231805 75%); }
+.swatch svg { width: 62%; height: 78%; fill: #cfeeff; }
+.swatch.sw-serie-atombombe svg { fill: #e4ff5a; }
+.swatch.sw-waffe-hornisse svg { fill: #ffd98a; }
 .sw-diamant { background: conic-gradient(from 20deg at 50% 45%, #fff, #a8dcff, #e9d5ff, #fff, #9fe8ff, #ffe9f6, #cfeaff, #fff); }
 
 @media (max-width: 900px) {

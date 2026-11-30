@@ -345,7 +345,7 @@ export class Viewmodel {
   }
 
   fire(def) {
-    const kick = { pistol: [0.045, 0.09], sniper: [0.07, 0.12], shotgun: [0.08, 0.16] }[def.anim] ?? [0.028, 0.035];
+    const kick = def.kick ?? { pistol: [0.045, 0.09], sniper: [0.07, 0.12], shotgun: [0.08, 0.16] }[def.anim] ?? [0.028, 0.035];
     this.kickZ += kick[0];
     this.kickRot += kick[1];
     this.flashT = def.anim === 'shotgun' ? 0.06 : 0.045;

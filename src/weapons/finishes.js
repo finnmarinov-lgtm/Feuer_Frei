@@ -25,6 +25,10 @@ export const FINISHES = {
   lava: { name: 'Lava', kind: 'lava' },
   neon: { name: 'Neon', kind: 'neon' },
   galaxie: { name: 'Galaxie', kind: 'galaxy' },
+  // Belohnung für eine gezündete Atombombe
+  strahlung: { name: 'Strahlung', kind: 'plasma', colors: ['#0c1002', '#93b400', '#eaff3c', '#000'] },
+  // kein Skin: Aufgabe, die eine Waffe freischaltet (für die Anzeige)
+  waffe: { name: 'Waffe freischalten' },
   // ---------- nur aus Kisten (game/cosmetics.js, CASE_SKINS); tier = Seltenheit ----------
   mint: { name: 'Minze', kind: 'paint', color: '#35cf9d', rough: 0.35, tier: 'selten' },
   violett: { name: 'Violett', kind: 'paint', color: '#6427cc', rough: 0.35, tier: 'selten' },

@@ -21,7 +21,7 @@ export const ACTIONS = [
   { id: 'lastWeapon', label: 'Letzte Waffe', keys: ['KeyQ'] },
   { id: 'buy', label: 'Kaufmenü (im Spawn, in der Kaufzeit)', keys: ['KeyB'] },
   { id: 'use', label: 'Bombe legen / entschärfen (halten)', keys: ['KeyE'] },
-  { id: 'special', label: 'Luftschlag (nach 3 Abschüssen hintereinander)', keys: ['KeyX'] },
+  { id: 'special', label: 'Abschussserie (Drohne, Luftschlag, Atombombe)', keys: ['KeyX'] },
   { id: 'inspect', label: 'Waffe begutachten', keys: ['KeyF'] },
   { id: 'scores', label: 'Statistik (halten)', keys: ['Tab'] },
   { id: 'chat', label: 'Schnellnachrichten öffnen (1 gegen 1)', keys: ['KeyT'] },

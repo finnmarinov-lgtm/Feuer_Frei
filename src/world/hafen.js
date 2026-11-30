@@ -242,6 +242,9 @@ export const HAFEN = {
     ['Barrel_01', -36.5, 22.4, 0.2, 0], ['barrel_03', -35.8, 22, 1, 0], ['wooden_crate_02', -26, 27.8, 0.3, 0],
     ['Crate_L', -33.2, -27.3, 0.1, 0], ['Crate_S', -32, -27.6, 0.4, 0], ['Barrel_01', -25.3, -28.4, 0.6, 0],
   ],
+  // Bahn der Spähdrohne (über den Lichtmasten, um den Kran herum), Umgebung aus der Luft
+  drone: { rx: 27, rz: 17, y: 14.8 },
+  land: 'kueste',
   // Rundflug hinter dem Hauptmenü
   menu: { rx: 36, rz: 24, y: 17, look: [0, 3, 0] },
   // KI: Stellen zwischen den Hälften (Kranbahn, beide Seiten, beide Kaiwege) und wohin sie beim

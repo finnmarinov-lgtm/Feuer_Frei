@@ -69,6 +69,25 @@
     <div id="useprompt" hidden></div>
     <div id="usebar" hidden><div id="usebar-label"></div><div class="track"><i id="usebar-fill"></i></div></div>
     <div id="special-hint" hidden>Luftschlag: Ziel mit der Maus auf der Karte wählen · <kbd>Linksklick</kbd> bestätigen · <kbd>Rechtsklick</kbd> oder <kbd>X</kbd> abbrechen</div>
+    <!-- Abschussserien: Liste zum Auswählen (mehrere bereit), Warnung, wenn einen eine Spähdrohne erfasst -->
+    <div id="streak-menu" hidden></div>
+    <div id="scanned" hidden>Eine Spähdrohne sieht dich</div>
+    <div id="nuke-warn" hidden><span>Einschlag in</span> <b data-roh></b></div>
+    <!-- Anzeige im Bomber (Atombombe, game/flight.js) -->
+    <div id="flight-hud" hidden>
+      <div class="fl-sight" id="fl-sight" hidden><i></i><i></i></div>
+      <div class="fl-dot" id="fl-nose"></div>
+      <div class="fl-dot" id="fl-aim"></div>
+      <div class="fl-goal" id="fl-goal"><i></i><span id="fl-goal-text" data-roh></span></div>
+      <div class="fl-top"><b>Atombombe</b><span id="fl-state"></span></div>
+      <div class="fl-box left"><small>Tempo</small><b id="fl-speed" data-roh></b></div>
+      <div class="fl-box right"><small>Höhe</small><b id="fl-alt" data-roh></b></div>
+      <div class="fl-low">
+        <div class="fl-bar"><small>Bomber</small><div><i id="fl-hp"></i></div></div>
+        <div class="fl-bar time"><small>Zeit</small><div><i id="fl-time"></i></div></div>
+      </div>
+      <div class="fl-hint" id="fl-hint"></div>
+    </div>
 
     <!-- Radar: Karte von oben mit Mitspielern und entdeckten Gegnern (ui/radar.js) -->
     <canvas id="radar" hidden></canvas>
@@ -85,7 +104,7 @@
       <div class="vital bomb" id="bomb-badge" hidden title="Du trägst die Bombe"><svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="7"/><path d="M14 7.5l2-2 2.2 2.2-2 2z"/><path d="M17.5 4.5c.6-1.6 2.2-2.2 3.5-1.5" fill="none" stroke-width="1.6"/></svg><span>Bombe</span></div>
     </div>
 
-    <div id="special" title="Abschussserie: 3 Abschüsse hintereinander, ohne zu sterben"><span class="name">Luftschlag</span><span class="pips" id="special-pips"></span><kbd>X</kbd></div>
+    <div id="special" title="Abschussserien: Abschüsse hintereinander, ohne zu sterben"><span id="special-list"></span><kbd>X</kbd></div>
 
     <div id="ammo">
       <div class="weapon-name" id="hud-weapon">Natter</div>
@@ -115,7 +134,7 @@
     <button class="t-btn t-jump" data-hold="jump" aria-label="Springen"><svg viewBox="0 0 24 24"><path d="M12 4l7 8h-4.5v8h-5v-8H5z"/></svg></button>
     <button class="t-btn t-crouch" id="t-crouch" aria-label="Ducken"><svg viewBox="0 0 24 24"><path d="M12 20l-7-8h4.5V4h5v8H19z"/></svg></button>
     <button class="t-btn t-reload" data-tap="reload" aria-label="Nachladen"><svg viewBox="0 0 24 24"><path d="M17.7 6.3A8 8 0 1 0 20 12h-2.3a5.7 5.7 0 1 1-1.7-4l-3 3h7V4z"/></svg></button>
-    <button class="t-btn t-special" id="t-special" data-tap="special" aria-label="Luftschlag"><svg viewBox="0 0 24 24"><path d="M12 2c.8 0 1.4.7 1.4 1.6V9l7.6 4.6v2.1l-7.6-2.2v4.9l2.2 1.6V22L12 21l-3.6 1v-2l2.2-1.6v-4.9L3 15.7v-2.1L10.6 9V3.6C10.6 2.7 11.2 2 12 2z"/></svg></button>
+    <button class="t-btn t-special" id="t-special" data-tap="special" aria-label="Abschussserie"><span id="t-special-icon"></span></button>
     <button class="t-btn t-use" id="t-use" data-hold="use" hidden>Bombe legen</button>
     <button class="t-btn t-buy" id="t-buy" data-tap="buy" hidden>Kaufen</button>
     <button class="t-btn t-chat" id="t-chat" data-tap="chat" hidden aria-label="Schnellnachricht"><svg viewBox="0 0 24 24"><path d="M4 4h16v11H9l-5 4z"/></svg></button>
@@ -189,6 +208,7 @@
         <li><b>Gegen KI:</b> 1 gegen 1 gegen einen Computer-Gegner in vier Stärken.</li>
         <li><b>Training:</b> freies Üben an Klappzielen, ohne Zeitgrenze.</li>
         <li><b>Karten:</b> Hof, Lagerhalle und Hafen. <b>Waffen:</b> alle Waffen, nur Pistolen oder Scharfschützen, dazu Messer und Granaten aus dem Kaufmenü.</li>
+        <li><b>Abschussserien:</b> Spähdrohne, Luftschlag mit dem Jet und die Atombombe, bei der du den Bomber selbst fliegst.</li>
         <li><b>Skins</b> für Waffen, Messer und Figur, freigeschaltet über Aufgaben und Kisten (Münzen gibt es fürs Spielen, kein echtes Geld).</li>
       </ul>
       <p class="tech">Gebaut mit Three.js und der Physik-Engine Rapier.</p>
@@ -415,7 +435,7 @@
         <h3>Auf dem Handy</h3>
         <p>Linker Daumen: Stick zum Laufen (ganz nach vorne schieben = Sprinten). Rechter Daumen: wischen zum Umsehen.
           Roter Knopf: schießen, beim Halten weiter wischen und zielen. Kreis-Knopf: Zielen an/aus.
-          Pfeile: springen und ducken (beim Sprinten ducken = rutschen). Unten tippst du die Waffe an. Flugzeug: Luftschlag, wenn der Ring voll ist.
+          Pfeile: springen und ducken (beim Sprinten ducken = rutschen). Unten tippst du die Waffe an. Runder Knopf über dem Feuerknopf: Abschussserie (Drohne, Luftschlag, Atombombe), sobald der Ring voll ist.
           Stecknadel oben rechts: die Stelle in der Bildmitte fürs Team markieren (Team-Spiel).</p>
       </div>
       <p class="tip">Tipp wie in CS: Im Stehen treffen die Waffen am besten. Kurz vor dem Schuss stoppen, und bei langen Salven die Maus nach unten ziehen.</p>
@@ -473,14 +493,14 @@
         <div class="kiste-box"><i></i></div>
         <div class="kiste-info">
           <b>Waffenkiste</b>
-          <span>Ein zufälliger Skin für Waffe, Messer oder Figur. Mit etwas Glück der Jackpot: ein Diamant-Skin und 1.000 Münzen.</span>
+          <span>Ein Skin, eine Abschussserie oder sogar eine neue Waffe. Mit etwas Glück der Jackpot: ein Diamant-Skin und 1.000 Münzen.</span>
           <button class="primary" id="btn-kiste-open"><span>Kiste öffnen</span><em><i class="coin"></i><b id="kiste-price" data-roh></b></em></button>
           <small id="kiste-need"></small>
         </div>
       </div>
       <button class="kisten-konto" id="btn-kisten-konto" hidden><i class="coin"></i><b data-roh>+<span id="kisten-konto-n"></span></b><span>Münzen geschenkt, wenn du ein Konto erstellst</span></button>
       <div class="kisten-odds" id="kisten-odds"></div>
-      <p class="kisten-how">Münzen gibt es fürs Spielen: Abschuss 10, Kopfschuss +5, Bombe legen oder entschärfen 15, Sieg 100. Je stärker der Gegner, desto mehr: KI Anfänger die Hälfte, Mittel das 1,5-Fache, Schwer das 2,5-Fache, gegen Menschen das Doppelte. Die goldene Banane bringt 100.000. Doppelte Skins geben Münzen zurück. Fürs Konto gibt es 1.000 Münzen geschenkt. Kein echtes Geld.</p>
+      <p class="kisten-how">Münzen gibt es fürs Spielen: Abschuss 10, Kopfschuss +5, Bombe legen oder entschärfen 15, Spähdrohne abschießen 15, Atombombe 250, Sieg 100. Je stärker der Gegner, desto mehr: KI Anfänger die Hälfte, Mittel das 1,5-Fache, Schwer das 2,5-Fache, gegen Menschen das Doppelte. Die goldene Banane bringt 100.000. Doppelte Skins geben Münzen zurück. Fürs Konto gibt es 1.000 Münzen geschenkt. Kein echtes Geld.</p>
       <div class="kisten-sub"><b>Inhalt</b><em id="kisten-have" data-roh></em><span>Geöffnet:</span><em id="kisten-opened" data-roh></em></div>
       <div class="kisten-items" id="kisten-items"></div>
       <div class="buttons"><button id="btn-kisten-back">Zurück</button></div>

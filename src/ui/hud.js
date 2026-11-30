@@ -1,15 +1,14 @@
 import * as THREE from 'three';
-import { BOMB, QUICK_CHAT, SLOT_KEYS, SPECIAL } from '../config.js';
-import { HEADSHOT_ICON, weaponIcon } from './icons.js';
-import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS } from '../game/cosmetics.js';
+import { BOMB, NUKE, QUICK_CHAT, SLOT_KEYS, STREAKS, STREAK_IDS, WEAPONS } from '../config.js';
+import { HEADSHOT_ICON, streakIcon, weaponIcon } from './icons.js';
+import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS, vouchers } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
-import { MAP } from '../world/map.js';
 import { TEAM_NAMES, otherTeam } from '../game/sides.js';
 import { Radar } from './radar.js';
 import { geld, t } from '../i18n.js';
 
 const TARGET_NAME = Object.fromEntries(LOCKER.map((l) => [l.id, l.name]));
-const skinName = (t) => `${TARGET_NAME[t.reward[0]]} · ${FINISHES[t.reward[1]].name}`;
+const skinName = (t) => (t.weapon ? `Neue Waffe · ${WEAPONS[t.weapon].name}` : `${TARGET_NAME[t.reward[0]]} · ${FINISHES[t.reward[1]].name}`);
 
 const $ = (id) => document.getElementById(id);
 const fmtMoney = geld;
@@ -44,6 +43,7 @@ const fmtTime = (s) => {
 const SLOT_LABEL = { primary: '1', secondary: '2', knife: '3', util1: '4', util2: '5' };
 
 const _p = new THREE.Vector3();
+const _q = new THREE.Vector3();
 // so lange (Sekunden) steht eine Markierung; ein Gegner ist schneller woanders
 const PING_TIME = 6;
 const PING_FOE_TIME = 4;
@@ -65,7 +65,10 @@ export class Hud {
       protect: $('protect'), chatMenu: $('chat-menu'), chatLog: $('chat-log'),
       usebar: $('usebar'), usebarLabel: $('usebar-label'), usebarFill: $('usebar-fill'), useprompt: $('useprompt'),
       waypoint: $('waypoint'), waypointText: $('waypoint-text'), bombBadge: $('bomb-badge'),
-      special: $('special'), specialPips: $('special-pips'), specialHint: $('special-hint'),
+      special: $('special'), specialList: $('special-list'), specialHint: $('special-hint'),
+      streakMenu: $('streak-menu'), scanned: $('scanned'), nukeWarn: $('nuke-warn'),
+      flight: $('flight-hud'), flNose: $('fl-nose'), flAim: $('fl-aim'), flGoal: $('fl-goal'), flGoalText: $('fl-goal-text'),
+      flState: $('fl-state'), flSpeed: $('fl-speed'), flAlt: $('fl-alt'), flHp: $('fl-hp'), flTime: $('fl-time'), flHint: $('fl-hint'), flSight: $('fl-sight'),
       spectate: $('spectate'), specTag: $('spec-tag'), specWho: $('spec-who'), specHint: $('spec-hint'),
       specLeft: $('spec-left'), specInfo: $('spec-info'), killbars: $('killbars'),
       tasks: $('tasks-hud'), toast: $('task-toast'), tags: $('name-tags'), pings: $('pings'),
@@ -85,6 +88,18 @@ export class Hud {
       this.tasksT = 0;
       if (done) this._toast(task);
     });
+    // Abschussserien: je ein Symbol mit Ring (Fortschritt), das leuchtet, wenn sie bereit ist
+    this.el.specialList.innerHTML = STREAK_IDS.map((id) => `<span class="sk" data-id="${id}" title="${STREAKS[id].name}">${streakIcon(id)}<em data-roh></em></span>`).join('');
+    this.streakEls = [...this.el.specialList.children];
+    this.streaksOpen = false;
+    this.streaksKey = '';
+    // erfasste Gegner (Spähdrohne): Zeichen an der Stelle, auch durch Wände
+    this.spots = new Map();
+    // Bomber am Himmel: Zeichen mit Entfernung und Trefferpunkten (Figur -> Element)
+    this.planes = new Map();
+    this.scanT = 0;
+    this.roundEndT = 0;
+    this.cineOn = false;
     this.refreshKeys();
     this.chatOpen = false;
     this.chatT = 0;
@@ -121,6 +136,7 @@ export class Hud {
     // dynamische Hinweise beim nächsten Anzeigen neu aufbauen
     this.el.useprompt._html = null;
     this.el.specialHint._touch = null;
+    this.streaksKey = '';
   }
 
   /** 'training' oder 'duel': Punktestand, Leben und Verbindung nur im Duell */
@@ -223,8 +239,8 @@ export class Hud {
   // neuer Skin: Einblendung oben mit Klang
   _toast(task) {
     const el = this.el.toast;
-    el.querySelector('.title').textContent = 'Skin freigeschaltet!';
-    el.querySelector('.sub').textContent = `${skinName(task)} · ${task.text}`;
+    el.querySelector('.title').textContent = task.weapon ? 'Waffe freigeschaltet!' : 'Skin freigeschaltet!';
+    el.querySelector('.sub').textContent = `${task.weapon ? WEAPONS[task.weapon].name : skinName(task)} · ${task.text}`;
     el.hidden = false;
     el.classList.remove('show');
     void el.offsetWidth;
@@ -303,6 +319,181 @@ export class Hud {
     this.tags.clear();
     this.el.pings.innerHTML = '';
     this.pings.clear();
+    this.spots.clear();
+    this.planes.clear();
+    this.toggleStreaks(false);
+    this.el.scanned.hidden = true;
+    this.scanT = 0;
+    this.roundEndT = 0;
+    this.flight(null);
+    this.cine(false);
+  }
+
+  // ---------- Abschussserien ----------
+  /** Liste der Serien, die man gerade einsetzen kann (Zahlentasten bzw. antippen) */
+  toggleStreaks(open) {
+    if (this.streaksOpen === open) return;
+    this.streaksOpen = open;
+    this.el.streakMenu.hidden = !open;
+    this.streaksKey = '';
+    if (open) this._streakMenu();
+  }
+
+  _streakMenu() {
+    const m = this.g.match;
+    const opts = m.streakOptions();
+    const key = opts.map((o) => `${o.id}${o.ticket ? `+${vouchers(o.id)}` : ''}`).join();
+    if (key === this.streaksKey) return;
+    this.streaksKey = key;
+    const touch = this.g.input.touch;
+    this.el.streakMenu.innerHTML = '<div class="head">Abschussserie wählen</div>' + opts.map((o, i) => (
+      `<div class="row" data-streak="${o.id}">${touch ? '' : `<kbd>${escapeHtml(this.g.input.label(`slot${i + 1}`))}</kbd>`}${streakIcon(o.id)}<b>${STREAKS[o.id].name}</b>`
+      + `${o.ticket ? `<em><span>aus Kiste</span> <i data-roh>×${vouchers(o.id)}</i></em>` : ''}<small>${STREAKS[o.id].info}</small></div>`)).join('');
+  }
+
+  /** Serie verdient */
+  streakReady(id) {
+    const touch = this.g.input.touch;
+    this.message(`${STREAKS[id].name} bereit!`, touch ? 'Tippe auf den Serien-Knopf' : `${this.g.input.label('special')} drücken zum Einsetzen`, id === 'atombombe' ? 3.5 : 2.4);
+  }
+
+  /** eine feindliche Spähdrohne hat einen erfasst */
+  scanned() {
+    this.scanT = 1.3;
+    this.g.audio.play('scanned');
+  }
+
+  /** Gegner (oder Klappziel), den die eigene Spähdrohne gerade gesehen hat: Zeichen an der Stelle */
+  spot(key, pos) {
+    let sp = this.spots.get(key);
+    if (!sp) {
+      const el = document.createElement('div');
+      el.className = 'spot';
+      el.innerHTML = '<i></i>';
+      this.el.pings.appendChild(el);
+      sp = { el, pos: new THREE.Vector3() };
+      this.spots.set(key, sp);
+    }
+    sp.pos.copy(pos);
+    sp.t = 1.9;
+  }
+
+  _spots(dt, camera) {
+    const w = window.innerWidth, h = window.innerHeight;
+    for (const [key, sp] of this.spots) {
+      sp.t -= dt;
+      if (sp.t <= 0 || key.alive === false) {
+        sp.el.remove();
+        this.spots.delete(key);
+        continue;
+      }
+      _p.copy(sp.pos).project(camera);
+      const on = _p.z < 1 && Math.abs(_p.x) < 1 && Math.abs(_p.y) < 1 && !this.spectating;
+      this._set(sp.el.style, 'opacity', on ? String(Math.min(1, sp.t / 0.7)) : '0');
+      if (on) this._set(sp.el.style, 'transform', `translate(${Math.round((_p.x * 0.5 + 0.5) * w)}px, ${Math.round((-_p.y * 0.5 + 0.5) * h)}px)`);
+    }
+  }
+
+  // Bomber der anderen: Zeichen auf dem Bildschirm (am Rand, wenn er woanders ist), rot = Gegner
+  _planes(camera) {
+    const list = this.g.flight.others;
+    const off = this.g.aerial || this.g.nuke.falling;
+    for (const [r, tag] of this.planes) {
+      if (list.has(r) && !off) continue;
+      tag.el.remove();
+      this.planes.delete(r);
+    }
+    if (off) return;
+    const w = window.innerWidth, h = window.innerHeight;
+    for (const [r, o] of list) {
+      let tag = this.planes.get(r);
+      if (!tag) {
+        const el = document.createElement('div');
+        el.className = `plane-tag${o.enemy ? ' foe' : ''}`;
+        el.innerHTML = `${streakIcon('luftschlag')}<span data-roh></span><div><i></i></div>`;
+        this.el.pings.appendChild(el);
+        tag = { el, text: el.children[1], bar: el.querySelector('i') };
+        this.planes.set(r, tag);
+      }
+      const p = o.root.position;
+      const d = camera.position.distanceTo(p);
+      _p.copy(p).project(camera);
+      if (_p.z > 1) {
+        _p.x = -_p.x;
+        _p.y = 1;
+      }
+      const x = Math.min(w - 60, Math.max(60, (_p.x * 0.5 + 0.5) * w));
+      const y = Math.min(h - 120, Math.max(70, (-_p.y * 0.5 + 0.5) * h));
+      this._set(tag.el.style, 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`);
+      this._text(tag.text, `${Math.round(d / 10) * 10} m`);
+      this._set(tag.bar.style, 'width', `${Math.round(Math.max(0, (o.hp ?? NUKE.hp) / NUKE.hp) * 100)}%`);
+    }
+  }
+
+  /** Anzeige im Bomber (f = game.flight) oder null = aus */
+  flight(f) {
+    const el = this.el;
+    const on = !!f;
+    this._show(el.flight, on);
+    if (document.body.classList.contains('flying') !== on) document.body.classList.toggle('flying', on);
+    if (!on) return;
+    const g = this.g;
+    const cam = g.camera;
+    const w = window.innerWidth, h = window.innerHeight;
+    const put = (node, p) => {
+      _p.copy(p).project(cam);
+      const vis = _p.z < 1;
+      this._set(node.style, 'opacity', vis ? '1' : '0');
+      if (vis) this._set(node.style, 'transform', `translate(${Math.round((_p.x * 0.5 + 0.5) * w)}px, ${Math.round((-_p.y * 0.5 + 0.5) * h)}px)`);
+    };
+    const sight = f.sight > 0.5;
+    this._show(el.flSight, sight);
+    this._show(el.flAim, !sight);
+    this._show(el.flNose, !sight);
+    if (!sight) {
+      put(el.flAim, f.aimPoint(_q));
+      put(el.flNose, f.nosePoint(_q));
+    }
+    // Ziel: Kartenmitte, am Rand festgehalten, wenn es außerhalb des Bilds liegt
+    _p.set(0, 14, 0).project(cam);
+    if (_p.z > 1) {
+      _p.x = -_p.x;
+      _p.y = -1;
+    }
+    const x = Math.min(w - 50, Math.max(50, (_p.x * 0.5 + 0.5) * w));
+    const y = Math.min(h - 90, Math.max(90, (-_p.y * 0.5 + 0.5) * h));
+    this._set(el.flGoal.style, 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`);
+    this._text(el.flGoalText, `${Math.round(f.distance / 10) * 10} m`);
+    this._text(el.flSpeed, `${Math.round(f.speedKmh / 5) * 5} km/h`);
+    this._text(el.flAlt, `${Math.round(f.altitude / 5) * 5} m`);
+    this._set(el.flHp.style, 'width', `${Math.round(Math.max(0, f.hp / NUKE.hp) * 100)}%`);
+    const left = Math.max(0, NUKE.flyTime - f.t);
+    this._set(el.flTime.style, 'width', `${Math.round((left / NUKE.flyTime) * 100)}%`);
+    const state = f.inZone ? 'go' : f.farWarn ? 'far' : 'wait';
+    if (el.flight._state !== state) {
+      el.flight._state = state;
+      el.flight.className = state;
+      this._text(el.flState, { go: 'Jetzt abwerfen!', far: 'Kehr um, das Ziel liegt hinter dir', wait: 'Flieg über das Ziel' }[state]);
+    }
+    // Steuerungshinweis nur am Anfang
+    this._set(el.flHint.style, 'opacity', f.t < 9 ? '1' : '0');
+    const touch = g.input.touch;
+    const key = touch ? 'touch' : g.input.label('forward');
+    if (el.flHint._key !== key) {
+      el.flHint._key = key;
+      const k = (a) => `<kbd>${escapeHtml(g.input.label(a))}</kbd>`;
+      el.flHint.innerHTML = touch
+        ? '<span>Wischen lenkt</span> · <span>Stick: Schub und Kurve</span> · <span>roter Knopf wirft ab</span>'
+        : `<span>Maus lenkt</span> · ${k('forward')}${k('back')} <span>Schub</span> · <kbd>${t('Linksklick')}</kbd> <span>Abwurf</span> · <kbd>${t('Rechtsklick')}</kbd> <span>Visier</span>`;
+    }
+  }
+
+  /** Explosion von weitem: alles außer Meldungen ausblenden, Kinobalken oben und unten */
+  cine(on) {
+    if (this.cineOn === on) return;
+    this.cineOn = on;
+    document.body.classList.toggle('cine', on);
+    if (!this.spectating || !on) this._show(this.el.killbars, on);
   }
 
   /**
@@ -434,13 +625,6 @@ export class Hud {
     if (this.kills.length > 5) this.kills.shift().el.remove();
   }
 
-  /** Abschussserie geschafft: Luftschlag bereit */
-  specialReady() {
-    this.message('Luftschlag bereit!', this.g.input.touch
-      ? 'Tippe auf den Luftschlag-Knopf und wähle das Ziel'
-      : `${this.g.input.label('special')} drücken, Ziel auf der Karte wählen, Linksklick`, 2.6);
-  }
-
   message(title, sub, duration = 2.5) {
     this.el.center.querySelector('.title').textContent = title;
     this.el.center.querySelector('.sub').textContent = sub || '';
@@ -448,13 +632,15 @@ export class Hud {
     this.centerT = duration;
   }
 
-  roundEnd(won, reason, bonus, last, draw = false) {
+  /** Rundenende; wait: erst nach so vielen Sekunden zeigen (Explosion der Atombombe) */
+  roundEnd(won, reason, bonus, last, draw = false, wait = 0) {
     const r = this.el.roundEnd;
     r.className = won ? 'win' : draw ? 'draw' : 'loss';
     r.querySelector('.title').textContent = won ? 'Runde gewonnen' : draw ? 'Unentschieden' : 'Runde verloren';
     r.querySelector('.sub').textContent = reason + (last ? ' · Gleich kommt die Auswertung' : '');
     r.querySelector('.bonus').textContent = `+${fmtMoney(bonus)} ${won ? 'Siegprämie' : 'Niederlagenbonus'}`;
-    r.hidden = false;
+    this.roundEndT = wait;
+    r.hidden = wait > 0;
     this.el.center.classList.remove('show');
   }
 
@@ -547,7 +733,7 @@ export class Hud {
     const seen = new Set();
     if (m.teamMode && !this.spectating) {
       for (const r of this.g.others) {
-        if (r.team !== m.myTeam || !r.alive || r.hidden || r.firstPerson) continue;
+        if (r.team !== m.myTeam || !r.alive || r.hidden || r.firstPerson || r.pilot || this.g.aerial) continue;
         r.headPosition(_p).y += 0.32;
         const d = camera.position.distanceTo(_p);
         _p.project(camera);
@@ -658,22 +844,33 @@ export class Hud {
     this._show(el.waypoint, visible);
   }
 
-  // Abschussserie (ein Punkt pro Abschuss, alle voll = Luftschlag bereit) und Hinweis beim Zielen
+  // Abschussserien: Ring je Serie (Abschüsse), leuchtet, wenn bereit; Zahl = Gutscheine aus Kisten. Dazu der
+  // Hinweis beim Zielen für den Luftschlag
   _special(m) {
     const el = this.el;
-    // auf Karten ohne Luftschlag (Lagerhalle) keine Anzeige
-    this._show(el.special, !!MAP.airstrike);
-    const n = Math.min(SPECIAL.streak, m.special);
-    const pips = el.specialPips;
-    if (pips.children.length !== SPECIAL.streak) pips.innerHTML = '<i></i>'.repeat(SPECIAL.streak);
-    if (pips._n !== n) {
-      pips._n = n;
-      [...pips.children].forEach((p, i) => p.classList.toggle('on', i < n));
+    let any = false;
+    for (const e of this.streakEls) {
+      const id = e.dataset.id;
+      this._show(e, m.streakAllowed(id));
+      const ready = m.earned[id] > 0;
+      const tickets = m.ticketsFor(id);
+      any ||= ready || tickets > 0;
+      const k = ready ? 1 : Math.min(1, m.streak / m.needFor(id));
+      this._setVar(e, '--k', `${Math.round(k * 360)}deg`);
+      if (e._ready !== ready) {
+        e._ready = ready;
+        e.classList.toggle('ready', ready);
+      }
+      const has = !ready && tickets > 0;
+      if (e._has !== has) {
+        e._has = has;
+        e.classList.toggle('has', has);
+      }
+      this._text(e.lastChild, tickets > 0 ? `×${tickets}` : '');
     }
-    const ready = n >= SPECIAL.streak;
-    if (el.special._ready !== ready) {
-      el.special._ready = ready;
-      el.special.classList.toggle('ready', ready);
+    if (el.special._any !== any) {
+      el.special._any = any;
+      el.special.classList.toggle('ready', any);
     }
     const targeting = this.g.airstrikes.targeting;
     this._show(el.specialHint, targeting);
@@ -698,6 +895,8 @@ export class Hud {
     if (m.duel) this._duel(m);
     this._nameTags(m, camera);
     this._pings(dt, camera);
+    this._spots(dt, camera);
+    this._planes(camera);
     this.radar.update(dt);
     this._bomb(m, camera);
     this._special(m);
@@ -800,7 +999,20 @@ export class Hud {
     // (toggle mit false tut nichts, wenn die Klasse schon fehlt)
     this.centerT -= dt;
     if (this.centerT <= 0) el.center.classList.toggle('show', false);
-    if (m.phase !== 'end' && !el.roundEnd.hidden) el.roundEnd.hidden = true;
+    if (m.phase !== 'end') {
+      this.roundEndT = 0;
+      if (!el.roundEnd.hidden) el.roundEnd.hidden = true;
+    } else if (this.roundEndT > 0) {
+      this.roundEndT -= dt;
+      if (this.roundEndT <= 0) el.roundEnd.hidden = false;
+    }
+    if (this.scanT > 0) this.scanT -= dt;
+    this._show(el.scanned, this.scanT > 0);
+    // Atombombe fällt: wer noch am Boden ist, sieht die Sekunden bis zum Einschlag
+    const left = g.nuke.left;
+    this._show(el.nukeWarn, left > 0 && !g.aerial);
+    if (left > 0) this._text(el.nukeWarn.lastElementChild, String(Math.ceil(left)));
+    if (this.streaksOpen) this._streakMenu();
     this.slotsT -= dt;
     if (this.slotsT <= 0) el.slots.classList.toggle('show', false);
     this.moneyT -= dt;

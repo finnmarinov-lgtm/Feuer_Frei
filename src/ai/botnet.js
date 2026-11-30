@@ -28,8 +28,12 @@ export class BotNet {
     // Explosionen und Blendgranaten treffen auch die KI (ihr Spiel läuft hier mit)
     this._blast = (...a) => this.brain.blast(...a);
     this._flash = (pos) => this.brain.flash(pos);
+    this._scan = (owner) => {
+      if (owner === 'guest') this.brain.scanned();
+    };
     game.onBlast = this._blast;
     game.onFlash = this._flash;
+    game.onScan = this._scan;
   }
 
   get levelName() {
@@ -88,6 +92,7 @@ export class BotNet {
     // nur die eigenen Haken entfernen (ein neues Spiel gegen die KI kann schon laufen)
     if (this.g.onBlast === this._blast) this.g.onBlast = null;
     if (this.g.onFlash === this._flash) this.g.onFlash = null;
+    if (this.g.onScan === this._scan) this.g.onScan = null;
     this.brain.dispose();
     this.onMessage = null;
   }
@@ -101,8 +106,9 @@ function duelWorld(game) {
   const human = {
     key: 'host',
     team: 'host',
+    // im Bomber ist der Körper nicht am Boden
     get alive() {
-      return game.player.alive;
+      return game.player.alive && !game.flight.busy;
     },
     get feet() {
       return game.player.feet;

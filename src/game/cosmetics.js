@@ -23,6 +23,7 @@ export const PAINT = {
   wolf: ['Gunmetal', 'Wood', 'GunDark'],
   luchs: ['Anodized', 'Polymer', 'GunDark'],
   adler: ['OliveStock', 'Gunmetal', 'GunDark'],
+  hornisse: ['HornetBody', 'Polymer', 'GunDark'],
   karambit: ['KarambitSteel'],
   butterfly: ['ButterflySteel'],
 };
@@ -33,13 +34,14 @@ export const SLEEVE = ['Sleeve'];
 export const LOCKER = [
   { id: 'natter', name: 'Natter', skins: ['wueste', 'kirsch', 'neon'] },
   { id: 'kobra', name: 'Kobra', skins: ['nacht', 'gold', 'lava'] },
+  { id: 'hornisse', name: 'Hornisse', skins: ['wueste', 'nacht', 'neon'] },
   { id: 'falke', name: 'Falke', skins: ['wald', 'ozean', 'galaxie'] },
   { id: 'keiler', name: 'Keiler', skins: ['wald', 'kupfer', 'lava'] },
   { id: 'wolf', name: 'Wolf', skins: ['arktis', 'gold', 'regenbogen'] },
   { id: 'luchs', name: 'Luchs', skins: ['nacht', 'chrom', 'neon'] },
   { id: 'adler', name: 'Adler', skins: ['arktis', 'kupfer', 'galaxie'] },
   { id: 'messer', name: 'Messer', skins: ['gold', 'galaxie', 'regenbogen'] },
-  { id: 'spieler', name: 'Spieler', skins: ['wueste', 'wald', 'nacht', 'arktis', 'kupfer', 'galaxie', 'gold'] },
+  { id: 'spieler', name: 'Spieler', skins: ['wueste', 'wald', 'nacht', 'arktis', 'kupfer', 'galaxie', 'gold', 'strahlung'] },
 ];
 
 // ---------- Kisten ----------
@@ -48,6 +50,7 @@ export const LOCKER = [
 export const CASE_SKINS = {
   natter: ['mint', 'rosa', 'karbon', 'plasma', 'diamant'],
   kobra: ['schwarz', 'titan', 'rubin', 'blutmond', 'diamant'],
+  hornisse: ['orange', 'titan', 'tiger', 'plasma', 'diamant'],
   falke: ['orange', 'violett', 'stadt', 'gift', 'diamant'],
   keiler: ['titan', 'mint', 'zebra', 'blutmond', 'diamant'],
   wolf: ['schwarz', 'orange', 'karbon', 'tiger', 'plasma', 'diamant'],
@@ -61,8 +64,10 @@ const LOCKER_BY_ID = Object.fromEntries(LOCKER.map((l) => [l.id, l]));
 
 /** Seltenheitsstufen von häufig nach selten: chance = Anteil beim Öffnen, refund = Münzen für ein Doppeltes */
 export const TIERS = {
-  selten: { name: 'Selten', chance: 0.6, refund: 50 },
-  episch: { name: 'Episch', chance: 0.28, refund: 100 },
+  selten: { name: 'Selten', chance: 0.5, refund: 50 },
+  episch: { name: 'Episch', chance: 0.26, refund: 100 },
+  // Abschussserien zum einmaligen Einsetzen und die Waffe, die es nicht einfach so zu kaufen gibt
+  spezial: { name: 'Spezial', chance: 0.12, refund: 0 },
   legendaer: { name: 'Legendär', chance: 0.1, refund: 250 },
   jackpot: { name: 'Jackpot', chance: 0.02, refund: 0 },
 };
@@ -72,12 +77,24 @@ export const TIERS = {
  * jackpotAll = Münzen, wenn man schon alle Diamant-Skins hat
  */
 export const CASE = { price: 250, start: 250, account: 1000, jackpotCoins: 1000, jackpotAll: 2500 };
-/** alles, was in der Kiste steckt: { target, skin, tier, id } */
-export const CASE_ITEMS = LOCKER.flatMap((l) => CASE_SKINS[l.id].map((skin) => (
-  { target: l.id, skin, tier: FINISHES[skin].tier, id: `k:${l.id}:${skin}` })));
-const CASE_IDS = new Set(CASE_ITEMS.map((i) => i.id));
+// Spezial: weight = wie oft im Verhältnis zu den anderen. 'serie': ein Gutschein, mit dem man die Serie
+// einmal einsetzen darf, ohne die Abschüsse dafür zu schaffen. 'waffe': für immer freigeschaltet (hat man
+// sie schon, kommt stattdessen eine Serie).
+const SPECIALS = [
+  { kind: 'serie', target: 'drohne', weight: 46 },
+  { kind: 'serie', target: 'luftschlag', weight: 32 },
+  { kind: 'waffe', target: 'hornisse', weight: 16 },
+  { kind: 'serie', target: 'atombombe', weight: 6 },
+];
+/** alles, was in der Kiste steckt: { kind ('skin', 'serie', 'waffe'), target, skin, tier, id } */
+export const CASE_ITEMS = [
+  ...LOCKER.flatMap((l) => CASE_SKINS[l.id].map((skin) => (
+    { kind: 'skin', target: l.id, skin, tier: FINISHES[skin].tier, id: `k:${l.id}:${skin}` }))),
+  ...SPECIALS.map((s) => ({ ...s, skin: 'standard', tier: 'spezial', id: `${s.kind === 'waffe' ? 'w' : 's'}:${s.target}` })),
+];
+const CASE_IDS = new Set(CASE_ITEMS.filter((i) => i.kind === 'skin').map((i) => i.id));
 // Münzen fürs Spielen, nach Zähler (Anfang des Namens); Training (targets) gibt nichts
-const COIN_FOR = [['kill:', 10], ['head:', 5], ['plant', 15], ['defuse', 15], ['wins', 100], ['banane', 100000]];
+const COIN_FOR = [['kill:', 10], ['head:', 5], ['plant', 15], ['defuse', 15], ['wins', 100], ['banane', 100000], ['drohne', 15], ['nuke', 250]];
 /**
  * Abschüsse und Siege zählen je nach Gegner verschieden viel: gegen die KI nach ihrer Stärke,
  * gegen Menschen doppelt (mit dem Grundwert aus COIN_FOR malgenommen)
@@ -94,13 +111,18 @@ const OPENED = 'kisten';
 
 // Aufgaben: stat = Zähler, goal = Ziel, reward = [Waffe/'messer'/'spieler', Skin]
 // Zähler: kill:<waffe>, head:<waffe>, kill:luftschlag, plant, defuse, wins, win:<modus>, win:schwer, targets,
-// banane (goldene Banane eingesammelt, siehe banana.js)
+// banane (goldene Banane eingesammelt, siehe banana.js), drohne (feindliche Spähdrohne abgeschossen),
+// nuke (Atombombe gezündet), pistolen (Abschüsse mit Natter und Kobra zusammen)
 const k = (w, goal, skin, name) => ({ id: `${w}-${skin}`, stat: `kill:${w}`, goal, reward: [w, skin], text: `${goal} Abschüsse mit ${name}` });
 const h = (w, goal, skin, name) => ({ id: `${w}-${skin}`, stat: `head:${w}`, goal, reward: [w, skin], text: `${goal} Kopfschüsse (Abschüsse) mit ${name}` });
 export const TASKS = [
   k('natter', 5, 'wueste', 'der Natter'), h('natter', 3, 'kirsch', 'der Natter'), k('natter', 25, 'neon', 'der Natter'),
   k('kobra', 5, 'nacht', 'der Kobra'), h('kobra', 5, 'gold', 'der Kobra'),
   { id: 'kobra-lava', stat: 'win:pistolen', goal: 1, reward: ['kobra', 'lava'], text: 'Gewinne eine Partie bei „Nur Pistolen“' },
+  // schaltet eine Waffe frei (weapon), die es sonst nur aus Kisten gibt
+  { id: 'w:hornisse', stat: 'pistolen', goal: 25, reward: ['hornisse', 'waffe'], weapon: 'hornisse', text: '25 Abschüsse mit Pistolen' },
+  k('hornisse', 8, 'wueste', 'der Hornisse'), h('hornisse', 5, 'nacht', 'der Hornisse'),
+  { id: 'hornisse-neon', stat: 'drohne', goal: 3, reward: ['hornisse', 'neon'], text: 'Schieße 3 feindliche Spähdrohnen ab' },
   k('falke', 10, 'wald', 'der Falke'), h('falke', 5, 'ozean', 'der Falke'), k('falke', 40, 'galaxie', 'der Falke'),
   k('keiler', 5, 'wald', 'der Keiler'), k('keiler', 15, 'kupfer', 'der Keiler'), k('keiler', 40, 'lava', 'der Keiler'),
   k('wolf', 10, 'arktis', 'dem Wolf'), h('wolf', 10, 'gold', 'dem Wolf'), k('wolf', 50, 'regenbogen', 'dem Wolf'),
@@ -117,6 +139,7 @@ export const TASKS = [
   { id: 'spieler-galaxie', stat: 'win:online', goal: 3, reward: ['spieler', 'galaxie'], text: 'Gewinne 3 Partien online gegen einen Freund' },
   // Gold gibt es nur über die goldene Banane, die selten mitten in einer Runde auftaucht (bis
   // 14.10.2026 gab es Gold für 3 Luftschlag-Abschüsse; wer es so bekommen hat, behält es)
+  { id: 'spieler-strahlung', stat: 'nuke', goal: 1, reward: ['spieler', 'strahlung'], text: 'Zünde eine Atombombe' },
   { id: 'spieler-gold', stat: 'banane', goal: 1, reward: ['spieler', 'gold'], text: 'Schnapp dir die goldene Banane (taucht ganz selten mitten in einer Runde auf)' },
 ];
 const TASK_BY_REWARD = Object.fromEntries(TASKS.map((t) => [t.reward.join(':'), t]));
@@ -142,6 +165,8 @@ function load() {
       s.done.push('messer-regenbogen');
       s.stats['win:schwer'] = Math.max(1, s.stats['win:schwer'] || 0);
     }
+    // Abschüsse mit Pistolen von früher zählen für die Hornisse mit
+    if (s.stats.pistolen === undefined) s.stats.pistolen = (s.stats['kill:natter'] || 0) + (s.stats['kill:kobra'] || 0);
     // Aufgaben, deren Ziel der Zähler schon erreicht hat (neu dazugekommen oder umgestellt, z. B.
     // Kupfer für 3 Luftschlag-Abschüsse): gleich als geschafft zählen
     for (const t of TASKS) if (!s.done.includes(t.id) && (s.stats[t.stat] || 0) >= t.goal) s.done.push(t.id);
@@ -257,6 +282,30 @@ export function unlocked(target, skin) {
   return t ? isDone(t) : state.done.includes(`k:${target}:${skin}`);
 }
 
+// ---------- Waffen freischalten, Gutscheine für Abschussserien ----------
+
+/** Aufgabe, die eine Waffe freischaltet (null: gibt es ohne) */
+export const unlockTask = (weapon) => TASKS.find((t) => t.weapon === weapon) || null;
+
+/** darf man diese Waffe kaufen? (besondere Waffen erst nach Aufgabe oder Kiste) */
+export function weaponUnlocked(weapon) {
+  const t = unlockTask(weapon);
+  return !t || isDone(t);
+}
+
+// Gutscheine: gezogene und benutzte zählen getrennt und wachsen nur, damit das Konto sie wie alle
+// Zähler zusammenführen kann (der größere Wert gilt)
+/** so viele Gutscheine für diese Abschussserie hat man übrig */
+export const vouchers = (id) => Math.max(0, (state.stats[`g:${id}`] || 0) - (state.stats[`b:${id}`] || 0));
+
+/** einen Gutschein einlösen */
+export function useVoucher(id) {
+  if (vouchers(id) <= 0) return false;
+  state.stats[`b:${id}`] = (state.stats[`b:${id}`] || 0) + 1;
+  save();
+  return true;
+}
+
 // ---------- Münzen und Kisten ----------
 
 let gain = 0;
@@ -294,9 +343,20 @@ export function takeCoinGain() {
 }
 
 export const casesOpened = () => state.stats[OPENED] || 0;
-export const ownsCaseItem = (item) => state.done.includes(item.id);
+export const ownsCaseItem = (item) => (item.kind === 'serie' ? vouchers(item.target) > 0 : state.done.includes(item.id));
 
 const pick = (list, rng) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
+
+// aus einer Stufe ziehen; bei den Spezialgewinnen nach Gewicht
+function pickFrom(list, rng) {
+  if (!list[0]?.weight) return pick(list, rng);
+  let r = rng() * list.reduce((n, i) => n + i.weight, 0);
+  for (const i of list) {
+    r -= i.weight;
+    if (r < 0) return i;
+  }
+  return list[0];
+}
 
 /** Stufe auswürfeln (nach TIERS.chance) */
 export function rollTier(rng = Math.random) {
@@ -311,13 +371,13 @@ export function rollTier(rng = Math.random) {
 /** ein zufälliger Inhalt, gewichtet wie beim Öffnen (für die Rolle, die am Gewinn vorbeiläuft) */
 export function rollItem(rng = Math.random) {
   const tier = rollTier(rng);
-  return pick(CASE_ITEMS.filter((i) => i.tier === tier), rng);
+  return pickFrom(CASE_ITEMS.filter((i) => i.tier === tier), rng);
 }
 
 /**
  * Kiste öffnen: zieht den Preis ab und würfelt. Liefert null, wenn die Münzen nicht reichen, sonst
- * { item, fresh, refund, bonus }: fresh = neuer Skin; refund = Münzen für ein Doppeltes; bonus =
- * Münzen aus dem Jackpot. Der Jackpot gibt immer einen Diamant-Skin, den man noch nicht hat (hat
+ * { item, fresh, refund, bonus }: fresh = neuer Skin, Waffe oder Serie; refund = Münzen für ein Doppeltes;
+ * bonus = Münzen aus dem Jackpot. Der Jackpot gibt immer einen Diamant-Skin, den man noch nicht hat (hat
  * man alle: item = irgendeiner davon, fresh = false und dafür mehr Münzen).
  */
 export function openCase(rng = Math.random) {
@@ -325,9 +385,15 @@ export function openCase(rng = Math.random) {
   state.stats[MINUS] = (state.stats[MINUS] || 0) + CASE.price;
   state.stats[OPENED] = (state.stats[OPENED] || 0) + 1;
   const tier = rollTier(rng);
-  const pool = CASE_ITEMS.filter((i) => i.tier === tier);
+  // eine Waffe, die man schon hat, kommt nicht noch einmal
+  const pool = CASE_ITEMS.filter((i) => i.tier === tier && (i.kind !== 'waffe' || !ownsCaseItem(i)));
   const open = pool.filter((i) => !ownsCaseItem(i));
-  const item = pick(tier === 'jackpot' && open.length ? open : pool, rng);
+  const item = pickFrom(tier === 'jackpot' && open.length ? open : pool, rng);
+  if (item.kind === 'serie') {
+    state.stats[`g:${item.target}`] = (state.stats[`g:${item.target}`] || 0) + 1;
+    save();
+    return { item, fresh: true, refund: 0, bonus: 0 };
+  }
   const fresh = !ownsCaseItem(item);
   if (fresh) state.done.push(item.id);
   const refund = fresh ? 0 : TIERS[tier].refund;

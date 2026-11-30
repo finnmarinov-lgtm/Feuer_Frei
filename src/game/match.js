@@ -1,6 +1,6 @@
-import { DUEL, ECONOMY, TRAINING, WEAPONS, ARMOR, SPECIAL } from '../config.js';
+import { DRONE, DUEL, ECONOMY, TRAINING, WEAPONS, ARMOR, KILLERS, STREAKS, STREAK_IDS } from '../config.js';
 import { MAP, SPAWN } from '../world/map.js';
-import { count } from './cosmetics.js';
+import { count, stat, unlockTask, useVoucher, vouchers, weaponUnlocked } from './cosmetics.js';
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -10,7 +10,7 @@ function shuffle(a) {
   return a;
 }
 
-// Grundlage jeder Partie: Geld, Kaufen, Abschussserie (Luftschlag) und Statistik. Darauf bauen das
+// Grundlage jeder Partie: Geld, Kaufen, Abschussserien (Drohne, Luftschlag, Atombombe) und Statistik. Darauf bauen das
 // 1 gegen 1 (duel.js), das Team-Spiel (teams.js) und das freie Training (unten) auf.
 export class Match {
   constructor(game) {
@@ -50,33 +50,126 @@ export class Match {
     this.roundStats = null;
     this.purchases = [];
     this.lastBeep = 0;
-    // Abschussserie für den Luftschlag: Abschüsse in Folge (bis SPECIAL.streak), bleibt über die Runden
-    this.special = 0;
+    // Abschussserien: Abschüsse in Folge und welche Serien verdient, aber noch nicht eingesetzt sind.
+    // Beides bleibt über die Runden. ticket: Gutscheine aus Kisten, die in dieser Partie schon benutzt sind.
+    this.streak = 0;
+    this.earned = { drohne: 0, luftschlag: 0, atombombe: 0 };
+    this.ticket = {};
+    this.ticketRound = -1;
   }
 
-  // ---------- Abschussserie und Luftschlag ----------
-  get specialReady() {
-    return this.special >= SPECIAL.streak;
+  // ---------- Abschussserien ----------
+  /** so viele Abschüsse in Folge braucht diese Serie hier */
+  needFor(id) {
+    const k = STREAKS[id].kills;
+    return typeof k === 'number' ? k : this.teamMode ? k.team : this.duel ? k.duel : k.training;
+  }
+
+  /** gibt es diese Serie auf dieser Karte? (in der Halle kein Luftschlag) */
+  streakAllowed(id) {
+    return id !== 'luftschlag' || MAP.airstrike;
+  }
+
+  /** was man jetzt einsetzen könnte: verdient oder als Gutschein aus einer Kiste */
+  streakOptions() {
+    const out = [];
+    for (const id of STREAK_IDS) {
+      if (!this.streakAllowed(id)) continue;
+      if (this.earned[id] > 0) out.push({ id, ticket: false });
+      else if (this.ticketsFor(id) > 0) out.push({ id, ticket: true });
+    }
+    return out;
+  }
+
+  /** Gutscheine dieser Serie, die man jetzt noch einlösen darf: jede Art einmal pro Partie, einer pro Runde */
+  ticketsFor(id) {
+    if (this.free || this.spectator || this.ticket[id] || this.ticketRound === this.round) return 0;
+    return vouchers(id);
   }
 
   get canUseSpecial() {
     const p = this.g.player;
-    return MAP.airstrike && this.phase === 'live' && p.alive && !this.fireBlocked && !this.busy;
+    return this.phase === 'live' && p.alive && !this.fireBlocked && !this.busy && !this.g.flight.busy && !this.g.nuke.cur;
   }
 
-  /** eigener Abschuss (nicht mit dem Luftschlag selbst): zählt für die Serie */
+  /** eigener Abschuss (nicht mit Luftschlag oder Atombombe): zählt für die Serien */
   addStreak() {
-    if (!MAP.airstrike || this.specialReady) return;
-    this.special++;
-    if (this.specialReady) {
-      this.g.audio.play('specialReady');
-      this.g.hud.specialReady();
+    this.streak++;
+    for (const id of STREAK_IDS) {
+      if (this.streak !== this.needFor(id) || !this.streakAllowed(id) || this.earned[id]) continue;
+      this.earned[id] = 1;
+      this.g.audio.play(id === 'atombombe' ? 'nukeReady' : 'specialReady');
+      this.g.hud.streakReady(id);
     }
+    // oben angekommen: die nächste Runde Serien fängt von vorne an
+    if (this.streak >= this.needFor('atombombe')) this.streak = 0;
   }
 
-  /** selbst gestorben: die Serie fängt von vorne an (ein schon verdienter Luftschlag bleibt) */
+  /** selbst gestorben: die Zählung fängt von vorne an (schon verdiente Serien bleiben) */
   breakStreak() {
-    if (!this.specialReady) this.special = 0;
+    this.streak = 0;
+  }
+
+  /** Serie verbrauchen (verdient, sonst ein Gutschein); false: hat man nicht */
+  takeStreak(id) {
+    if (this.earned[id] > 0) {
+      this.earned[id]--;
+      return true;
+    }
+    if (this.ticketsFor(id) > 0) {
+      this.ticket[id] = true;
+      this.ticketRound = this.round;
+      useVoucher(id);
+      return true;
+    }
+    return false;
+  }
+
+  /** Spähdrohne losschicken */
+  callDrone() {
+    const g = this.g;
+    if (!this.takeStreak('drohne')) return;
+    const seed = Math.floor(Math.random() * 100000);
+    g.drones.start(g.player.feet, seed, g.myKey);
+    this.droneFx?.(g.player.feet, seed);
+  }
+
+  /** Atombombe: in den Bomber steigen */
+  callNuke() {
+    if (!this.takeStreak('atombombe')) return;
+    this.g.flight.begin();
+    this.nukeFx?.({ a: 'go' });
+  }
+
+  /** Bombe ist abgeworfen: drop = { p, v, i } (Abwurf, Schwung, Einschlag); im Duell meldet sie das weiter */
+  nukeDropped(drop) {
+    this.g.nuke.drop(drop, this.g.myKey);
+    this.nukeFx?.({ a: 'drop', ...drop });
+  }
+
+  /** Einschlag der Atombombe (owner = wer sie abgeworfen hat) */
+  onNukeImpact() {}
+
+  /** feindliche Spähdrohne abgeschossen: Geld und Aufgabe */
+  onDroneKill() {
+    this.addMoney(DRONE.reward);
+    count('drohne');
+    this.g.audio.play('kill');
+    this.g.hud.message('Spähdrohne abgeschossen', this.free ? '' : `+${DRONE.reward} $`, 1.6);
+  }
+
+  /** Stand der Abschussserien zum Merken (Wiedereinstieg nach dem Neuladen) */
+  streakState() {
+    return { n: this.streak, e: { ...this.earned }, t: { ...this.ticket } };
+  }
+
+  loadStreaks(s) {
+    if (!s || typeof s !== 'object') return;
+    this.streak = Math.max(0, Math.floor(s.n) || 0);
+    for (const id of STREAK_IDS) {
+      this.earned[id] = s.e?.[id] > 0 ? 1 : 0;
+      if (s.t?.[id]) this.ticket[id] = true;
+    }
   }
 
   /** Luftschlag auf point anfordern: Flugrichtung ist die eigene Blickrichtung */
@@ -87,7 +180,7 @@ export class Match {
     const dx = point.x - g.player.feet.x, dz = point.z - g.player.feet.z;
     const yaw = Math.hypot(dx, dz) > 4 ? Math.atan2(-dx, -dz) : g.player.yaw;
     const seed = Math.floor(Math.random() * 2147483647);
-    this.special = 0;
+    if (!this.takeStreak('luftschlag')) return;
     this.stats.airstrikes++;
     this.onAttack?.();
     g.airstrikes.start(point, seed, yaw, g.myKey);
@@ -143,7 +236,7 @@ export class Match {
       this.roundStats.reward += def.reward;
     }
     this.addMoney(def.reward);
-    if (def.id !== 'luftschlag') this.addStreak();
+    if (!KILLERS[def.id]) this.addStreak();
   }
 
   onGrenade() {
@@ -164,6 +257,11 @@ export class Match {
     const p = g.player;
     const inv = g.weapons.inv;
     if (!this.canBuy) return this.phase === 'live' && this.buyTimer <= 0 ? 'Kaufzeit vorbei' : 'Nur im Spawn';
+    // besondere Waffe: erst freischalten (Kiste oder Aufgabe), im Training darf sie jeder ausprobieren
+    if (WEAPONS[id]?.unlock && !this.free && !weaponUnlocked(id)) {
+      const t = unlockTask(id);
+      return `Aus Kisten oder ${t.text} (${Math.min(t.goal, stat(t.stat))}/${t.goal})`;
+    }
     if (id === 'vest' && p.armor >= ARMOR.points) return 'Schon ausgerüstet';
     if (id === 'helmet' && p.armor >= ARMOR.points && p.helmet) return 'Schon ausgerüstet';
     if (WEAPONS[id]) {
@@ -285,6 +383,9 @@ export class Training extends Match {
     this.roundStats = { kills: 0, heads: 0, shots: 0, hits: 0, reward: 0 };
     g.grenades.clear();
     g.airstrikes.clear();
+    g.drones.clear();
+    g.flight.reset();
+    g.nuke.clear();
     g.targets.clear();
     this._spawn();
     // Standorte, an denen ein Ziel nicht passt, lässt setup aus und nimmt den nächsten
@@ -318,8 +419,9 @@ export class Training extends Match {
       }
     }
     if (refilled) g.hud.onAmmo();
-    // selbst erwischt: kurz warten, dann mit allen Waffen zurück an den Startpunkt
-    if (!g.player.alive) {
+    // selbst erwischt: kurz warten, dann mit allen Waffen zurück an den Startpunkt (nicht während der
+    // Bomber fliegt oder die Explosion zu sehen ist)
+    if (!g.player.alive && !g.flight.busy) {
       this.respawnT += dt;
       if (this.respawnT >= TRAINING.respawn) {
         this.respawnT = 0;
@@ -340,8 +442,30 @@ export class Training extends Match {
     this.g.hud.killfeed({
       weapon: knife ? this.g.viewmodel.knifeSkin : def.id, label: def.slot ? this.g.weaponName(def) : def.name, head,
     });
-    if (def.id !== 'luftschlag') this.addStreak();
+    if (!KILLERS[def.id]) this.addStreak();
     // Aufgabe: Klappziele im Training
     count('targets');
+  }
+
+  // alle Ziele umgelegt, kurz danach geht es am Startpunkt weiter (afterNuke)
+  onNukeImpact() {
+    const g = this.g;
+    let n = 0;
+    for (const t of g.targets.standing()) {
+      const res = g.targets.damage(t, 999);
+      if (res.killed) n++;
+    }
+    if (n) g.hud.notice(`Die Atombombe hat ${n} Ziele umgelegt`);
+    this.stats.nukes = (this.stats.nukes || 0) + 1;
+    g.player.frozen = true;
+  }
+
+  /** nach der Explosion: zurück am Startpunkt, mit allen Waffen */
+  afterNuke() {
+    const g = this.g;
+    g.nuke.clear();
+    g.flight.reset();
+    this._spawn();
+    g.hud.message('Weiter geht’s', 'Deine Waffen hast du noch', 1.5);
   }
 }

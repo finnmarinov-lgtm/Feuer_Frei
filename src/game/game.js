@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { KNIFE_SKINS, MOVE, SPECIAL, TEAM_KNIFE, TICK, WEAPONS } from '../config.js';
+import { KNIFE_SKINS, MOVE, STREAKS, STREAK_IDS, TEAM_KNIFE, TICK, WEAPONS } from '../config.js';
 import { mergeByMaterial } from '../engine/merge.js';
 import { setupEnvironment } from '../world/environment.js';
+import { Landscape } from '../world/landscape.js';
 import { Arena, MAP, MAPS, SPAWN, setMap } from '../world/map.js';
 import { setClockSource } from '../world/clocktower.js';
 import { BombSites } from '../world/bombsites.js';
@@ -13,6 +14,9 @@ import { TeamMatch } from './teams.js';
 import { RemotePlayer } from './remote.js';
 import { KillCam } from './killcam.js';
 import { Airstrikes } from './airstrike.js';
+import { Drones } from './drone.js';
+import { Flight } from './flight.js';
+import { Nuke } from './nuke.js';
 import { Banana } from './banana.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../weapons/viewmodel.js';
@@ -30,6 +34,10 @@ const MAX_TICKS = 10;
 // Markieren: so weit reicht der Strahl, so oft darf man (Sekunden)
 const PING_RANGE = 150;
 const PING_EVERY = 0.5;
+// Kamera und Nebel am Boden und in der Luftansicht (Bomber, Atombombe von weitem): [nah, fern, Nebel ab, Nebel bis]
+// (am Boden reicht die Sicht weit in den Himmel: ein feindlicher Bomber kommt aus über einem Kilometer)
+const VIEW_GROUND = [0.03, 1600, 60, 220];
+const VIEW_AIR = [0.8, 5200, 620, 3300];
 const _eye = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 
@@ -49,7 +57,7 @@ export class Game {
     this.onMatchOverCb = null;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(settings.fov, window.innerWidth / window.innerHeight, 0.03, 500);
+    this.camera = new THREE.PerspectiveCamera(settings.fov, window.innerWidth / window.innerHeight, 0.03, 1600);
     this.camera.rotation.order = 'YXZ';
     this.viewScene = new THREE.Scene();
     this.viewCamera = new THREE.PerspectiveCamera(settings.viewmodelFov, window.innerWidth / window.innerHeight, 0.005, 10);
@@ -78,6 +86,13 @@ export class Game {
     this.grenades = new Grenades(this);
     this.bombSites = new BombSites(this.scene);
     this.airstrikes = new Airstrikes(this);
+    // Abschussserien: Spähdrohne, Atombombe (Flug im Bomber, Fall und Explosion) und die Umgebung, die
+    // man nur aus der Luft sieht
+    this.landscape = new Landscape(this.scene, this.env.sunDir);
+    this.drones = new Drones(this);
+    this.flight = new Flight(this);
+    this.nuke = new Nuke(this);
+    this.aerial = false;
     // goldene Banane: taucht selten mitten in einer Runde auf (gesteuert von duel.js)
     this.banana = new Banana(this.scene);
     // Training oder 1 gegen 1: match ist die gerade laufende Partie
@@ -154,6 +169,9 @@ export class Game {
     const extra = new THREE.Group();
     this._smokeProbe ||= new THREE.Mesh(this.grenades.smokeQuad, this.grenades._smokeMaterial());
     moved.push([remote.flash, extra], [this._smokeProbe, extra], [this.airstrikes.planeTemplate, extra]);
+    moved.push([this.drones.template, extra], [this.flight.template, extra], [this.grenades.fireGlow, extra], [this.grenades.fireProbe, extra]);
+    // die Umgebung für die Luftansicht: gleich mit bauen, sonst hinge das Spiel beim Einsteigen
+    this.landscape.build();
     for (const t of Object.values(this.grenades.templates)) moved.push([t, extra]);
     // alle Waffen der Ego-Ansicht: an der Kamera hängt sonst nur die in der Hand
     for (const m of Object.values(this.viewmodel.models)) moved.push([m.model, this.viewmodel.root]);
@@ -313,6 +331,7 @@ export class Game {
     for (const gr of this.grenades.list) if (gr.mesh.visible) hide.push(gr.mesh);
     if (this.bombSites.bomb.visible) hide.push(this.bombSites.bomb);
     for (const s of this.airstrikes.list) hide.push(s.plane);
+    for (const d of this.drones.list) hide.push(d.root);
     for (const o of hide) o.visible = false;
     this.renderer.bakeShadows();
     for (const o of hide) o.visible = true;
@@ -333,7 +352,7 @@ export class Game {
     setMap(map);
     this.killcam.stop();
     this.grenades.clear();
-    this.airstrikes.clear();
+    this._clearStreaks();
     this.banana.hide();
     this.targets.clear();
     this.effects.clearMarks();
@@ -377,7 +396,7 @@ export class Game {
     this.viewmodel.knifeSkin = Math.random() < 0.5 ? 'karambit' : 'butterfly';
     this.viewmodel.looks = this.looks;
     this.grenades.clear();
-    this.airstrikes.clear();
+    this._clearStreaks();
     this.banana.hide();
     this.hud.reset();
     this.match.start();
@@ -410,7 +429,7 @@ export class Game {
     this.remote.solid = !net.bot;
     this.match = new Duel(this, net, opts);
     this.grenades.clear();
-    this.airstrikes.clear();
+    this._clearStreaks();
     this.banana.hide();
     this.targets.clear();
     this.hud.reset();
@@ -458,7 +477,7 @@ export class Game {
     this.viewmodel.looks = this.looks;
     this.match = new TeamMatch(this, net, opts);
     this.grenades.clear();
-    this.airstrikes.clear();
+    this._clearStreaks();
     this.banana.hide();
     this.targets.clear();
     this.hud.reset();
@@ -468,6 +487,38 @@ export class Game {
     if (opts.resume) this.match.resume(opts.resume, opts.saved);
     else this.match.start();
     this.hud.onMoney(0);
+  }
+
+  // alles von den Abschussserien weg (neue Partie, andere Karte, zurück ins Menü)
+  _clearStreaks() {
+    this.airstrikes.clear();
+    this.drones.clear();
+    this.flight.clear();
+    this.nuke.clear();
+    this._updateAerial();
+  }
+
+  /**
+   * Luftansicht (im Bomber und bei der Atombombe): Umgebung rund um die Karte zeigen, weiter sehen, Dunst
+   * statt Nebel. Am Boden ist davon nichts an und es kostet nichts.
+   */
+  _updateAerial() {
+    const on = this.state !== 'menu' && (this.flight.busy || this.nuke.view);
+    if (on === this.aerial) return;
+    this.aerial = on;
+    const [near, far, fog0, fog1] = on ? VIEW_AIR : VIEW_GROUND;
+    this.landscape.show(on);
+    const cam = this.camera;
+    cam.near = near;
+    cam.far = far;
+    cam.updateProjectionMatrix();
+    this.scene.fog.near = fog0;
+    this.scene.fog.far = fog1;
+    this.env.sky.material.uniforms.uHazeAmount.value = on ? 1 : 0;
+    // Verdeckung (Hoch) bringt aus der Ferne nichts
+    if (this.renderer.gtao) this.renderer.gtao.enabled = !on;
+    document.body.classList.toggle('aerial', on);
+    if (!on) this.hud.cine(false);
   }
 
   // Figuren der Mitspieler zurück in den Vorrat (werden beim nächsten Team-Spiel wieder benutzt)
@@ -528,7 +579,7 @@ export class Game {
     this.buyMenu.hide();
     this.hud.show(false);
     this.grenades.clear();
-    this.airstrikes.clear();
+    this._clearStreaks();
     this.banana.hide();
     this.bombSites.show(null);
     this.bombSites.remove();
@@ -548,6 +599,7 @@ export class Game {
 
   onMatchOver(summary) {
     this.killcam.stop();
+    this._clearStreaks();
     this.state = 'results';
     this.buyMenu.hide();
     this.hud.show(false);
@@ -555,6 +607,8 @@ export class Game {
   }
 
   openBuyMenu() {
+    // im Bomber und bei der Explosion gibt es nichts zu kaufen
+    if (this.flight.busy || this.nuke.cine) return;
     if (this.state !== 'playing' || !this.match.canBuy) {
       if (this.state === 'playing') this.hud.message('Kaufen nicht möglich', this.match.blockReason('natter') || 'Nur im Spawn während der Kaufzeit', 1.5);
       return;
@@ -573,7 +627,8 @@ export class Game {
   damagePlayer(amount, { armorPen, from, by = null, weapon = 'he' }) {
     const p = this.player;
     const m = this.match;
-    if (!p.alive || m.immune) return 0;
+    // im Bomber ist der Körper nicht am Boden
+    if (!p.alive || m.immune || this.flight.busy) return 0;
     // Team-Spiel: Granaten und Luftschläge von Mitspielern schaden nicht (die eigenen schon)
     if (by !== null && by !== this.myKey && m.teamOf && m.teamOf(by) === m.myTeam) return 0;
     const dealt = p.applyDamage(amount, { armorPen });
@@ -586,7 +641,8 @@ export class Game {
       if (this.mode === 'duel') {
         m.onLocalDeath({ by: by ?? m.me, w: weapon, head: false });
       } else {
-        this.hud.message('Ausgeschaltet', weapon === 'luftschlag' ? 'Dein eigener Luftschlag war zu nah' : 'Deine eigene Granate war zu nah', 3);
+        const why = { luftschlag: 'Dein eigener Luftschlag war zu nah', brand: 'Du standest im eigenen Feuer' }[weapon];
+        this.hud.message('Ausgeschaltet', why || 'Deine eigene Granate war zu nah', 3);
         this.viewmodel.root.visible = false;
       }
     }
@@ -623,39 +679,58 @@ export class Game {
     p.pitch = Math.max(-89 * DEG, Math.min(89 * DEG, p.pitch - mouse.y * k - touch.y * DEG * zoom));
   }
 
+  /** Sichtfeld der Kamera setzen (Grad); Partikel brauchen es auch */
+  setFov(fov) {
+    const cam = this.camera;
+    if (Math.abs(cam.fov - fov) < 0.01) return;
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
+    this.effects.setViewport(this.renderer.bufferHeight, fov);
+  }
+
   tick(dt) {
     this.time += dt;
     this.match.tick(dt);
     // Spiel gegen die KI: sie rechnet im selben Takt mit
     this.match.net?.tick?.(dt);
-    // beim Legen und Entschärfen steht man still (beim Zielen für den Luftschlag nicht mehr)
-    this.player.busy = this.match.busy;
+    this.flight.tick(dt, this.input);
+    // beim Legen und Entschärfen steht man still (beim Zielen für den Luftschlag nicht mehr), ebenso
+    // der Körper, solange man im Bomber sitzt
+    const away = this.flight.busy || this.nuke.cine;
+    this.player.busy = this.match.busy || away;
     this.player.tick(dt, this.input);
-    this.weapons.tick(dt, this.input);
+    if (away) this.input.takeWheel();
+    else this.weapons.tick(dt, this.input);
     this.grenades.tick(dt);
     this.airstrikes.tick(dt);
+    if (!this.match.waiting) {
+      this.drones.tick(dt);
+      this.nuke.tick(dt);
+    }
     this.targets.tick(dt, this.time);
     this.physics.step();
-    // eigener Tod (egal wodurch) unterbricht die Abschussserie für den Luftschlag
+    // eigener Tod (egal wodurch) unterbricht die Abschussserie
     if (this.wasAlive && !this.player.alive) this.match.breakStreak();
     this.wasAlive = this.player.alive;
   }
 
-  // Luftschlag (nach einer Abschussserie): X öffnet die große Karte, die Maus schiebt das Zielkreuz,
-  // Linksklick bestätigt, Rechtsklick oder nochmal X bricht ab
+  // Abschussserien (Taste X): Mit nur einer verdienten Serie geht es gleich los, sonst öffnet sich eine
+  // Liste (Zahlentasten, am Handy antippen). Beim Luftschlag schiebt die Maus das Zielkreuz auf der großen
+  // Karte, Linksklick bestätigt, Rechtsklick oder nochmal X bricht ab.
   _special(input) {
     const as = this.airstrikes;
     const m = this.match;
-    if (input.consume('special')) {
-      if (!MAP.airstrike) this.hud.message('Kein Luftschlag', `In der ${MAP.name} gibt es keinen Luftschlag`, 1.6);
-      else if (as.targeting) as.cancel();
-      else if (!m.specialReady) {
-        const left = SPECIAL.streak - m.special;
-        this.hud.message('Luftschlag noch nicht bereit', `Noch ${left} ${left === 1 ? 'Abschuss' : 'Abschüsse'} hintereinander, ohne zu sterben`, 1.6);
-      } else if (!m.canUseSpecial) {
-        this.hud.message('Luftschlag gerade nicht möglich', m.phase === 'live' ? '' : 'Erst wenn die Runde läuft', 1.4);
-      } else {
-        as.beginTargeting();
+    const hud = this.hud;
+    if (input.consume('special') && !this.flight.busy && !this.nuke.cine) {
+      if (as.targeting) as.cancel();
+      else if (hud.streaksOpen) hud.toggleStreaks(false);
+      else this._openStreaks();
+    }
+    if (hud.streaksOpen) {
+      const opts = m.streakOptions();
+      if (!opts.length || !m.canUseSpecial) hud.toggleStreaks(false);
+      for (let i = 0; i < opts.length && hud.streaksOpen; i++) {
+        if (input.consume('slot' + (i + 1))) this.useStreak(opts[i].id);
       }
     }
     if (!as.targeting) return;
@@ -677,6 +752,35 @@ export class Game {
       input.altPressed = false;
       as.cancel();
     }
+  }
+
+  _openStreaks() {
+    const m = this.match;
+    if (m.spectator) return;
+    const opts = m.streakOptions();
+    if (!opts.length) {
+      // die nächste Serie, die noch fehlt
+      const next = STREAK_IDS.find((id) => m.streakAllowed(id) && m.needFor(id) > m.streak) || 'drohne';
+      const left = Math.max(1, m.needFor(next) - m.streak);
+      this.hud.message('Noch keine Abschussserie', `Noch ${left} ${left === 1 ? 'Abschuss' : 'Abschüsse'} ohne zu sterben bis zur nächsten: ${STREAKS[next].name}`, 1.8);
+    } else if (!m.canUseSpecial) {
+      this.hud.message('Gerade nicht möglich', m.phase === 'live' ? '' : 'Erst wenn die Runde läuft', 1.4);
+    } else if (opts.length === 1 && !opts[0].ticket) {
+      this.useStreak(opts[0].id);
+    } else {
+      // Gutscheine nie aus Versehen einlösen: immer erst die Liste
+      this.hud.toggleStreaks(true);
+    }
+  }
+
+  /** Abschussserie einsetzen (Taste, Liste oder Touch-Knopf) */
+  useStreak(id) {
+    const m = this.match;
+    this.hud.toggleStreaks(false);
+    if (!m.canUseSpecial || !m.streakOptions().some((o) => o.id === id)) return;
+    if (id === 'drohne') m.callDrone();
+    else if (id === 'luftschlag') this.airstrikes.beginTargeting();
+    else m.callNuke();
   }
 
   /** ein Bild; now: Zeitstempel des Bilds (requestAnimationFrame), aus dem auch dt stammt */
@@ -717,7 +821,11 @@ export class Game {
       this.hud.showStats(input.isDown('scores'));
       mouse = input.takeMouse();
       const look = input.takeLook();
-      if (this.airstrikes.targeting) {
+      if (this.flight.busy || this.nuke.cine) {
+        // im Bomber lenkt die Maus das Flugzeug
+        this.flight.steer(mouse, look);
+        mouse = { x: 0, y: 0 };
+      } else if (this.airstrikes.targeting) {
         // Luftschlag: Maus (oder Wischen) schiebt das Zielkreuz auf der Karte, der Blick bleibt stehen
         const k = this.hud.radar.k || 1;
         this.airstrikes.moveCursor((mouse.x + look.x * 4) / k, (mouse.y + look.y * 4) / k);
@@ -768,20 +876,28 @@ export class Game {
         this._checkAutoQuality();
       }
     }
+    // in der Pause ohne Netz steht die Welt: auch Motoren und Drohnen schweigen
+    this.audio.setLoops(simulate);
+    this._updateAerial();
     const alpha = simulate ? this.acc / TICK : 1;
     const sprinting = simulate && (this.player.sprinting || this.player.sliding);
     this.sprintFov += ((sprinting ? 1 : 0) - this.sprintFov) * Math.min(1, dt * 6);
     this._updateCamera(dt, alpha);
     this.grenades.update(dt);
     this.airstrikes.update(dt);
+    if (simulate) {
+      this.drones.update(dt);
+      this.flight.update(dt);
+      this.nuke.update(dt);
+    }
     this.banana.update(dt);
     this.effects.update(dt);
 
     // Kill-Cam und Gegner-Sicht: seine Waffe in der Hand statt der eigenen
     const kc = this.killcam;
-    const spectate = duel && kc.firstPerson;
+    const spectate = duel && kc.firstPerson && !this.aerial;
     const scoped = spectate ? kc.scoped : this.weapons.scoped && simulate;
-    const showVm = simulate && !scoped && (spectate || this.player.alive);
+    const showVm = simulate && !scoped && !this.aerial && (spectate || this.player.alive);
     if (showVm) {
       this._viewLighting(dt);
       if (spectate) {
@@ -819,6 +935,9 @@ export class Game {
       cam.updateProjectionMatrix();
       return;
     }
+    // Atombombe von weitem bzw. Sicht aus dem Bomber
+    this.hud.cine(this.nuke.cine && this.state !== 'results');
+    if (this.state !== 'results' && (this.nuke.camera(dt) || this.flight.camera(dt))) return;
     const p = this.player;
     const ws = this.weapons;
     p.eyePosition(_eye, alpha);
@@ -834,12 +953,7 @@ export class Game {
     const yaw = p.yaw + (ws.recoil.yaw * 0.5 + ws.kick.yaw) * DEG + (Math.random() - 0.5) * sh * 0.05;
     // beim Rutschen kippt die Kamera leicht zur Seite
     cam.rotation.set(pitch, yaw, (Math.random() - 0.5) * sh * 0.03 - p.slideAmount * 0.06);
-    const fov = this._targetFov();
-    if (cam.fov !== fov) {
-      cam.fov = fov;
-      cam.updateProjectionMatrix();
-      this.effects.setViewport(this.renderer.bufferHeight, fov);
-    }
+    this.setFov(this._targetFov());
     cam.updateMatrixWorld();
     this.viewCamera.quaternion.copy(cam.quaternion);
     this.viewCamera.updateMatrixWorld();
@@ -936,6 +1050,8 @@ export class Game {
       const remove = [];
       if (!arms) src.traverse((o) => { if (/^(Hand|Wrist|Sleeve)/.test(o.name)) remove.push(o); });
       for (const o of remove) o.removeFromParent();
+      // Atombombe ohne Fallschirm
+      if (name === 'atombombe') src.getObjectByName('Chute')?.removeFromParent();
       mergeByMaterial(src);
       src.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
       const box = new THREE.Box3().setFromObject(src);
@@ -975,6 +1091,12 @@ export class Game {
       add('karambit', PAINT.karambit, 40, 0.3, -0.2);
       add('butterfly', PAINT.butterfly, 40, 0.34, 0.2);
       holder.position.set(0.5, 0, -1.15);
+    } else if (STREAKS[target]) {
+      // Abschussserien aus Kisten: Drohne, Jet, Atombombe
+      const model = { drohne: 'drohne', luftschlag: 'jet', atombombe: 'atombombe' }[target];
+      add(model, [], 1, target === 'drohne' ? 0.72 : 0.95, 0);
+      holder.position.set(0.55, 0, -1.5);
+      holder.userData.spin = 0.45;
     } else {
       const pistol = WEAPONS[target].slot === 'secondary';
       add(WEAPONS[target].model, PAINT[target] || [], 22, pistol ? 0.5 : 0.9, 0);
@@ -993,8 +1115,9 @@ export class Game {
       const t = m.userData.t;
       for (const part of m.userData.parts) {
         // Spieler dreht sich ganz, Waffen schwenken hin und her (Lauf nach rechts)
-        part.pivot.rotation.set(m.userData.spin ? 0 : 0.12 + Math.sin(t * 0.7) * 0.12,
-          m.userData.spin ? t * 0.6 : -Math.PI / 2 + Math.sin(t * 0.5) * 0.55, 0);
+        const spin = m.userData.spin;
+        part.pivot.rotation.set(spin === true ? 0 : spin ? 0.3 : 0.12 + Math.sin(t * 0.7) * 0.12,
+          spin ? t * (spin === true ? 0.6 : spin) : -Math.PI / 2 + Math.sin(t * 0.5) * 0.55, 0);
       }
     }
   }
