@@ -61,6 +61,9 @@ export class Radar {
     this.h = H;
     this.u = 1;
     this.big = false;
+    // so oft wird es gezeichnet (Sekunden); groß beim Zielen in jedem Bild
+    this.every = 1 / 30;
+    this.drawT = 0;
   }
 
   /** neue Partie: nichts mehr als gesehen merken */
@@ -204,6 +207,11 @@ export class Radar {
     const resized = this._resize(big);
     if (!on && !big) return;
     this.time += dt;
+    this.drawT -= dt;
+    if (this.drawT > 0 && !big && !resized && g.arena.mapId === this.mapId) return;
+    // seit dem letzten Mal vergangen (für die Suche nach Gegnern)
+    const passed = this.every - this.drawT;
+    this.drawT = this.every;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (g.arena.mapId !== this.mapId || dpr !== this.dpr || resized) {
       this.dpr = dpr;
@@ -217,7 +225,7 @@ export class Radar {
     c.drawImage(this.bg, 0, 0, this.w, this.h);
     this._strikes(c, as);
     if (m.duel) {
-      this.spotT -= dt;
+      this.spotT -= passed;
       if (this.spotT <= 0) {
         this.spotT = 0.1;
         this._spot();

@@ -116,6 +116,9 @@ export class Squad {
     // Gegner je Team (fest für die ganze Partie)
     this.foes = { rot: [], blau: [] };
     for (const a of this.actors.values()) this.foes[a.team].push(a);
+    // die KI rechnet 60-mal pro Sekunde (jeder zweite Simulationsschritt, abwechselnd die eine und die
+    // andere Hälfte der Spieler): reicht für Bewegung und Zielen und spart schwachen Prozessoren viel
+    this.beat = 0;
     // was noch an die anderen geht: neuester Zustand und alle Ereignisse seitdem, pro KI
     this.pending = new Map();
     this.seq = new Map();
@@ -138,8 +141,11 @@ export class Squad {
   }
 
   tick(dt) {
+    this.beat++;
+    let i = 0;
     for (const bot of this.bots.values()) {
-      bot.tick(dt);
+      if ((this.beat + i++) % 2) continue;
+      bot.tick(dt * 2);
       if (!bot.out.length) continue;
       const list = bot.out;
       bot.out = [];

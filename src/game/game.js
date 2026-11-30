@@ -22,7 +22,8 @@ import { Hud } from '../ui/hud.js';
 import { BuyMenu } from '../ui/buymenu.js';
 import { applyFinish, tickFinishes } from '../weapons/finishes.js';
 import { PAINT, SLEEVE, cleanLooks, skinOf } from './cosmetics.js';
-import { AutoScale } from '../engine/renderer.js';
+import { AutoScale, choose, gpuName, loadResult, probe, saveResult, strongName } from '../engine/leistung.js';
+import { QUALITY } from '../settings.js';
 
 const DEG = Math.PI / 180;
 const MAX_TICKS = 10;
@@ -103,16 +104,19 @@ export class Game {
     this.looks = cleanLooks(settings.looks, true);
     this.hud.setCrosshairColor(settings.crosshairColor);
 
-    // Auflösung "Automatisch": geht eine Stufe herunter, wenn es beim Spielen ruckelt
-    this.autoScale = new AutoScale();
+    // Grafik "Automatisch": passende Stufe und Auflösung, beim Laden gemessen (tune) oder vom letzten Mal
+    // gemerkt; die Auflösung wird beim Spielen nachgeregelt
+    this.gpu = gpuName(renderer.renderer.getContext());
+    const known = this._knownResult();
+    this.autoQuality = known?.quality || 'niedrig';
+    this.autoScale = new AutoScale(known?.step ?? 0);
     // Shader nach einem Kartenwechsel (siehe loadMap): so lange wird nicht gezeichnet
     this.compiling = null;
     this.compilingUntil = 0;
     // Zeitpunkt (performance.now) des zuletzt berechneten Simulationsschritts und des Bilds
     this.simNow = 0;
     this.frameTime = 0;
-    this.renderer.applyQuality(settings.quality, this.env.sun, this._renderScale());
-    this._applyTextureFilter();
+    this._applyQuality();
     this.effects.setViewport(this.renderer.bufferHeight, this.camera.fov);
     this.sunCheckT = 0;
     this.viewLight = 1;
@@ -151,13 +155,15 @@ export class Game {
     this._smokeProbe ||= new THREE.Mesh(this.grenades.smokeQuad, this.grenades._smokeMaterial());
     moved.push([remote.flash, extra], [this._smokeProbe, extra], [this.airstrikes.planeTemplate, extra]);
     for (const t of Object.values(this.grenades.templates)) moved.push([t, extra]);
+    // alle Waffen der Ego-Ansicht: an der Kamera hängt sonst nur die in der Hand
+    for (const m of Object.values(this.viewmodel.models)) moved.push([m.model, this.viewmodel.root]);
     const parents = moved.map(([o]) => o.parent);
     for (const [o, to] of moved) to.add(o);
     const bananaShown = this.banana.root.visible;
     this.banana.root.visible = true;
     this.scene.add(extra);
     const prev = r.getRenderTarget();
-    r.setRenderTarget(this.renderer.composer.readBuffer);
+    r.setRenderTarget(this.renderer.target);
     // compileAsync legt die Programme sofort an und wartet danach nur noch, bis sie fertig sind:
     // die Objekte können also gleich wieder an ihren alten Platz
     const ready = Promise.all([r.compileAsync(this.scene, this.camera), r.compileAsync(this.viewScene, this.viewCamera)]);
@@ -178,11 +184,106 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.audio.setVolume(s.volume);
     this.hud.setCrosshairColor(s.crosshairColor);
-    if (this.renderer.qualityKey !== s.quality || this.renderer.renderScale !== this._renderScale()) {
-      this.renderer.applyQuality(s.quality, this.env.sun, this._renderScale());
-      this._applyTextureFilter();
+    if (this.renderer.qualityKey !== this._quality()) this._changeQuality();
+    else if (this.renderer.renderScale !== this._renderScale()) this.renderer.setScale(this._renderScale());
+    this.onResize();
+  }
+
+  // ---------- Grafikstufe ----------
+  /** die gültige Grafikstufe; bei "Automatisch" die zum Rechner passende */
+  _quality() {
+    return this.settings.quality === 'auto' ? this.autoQuality : this.settings.quality;
+  }
+
+  /** Grafikstufe einstellen: Schatten, Zwischenbilder, Oberflächen der Arena, Effekte, Klang */
+  _applyQuality() {
+    const key = this._quality();
+    const simple = !!QUALITY[key].simple;
+    this.renderer.applyQuality(key, this.env.sun, this._renderScale());
+    this.arena.setSimple(simple);
+    this.effects.setSimple(simple);
+    this.audio.hrtf = !simple;
+    this.hud.radar.every = simple ? 1 / 20 : 1 / 30;
+    this._applyTextureFilter();
+  }
+
+  // andere Stufe im laufenden Betrieb: Shader nebenher übersetzen und so lange nicht zeichnen
+  _changeQuality() {
+    this._applyQuality();
+    this._compileAside();
+  }
+
+  _compileAside() {
+    const job = this.precompile().finally(() => {
+      if (this.compiling === job) this.compiling = null;
+    });
+    this.compiling = job;
+    this.compilingUntil = performance.now() + 3000;
+  }
+
+  /** Messung vom letzten Mal, wenn sie noch passt (gleicher Grafikchip, ähnlich großer Bildschirm) */
+  _knownResult() {
+    const r = loadResult();
+    if (!r || r.gpu !== this.gpu || !QUALITY[r.quality]) return null;
+    const px = window.innerWidth * window.innerHeight;
+    if (Math.abs(r.px / Math.max(1, px) - 1) > 0.25 || Date.now() - r.t > 21 * 86400000) return null;
+    return r;
+  }
+
+  _saveResult() {
+    saveResult({
+      gpu: this.gpu, px: window.innerWidth * window.innerHeight, t: Date.now(), quality: this.autoQuality,
+      step: this.autoScale.step, weak: this.autoQuality === 'sehrniedrig' || this.autoScale.step > 0,
+    });
+  }
+
+  /**
+   * Beim Laden: mit ein paar Probebildern messen, was der Rechner schafft, und danach Grafikstufe und
+   * Auflösung wählen (nur, was auf "Automatisch" steht). Beim nächsten Mal gilt das gemerkte Ergebnis.
+   */
+  async tune() {
+    if (this._knownResult()) return;
+    if (strongName(this.gpu)) {
+      this._saveResult();
+      return;
+    }
+    const cam = this.camera;
+    cam.position.set(SPAWN.pos.x, MOVE.eyeStand, SPAWN.pos.z);
+    cam.rotation.set(0, SPAWN.yaw, 0);
+    cam.updateMatrixWorld();
+    if (this.renderer.needsShadowBake) this._bakeShadows();
+    const res = await probe(this.renderer, (scale) => {
+      this.renderer.setScale(scale);
+      this.renderer.resize();
+      this.renderer.render(false);
+    });
+    const c = choose(res, this.renderer.qualityKey, this.settings.quality);
+    this.probeResult = { ...res, ...c };
+    if (this.settings.quality === 'auto') this.autoQuality = c.quality;
+    this.autoScale.setStep(c.step);
+    this._saveResult();
+    this.renderer.setScale(this._renderScale());
+    if (this.renderer.qualityKey !== this._quality()) {
+      this._applyQuality();
+      await this.precompile();
     }
     this.onResize();
+  }
+
+  // Automatik beim Spielen: reicht selbst die kleinste Auflösung nicht, auf die sparsame Stufe wechseln
+  // (nicht mitten im Gefecht, der Wechsel kostet einen Moment)
+  _checkAutoQuality() {
+    if (this.settings.quality !== 'auto' || this.settings.renderScale !== 'auto') return;
+    if (this.autoQuality !== 'niedrig' || !this.autoScale.tooWeak) return;
+    this.lowered = true;
+    if (this.mode === 'duel' && this.match.phase === 'live' && this.player.alive) return;
+    this.autoQuality = 'sehrniedrig';
+    // etwa 2,5-mal so billig: in höherer Auflösung weitermachen
+    this.autoScale.tooWeak = false;
+    this.autoScale.setStep(Math.max(0, this.autoScale.step - 4));
+    this._changeQuality();
+    this.onResize();
+    this._saveResult();
   }
 
   /** Anteil der Auflösung, in dem gezeichnet wird (bei "Automatisch" die gerade gewählte Stufe) */
@@ -245,11 +346,7 @@ export class Game {
     this.player.spawn(SPAWN.pos, SPAWN.yaw);
     // die Shader der neuen Arena nebenher übersetzen und so lange nicht zeichnen (höchstens 3 s):
     // sonst stünde beim ersten Bild alles still, im Mehrspieler beim Host auch Runde und KI
-    const job = this.precompile().finally(() => {
-      if (this.compiling === job) this.compiling = null;
-    });
-    this.compiling = job;
-    this.compilingUntil = performance.now() + 3000;
+    this._compileAside();
     return true;
   }
 
@@ -416,6 +513,14 @@ export class Game {
   }
 
   _endMatch() {
+    // zu vorsichtig gewählt (sparsame Stufe, aber der Rechner langweilt sich): wieder auf Niedrig
+    if (this.autoScale.tooStrong && this.autoQuality === 'sehrniedrig' && !this.lowered) {
+      this.autoQuality = 'niedrig';
+      this.autoScale.tooStrong = false;
+      if (this.settings.quality === 'auto') this._changeQuality();
+    }
+    // so lief es zuletzt: damit fängt das nächste Mal an
+    this._saveResult();
     this.match.dispose?.();
     this.hud.setSpectator(false);
     this.viewmodel.clearDrops();
@@ -649,14 +754,18 @@ export class Game {
     }
     if (this.renderPaused) return;
     // Auflösung "Automatisch": nur beim Spielen messen (Menüs und Pause zählen nicht)
-    if (this.settings.renderScale === 'auto') {
-      if (!playing) this.autoScale.reset();
+    const auto = this.settings.renderScale === 'auto';
+    this.renderer.timing = auto && playing;
+    if (auto) {
+      const gpu = this.renderer.timer.works ? this.renderer.timer.take() : null;
+      if (!playing || this.compiling) this.autoScale.reset();
       else {
-        const scale = this.autoScale.update(dt);
+        const scale = this.autoScale.update(dt, gpu);
         if (scale !== null) {
           this.renderer.setScale(scale);
           this.onResize();
         }
+        this._checkAutoQuality();
       }
     }
     const alpha = simulate ? this.acc / TICK : 1;

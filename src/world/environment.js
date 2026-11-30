@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { findSunDirection } from '../engine/assets.js';
+import { readSky } from '../engine/assets.js';
+import { LIGHT } from './simple.js';
 
 // Dreht den Himmel so, dass die Sonne schräg über die Arena scheint und lange Schatten wirft.
 const SKY_ROTATION = 0.9;
+const FOG_COLOR = 0xb9c6cf;
 
 /** Kopie des Himmels mit weniger Farbe (amount 1 = grau), einmal auf der Grafikkarte gerechnet */
 function desaturated(renderer, sky, amount) {
@@ -32,6 +34,60 @@ function desaturated(renderer, sky, amount) {
   return rt;
 }
 
+// Der Himmel als eigenes Objekt statt scene.background: Er wird nach der Arena gezeichnet, nur dort, wo
+// noch nichts davor ist. Vorher füllte er jedes Bild erst ganz, und die Arena malte ihn wieder zu
+// (auf Intel UHD bis 0,7 ms pro Bild umsonst). Beim Flug mit dem Bomber liegt unter dem Horizont Dunst.
+function skyMesh(renderer, sky, rot) {
+  const cube = new THREE.WebGLCubeRenderTarget(Math.min(1024, sky.image.height));
+  cube.fromEquirectangularTexture(renderer, sky);
+  const mat = new THREE.ShaderMaterial({
+    name: 'Himmel',
+    uniforms: {
+      envMap: { value: cube.texture },
+      uRot: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(rot)).transpose() },
+      uIntensity: { value: 1 },
+      // Dunst am Horizont und darunter (nur von weit oben zu sehen): Farbe und Stärke
+      uHaze: { value: new THREE.Color(FOG_COLOR) },
+      uHazeAmount: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = position;
+        vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+        gl_Position = p.xyww;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform samplerCube envMap;
+      uniform mat3 uRot;
+      uniform float uIntensity;
+      uniform vec3 uHaze;
+      uniform float uHazeAmount;
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        vec3 c = textureCube(envMap, uRot * d).rgb * uIntensity;
+        float h = uHazeAmount * smoothstep(0.16, -0.005, d.y);
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, h);
+      }`,
+    side: THREE.BackSide,
+    depthWrite: false,
+    depthFunc: THREE.LessEqualDepth,
+    fog: false,
+    // in Durchgängen mit Ersatzmaterial (Verdeckung auf Hoch) hat der Himmel nichts verloren
+    allowOverride: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat);
+  mesh.name = 'Himmel';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 1000;
+  mesh.matrixAutoUpdate = false;
+  return mesh;
+}
+
 export function setupEnvironment(renderer, scene, viewScene, sky) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envMap = pmrem.fromEquirectangular(sky).texture;
@@ -42,19 +98,21 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
   pmrem.dispose();
 
   const rot = new THREE.Euler(0, SKY_ROTATION, 0);
-  scene.background = sky;
-  scene.backgroundRotation.copy(rot);
+  const skyBox = skyMesh(renderer, sky, rot);
+  scene.add(skyBox);
   scene.environment = envMap;
   scene.environmentRotation.copy(rot);
   scene.environmentIntensity = 0.85;
-  scene.fog = new THREE.Fog(0xb9c6cf, 60, 220);
+  scene.fog = new THREE.Fog(FOG_COLOR, 60, 220);
 
   viewScene.environment = viewEnv;
   viewScene.environmentRotation.copy(rot);
   viewScene.environmentIntensity = 0.85;
 
-  // Sonne aus der hellsten Stelle des Himmels, passend zur Drehung
-  const sunDir = findSunDirection(sky).applyEuler(rot);
+  // Sonne aus der hellsten Stelle des Himmels, passend zur Drehung; dazu grob, wie hell der Himmel aus
+  // welcher Richtung ist (Umgebungslicht der sparsamen Grafikstufe)
+  const info = readSky(sky);
+  const sunDir = info.sun.applyEuler(rot);
   if (sunDir.y < 0.35) {
     sunDir.y = 0.35;
     sunDir.normalize();
@@ -94,5 +152,26 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
   viewSun.position.copy(sunDir);
   viewScene.add(viewSun, viewSun.target, new THREE.HemisphereLight(0xaeb6bf, 0xb88a58, 0.8));
 
-  return { sun, viewSun, sunDir, envMap, fitShadow };
+  /**
+   * Licht der sparsamen Materialien (simple.js) an Sonne, Himmel und Halbkugellicht angleichen; k:
+   * Faktor auf alles (Blitz der Atombombe). Gleiche Rechnung wie in den normalen Materialien.
+   */
+  const syncSimple = (k = 1) => {
+    LIGHT.uSunDir.value.copy(sunDir);
+    LIGHT.uSunColor.value.set(sun.color.r, sun.color.g, sun.color.b).multiplyScalar((sun.intensity * k) / Math.PI);
+    const e = scene.environmentIntensity * k;
+    const sk = bounce.color, gr = bounce.groundColor;
+    const b = (bounce.intensity * k) / Math.PI;
+    const dirs = info.dir.map((v) => v.clone().applyEuler(rot));
+    // info.dir: je Farbkanal die Richtung, aus der das Licht kommt (Länge = Stärke)
+    const row = (axis) => new THREE.Vector3(dirs[0][axis], dirs[1][axis], dirs[2][axis]).multiplyScalar(e);
+    LIGHT.uAmb0.value.copy(info.mean).multiplyScalar(e).add(new THREE.Vector3(sk.r + gr.r, sk.g + gr.g, sk.b + gr.b).multiplyScalar(0.5 * b));
+    LIGHT.uGlare.value.copy(info.glare).multiplyScalar(e);
+    LIGHT.uAmbX.value.copy(row('x'));
+    LIGHT.uAmbZ.value.copy(row('z'));
+    LIGHT.uAmbY.value.copy(row('y')).add(new THREE.Vector3(sk.r - gr.r, sk.g - gr.g, sk.b - gr.b).multiplyScalar(0.5 * b));
+  };
+  syncSimple();
+
+  return { sun, viewSun, sunDir, envMap, fitShadow, sky: skyBox, bounce, syncSimple };
 }

@@ -354,8 +354,10 @@
       <label><span>Mausempfindlichkeit <small>(wie in CS)</small></span><input type="range" id="set-sens" min="0" max="1000" step="1"><output id="out-sens"></output></label>
       <label><span>Sichtfeld</span><input type="range" id="set-fov" min="60" max="95" step="1"><output id="out-fov"></output></label>
       <label><span>Lautstärke</span><input type="range" id="set-vol" min="0" max="1" step="0.01"><output id="out-vol"></output></label>
-      <label><span>Grafik <small>(niedrig läuft auch auf schwachen Laptops)</small></span>
+      <label><span>Grafik <small>(automatisch passt sie zu deinem Rechner)</small></span>
         <select id="set-quality">
+          <option value="auto">Automatisch</option>
+          <option value="sehrniedrig">Sehr niedrig</option>
           <option value="niedrig">Niedrig</option>
           <option value="mittel">Mittel</option>
           <option value="hoch">Hoch</option>
@@ -368,6 +370,7 @@
           <option value="0.85">85 %</option>
           <option value="0.7">70 %</option>
           <option value="0.5">50 %</option>
+          <option value="0.35">35 %</option>
         </select>
       </label>
       <label><span>Fadenkreuzfarbe</span>

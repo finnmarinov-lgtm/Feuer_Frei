@@ -3,6 +3,7 @@ import { GROUP } from '../engine/physics.js';
 import { T, forklift, spawns } from './parts.js';
 import { HAFEN } from './hafen.js';
 import { clockTowerLayout, buildClockTower } from './clocktower.js';
+import { dropSimple, simpleMaterial } from './simple.js';
 
 // Drei Arenen, alle punktsymmetrisch um die Mitte: der Host startet im Westen, der Gast gespiegelt
 // im Osten (im Training startet man im Westen). Alle Angaben in Metern, y = Höhe.
@@ -408,7 +409,7 @@ function makeMaterial(assets, key) {
   }
   if (key === 'water') {
     // glatt: spiegelt den Himmel, in der Ferne verschwimmt es im Dunst
-    return new THREE.MeshStandardMaterial({ color: 0x0f3440, roughness: 0.12, metalness: 0.1 });
+    return new THREE.MeshStandardMaterial({ name: 'water', color: 0x0f3440, roughness: 0.12, metalness: 0.1 });
   }
   if (key === 'sheet') {
     const t = assets.textures[MATS.sheet.tex];
@@ -439,12 +440,31 @@ export class Arena {
     // ({ x, z, hx, hz, yaw, top, round }: Mitte, halbe Größe, Drehung, Oberkante, rund = Fass)
     this.boxes = [];
     this.props = [];
+    // Grafikstufe "Sehr niedrig": sparsame Oberflächen (simple.js)
+    this.simple = false;
+  }
+
+  /** sparsame Oberflächen an oder aus (Grafikstufe "Sehr niedrig") */
+  setSimple(on) {
+    this.simple = on;
+    for (const o of this.group.children) {
+      const full = (o.userData.full ||= o.material);
+      o.material = (on && simpleMaterial(full)) || full;
+    }
   }
 
   build() {
     this.map = MAP;
     this._buildGeometry();
     this._placeProps();
+    if (this.simple) this.setSimple(true);
+    // nichts davon bewegt sich: die Lage nicht in jedem Bild neu rechnen (Zeiger und Glocke des Uhrturms
+    // stellen sich selbst, siehe clocktower.js)
+    this.group.traverse((o) => {
+      o.updateMatrix();
+      o.updateMatrixWorld(true);
+      o.matrixAutoUpdate = false;
+    });
     this._validateSpots();
     this.mapId = MAP.id;
   }
@@ -459,6 +479,7 @@ export class Arena {
     this.colliders = [];
     for (const o of [...this.group.children]) {
       this.group.remove(o);
+      if (o.userData.full) dropSimple(o.userData.full);
       // Requisiten teilen sich die Geometrie mit ihren Vorlagen
       if (o.isInstancedMesh) o.dispose();
       else o.geometry.dispose();

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { KNIFE_SKINS, MOVE, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
 import { GROUP, groups } from '../engine/physics.js';
-import { flattenParts, skinParts } from '../engine/merge.js';
+import { flattenParts, skinParts, worldMaterial } from '../engine/merge.js';
 import { muzzleTexture } from '../effects/textures.js';
 import { applyFinish } from '../weapons/finishes.js';
 import { PAINT, emptyLooks, skinOf } from './cosmetics.js';
@@ -251,7 +251,10 @@ export class RemotePlayer {
     const remove = [];
     w.traverse((o) => {
       if (/^(Hand|Wrist|Sleeve)/.test(o.name)) remove.push(o);
-      else if (o.isMesh) o.castShadow = true;
+      else if (o.isMesh) {
+        o.castShadow = true;
+        o.material = worldMaterial(o.material);
+      }
     });
     for (const o of remove) o.removeFromParent();
     // in fremder Hand bewegt sich nichts an der Waffe: ganz zusammenfassen, nur Teile mit Skin

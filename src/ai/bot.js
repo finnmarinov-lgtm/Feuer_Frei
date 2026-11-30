@@ -765,7 +765,7 @@ export class Bot {
       }
       if (yaw !== null) this._turn(dt, yaw, pitch, this.L.turn * (alerted ? 1.4 : 0.8));
     }
-    this._applyMove(wish, sprint && !fight, crouch);
+    this._applyMove(wish, sprint && !fight, crouch, dt);
   }
 
   _turn(dt, yaw, pitch, rateDeg) {
@@ -787,7 +787,7 @@ export class Bot {
     this._turn(dt, this.idleYaw ?? home, 0, 90);
   }
 
-  _applyMove(wish, sprint, crouch) {
+  _applyMove(wish, sprint, crouch, dt) {
     const b = this.body;
     const inp = this.in;
     inp.down.clear();
@@ -801,7 +801,7 @@ export class Bot {
       inp.moveY = (wish.x * fx + wish.z * fz) * k;
       inp.moveX = (wish.x * rx + wish.z * rz) * k;
       // festgefahren? neu planen, beim zweiten Mal springen
-      this.stuckT += 1 / 120;
+      this.stuckT += dt;
       if (this.stuckT > 0.8) {
         if (this.stuckPos.distanceTo(b.feet) < 0.3) {
           this.stuckCount++;

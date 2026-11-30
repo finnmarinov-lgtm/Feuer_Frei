@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GRENADES, WEAPONS } from '../config.js';
 import { GROUP, groups } from '../engine/physics.js';
-import { mergeByMaterial } from '../engine/merge.js';
+import { mergeByMaterial, worldMaterial } from '../engine/merge.js';
 import { puffTexture } from '../effects/textures.js';
 import { MAP } from '../world/map.js';
 
@@ -70,7 +70,9 @@ export class Grenades {
       const remove = [];
       t.traverse((o) => {
         if (/^(Hand|Wrist|Sleeve|Pin)/.test(o.name)) remove.push(o);
-        if (o.isMesh) o.castShadow = true;
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        o.material = worldMaterial(o.material);
       });
       for (const o of remove) o.removeFromParent();
       mergeByMaterial(t);

@@ -63,6 +63,22 @@ function mergeList(list, material) {
   return mesh;
 }
 
+// Waffen gibt es in zwei Szenen: in der Hand (eigene Szene) und in der Welt (fremde Figuren, Granaten).
+// Teilen sich beide ein Material, rechnet Three.js in jedem Bild zweimal alle Shader-Angaben neu aus,
+// weil Lichter und Himmel verschieden sind. Deshalb bekommt die Welt eigene Kopien (eine je Vorlage).
+const worldCopies = new WeakMap();
+export function worldMaterial(m) {
+  let c = worldCopies.get(m);
+  if (!c) {
+    c = m.clone();
+    // clone lässt die Anpassungen am Shader weg
+    c.onBeforeCompile = m.onBeforeCompile;
+    c.customProgramCacheKey = m.customProgramCacheKey;
+    worldCopies.set(m, c);
+  }
+  return c;
+}
+
 // ---------- Figuren: ganze Modelle zusammenfassen ----------
 
 /**

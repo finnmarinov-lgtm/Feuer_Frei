@@ -1,21 +1,25 @@
 const KEY = 'feuer-frei-einstellungen';
 // Stand der gespeicherten Einstellungen. Ab Version 2 startet das Spiel auf niedriger Grafik, ab
-// Version 3 mit automatischer Auflösung.
-const VERSION = 3;
+// Version 3 mit automatischer Auflösung, ab Version 4 mit automatischer Grafikstufe (Niedrig oder
+// Sehr niedrig, je nach Rechner).
+const VERSION = 4;
 
 // staticShadows: Schatten der Arena nur einmal berechnen, Bewegliches wirft dann keinen Schatten
 // aniso: Texturfilterung für schräg gesehene Flächen (Boden)
+// simple: sparsame Oberflächen der Arena (nur Farbe, Sonne und Schatten, siehe world/simple.js), kein
+// Licht von Mündungsfeuer und Explosionen, weniger Partikel: gut halb so teuer wie Niedrig
 // Jede Stufe setzt das Bild erst im Hintergrund zusammen und gibt es dann in einem Stück aus:
 // die Leinwand zeigt Zwischenstände sonst sichtbar an (Flackern, siehe renderer.js).
 export const QUALITY = {
+  sehrniedrig: { label: 'Sehr niedrig', pixelRatio: 1, shadowSize: 1024, ao: false, msaa: 0, staticShadows: true, aniso: 1, simple: true },
   niedrig: { label: 'Niedrig', pixelRatio: 1, shadowSize: 2048, ao: false, msaa: 0, staticShadows: true, aniso: 2 },
   mittel: { label: 'Mittel', pixelRatio: 1, shadowSize: 2048, ao: false, msaa: 4, staticShadows: false, aniso: 4 },
   hoch: { label: 'Hoch', pixelRatio: 1.5, shadowSize: 4096, ao: true, msaa: 4, staticShadows: false, aniso: 8 },
 };
 
 // Anteil der Bildschirmauflösung, in dem gezeichnet wird (hilft schwachen Grafikchips am meisten);
-// 'auto': das Spiel geht selbst eine Stufe herunter, wenn es ruckelt (siehe AutoScale in renderer.js)
-export const RENDER_SCALES = ['auto', 1, 0.85, 0.7, 0.5];
+// 'auto': passend zum Rechner, schon beim Start, und beim Spielen nachgeregelt (siehe engine/leistung.js)
+export const RENDER_SCALES = ['auto', 1, 0.85, 0.7, 0.5, 0.35];
 
 // Mausempfindlichkeit (wie in CS): der Regler ist logarithmisch, damit der übliche Bereich um 2 in
 // der Mitte liegt und sich fein einstellen lässt, und reicht trotzdem bis 20 (vorher höchstens 8)
@@ -26,7 +30,8 @@ const DEFAULTS = {
   fov: 74,
   viewmodelFov: 54,
   volume: 0.7,
-  quality: 'niedrig',
+  // 'auto': Niedrig, auf schwachen Rechnern Sehr niedrig (gemessen beim Laden, siehe engine/leistung.js)
+  quality: 'auto',
   renderScale: 'auto',
   crosshairColor: '#5cff7a',
   showFps: false,
@@ -60,10 +65,13 @@ export function loadSettings() {
     if (version < 2) s.quality = 'niedrig';
     // früher waren 100 % voreingestellt: einmalig auf automatisch, danach gilt die eigene Wahl
     if (version < 3 && s.renderScale === 1) s.renderScale = 'auto';
+    // bis 30.11.2026 war Niedrig voreingestellt: einmalig auf automatisch (auf guten Rechnern bleibt es
+    // bei Niedrig, auf schwachen wird es Sehr niedrig)
+    if (version < 4 && s.quality === 'niedrig') s.quality = 'auto';
     s.version = VERSION;
     saveSettings(s);
   }
-  if (!QUALITY[s.quality]) s.quality = DEFAULTS.quality;
+  if (s.quality !== 'auto' && !QUALITY[s.quality]) s.quality = DEFAULTS.quality;
   if (!RENDER_SCALES.includes(s.renderScale)) s.renderScale = DEFAULTS.renderScale;
   if (!['auto', 'an', 'aus'].includes(s.touch)) s.touch = DEFAULTS.touch;
   if (!(s.sensitivity >= SENSITIVITY.min && s.sensitivity <= SENSITIVITY.max)) s.sensitivity = DEFAULTS.sensitivity;

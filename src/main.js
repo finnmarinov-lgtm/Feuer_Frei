@@ -1,4 +1,5 @@
 import { Renderer } from './engine/renderer.js';
+import { preferSimpleContext } from './engine/leistung.js';
 import { Physics } from './engine/physics.js';
 import { loadAssets } from './engine/assets.js';
 import { ACTIONS, Input, keyLabel } from './engine/input.js';
@@ -9,7 +10,7 @@ import { TouchControls, wantsTouch } from './ui/touch.js';
 import { BotNet } from './ai/botnet.js';
 import { parseCode } from './net/net.js';
 import { maskUrl, session, setUrlLobby } from './net/session.js';
-import { loadSettings, saveSettings, SENSITIVITY } from './settings.js';
+import { loadSettings, saveSettings, QUALITY, SENSITIVITY } from './settings.js';
 import {
   CASE, COIN_RATE, LOCKER, cleanLooks, coins, coinsFor, emptyLooks, mergeProgress, onProgress, onProgressSaved, progressSnapshot, resetProgress,
   setAccountBonus, skinOf, takeCoinGain,
@@ -66,7 +67,8 @@ delete settings.knifeFinish;
 settings.looks = cleanLooks(settings.looks, true);
 
 async function boot() {
-  const renderer = new Renderer($('game'));
+  // schwacher Grafikchip (bekannt oder vermutet): sparsamer Weg zum Bildschirm (siehe engine/leistung.js)
+  const renderer = new Renderer($('game'), { simple: preferSimpleContext() });
   const bar = $('load-bar');
   const text = $('load-text');
   const physics = await Physics.create();
@@ -83,6 +85,12 @@ async function boot() {
   // meldet ein Grafiktreiber nie "fertig übersetzt", nach 10 s trotzdem weiter (dann ruckelt höchstens
   // das erste Bild)
   await Promise.race([game.warmup(), new Promise((r) => setTimeout(r, 10000))]);
+  // messen, was der Rechner schafft: passende Grafikstufe und Auflösung von Anfang an
+  try {
+    await game.tune();
+  } catch (err) {
+    console.warn('Messung der Grafik ging nicht:', err);
+  }
   // Fenstergröße: game.frame prüft sie in jedem Bild und zeichnet gleich danach. Ein eigener
   // resize-Listener leerte die Leinwand außerhalb des Bilds (kurz schwarz, und danach gleich noch einmal).
   // Grafik vom Gerät zurückgesetzt (Treiberproblem, zu wenig Speicher): Three.js baut sie wieder auf,
@@ -706,6 +714,7 @@ function setupMenus(game, input, audio) {
       if (out) out.textContent = fmt(settings[key]);
       saveSettings(settings);
       game.applySettings();
+      if (key === 'quality' || key === 'renderScale') syncAutoTexts();
     });
     return sync;
   };
@@ -745,8 +754,19 @@ function setupMenus(game, input, audio) {
     $('settings').scrollTop = 0;
   }
 
+  // bei "Automatisch" steht dabei, was das Spiel gerade gewählt hat
+  function syncAutoTexts() {
+    const label = (id, text) => {
+      const o = $(id).querySelector('option[value="auto"]');
+      if (o.textContent !== text) o.textContent = text;
+    };
+    label('set-quality', settings.quality === 'auto' ? `Automatisch (${QUALITY[game.autoQuality].label})` : 'Automatisch');
+    label('set-scale', settings.renderScale === 'auto' ? `Automatisch (${Math.round(game.autoScale.scale * 100)} %)` : 'Automatisch');
+  }
+
   function openSettings(tab) {
     for (const s of syncs) s();
+    syncAutoTexts();
     setTab(tab);
     show('settings');
   }

@@ -15,6 +15,8 @@ export class Audio {
     this.ctx = null;
     this.volume = 0.7;
     this.muted = false;
+    // räumlicher Klang mit Ohrform-Filter (rechnet auf schwachen Prozessoren spürbar mit)
+    this.hrtf = true;
   }
 
   init() {
@@ -109,7 +111,7 @@ export class Audio {
     let head = g;
     if (position) {
       const p = ctx.createPanner();
-      p.panningModel = 'HRTF';
+      p.panningModel = this.hrtf ? 'HRTF' : 'equalpower';
       p.distanceModel = 'inverse';
       p.refDistance = ref;
       p.rolloffFactor = 1.1;

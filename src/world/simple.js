@@ -1,0 +1,133 @@
+import * as THREE from 'three';
+
+// Sparsame Oberfläche der Arena für die Grafikstufe "Sehr niedrig": Farbe aus der Textur, Sonne mit
+// Schatten und das Umgebungslicht als grobe Näherung. Sonne und Umgebungslicht rechnet schon der
+// Eckpunkt (die Kästen haben ebene Flächen, da ändert sich nichts dazwischen), pro Bildpunkt bleiben
+// eine Textur und ein Blick in die Schattenkarte. Auf Intel UHD etwa ein Drittel der Kosten des normalen
+// Materials. Relief, Glanz und Licht von Mündungsfeuer gibt es hier nicht.
+
+// Licht für alle sparsamen Materialien: wird von environment.js gefüllt (und vom Blitz der Atombombe)
+export const LIGHT = {
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uSunColor: { value: new THREE.Vector3() },
+  // Umgebungslicht: Grundwert und Richtungsanteile
+  uAmb0: { value: new THREE.Vector3() },
+  uAmbX: { value: new THREE.Vector3() },
+  uAmbY: { value: new THREE.Vector3() },
+  uAmbZ: { value: new THREE.Vector3() },
+  // Schein der Sonnenscheibe im Himmel: hellt alles auf, was zu ihr zeigt, auch im Schatten
+  uGlare: { value: new THREE.Vector3() },
+};
+
+const VERT = /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+#include <shadowmap_pars_vertex>
+uniform vec3 uColor;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uAmb0;
+uniform vec3 uAmbX;
+uniform vec3 uAmbY;
+uniform vec3 uAmbZ;
+uniform vec3 uGlare;
+varying vec2 vUvS;
+varying vec3 vAmb;
+varying vec3 vSun;
+#ifdef SIMPLE_WATER
+varying vec3 vToEye;
+#endif
+void main() {
+  vUvS = uv;
+  #include <beginnormal_vertex>
+  #include <defaultnormal_vertex>
+  #include <begin_vertex>
+  #include <project_vertex>
+  #include <worldpos_vertex>
+  #include <shadowmap_vertex>
+  #include <fog_vertex>
+  vec3 n = normalize(transformNormalByInverseViewMatrix(transformedNormal, viewMatrix));
+  vec3 base = uColor;
+  #ifdef USE_COLOR
+  base *= color;
+  #endif
+  float toSun = max(0.0, dot(n, uSunDir));
+  vAmb = max(vec3(0.0), uAmb0 + uAmbX * n.x + uAmbY * n.y + uAmbZ * n.z + uGlare * toSun) * base;
+  vSun = uSunColor * toSun * base;
+  #ifdef SIMPLE_WATER
+  vToEye = cameraPosition - worldPosition.xyz;
+  #endif
+}`;
+
+const FRAG = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+#include <shadowmap_pars_fragment>
+#ifdef SIMPLE_MAP
+uniform sampler2D map;
+#endif
+varying vec2 vUvS;
+varying vec3 vAmb;
+varying vec3 vSun;
+#ifdef SIMPLE_WATER
+varying vec3 vToEye;
+#endif
+void main() {
+  float sh = 1.0;
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_PCF)
+  vec3 c = vDirectionalShadowCoord[0].xyz;
+  c.z += directionalLightShadows[0].shadowBias;
+  // außerhalb der Schattenkarte ist Sonne
+  if (c.x > 0.0 && c.x < 1.0 && c.y > 0.0 && c.y < 1.0 && c.z < 1.0) sh = texture(directionalShadowMap[0], c);
+  #endif
+  vec3 col = vAmb + vSun * sh;
+  #ifdef SIMPLE_MAP
+  col *= texture2D(map, vUvS).rgb;
+  #endif
+  #ifdef SIMPLE_WATER
+  // flach gesehen spiegelt das Wasser den Himmel
+  float f = 1.0 - max(0.0, normalize(vToEye).y);
+  col = mix(col, vec3(0.5, 0.6, 0.68), 0.06 + 0.8 * f * f * f * f);
+  #endif
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+const cache = new WeakMap();
+
+/** sparsames Gegenstück zu einem Material der Arena (null: gibt es nicht, z. B. leuchtende Lampen) */
+export function simpleMaterial(full) {
+  if (!full?.isMeshStandardMaterial) return null;
+  let m = cache.get(full);
+  if (m) return m;
+  const water = full.name === 'water';
+  const defines = {};
+  if (full.map) defines.SIMPLE_MAP = '';
+  if (water) defines.SIMPLE_WATER = '';
+  m = new THREE.ShaderMaterial({
+    name: `Einfach ${full.name || ''}`,
+    defines,
+    uniforms: {
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+      ...LIGHT,
+      uColor: { value: new THREE.Vector3(full.color.r, full.color.g, full.color.b) },
+      map: { value: full.map },
+    },
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    lights: true,
+    fog: true,
+    vertexColors: !!full.vertexColors,
+    side: full.side,
+  });
+  cache.set(full, m);
+  return m;
+}
+
+export function dropSimple(full) {
+  cache.get(full)?.dispose();
+  cache.delete(full);
+}

@@ -4,70 +4,15 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { QUALITY } from '../settings.js';
+import { GpuTimer } from './leistung.js';
 
 const _size = new THREE.Vector2();
-
-// Auflösung "Automatisch": Läuft das Spiel im Schnitt unter MIN_FPS Bildern pro Sekunde, wird eine
-// Stufe kleiner gezeichnet (weniger Pixel entlasten schwache Grafikchips am meisten). Bringt eine
-// Stufe nichts (der Rechner hängt am Prozessor, oder der Browser zeigt im Stromsparmodus ohnehin nur
-// 30 Bilder), geht es eine zurück und bleibt dabei. Hoch geht es erst beim nächsten Laden der Seite.
-const AUTO_STEPS = [1, 0.85, 0.7, 0.5];
-const MIN_FPS = 40;
-// so lange (Sekunden) wird gemessen, und so lange nach Spielbeginn oder einem Wechsel nicht
-const WINDOW = 3;
-const SETTLE = 2;
-
-export class AutoScale {
-  constructor() {
-    this.step = 0;
-    this.fpsBefore = 0;
-    this.done = false;
-    this.reset();
-  }
-
-  get scale() {
-    return AUTO_STEPS[this.step];
-  }
-
-  /** neu anfangen zu messen (nicht im Spiel, nach einem Wechsel) */
-  reset() {
-    this.wait = SETTLE;
-    this.time = 0;
-    this.frames = 0;
-  }
-
-  /** pro Bild beim Spielen: liefert die neue Stufe, wenn sie sich ändern soll, sonst null */
-  update(dt) {
-    if (this.done) return null;
-    if (this.wait > 0) {
-      this.wait -= dt;
-      return null;
-    }
-    this.time += dt;
-    this.frames++;
-    if (this.time < WINDOW) return null;
-    const fps = this.frames / this.time;
-    this.reset();
-    if (this.fpsBefore) {
-      const helped = fps > this.fpsBefore * 1.1;
-      this.fpsBefore = 0;
-      if (!helped) {
-        this.step--;
-        this.done = true;
-        return this.scale;
-      }
-    }
-    if (fps >= MIN_FPS || this.step === AUTO_STEPS.length - 1) return null;
-    this.fpsBefore = fps;
-    this.step++;
-    return this.scale;
-  }
-}
 
 // Zeichnet erst die Welt, dann die Waffe in der Hand in einem eigenen Durchgang,
 // damit sie nie in Wänden verschwindet.
 export class Renderer {
-  constructor(container) {
+  /** simple: sparsamer Weg für schwache Grafikchips (siehe leistung.js): ohne "desynchronized" */
+  constructor(container, { simple = false } = {}) {
     // "desynchronized" gibt Bilder ohne Umweg über den Compositor aus: spürbar weniger
     // Verzögerung zwischen Maus und Bild (dafür sind vereinzelt Bildrisse möglich).
     // Achtung: Die Leinwand kann dabei schon angezeigt werden, während noch gezeichnet wird.
@@ -79,11 +24,14 @@ export class Renderer {
     // leert Chrome die Leinwand zwischen zwei Bildern, und mit "desynchronized" kann der Bildschirm
     // genau diese leere Leinwand zeigen (so beschreibt es Chrome selbst). Deshalb bleibt das alte Bild
     // stehen, bis das neue es überschreibt, und das letzte Bild wird ohne Löschen gezeichnet (OutputPass unten).
+    // Auf schwachen Grafikchips (simple) ebenfalls nicht: Ohne den Sonderweg darf das Spiel direkt auf die
+    // Leinwand zeichnen (siehe direct), das spart das Zwischenbild und das Kopieren am Ende.
     const touchFirst = matchMedia('(hover: none) and (pointer: coarse)').matches;
+    this.desync = !touchFirst && !simple;
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('webgl2', {
       alpha: false, antialias: false, depth: true, stencil: false,
-      powerPreference: 'high-performance', desynchronized: !touchFirst, preserveDrawingBuffer: !touchFirst,
+      powerPreference: 'high-performance', desynchronized: this.desync, preserveDrawingBuffer: this.desync,
     });
     this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, powerPreference: 'high-performance', stencil: false });
     const r = this.renderer;
@@ -98,6 +46,22 @@ export class Renderer {
     this.quality = null;
     this.size = { w: window.innerWidth, h: window.innerHeight, ratio: 1 };
     this._canvasDirty = false;
+    // Zeit auf der Grafikkarte (für die automatische Auflösung)
+    this.timer = new GpuTimer(context);
+    this.timing = false;
+  }
+
+  /**
+   * direkt auf die Leinwand zeichnen, ohne Zwischenbild und Umweg über den Composer. Geht nur ohne
+   * "desynchronized" (sonst sähe man halbfertige Bilder) und ohne Kantenglättung oder Verdeckung.
+   */
+  get direct() {
+    return !this.desync && !this.quality.ao && !this.quality.msaa;
+  }
+
+  /** worin gezeichnet wird: dafür müssen die Shader übersetzt werden */
+  get target() {
+    return this.direct ? null : this.composer.readBuffer;
   }
 
   setup(scene, camera, viewScene, viewCamera) {
@@ -122,7 +86,10 @@ export class Renderer {
     r.shadowMap.autoUpdate = !q.staticShadows;
     r.shadowMap.needsUpdate = true;
     this.needsShadowBake = q.staticShadows;
-    this._buildComposer();
+    if (this.direct) {
+      this.composer?.dispose();
+      this.composer = null;
+    } else this._buildComposer();
     this.resize();
   }
 
@@ -158,13 +125,24 @@ export class Renderer {
     r.setSize(w, h);
   }
 
-  /** Schattenkarte einmal zeichnen; bei festen Schatten bleibt sie danach so */
+  /**
+   * Schattenkarte einmal zeichnen; bei festen Schatten bleibt sie danach so. Die Kamera dafür schaut ins
+   * Leere: gezeichnet werden soll nur die Schattenkarte.
+   */
   bakeShadows() {
     const r = this.renderer;
+    if (!this._bakeCam) {
+      this._bakeCam = new THREE.OrthographicCamera(-0.01, 0.01, 0.01, -0.01, 0.01, 0.02);
+      this._bakeCam.position.set(0, -5000, 0);
+      this._bakeCam.lookAt(0, -6000, 0);
+      this._bakeCam.updateMatrixWorld(true);
+    }
     this._bakeTarget ||= new THREE.WebGLRenderTarget(1, 1);
     r.shadowMap.needsUpdate = true;
-    r.setRenderTarget(this._bakeTarget);
-    r.render(this.scene, this.camera);
+    // direkt gezeichnet: gleiches Ziel wie das Bild, sonst entstünden alle Shader ein zweites Mal (das
+    // Bild selbst kommt gleich danach im selben Zug darüber)
+    r.setRenderTarget(this.direct ? null : this._bakeTarget);
+    r.render(this.scene, this._bakeCam);
     r.setRenderTarget(null);
     this.needsShadowBake = false;
   }
@@ -190,7 +168,7 @@ export class Renderer {
       g._overrideVisibility = function hideEffects() {
         const cache = this._visibilityCache;
         this.scene.traverse((o) => {
-          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent)) {
+          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.name === 'Himmel')) {
             o.visible = false;
             cache.push(o);
           }
@@ -239,7 +217,23 @@ export class Renderer {
   }
 
   render(showViewmodel) {
-    this.viewPass.enabled = showViewmodel;
-    this.composer.render();
+    if (this.timing) this.timer.begin();
+    if (this.direct) {
+      const r = this.renderer;
+      this._applyCanvas();
+      r.setRenderTarget(null);
+      r.autoClear = true;
+      r.render(this.scene, this.camera);
+      if (showViewmodel) {
+        r.autoClear = false;
+        r.clearDepth();
+        r.render(this.viewScene, this.viewCamera);
+        r.autoClear = true;
+      }
+    } else {
+      this.viewPass.enabled = showViewmodel;
+      this.composer.render();
+    }
+    this.timer.end();
   }
 }

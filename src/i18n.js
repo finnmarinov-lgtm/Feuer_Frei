@@ -118,7 +118,8 @@ const EN = {
   'Sichtfeld': 'Field of view',
   'Lautstärke': 'Volume',
   'Grafik': 'Graphics',
-  '(niedrig läuft auch auf schwachen Laptops)': '(low also runs on weak laptops)',
+  '(automatisch passt sie zu deinem Rechner)': '(automatic picks what fits your computer)',
+  'Sehr niedrig': 'Very low',
   'Niedrig': 'Low',
   'Hoch': 'High',
   'Auflösung': 'Resolution',
@@ -738,6 +739,7 @@ const GRENZEN = [' · ', ' – ', ': '];
 // nach). Was in einem Platzhalter steht, wird selbst wieder übersetzt (Kartennamen, "E halten" …).
 // Wird nur geprüft, wenn oben nichts genau passt.
 const VORLAGEN = [
+  ['Automatisch ({})', 'Automatic ({1})'],
   ['Gespeichert um {}', 'Saved at {1}'],
   ['Zu viele falsche Versuche. In {n} Minuten geht es wieder.', 'Too many wrong attempts. Try again in {1} minutes.'],
   ['Runde {n}', 'Round {1}'],

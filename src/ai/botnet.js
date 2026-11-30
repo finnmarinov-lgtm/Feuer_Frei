@@ -19,6 +19,7 @@ export class BotNet {
     this.level = LEVELS[level] ? level : 'mittel';
     this.name = `${BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)]} (KI)`;
     this.inbox = [];
+    this.beat = 0;
     this.timers = [];
     // Wegenetz einmal pro Karte berechnen (die Karte muss schon geladen sein)
     game.navs ||= {};
@@ -64,6 +65,9 @@ export class BotNet {
 
   /** pro Simulationsschritt: Nachrichten zustellen, KI rechnen lassen, ihre Antworten abgeben */
   tick(dt) {
+    // die KI rechnet 60-mal pro Sekunde (jeder zweite Simulationsschritt), das reicht ihr
+    if (++this.beat % 2) return;
+    dt *= 2;
     const bot = this.brain;
     if (this.inbox.length) {
       const list = this.inbox;

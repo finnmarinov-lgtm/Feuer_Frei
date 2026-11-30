@@ -65,27 +65,67 @@ export async function loadAssets(renderer, onProgress) {
   return { textures, models, sky };
 }
 
-/** Findet die hellste Stelle im HDR-Himmel und gibt die Sonnenrichtung zurück. */
-export function findSunDirection(hdr) {
+/**
+ * Den HDR-Himmel einmal durchgehen: sun = Richtung der hellsten Stelle (Sonne), mean = mittlere
+ * Helligkeit (Farbe), dir = je Farbkanal, aus welcher Richtung wie viel kommt. mean und dir zusammen
+ * sind das Umgebungslicht als grobe Näherung (Kugelfunktionen erster Ordnung): Licht auf eine Fläche
+ * mit Normale n = mean + dir · n. Die Sonnenscheibe selbst ist dafür viel zu hell (die Gegenseite würde
+ * dunkler als schwarz): Was über SUN_LIMIT liegt, zählt extra als glare (Licht · max(0, n · sun)).
+ */
+const SUN_LIMIT = 4;
+export function readSky(hdr) {
   const { width, height, data } = hdr.image;
   const half = hdr.type === THREE.HalfFloatType;
   const f = half ? THREE.DataUtils.fromHalfFloat : (v) => v;
   let best = -1, bx = 0, by = 0;
-  for (let y = 0; y < height; y += 2) {
-    for (let x = 0; x < width; x += 2) {
+  const sum = [0, 0, 0];
+  const glare = [0, 0, 0];
+  const d = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  const step = 2;
+  const dPhi = (Math.PI * 2 * step) / width, dTheta = (Math.PI * step) / height;
+  // Spalten sind für jede Zeile gleich: Winkelfunktionen einmal rechnen
+  const cosPhi = [], sinPhi = [];
+  for (let x = 0; x < width; x += step) {
+    const phi = ((x + 0.5) / width - 0.5) * Math.PI * 2;
+    cosPhi.push(Math.cos(phi));
+    sinPhi.push(Math.sin(phi));
+  }
+  for (let y = 0; y < height; y += step) {
+    const theta = (0.5 - (y + 0.5) / height) * Math.PI;
+    const ct = Math.cos(theta), st = Math.sin(theta);
+    const area = dPhi * dTheta * ct;
+    for (let x = 0, k = 0; x < width; x += step, k++) {
       const i = (y * width + x) * 4;
-      const lum = f(data[i]) * 0.2126 + f(data[i + 1]) * 0.7152 + f(data[i + 2]) * 0.0722;
+      let c0 = f(data[i]), c1 = f(data[i + 1]), c2 = f(data[i + 2]);
+      const lum = c0 * 0.2126 + c1 * 0.7152 + c2 * 0.0722;
       if (lum > best) { best = lum; bx = x; by = y; }
+      if (lum > SUN_LIMIT) {
+        const k = SUN_LIMIT / lum;
+        glare[0] += c0 * (1 - k) * area; glare[1] += c1 * (1 - k) * area; glare[2] += c2 * (1 - k) * area;
+        c0 *= k; c1 *= k; c2 *= k;
+      }
+      const dx = ct * cosPhi[k], dz = ct * sinPhi[k];
+      const w0 = c0 * area, w1 = c1 * area, w2 = c2 * area;
+      sum[0] += w0; sum[1] += w1; sum[2] += w2;
+      d[0][0] += w0 * dx; d[0][1] += w0 * st; d[0][2] += w0 * dz;
+      d[1][0] += w1 * dx; d[1][1] += w1 * st; d[1][2] += w1 * dz;
+      d[2][0] += w2 * dx; d[2][1] += w2 * st; d[2][2] += w2 * dz;
     }
   }
   const u = (bx + 0.5) / width;
-  let v = 1 - (by + 0.5) / height;
+  const v = 1 - (by + 0.5) / height;
   const dirFrom = (vv) => {
     const phi = (u - 0.5) * Math.PI * 2;
     const theta = (vv - 0.5) * Math.PI;
     return new THREE.Vector3(Math.cos(theta) * Math.cos(phi), Math.sin(theta), Math.cos(theta) * Math.sin(phi));
   };
-  let dir = dirFrom(v);
-  if (dir.y < 0) dir = dirFrom(1 - v);
-  return dir.normalize();
+  let sun = dirFrom(v);
+  if (sun.y < 0) sun = dirFrom(1 - v);
+  // Faktoren: Umgebungslicht durch Pi (so rechnen die Materialien weiter)
+  return {
+    sun: sun.normalize(),
+    mean: new THREE.Vector3(...sum).multiplyScalar(0.0795775),
+    dir: d.map((v3) => new THREE.Vector3(...v3).multiplyScalar(0.159155)),
+    glare: new THREE.Vector3(...glare).multiplyScalar(1 / Math.PI),
+  };
 }

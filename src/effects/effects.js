@@ -40,6 +40,8 @@ class Particles {
   constructor(max, texture, additive) {
     this.max = max;
     this.n = 0;
+    // Anteil der Partikel, die wirklich entstehen (Grafikstufe "Sehr niedrig": weniger)
+    this.share = 1;
     this.pos = new Float32Array(max * 3);
     this.vel = new Float32Array(max * 3);
     this.col = new Float32Array(max * 3);
@@ -75,6 +77,7 @@ class Particles {
   }
 
   spawn(p, v, o) {
+    if (this.share < 1 && Math.random() > this.share) return;
     let i = this.n;
     if (i >= this.max) i = Math.floor(Math.random() * this.max);
     else this.n++;
@@ -220,6 +223,12 @@ export class Effects {
     this.boomTime = 0;
     this.boomDur = 0.45;
     this.boomPeak = 900;
+  }
+
+  /** sparsam (Grafikstufe "Sehr niedrig"): kein Licht von Mündungsfeuer und Explosionen, weniger Partikel */
+  setSimple(on) {
+    this.muzzleLight.visible = this.boomLight.visible = !on;
+    for (const p of [this.sparks, this.dust, this.chips]) p.share = on ? 0.6 : 1;
   }
 
   /** Einschusslöcher und Brandflecken entfernen (neue Karte) */

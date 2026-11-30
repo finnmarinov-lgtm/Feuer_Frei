@@ -129,7 +129,6 @@ export class Viewmodel {
         const ads = def.ads ? adsPose(model, def.ads.eye) : null;
         const dot = def.reddot ? this._setupRedDot(model) : null;
         const reload = parts.mag && parts.armL ? this._reloadSetup(parts) : null;
-        this.root.add(model);
         this.models[v.key] = { model, parts, rest, hip, ads, dot, reload, tossCenter: toss ? centerOf(toss) : null };
       }
     }
@@ -276,8 +275,14 @@ export class Viewmodel {
   equip(def) {
     const id = Object.keys(WEAPONS).find((k) => WEAPONS[k] === def);
     const knife = def.slot === 'knife';
-    for (const m of Object.values(this.models)) m.model.visible = false;
+    // an der Kamera hängt immer nur die Waffe in der Hand: die anderen kosteten sonst in jedem Bild
+    // Rechenzeit, obwohl man sie nicht sieht (gut 200 Knoten)
+    if (this.current) {
+      this.current.model.visible = false;
+      this.current.model.removeFromParent();
+    }
     this.current = this.models[knife ? `${id}:${this.knifeSkin}` : id];
+    this.root.add(this.current.model);
     // Messer ziehen: Karambit einmal um den Finger drehen, Butterfly aufklappen
     this.flipT = knife ? 0 : -1;
     this.def = def;
