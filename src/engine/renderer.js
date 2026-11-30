@@ -202,7 +202,8 @@ export class Renderer {
 
   /** neue Fenstergröße oder Auflösung: Kameras und Zwischenbilder sofort, die Leinwand beim Zeichnen */
   resize() {
-    const w = window.innerWidth, h = window.innerHeight;
+    // in einem versteckten Fenster ist alles 0 Pixel groß
+    const w = window.innerWidth || 1, h = window.innerHeight || 1;
     const ratio = this._ratio();
     this.size = { w, h, ratio };
     this._canvasDirty = true;

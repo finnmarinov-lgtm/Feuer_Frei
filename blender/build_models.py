@@ -14,6 +14,7 @@ from mathutils import Vector
 from lib import (reset, mat, textured_mat, box, cyl, cyl_between, sphere, dome, torus, tube, profile, empty,
                  parent_all, export, loft, shell, render_preview, join_meshes, triangle_count, ROOT,
                  pbr_mat, tex_brushed, tex_grain, tex_stipple, text_mesh, AUTO_UV, weapon_surfaces)
+from fluggeraet import FLUGGERAETE
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 PREVIEW = '--preview' in ARGS
@@ -462,6 +463,74 @@ def build_kobra():
     return root
 
 
+# ---------- Kleine Maschinenpistole "Hornisse" ----------
+# Kurz und kantig, Magazin im Griff, gelb gestreift wie eine Hornisse. Beim Schuss läuft der Verschluss
+# mit dem Ladegriff hin und her (Gelenk Slide).
+def build_hornisse():
+    m = M()
+    body = mat('HornetBody', (0.05, 0.052, 0.056), 0.8, 0.4)
+    yellow = mat('HornetYellow', (0.72, 0.4, 0.015), 0.1, 0.42)
+    root = empty('Hornisse')
+    # Gehäuse, darunter das Griffstück
+    profile('Receiver', [(-0.052, 0.02), (-0.057, 0.03), (-0.057, 0.06), (-0.05, 0.067), (0.15, 0.067), (0.158, 0.059),
+                         (0.158, 0.026), (0.15, 0.02)], 0.031, body, bevel=0.003)
+    profile('Lower', [(-0.046, 0.021), (0.128, 0.021), (0.121, 0.003), (-0.04, 0.003)], 0.0275, m['polymer'], bevel=0.002)
+    box('TopRib', (0.013, 0.15, 0.004), (0, 0.05, 0.0685), m['gun_dark'], bevel=0.001)
+    box('EndCap', (0.033, 0.01, 0.04), (0, -0.059, 0.044), m['gun_dark'], bevel=0.003)
+    # Hornissen-Streifen an beiden Seiten
+    for sx in (-1, 1):
+        for i in range(3):
+            box(f'Stripe{sx}{i}', (0.0012, 0.009, 0.034), (0.0156 * sx, -0.036 + i * 0.017, 0.044), yellow, bevel=0, rot=(0.42, 0, 0))
+    # Auswurffenster rechts, darin der Verschluss; Ladegriff links (beides bewegt sich)
+    box('Port', (0.0008, 0.046, 0.016), (0.0157, 0.075, 0.053), m['bore'], bevel=0)
+    slide = empty('Slide', (0, 0.075, 0.053))
+    box('Bolt', (0.0014, 0.03, 0.0125), (0.0158, 0.083, 0.053), m['steel'], bevel=0.0004, segs=1, parent=slide)
+    box('KnobArm', (0.012, 0.007, 0.007), (-0.02, 0.112, 0.054), m['gun_dark'], bevel=0.001, parent=slide)
+    cyl('Knob', 0.0065, 0.013, (-0.03, 0.112, 0.054), m['gun_dark'], axis='X', segs=16, bevel=0.0015, parent=slide)
+    box('KnobSlot', (0.0008, 0.06, 0.006), (-0.0157, 0.095, 0.054), m['bore'], bevel=0)
+    # Laufmantel mit Löchern, Lauf und kurze Mündungsbremse
+    cyl('Shroud', 0.0148, 0.056, (0, 0.184, 0.043), body, segs=20, bevel=0.002)
+    for i in range(3):
+        for sx in (-1, 1):
+            cyl(f'Hole{i}{sx}', 0.0042, 0.004, (0.0138 * sx, 0.168 + i * 0.015, 0.043), m['bore'], axis='X', segs=12, bevel=0)
+    cyl('Barrel', 0.0085, 0.03, (0, 0.224, 0.043), m['steel'], segs=18)
+    cyl('Brake', 0.0125, 0.03, (0, 0.246, 0.043), m['gun_dark'], segs=18, bevel=0.002)
+    for sx in (-1, 1):
+        box(f'Vent{sx}', (0.002, 0.006, 0.012), (0.0118 * sx, 0.248, 0.043), m['bore'], bevel=0)
+    cyl('Bore', 0.005, 0.002, (0, 0.2606, 0.043), m['bore'], segs=14, bevel=0)
+    # Visier: Kimme mit zwei Backen, Korn zwischen zwei Ohren
+    box('RearBase', (0.024, 0.014, 0.005), (0, -0.036, 0.0705), m['gun_dark'], bevel=0.001)
+    for sx in (-1, 1):
+        box(f'RearSight{sx}', (0.0048, 0.009, 0.0125), (0.0068 * sx, -0.036, 0.0788), m['gun_dark'], bevel=0.0012)
+        box(f'FrontEar{sx}', (0.0026, 0.012, 0.016), (0.0098 * sx, 0.143, 0.0778), m['gun_dark'], bevel=0.001)
+    box('FrontBase', (0.022, 0.014, 0.005), (0, 0.143, 0.069), m['gun_dark'], bevel=0.001)
+    box('FrontSight', (0.003, 0.005, 0.0135), (0, 0.143, 0.0782), m['gun_dark'], bevel=0.0006)
+    sphere('FrontDot', 0.0012, (0, 0.1402, 0.0828), yellow, segs=8)
+    # Griff mit Magazinschacht, Abzug
+    profile('Grip', [(0.023, 0.006), (0.019, -0.02), (0.0135, -0.052), (0.008, -0.087), (-0.04, -0.09), (-0.038, -0.06),
+                     (-0.0345, -0.02), (-0.037, 0.006)], 0.0315, m['rubber'], bevel=0.005, segs=3)
+    trigger_group(m, 0.024, 0.084, -0.03, 0.033, material=m['polymer'], width=0.01)
+    # Vordergriff und angeklappte Drahtstütze rechts
+    box('ForeGrip', (0.024, 0.03, 0.05), (0, 0.113, -0.018), m['polymer'], bevel=0.006, segs=3)
+    for a, b in (((0.0195, -0.06, 0.058), (0.0195, 0.12, 0.058)), ((0.0195, -0.06, 0.03), (0.0195, 0.12, 0.03)),
+                 ((0.0195, 0.12, 0.058), (0.0195, 0.12, 0.03))):
+        cyl_between('Stock', a, b, 0.0022, 0.0022, m['steel'], segs=8, bevel=0)
+    # Magazin: ragt unten aus dem Griff, mit gelben Ringen
+    mag = empty('Mag', (0, -0.015, -0.06))
+    box('MagBody', (0.02, 0.034, 0.165), (0, -0.0145, -0.1), m['gun_dark'], bevel=0.0018, parent=mag)
+    for i in range(3):
+        box(f'MagBand{i}', (0.0207, 0.0347, 0.006), (0, -0.0145, -0.122 - i * 0.019), yellow, bevel=0, parent=mag)
+    box('MagPlate', (0.024, 0.04, 0.008), (0, -0.0145, -0.186), m['polymer'], bevel=0.002, parent=mag)
+    arm(1, (-0.002, -0.008, -0.05), (0.068, 0.084, 0.092), (0.14, -0.4, -0.3), m, hand_rot=(-0.12, 0, 0))
+    left_arm((-0.008, 0.112, -0.026), (0.062, 0.066, 0.076), (-0.2, -0.3, -0.32), m, wrist=(-0.03, 0.08, -0.055))
+    empty('Muzzle', (0, 0.264, 0.043))
+    empty('Eject', (0.016, 0.075, 0.056))
+    empty('SightRear', (0, -0.036, 0.0838))
+    empty('SightFront', (0, 0.143, 0.0838))
+    parent_all(root)
+    return root
+
+
 # ---------- Karambit (Team Rot) ----------
 # Fingerring oben um den Zeigefinger, Griff senkrecht durch die Faust, darunter die gebogene
 # Klauenklinge nach vorne. Alles am Gelenk "Spin" (Mitte des Rings): so kann es beim Ziehen
@@ -594,6 +663,27 @@ def build_smoke():
     cyl('Body', 0.03, 0.115, (0, 0, 0), body, axis='Z', bevel=0.004)
     cyl('Band', 0.0304, 0.014, (0, 0, 0.03), band, axis='Z', bevel=0.001)
     grenade_common(m, 0.0575, 0.03)
+    grenade_hand(m)
+    parent_all(root)
+    return root
+
+
+def build_brand():
+    m = M()
+    root = empty('Brand')
+    body = mat('FireBody', (0.26, 0.04, 0.022), 0.25, 0.5)
+    band = mat('FireBand', (0.85, 0.32, 0.03), 0.0, 0.45)
+    cap = mat('FireCap', (0.06, 0.06, 0.06), 0.4, 0.5)
+    cyl('Body', 0.029, 0.098, (0, 0, -0.004), body, axis='Z', bevel=0.006, bsegs=3)
+    cyl('Shoulder', 0.0285, 0.014, (0, 0, 0.0465), body, axis='Z', r2=0.018, bevel=0.002)
+    for i, zz in enumerate((-0.03, 0.022)):
+        cyl(f'Band{i}', 0.0295, 0.011, (0, 0, zz), band, axis='Z', bevel=0.001)
+    # Flamme als Zeichen auf zwei Seiten
+    for s in (-1, 1):
+        profile(f'Flame{s}', [(-0.009, -0.018), (-0.012, -0.008), (-0.005, 0.004), (-0.006, -0.004), (0.001, 0.013), (0.009, 0.0),
+                              (0.011, -0.01), (0.007, -0.019)], 0.0016, band, axis='X', offset=0.0293 * s, bevel=0, segs=1)
+    cyl('Collar', 0.018, 0.008, (0, 0, 0.0555), cap, axis='Z', bevel=0.001)
+    grenade_common(m, 0.058, 0.029)
     grenade_hand(m)
     parent_all(root)
     return root
@@ -878,8 +968,8 @@ def build_textures():
 
 
 # Modelle mit Textur-Koordinaten an allen Teilen (für die gemeinsamen Oberflächen im Spiel)
-WEAPON_MODELS = ('wolf', 'falke', 'adler', 'keiler', 'luchs', 'natter', 'kobra', 'karambit', 'butterfly',
-                 'he', 'flash', 'smoke')
+WEAPON_MODELS = ('wolf', 'falke', 'adler', 'keiler', 'luchs', 'natter', 'kobra', 'hornisse', 'karambit', 'butterfly',
+                 'he', 'flash', 'smoke', 'brand')
 
 BUILDS = [
     ('texturen', build_textures, None),
@@ -890,15 +980,18 @@ BUILDS = [
     ('luchs', build_luchs, (1.0, -0.2, 0.3)),
     ('natter', build_natter, (1.0, -0.3, 0.3)),
     ('kobra', build_kobra, (1.0, -0.3, 0.3)),
+    ('hornisse', build_hornisse, (1.0, -0.3, 0.3)),
     ('karambit', build_karambit, (1.0, -0.3, 0.3)),
     ('butterfly', build_butterfly, (1.0, -0.3, 0.3)),
     ('he', build_he, (1.0, -0.6, 0.4)),
     ('flash', build_flash, (1.0, -0.6, 0.4)),
     ('smoke', build_smoke, (1.0, -0.6, 0.4)),
+    ('brand', build_brand, (1.0, -0.6, 0.4)),
     ('crates', build_crates, (0.5, -1.0, 0.55)),
     ('target', build_target, (0.6, -1.0, 0.3)),
     ('props', build_props, (0.5, -1.0, 0.5)),
     ('soldier', build_soldier, (0.7, 1.0, 0.25)),
+    *FLUGGERAETE,
 ]
 
 for name, fn, view in BUILDS:
@@ -913,10 +1006,15 @@ for name, fn, view in BUILDS:
     fn()
     export(f'{name}.glb', jpeg=name in ('props', 'crates', 'natter', 'karambit', 'butterfly'))
     if PREVIEW:
-        render_preview(name, direction=view)
-        if name not in ('crates', 'target', 'props', 'soldier'):
+        flug = name in [f[0] for f in FLUGGERAETE]
+        render_preview(name, direction=view, **(dict(res=(1280, 720)) if flug else {}))
+        if flug:
+            # dazu von hinten oben und von unten
+            render_preview(name + '_hinten', direction=(-0.7, -1.0, 0.5), res=(1280, 720))
+            render_preview(name + '_unten', direction=(0.5, 0.4, -1.0), res=(1280, 720))
+        elif name not in ('crates', 'target', 'props', 'soldier'):
             render_preview(name + '_detail', direction=(1.0, -0.12, 0.18), hide=('Hand', 'Wrist', 'Sleeve'))
-        if name in ('natter', 'kobra'):
+        if name in ('natter', 'kobra', 'hornisse'):
             # so ähnlich sieht man die Pistole im Spiel: von links hinten oben
             render_preview(name + '_left', direction=(-1.0, -0.75, 0.5), res=(1280, 720), hide=('Hand', 'Wrist', 'Sleeve'))
         if name == 'soldier':
