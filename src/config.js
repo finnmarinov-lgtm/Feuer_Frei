@@ -121,15 +121,20 @@ export const DRONE = { time: 20, every: 2.4, hp: 70, rise: 1.7, radius: 0.75, re
 export const NUKE = {
   // so lange darf man fliegen (Sekunden), dann fällt die Bombe von selbst über dem Ziel
   flyTime: 45,
-  // Start: Abstand von der Kartenmitte und Höhe (Meter)
-  start: 1050,
+  // Start: Abstand von der Kartenmitte und Höhe (Meter). So weit draußen, dass man mindestens 7 s Anflug hat
+  // und die anderen Zeit haben, ihn abzuschießen
+  start: 1250,
   height: 300,
   // Abwurf erlaubt, wenn der Einschlag höchstens so weit von der Kartenmitte entfernt ist
-  zone: 110,
+  zone: 90,
   // Fallzeit der Bombe und wie weit sie vom Schwung des Bombers getragen wird (Sekunden)
   fall: 6.5,
   carry: 2.1,
   hp: 420,
+  // am Bomber lässt der Schaden nur bis zu dieser Entfernung nach (er fliegt ohnehin weit weg)
+  falloff: 160,
+  // so weit (Meter) reichen Kugeln, solange ein feindlicher Bomber in der Luft ist
+  reach: 800,
   // so lange dauert das Rundenende mit der Explosion
   endTime: 11,
   // Kamera von weitem: so lange nach dem Einschlag

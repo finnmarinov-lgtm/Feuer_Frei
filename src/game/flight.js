@@ -15,7 +15,7 @@ import { packPlane } from './plane.js';
 // die Position einer Figur zwischen zwei Zuständen überblendet (siehe remote.js).
 
 const DEG = Math.PI / 180;
-const SPEED = { min: 82, max: 152, start: 116, push: 24 };
+const SPEED = { min: 72, max: 124, start: 98, push: 20 };
 // Querlage in der Kurve, Rollen und Nicken (Radiant, Radiant pro Sekunde)
 const BANK = 60 * DEG;
 const ROLL = 1.25;
@@ -28,8 +28,6 @@ const LOW = 70;
 const HIGH = 560;
 const FAR_WARN = 1500;
 const FAR_TURN = 1750;
-// so weit (Meter) reichen Kugeln, solange ein feindlicher Bomber in der Luft ist
-const REACH = 520;
 // Bombenklappen gehen so weit vor dem Ziel auf
 const DOORS = 620;
 // Trefferkästen am Bomber: [Mitte, halbe Größe], Nase zeigt nach -Z
@@ -76,6 +74,33 @@ const smooth = (t) => {
   const x = clamp(t, 0, 1);
   return x * x * (3 - 2 * x);
 };
+
+/** Strahl gegen einen Bomber (root: sein Modell): Entfernung des Treffers vor maxDist oder null */
+export function hitPlane(root, origin, dir, maxDist) {
+  _o.subVectors(origin, root.position);
+  if (_o.lengthSq() > (maxDist + 25) ** 2) return null;
+  // in die Richtung des Bombers drehen, dann gegen die Kästen prüfen
+  _q.setFromEuler(_e.set(root.rotation.x, root.rotation.y, root.rotation.z, 'YXZ')).invert();
+  _o.applyQuaternion(_q);
+  _d.copy(dir).applyQuaternion(_q);
+  let best = null;
+  for (const [c, h] of BOXES) {
+    let t0 = 0, t1 = best ?? maxDist;
+    for (let i = 0; i < 3; i++) {
+      const oo = _o.getComponent(i) - c[i], dd = _d.getComponent(i);
+      if (Math.abs(dd) < 1e-9) {
+        if (Math.abs(oo) > h[i]) t1 = -1;
+        continue;
+      }
+      let a = (-h[i] - oo) / dd, b = (h[i] - oo) / dd;
+      if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a);
+      t1 = Math.min(t1, b);
+    }
+    if (t1 >= t0) best = t0;
+  }
+  return best;
+}
 
 /** Bomber: Rumpf ein Zeichenaufruf, dazu Positionslichter und die Bombenklappen (beweglich) */
 function bomberModel(src) {
@@ -222,7 +247,7 @@ export class Flight {
   get reach() {
     // die Bombe ist schon gefallen: den Bomber abzuschießen bringt nichts mehr
     if (this.g.nuke.falling) return 0;
-    for (const o of this.others.values()) if (o.enemy) return REACH;
+    for (const o of this.others.values()) if (o.enemy) return NUKE.reach;
     return 0;
   }
 
@@ -242,6 +267,8 @@ export class Flight {
     const side = m.side === 'east' ? 0 : Math.PI;
     const a = side + (Math.random() - 0.5) * 1.1;
     this.pos.set(Math.cos(a) * NUKE.start, NUKE.height, Math.sin(a) * NUKE.start);
+    // dort draußen sind schon Berge
+    this.pos.y = Math.max(NUKE.height, g.landscape.height(this.pos.x, this.pos.z) + 110);
     this.yaw = Math.atan2(this.pos.x, this.pos.z);
     this.pitch = this.roll = this.rollRate = this.pitchRate = 0;
     this.speed = SPEED.start;
@@ -614,30 +641,21 @@ export class Flight {
     let best = null;
     for (const [r, o] of this.others) {
       if (!o.enemy || o.gone) continue;
-      // in die Richtung des Bombers drehen, dann gegen die Kästen prüfen
-      _q.setFromEuler(_e.set(o.root.rotation.x, o.root.rotation.y, o.root.rotation.z, 'YXZ')).invert();
-      _o.subVectors(origin, o.root.position);
-      if (_o.lengthSq() > (maxDist + 25) ** 2) continue;
-      _o.applyQuaternion(_q);
-      _d.copy(dir).applyQuaternion(_q);
-      for (const [c, h] of BOXES) {
-        let t0 = 0, t1 = best ? best.distance : maxDist;
-        for (let i = 0; i < 3; i++) {
-          const oo = _o.getComponent(i) - c[i], dd = _d.getComponent(i);
-          if (Math.abs(dd) < 1e-9) {
-            if (Math.abs(oo) > h[i]) t1 = -1;
-            continue;
-          }
-          let a = (-h[i] - oo) / dd, b = (h[i] - oo) / dd;
-          if (a > b) [a, b] = [b, a];
-          t0 = Math.max(t0, a);
-          t1 = Math.min(t1, b);
-        }
-        if (t1 < t0) continue;
-        best = { plane: true, who: r, zone: 'plane', distance: t0, point: new THREE.Vector3().copy(origin).addScaledVector(dir, t0), normal: new THREE.Vector3().copy(dir).negate() };
-      }
+      const t = hitPlane(o.root, origin, dir, best ? best.distance : maxDist);
+      if (t === null) continue;
+      best = { plane: true, who: r, zone: 'plane', distance: t, point: new THREE.Vector3().copy(origin).addScaledVector(dir, t), normal: new THREE.Vector3().copy(dir).negate() };
     }
     return best;
+  }
+
+  /** alle Bomber, die ihre Bombe noch haben (für die KI): wem er gehört, wo er ist, sein Modell */
+  bombers() {
+    const g = this.g;
+    const out = [];
+    if (g.nuke.falling) return out;
+    if (this.flying && this.plane) out.push({ key: g.myKey, pos: this.pos, root: this.plane });
+    for (const [r, o] of this.others) if (!o.gone && r.key) out.push({ key: r.key, pos: o.root.position, root: o.root });
+    return out;
   }
 
   /** Strecke bis zur Kartenmitte (Meter) für die Anzeige */

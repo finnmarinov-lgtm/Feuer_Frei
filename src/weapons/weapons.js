@@ -1,12 +1,10 @@
 import * as THREE from 'three';
-import { DUEL, GRENADES, HIP_RECOIL, MOVE, SLOT_KEYS } from '../config.js';
+import { DUEL, GRENADES, HIP_RECOIL, MOVE, NUKE, SLOT_KEYS } from '../config.js';
 import { Inventory } from './inventory.js';
 import { shotEnd } from '../game/duel.js';
 
 const DEG = Math.PI / 180;
 const MAX_RANGE = 250;
-// am Bomber lässt der Schaden nur bis zu dieser Entfernung nach (er fliegt ohnehin weit weg)
-const PLANE_FALLOFF = 160;
 
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -426,7 +424,7 @@ export class WeaponSystem {
     const hit = this._hitscan(eye, dir, worldDist);
     if (hit) {
       if (hit.drone) this._hitDrone(hit, def, def.damage);
-      else if (hit.plane) this._hitPlane(hit, def, def.damage * Math.pow(def.rangeMod, Math.min(hit.distance, PLANE_FALLOFF) / 10));
+      else if (hit.plane) this._hitPlane(hit, def, def.damage * Math.pow(def.rangeMod, Math.min(hit.distance, NUKE.falloff) / 10));
       else if (hit.remote) this._hitRemote(hit, def, this._rawDamage(def, hit));
       else if (hit.zone) this._damageTarget(hit, def, this._rawDamage(def, hit));
       else {

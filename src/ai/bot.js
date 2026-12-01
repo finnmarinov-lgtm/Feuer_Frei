@@ -1,28 +1,34 @@
 import * as THREE from 'three';
-import { ARMOR, ARMS, BOMB, DUEL, ECONOMY, GRENADES, KILLERS, MOVE, SPECIAL, STREAKS, WEAPONS, WEAPON_IDS } from '../config.js';
+import { ARMOR, ARMS, BOMB, DRONE, DUEL, ECONOMY, GRENADES, KILLERS, MOVE, NUKE, SPECIAL, STREAKS, WEAPONS, WEAPON_IDS } from '../config.js';
 import { BOMB_SITES, MAP, SPAWNS } from '../world/map.js';
 import { Player } from '../player/player.js';
 import { FLAG } from '../game/remote.js';
 import { shotEnd } from '../game/duel.js';
+import { hitPlane } from '../game/flight.js';
 import { flashAmount } from '../weapons/grenades.js';
 
 // KI-Spieler. Er spielt wie ein Mensch: eigener Körper mit derselben Bewegung, Kaufen in der
 // Kaufzeit, Sehen (Blickfeld, Wände, Rauch) und Hören (Schritte, Schüsse), Zielen mit Reaktionszeit
-// und Zielfehler, Feuerstöße, Nachladen, Bombe legen und entschärfen, Spähdrohne, Luftschlag. Mit dem Spiel
-// spricht er über dieselben Nachrichten wie ein Mensch übers Netz.
+// und Zielfehler, Feuerstöße, Nachladen, Bombe legen und entschärfen, Spähdrohne, Luftschlag. Auf feindliche
+// Drohnen und Bomber am Himmel schießt er auch. Mit dem Spiel spricht er über dieselben Nachrichten wie ein Mensch übers Netz.
 //
 // Wer Gegner und Mitspieler sind, sagt ihm seine "Welt" (world): im 1 gegen 1 gegen die KI nur der
 // Mensch (botnet.js), im Team-Spiel alle anderen (squad.js). Gegner sind "Figuren" mit key, team,
 // alive, feet, eyeHeight, running (rennt hörbar) und protected (Spawn-Schutz).
 
 // weak: kauft keine Gewehre und läuft etwas langsamer (Anfänger)
+// sky: so wahrscheinlich kümmert sie sich um eine Drohne oder einen Bomber, notice: so spät (Sekunden)
 export const LEVELS = {
-  anfaenger: { name: 'Anfänger', reaction: 1.15, aim: 6.5, turn: 130, head: 0.03, stop: false, fov: 85, hear: 8, tap: [0.45, 0.9], burst: [1, 3], rest: [0.6, 1.2], air: 0, pistol: false, hunt: 14, weak: true },
-  leicht: { name: 'Leicht', reaction: 0.75, aim: 3.6, turn: 200, head: 0.08, stop: false, fov: 95, hear: 12, tap: [0.2, 0.45], burst: [2, 4], rest: [0.4, 0.8], air: 0.35, pistol: false, hunt: 11 },
-  mittel: { name: 'Mittel', reaction: 0.42, aim: 1.9, turn: 330, head: 0.22, stop: true, fov: 110, hear: 18, tap: [0.1, 0.26], burst: [3, 6], rest: [0.25, 0.5], air: 0.65, pistol: true, hunt: 8 },
-  schwer: { name: 'Schwer', reaction: 0.25, aim: 1.0, turn: 540, head: 0.42, stop: true, fov: 120, hear: 24, tap: [0.05, 0.15], burst: [4, 8], rest: [0.15, 0.35], air: 0.9, pistol: true, hunt: 5 },
+  anfaenger: { name: 'Anfänger', reaction: 1.15, aim: 6.5, turn: 130, head: 0.03, stop: false, fov: 85, hear: 8, tap: [0.45, 0.9], burst: [1, 3], rest: [0.6, 1.2], air: 0, pistol: false, hunt: 14, sky: 0, notice: [4, 6], weak: true },
+  leicht: { name: 'Leicht', reaction: 0.75, aim: 3.6, turn: 200, head: 0.08, stop: false, fov: 95, hear: 12, tap: [0.2, 0.45], burst: [2, 4], rest: [0.4, 0.8], air: 0.35, pistol: false, hunt: 11, sky: 0.4, notice: [2.4, 4.5] },
+  mittel: { name: 'Mittel', reaction: 0.42, aim: 1.9, turn: 330, head: 0.22, stop: true, fov: 110, hear: 18, tap: [0.1, 0.26], burst: [3, 6], rest: [0.25, 0.5], air: 0.65, pistol: true, hunt: 8, sky: 0.55, notice: [1.6, 3.2] },
+  schwer: { name: 'Schwer', reaction: 0.25, aim: 1.0, turn: 540, head: 0.42, stop: true, fov: 120, hear: 24, tap: [0.05, 0.15], burst: [4, 8], rest: [0.15, 0.35], air: 0.9, pistol: true, hunt: 5, sky: 0.75, notice: [1, 2.2] },
 };
 export const BOT_NAMES = ['Otto', 'Lina', 'Kurt', 'Mia', 'Paul', 'Emma', 'Theo', 'Nele'];
+
+// Bomber und Drohnen: so weit schießt sie (Meter), mit Schrot nur aus der Nähe; auf eine Drohne höchstens so
+// lange am Stück (Sekunden), dann macht sie erst einmal weiter
+const SKY = { plane: 760, drone: 45, shotgun: 16, time: 3 };
 
 const DEG = Math.PI / 180;
 const DOWN = { x: 0, y: -1, z: 0 };
@@ -274,6 +280,10 @@ export class Bot {
     this.chatT = 0;
     this.retreatUntil = 0;
     this.retreat = null;
+    // Ziel am Himmel und was sie sich zu jedem gemerkt hat (kümmert sie sich darum? ab wann?)
+    this.sky = null;
+    this.skyT = 0;
+    this.skyMind = new Map();
   }
 
   get weapon() {
@@ -749,6 +759,7 @@ export class Bot {
     // Legen oder Entschärfen kurz vor dem Ende wird durchgezogen, sonst geht der Kampf vor
     const finishing = (this.plantT > BOMB.plantTime - 0.6) || (this.defuseT > BOMB.defuseTime - 1.2);
     let wish = null, look = null, sprint = false, crouch = false;
+    const sky = fight || flee || this.plantT > 0 || this.defuseT > 0 ? null : this._skyTarget(dt);
     if (fight && !finishing) {
       this.plantT = this.defuseT = 0;
       const r = this._fight(dt);
@@ -759,6 +770,8 @@ export class Bot {
       this.plantT = this.defuseT = 0;
       wish = this._follow(flee.x, flee.z);
       sprint = true;
+    } else if (sky) {
+      this._skyFight(dt, sky);
     } else {
       const o = this._objective(dt);
       wish = o.wish;
@@ -766,7 +779,7 @@ export class Bot {
       sprint = o.sprint;
       this._idleWeapon();
     }
-    if (!fight || finishing) {
+    if ((!fight || finishing) && !sky) {
       // Blick: frischer Treffer > Beobachtungspunkt > Laufrichtung
       let yaw = null, pitch = 0;
       const eye = this._eye(_e);
@@ -1057,6 +1070,92 @@ export class Bot {
     return null;
   }
 
+  // ---------- Bomber und Spähdrohnen am Himmel ----------
+  /** feindlicher Bomber oder feindliche Drohne, auf die sie jetzt schießt (oder null) */
+  _skyTarget(dt) {
+    if (!this.L.sky) return null;
+    this.skyT -= dt;
+    if (this.skyT <= 0) {
+      this.skyT = 0.15;
+      this.sky = this._skyLook();
+    }
+    return this.sky;
+  }
+
+  _skyLook() {
+    const g = this.g;
+    const bombers = g.flight.bombers();
+    if (!bombers.length && !g.drones.list.length) {
+      if (this.skyMind.size) this.skyMind.clear();
+      return null;
+    }
+    const eye = this._eye(_e);
+    const shotgun = !!this.weapon.def.pellets;
+    const sees = (pos, range) => eye.distanceTo(pos) <= (shotgun ? SKY.shotgun : range) && g.physics.lineOfSight(eye, pos);
+    for (const b of bombers) {
+      if (this.world.teamOf(b.key) === this.team) continue;
+      const mind = this._skyCare(`b${b.key}`, 1, 1);
+      if (mind && this.time >= mind.at && sees(b.pos, SKY.plane)) return { plane: b, pos: b.pos, mind };
+    }
+    for (const d of g.drones.list) {
+      if (d.down || d.t > DRONE.time || this.world.teamOf(d.owner) === this.team) continue;
+      // erst wenn sie einmal gesucht hat, fällt sie ihr auf
+      const mind = d.t > DRONE.rise + 0.4 ? this._skyCare(`d${d.owner}${d.seed}`, 0.55, 2) : null;
+      if (mind && this.time >= mind.at && sees(d.pos, SKY.drone)) return { drone: d, pos: d.pos, mind };
+    }
+    return null;
+  }
+
+  // kümmert sie sich um dieses Ziel (share: wie wichtig es ihr ist)? Entscheidet sie einmal, danach dauert es
+  // noch, bis sie so weit ist (slow: wie viel länger)
+  _skyCare(id, share, slow) {
+    let m = this.skyMind.get(id);
+    if (!m) this.skyMind.set(id, (m = { care: Math.random() < this.L.sky * share, at: this.time + rand(...this.L.notice) * slow, shot: 0 }));
+    return m.care ? m : null;
+  }
+
+  /** stehen bleiben, hinzielen, Feuerstöße */
+  _skyFight(dt, s) {
+    const b = this.body;
+    const L = this.L;
+    let w = this.weapon;
+    if (w.mag <= 0 && this.reloadT <= 0 && this.drawT <= 0) {
+      if (w.reserve > 0) this._reload();
+      else if (this.cur === 'primary') this._switch('secondary');
+      w = this.weapon;
+    }
+    this._aimError(dt);
+    const eye = this._eye(_e);
+    const dx = s.pos.x - eye.x, dy = s.pos.y - eye.y, dz = s.pos.z - eye.z;
+    const flat = Math.hypot(dx, dz);
+    // steil nach oben und weit weg zielt es sich schlechter
+    const wantYaw = yawTo(dx, dz) + this.errYaw * 1.3 * DEG;
+    const wantPitch = Math.atan2(dy, flat) + this.errPitch * 1.3 * DEG;
+    this._turn(dt, wantYaw, wantPitch, L.turn);
+    const off = Math.hypot(wrap(wantYaw - b.yaw), wantPitch - b.pitch) / DEG;
+    if (s.drone) {
+      s.mind.shot += dt;
+      if (s.mind.shot > SKY.time) {
+        s.mind.shot = 0;
+        s.mind.at = this.time + rand(4, 8);
+        this.sky = null;
+      }
+    }
+    if (w.def.scope) {
+      this.scopeT = b.horizontalSpeed < 0.8 && off < 6 ? this.scopeT + dt : 0;
+      this.scoped = this.scopeT > 0.3;
+    }
+    if (this.drawT > 0 || this.reloadT > 0 || w.mag <= 0 || off > 2 || (w.def.scope && !this.scoped)) return;
+    if (w.def.auto) {
+      if (this.restT > 0) {
+        this.restT -= dt;
+        return;
+      }
+      if (this.burstLeft <= 0) this.burstLeft = randInt(L.burst[0], L.burst[1]);
+    } else if (this.time < this.tapAt) return;
+    if (this.time >= this.nextFire) this._shoot(w, Math.hypot(flat, dy), s);
+  }
+
   /** Spähdrohne losschicken, wenn die Serie geschafft und gerade niemand zu sehen ist */
   _maybeDrone() {
     if (!this.earned.drohne || this.seeing || this.time < this.droneT) return;
@@ -1148,6 +1247,21 @@ export class Bot {
   }
 
   // ---------- Kampf ----------
+  // Zielfehler: springt alle paar Zehntelsekunden, dazwischen weich
+  _aimError(dt) {
+    this.jitT -= dt;
+    if (this.jitT <= 0) {
+      this.jitT = rand(0.18, 0.32);
+      const a = Math.random() * Math.PI * 2;
+      const m = this.L.aim * rand(0.2, 1) * (this.body.horizontalSpeed > 1.5 ? 1.5 : 1);
+      this.jYaw = Math.cos(a) * m;
+      this.jPitch = Math.sin(a) * m * 0.6;
+    }
+    const k = 1 - Math.exp(-dt / 0.3);
+    this.errYaw += (this.jYaw - this.errYaw) * k;
+    this.errPitch += (this.jPitch - this.errPitch) * k;
+  }
+
   _fight(dt) {
     const b = this.body;
     const p = this.foe;
@@ -1160,20 +1274,10 @@ export class Bot {
       else if (this.cur === 'primary') this._switch('secondary');
       w = this.weapon;
     }
-    // Zielpunkt und Zielfehler (springt alle paar Zehntelsekunden, dazwischen weich)
+    // Zielpunkt
     const aimPos = _t.copy(p.feet);
     aimPos.y += this.aimHead ? p.eyeHeight + 0.03 : p.eyeHeight * 0.72;
-    this.jitT -= dt;
-    if (this.jitT <= 0) {
-      this.jitT = rand(0.18, 0.32);
-      const a = Math.random() * Math.PI * 2;
-      const m = L.aim * rand(0.2, 1) * (b.horizontalSpeed > 1.5 ? 1.5 : 1);
-      this.jYaw = Math.cos(a) * m;
-      this.jPitch = Math.sin(a) * m * 0.6;
-    }
-    const k = 1 - Math.exp(-dt / 0.3);
-    this.errYaw += (this.jYaw - this.errYaw) * k;
-    this.errPitch += (this.jPitch - this.errPitch) * k;
+    this._aimError(dt);
     const eye = this._eye(_e);
     const dx = aimPos.x - eye.x, dy = aimPos.y - eye.y, dz = aimPos.z - eye.z;
     const dist = Math.hypot(dx, dz);
@@ -1234,7 +1338,8 @@ export class Bot {
     return { wish, crouch: !!this.crouchBurst && this.burstLeft > 0 };
   }
 
-  _shoot(w, dist) {
+  /** sky: Ziel am Himmel (siehe _skyLook) */
+  _shoot(w, dist, sky = null) {
     const b = this.body;
     const def = w.def;
     const L = this.L;
@@ -1255,6 +1360,7 @@ export class Bot {
     const ends = [];
     // Schaden pro getroffenem Gegner und Zone (Weste und Helm schützen je Zone anders)
     const hits = new Map();
+    let skyDamage = 0;
     const foes = this.world.foes(this);
     const rays = def.pellets || 1;
     const cone = def.pellets ? def.pelletSpread / 1000 : 0;
@@ -1277,7 +1383,12 @@ export class Bot {
           who = a;
         }
       }
-      if (hit) {
+      // Bomber fliegen weiter weg, als Kugeln sonst reichen
+      const up = sky ? this._skyHit(sky, eye, dir, hit ? hit.distance : world ? wd : NUKE.reach) : null;
+      if (up !== null) {
+        skyDamage += def.damage * Math.pow(def.rangeMod, (sky.plane ? Math.min(up, NUKE.falloff) : up) / 10);
+        ends.push(shotEnd(_end.copy(eye).addScaledVector(dir, up)));
+      } else if (hit) {
         const mul = hit.zone === 'head' ? def.headMul : hit.zone === 'legs' ? DUEL.legMul : 1;
         let z = hits.get(who.key);
         if (!z) hits.set(who.key, (z = { head: 0, body: 0, legs: 0 }));
@@ -1295,10 +1406,28 @@ export class Bot {
     }
     const tracer = def.tracer && this.shots++ % def.tracer === 0 ? 1 : 0;
     this._event({ t: 'f', w: def.id, m: pack(eye), e: ends, tr: tracer });
+    if (skyDamage > 0 && sky.drone) {
+      const d = Math.round(skyDamage);
+      this._event({ t: 'dh', o: sky.drone.owner, s: sky.drone.seed, d });
+      if (sky.drone.hp <= d) this._earn(DRONE.reward);
+    } else if (skyDamage > 0) {
+      this._event({ t: 'hit', to: sky.plane.key, id: ++this.hitId, d: Math.round(skyDamage), z: 'plane', w: def.id, p: def.armorPen ?? 0.5 });
+    }
     for (const [to, zones] of hits) {
       for (const zone of ['head', 'body', 'legs']) {
         if (zones[zone] > 0) this._event({ t: 'hit', to, id: ++this.hitId, d: Math.round(zones[zone]), z: zone, w: def.id, p: def.armorPen ?? 0.5 });
       }
     }
+  }
+
+  /** Strahl gegen das Ziel am Himmel: Entfernung oder null */
+  _skyHit(s, eye, dir, maxDist) {
+    if (s.plane) return hitPlane(s.plane.root, eye, dir, maxDist);
+    const ox = eye.x - s.pos.x, oy = eye.y - s.pos.y, oz = eye.z - s.pos.z;
+    const b = ox * dir.x + oy * dir.y + oz * dir.z;
+    const disc = b * b - (ox * ox + oy * oy + oz * oz - DRONE.radius * DRONE.radius);
+    if (disc < 0) return null;
+    const t = -b - Math.sqrt(disc);
+    return t >= 0 && t <= maxDist ? t : null;
   }
 }
