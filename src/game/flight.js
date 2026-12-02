@@ -112,7 +112,7 @@ function bomberModel(src) {
     doors.push([`Door${s}`, panel]);
     panel.removeFromParent();
   }
-  flattenParts(model, ['BomberLightL', 'BomberLightR'], ['DoorL', 'DoorR', 'Drop', 'EngL', 'EngR']);
+  flattenParts(model, ['BomberLightL', 'BomberLightR', 'BomberBeacon'], ['DoorL', 'DoorR', 'Drop', 'EngL', 'EngR']);
   for (const [n, panel] of doors) model.getObjectByName(n)?.add(panel);
   // ohne Nebel: sonst sähe man ihn vom Boden aus nicht kommen
   model.traverse((o) => { if (o.isMesh) o.material.fog = false; });
@@ -292,7 +292,8 @@ export class Flight {
     g.airstrikes.cancel();
     if (g.buyMenu.open) g.closeBuyMenu();
     this.engine = g.audio.loop('bomber');
-    g.audio.play('radio');
+    // der Klang der Atombombe (Funkknistern und Sirene) schon beim Start (Wunsch von Finn, 02.12.2026)
+    g.audio.play('siren', { duration: NUKE.fall });
     g.hud.message('Du sitzt im Bomber', g.input.touch ? 'Wischen lenkt · roter Knopf wirft die Bombe ab' : 'Maus lenkt · Linksklick wirft die Bombe ab', 4);
   }
 
@@ -609,6 +610,8 @@ export class Flight {
     const cp = Math.cos(this.camPitch);
     _d.set(-Math.sin(this.camYaw) * cp, Math.sin(this.camPitch), -Math.cos(this.camYaw) * cp);
     const wobble = this.hitT * 1.6;
+    // mit C umsehen (game.freeLook): Kamera kreist um den Bomber bzw. der Blick dreht sich im Visier
+    const fl = g.freeLook;
     if (s < 0.5) {
       // nahe am Ziel schaut die Kamera mehr nach unten, damit man Ring und Einschlag sieht
       const tilt = -0.3 * (1 - smooth((this.distance - 260) / 480));
@@ -618,17 +621,29 @@ export class Flight {
       cam.position.y += 10.5 - this.tilt * 30;
       const ground = Math.max(g.landscape.height(cam.position.x, cam.position.z), 0);
       cam.position.y = Math.max(cam.position.y, ground + 12);
-      cam.rotation.set(
-        this.camPitch + this.tilt + (Math.random() - 0.5) * 0.02 * wobble,
-        this.camYaw + (Math.random() - 0.5) * 0.02 * wobble,
-        -this.roll * 0.12,
-      );
+      if (fl.active) {
+        const p = this.camPitch + this.tilt, cp2 = Math.cos(p);
+        _w.set(-Math.sin(this.camYaw) * cp2, Math.sin(p), -Math.cos(this.camYaw) * cp2).multiplyScalar(46).add(cam.position);
+        fl.apply(cam, this.pos, _w, 12);
+        cam.rotateZ(-this.roll * 0.12);
+      } else {
+        cam.rotation.set(
+          this.camPitch + this.tilt + (Math.random() - 0.5) * 0.02 * wobble,
+          this.camYaw + (Math.random() - 0.5) * 0.02 * wobble,
+          -this.roll * 0.12,
+        );
+      }
     } else {
       // Bombenvisier: unter dem Rumpf, Blick auf den Einschlagpunkt
       cam.position.copy(this.pos);
       cam.position.y -= 3.2;
       _w.subVectors(this.impact, cam.position);
-      cam.rotation.set(Math.atan2(_w.y, Math.hypot(_w.x, _w.z)), Math.atan2(-_w.x, -_w.z), -this.roll * 0.25);
+      if (fl.active) {
+        fl.apply(cam, cam.position, this.impact);
+        cam.rotateZ(-this.roll * 0.25);
+      } else {
+        cam.rotation.set(Math.atan2(_w.y, Math.hypot(_w.x, _w.z)), Math.atan2(-_w.x, -_w.z), -this.roll * 0.25);
+      }
     }
     this.plane.visible = s < 0.5;
     g.setFov(s < 0.5 ? 68 : 30);

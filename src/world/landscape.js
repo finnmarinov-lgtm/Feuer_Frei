@@ -1,75 +1,76 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './map.js';
-import { simpleMaterial } from './simple.js';
+import { simpleMaterial, LIGHT } from './simple.js';
+import { KIND, planLand, ROAD, smooth, mix, mix3, clamp01, noise, fbm } from './landplan.js';
+import { paintLand, PAINT } from './landpaint.js';
 
 // Umgebung rund um die Karte, wie man sie aus dem Bomber und aus der Ferne sieht: Gelände bis zu den
-// Bergen am Horizont, Ortschaften, Straßen, Bäume oder Felsen, im Hafen Küste und Schiffe. Am Boden sieht
-// man davon nichts (Mauern), deshalb wird sie nur im Flug und bei der Explosion gezeichnet und kostet
-// sonst nichts. Alles zusammen sind gut 20.000 Dreiecke in einer Handvoll Zeichenaufrufen; Schatten sind
-// aufgemalt. Die Druckwelle der Atombombe (blast) drückt Häuser und Bäume platt, wenn sie vorbeikommt.
+// Bergen am Horizont, Orte mit Straßenraster, Felder, Haine, Wälder, Wadis oder ein Fluss, Flugplatz oder
+// Containerhafen. Wo was steht, legt world/landplan.js fest; Felder, Straßen in den Orten, Wege und die
+// Schatten der Bäume malt world/landpaint.js in ein Luftbild, das auf dem Boden liegt. Am Boden sieht man
+// davon nichts (Mauern), deshalb wird sie nur im Flug und bei der Explosion gezeichnet und kostet sonst
+// nichts. Gebäude sind in wenigen großen Zeichenaufrufen zusammengefasst, Bäume und Felsen sind Instanzen.
+// Die Druckwelle der Atombombe (blast) drückt Häuser und Bäume platt, wenn sie vorbeikommt.
 
 const SIZE = 3400;
-const N = 84;
+const N = 112;
 // so weit um die Karte herum bleibt es flach
 const FLAT0 = 85;
 const FLAT1 = 300;
-// Straßen: Breite und Abstand der Stützpunkte
-const ROAD = 8.5;
-const ROAD_STEP = 9;
-// so weit von der Mitte gibt es Straßen (weiter draußen ist das Gelände zu grob dafür)
-const ROAD_END = 440;
 
-const clamp01 = (x) => Math.min(1, Math.max(0, x));
-const smooth = (a, b, x) => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-const mix = (a, b, t) => a + (b - a) * t;
-const mix3 = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+// Druckwelle: Mitte (x, z) und Radius; Häuser und Bäume innerhalb liegen flach (alle Materialien teilen sich das)
+const BLAST = { value: new THREE.Vector3(0, 0, -1) };
 
-function hash(x, y, s) {
+// Boden: Farbe des Geländes je Ecke, darüber das Luftbild (wo es gemalt ist), dazu eine feine Körnung.
+// Licht wie bei den sparsamen Materialien (world/simple.js), schon je Ecke gerechnet.
+const GROUND_VERT = /* glsl */ `
+#include <common>
+#include <fog_pars_vertex>
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uAmb0;
+uniform vec3 uAmbX;
+uniform vec3 uAmbY;
+uniform vec3 uAmbZ;
+uniform vec3 uGlare;
+varying vec3 vBase;
+varying vec3 vLight;
+varying vec2 vXZ;
+void main() {
+  #include <begin_vertex>
+  #include <project_vertex>
+  #include <fog_vertex>
+  vec3 n = normalize(normal);
+  float toSun = max(0.0, dot(n, uSunDir));
+  vLight = max(vec3(0.0), uAmb0 + uAmbX * n.x + uAmbY * n.y + uAmbZ * n.z + uGlare * toSun) + uSunColor * toSun;
+  vBase = color;
+  vXZ = position.xz;
+}`;
+const GROUND_FRAG = /* glsl */ `
+#include <common>
+#include <fog_pars_fragment>
+uniform sampler2D uGrain;
+uniform sampler2D uOver;
+uniform vec4 uOverRect;
+varying vec3 vBase;
+varying vec3 vLight;
+varying vec2 vXZ;
+void main() {
+  float grain = texture2D(uGrain, vXZ / 34.0).r;
+  vec4 over = texture2D(uOver, (vXZ - uOverRect.xy) * uOverRect.zw);
+  vec3 albedo = mix(vBase, over.rgb * 1.6, over.a) * grain;
+  gl_FragColor = vec4(albedo * vLight, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+function hash2(x, y, s) {
   let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
-function noise(x, y, s) {
-  const ix = Math.floor(x), iy = Math.floor(y);
-  const fx = x - ix, fy = y - iy;
-  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-  return mix(mix(hash(ix, iy, s), hash(ix + 1, iy, s), u), mix(hash(ix, iy + 1, s), hash(ix + 1, iy + 1, s), u), v);
-}
-function fbm(x, y, s, oct = 4) {
-  let v = 0, a = 0.5;
-  for (let i = 0; i < oct; i++) {
-    v += a * noise(x, y, s + i);
-    x *= 2.03;
-    y *= 2.03;
-    a *= 0.5;
-  }
-  return v;
-}
-
-const KIND = {
-  wueste: {
-    seed: 11, hills: 34, peaks: 210,
-    low: [0.36, 0.235, 0.125], high: [0.45, 0.32, 0.18], rock: [0.2, 0.135, 0.09], road: [0.2, 0.17, 0.14],
-    houses: 260, wall: [[0.62, 0.47, 0.32], [0.7, 0.57, 0.42], [0.5, 0.37, 0.26], [0.68, 0.63, 0.55]], flat: [0.46, 0.37, 0.27], roofs: 0, trees: 0, rocks: 170,
-  },
-  gruen: {
-    seed: 23, hills: 40, peaks: 150,
-    low: [0.088, 0.108, 0.05], high: [0.128, 0.14, 0.066], rock: [0.15, 0.145, 0.13], road: [0.075, 0.075, 0.08],
-    houses: 230, wall: [[0.6, 0.58, 0.52], [0.46, 0.3, 0.22], [0.66, 0.64, 0.6], [0.34, 0.36, 0.38]], flat: [0.2, 0.2, 0.21], roofs: 1, trees: 460, rocks: 0,
-    fields: [[0.2, 0.165, 0.07], [0.1, 0.125, 0.05], [0.155, 0.122, 0.072], [0.075, 0.11, 0.045]],
-  },
-  kueste: {
-    seed: 37, hills: 36, peaks: 170,
-    low: [0.095, 0.112, 0.056], high: [0.135, 0.145, 0.072], rock: [0.165, 0.158, 0.142], road: [0.1, 0.1, 0.105], beach: [0.36, 0.29, 0.19],
-    houses: 190, wall: [[0.46, 0.26, 0.19], [0.6, 0.58, 0.54], [0.4, 0.41, 0.43], [0.17, 0.25, 0.35]], flat: [0.2, 0.2, 0.21], roofs: 1, trees: 320, rocks: 0, ships: 9,
-  },
-};
-
-// Druckwelle: Mitte (x, z) und Radius; Häuser und Bäume innerhalb liegen flach (alle Materialien teilen sich das)
-const BLAST = { value: new THREE.Vector3(0, 0, -1) };
 
 /** graue, kachelbare Körnung für den Boden: macht ihn aus der Nähe nicht glatt, aus der Ferne verschwindet sie */
 function grainTexture() {
@@ -80,7 +81,7 @@ function grainTexture() {
     const ix = Math.floor(X), iy = Math.floor(Y);
     const fx = X - ix, fy = Y - iy;
     const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-    const h = (a, b) => hash(((a % f) + f) % f, ((b % f) + f) % f, s);
+    const h = (a, b) => hash2(((a % f) + f) % f, ((b % f) + f) % f, s);
     return mix(mix(h(ix, iy), h(ix + 1, iy), u), mix(h(ix, iy + 1), h(ix + 1, iy + 1), u), v);
   };
   for (let y = 0; y < n; y++) {
@@ -137,6 +138,20 @@ const facadeTexture = () => canvasTexture(128, 128, (g, w, h) => {
   g.fillRect(0, h - 5, w, 5);
 });
 
+/** Dachziegel: Reihen mit dunklen Fugen, leicht fleckig (eine Kachel = 2 m) */
+const roofTexture = () => canvasTexture(64, 64, (g, w, h) => {
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = `rgba(0, 0, 0, ${Math.random() * 0.14})`;
+    g.fillRect(Math.random() * w, Math.random() * h, 4, 3);
+  }
+  g.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  for (let y = 13; y < h; y += 16) g.fillRect(0, y, w, 3);
+  g.fillStyle = 'rgba(0, 0, 0, 0.14)';
+  for (let y = 0; y < h; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < w; x += 16) g.fillRect(x, y, 2, 14);
+});
+
 /** Straße: Asphalt mit gestricheltem Mittelstreifen und dunklem Rand */
 const roadTexture = () => canvasTexture(64, 128, (g, w, h) => {
   g.fillStyle = '#ffffff';
@@ -150,6 +165,8 @@ const roadTexture = () => canvasTexture(64, 128, (g, w, h) => {
   g.fillRect(w / 2 - 2, 0, 4, h * 0.5);
 });
 
+const ZERO_UV = [0, 0];
+
 /** Dreiecke sammeln: Lage, Normale, Farbe, Textur-Koordinaten, Mitte des Dings (für die Druckwelle) */
 class Builder {
   constructor() {
@@ -160,23 +177,28 @@ class Builder {
     this.mid = [];
   }
 
-  quad(a, b, c, d, n, color, uv, mid) {
-    for (const [p, t] of [[a, uv[0]], [b, uv[1]], [c, uv[2]], [a, uv[0]], [c, uv[2]], [d, uv[3]]]) {
-      this.pos.push(...p);
-      this.nor.push(...n);
-      this.col.push(...color);
-      this.uv.push(...t);
-      this.mid.push(...mid);
+  /** ebenes, konvexes Vieleck; von außen gesehen gegen den Uhrzeigersinn (dann zeigt die Normale nach außen) */
+  poly(pts, color, mid, uvs = null) {
+    let nx = 0, ny = 0, nz = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      nx += (a[1] - b[1]) * (a[2] + b[2]);
+      ny += (a[2] - b[2]) * (a[0] + b[0]);
+      nz += (a[0] - b[0]) * (a[1] + b[1]);
     }
-  }
-
-  tri(a, b, c, n, color, mid) {
-    for (const p of [a, b, c]) {
-      this.pos.push(...p);
-      this.nor.push(...n);
-      this.col.push(...color);
-      this.uv.push(0, 0);
-      this.mid.push(...mid);
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l;
+    ny /= l;
+    nz /= l;
+    for (let i = 1; i + 1 < pts.length; i++) {
+      for (const k of [0, i, i + 1]) {
+        const p = pts[k], t = uvs ? uvs[k] : ZERO_UV;
+        this.pos.push(p[0], p[1], p[2]);
+        this.nor.push(nx, ny, nz);
+        this.col.push(color[0], color[1], color[2]);
+        this.uv.push(t[0], t[1]);
+        this.mid.push(mid[0], mid[1], mid[2]);
+      }
     }
   }
 
@@ -189,6 +211,40 @@ class Builder {
     set('uv', this.uv, 2);
     set('mid', this.mid, 3);
     return g;
+  }
+}
+
+/** Kasten aus vier Seiten und Deckel; T(u, y, v) rechnet in Weltkoordinaten um */
+function box(B, T, u, v, hw, hd, y0, y1, color, mid) {
+  const loop = [[u - hw, v + hd], [u + hw, v + hd], [u + hw, v - hd], [u - hw, v - hd]];
+  for (let i = 0; i < 4; i++) {
+    const [pu, pv] = loop[i], [qu, qv] = loop[(i + 1) % 4];
+    B.poly([T(pu, y0, pv), T(qu, y0, qv), T(qu, y1, qv), T(pu, y1, pv)], color, mid);
+  }
+  B.poly(loop.map(([pu, pv]) => T(pu, y1, pv)), color, mid);
+}
+
+/** Mantel eines (schrägen) Zylinders oder Kegels um (cx, cz), dazu wahlweise Deckel und Boden */
+function cylinder(B, cx, cz, y0, y1, r0, r1, n, color, mid, top = true, bottom = false) {
+  const P = (a, y, r) => [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+  for (let i = 0; i < n; i++) {
+    const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+    B.poly([P(a1, y0, r0), P(a0, y0, r0), P(a0, y1, r1), P(a1, y1, r1)], color, mid);
+  }
+  if (top && r1 > 0) B.poly(Array.from({ length: n }, (_, i) => P(-(i / n) * Math.PI * 2, y1, r1)), color, mid);
+  if (bottom) B.poly(Array.from({ length: n }, (_, i) => P((i / n) * Math.PI * 2, y0, r0)), color, mid);
+}
+
+/** Halbkugel (Kuppel) mit Mitte (cx, y, cz) */
+function dome(B, cx, y, cz, r, n, rings, color, mid, flat = 1) {
+  const P = (a, phi) => [cx + Math.cos(a) * Math.cos(phi) * r, y + Math.sin(phi) * r * flat, cz + Math.sin(a) * Math.cos(phi) * r];
+  for (let k = 0; k < rings; k++) {
+    const p0 = (k / rings) * (Math.PI / 2), p1 = ((k + 1) / rings) * (Math.PI / 2);
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+      if (k + 1 === rings) B.poly([P(a1, p0), P(a0, p0), P(a0, p1)], color, mid);
+      else B.poly([P(a1, p0), P(a0, p0), P(a0, p1), P(a1, p1)], color, mid);
+    }
   }
 }
 
@@ -208,6 +264,59 @@ function hull(points) {
   return [...half(p), ...half(p.reverse())];
 }
 
+// ---------- Pflanzen: je Art ein Modell der Höhe 1, Krone 1 breit (Farbe je Ecke) ----------
+function colored(geo, color) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  g.deleteAttribute('uv');
+  const n = g.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) col.set(color, i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+// runde Krone: Normalen von der Mitte weg, dann wirkt sie trotz weniger Flächen rund
+function crown(sx, sy, y, color) {
+  const g = colored(new THREE.IcosahedronGeometry(0.5, 1), color);
+  const p = g.attributes.position, n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.scale(sx, sy, sx).translate(0, y, 0);
+  return g;
+}
+function trunk(r0, r1, h, color) {
+  return colored(new THREE.CylinderGeometry(r1, r0, h, 5, 1, true).translate(0, h / 2, 0), color);
+}
+function palmFronds(color) {
+  const pos = [];
+  const top = 0.86;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + (i % 2) * 0.2;
+    const c = Math.cos(a), s = Math.sin(a);
+    const L = i % 2 ? 0.46 : 0.52;
+    const w = 0.075;
+    const base = [0, top, 0];
+    const mid = (side) => [c * L * 0.5 - s * w * side, top + 0.08, s * L * 0.5 + c * w * side];
+    const tip = [c * L, top - 0.14 - (i % 3) * 0.03, s * L];
+    pos.push(...base, ...mid(1), ...tip, ...base, ...tip, ...mid(-1));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  // Wedel leuchten von oben wie von unten (beidseitig sichtbar)
+  const n = g.attributes.normal;
+  for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+  return colored(g, color);
+}
+const PLANT_MODELS = {
+  palm: () => [trunk(0.032, 0.02, 0.88, [0.17, 0.12, 0.08]), palmFronds([0.055, 0.095, 0.03])],
+  leaf: () => [trunk(0.05, 0.035, 0.42, [0.12, 0.09, 0.06]), crown(1, 0.78, 0.6, [0.05, 0.088, 0.03])],
+  fir: () => [trunk(0.04, 0.03, 0.2, [0.1, 0.07, 0.05]), colored(new THREE.ConeGeometry(0.5, 0.84, 7, 1).translate(0, 0.58, 0), [0.028, 0.06, 0.034])],
+  olive: () => [trunk(0.07, 0.05, 0.42, [0.16, 0.13, 0.1]), crown(1, 0.62, 0.62, [0.11, 0.13, 0.085])],
+  pine: () => [trunk(0.035, 0.022, 0.8, [0.15, 0.1, 0.07]), crown(1, 0.34, 0.86, [0.045, 0.08, 0.04])],
+};
+
 export class Landscape {
   constructor(scene, sunDir) {
     this.scene = scene;
@@ -217,6 +326,8 @@ export class Landscape {
     this.group.visible = false;
     scene.add(this.group);
     this.kind = null;
+    this.plan = null;
+    this.over = null;
     const mat = (name, opts = {}, squash = '') => {
       const m = simpleMaterial(new THREE.MeshStandardMaterial({ name, ...opts }));
       if (squash) {
@@ -232,11 +343,27 @@ export class Landscape {
       }
       return m;
     };
+    this.grain = grainTexture();
     this.mats = {
-      land: mat('Landschaft', { vertexColors: true, map: grainTexture() }),
+      land: new THREE.ShaderMaterial({
+        name: 'Landschaft Boden',
+        uniforms: {
+          ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+          ...LIGHT,
+          uGrain: { value: this.grain },
+          uOver: { value: null },
+          uOverRect: { value: new THREE.Vector4(-PAINT.half, -PAINT.half, 1 / (2 * PAINT.half), 1 / (2 * PAINT.half)) },
+        },
+        vertexShader: GROUND_VERT,
+        fragmentShader: GROUND_FRAG,
+        vertexColors: true,
+        fog: true,
+      }),
       walls: mat('Landschaft Wände', { vertexColors: true, map: facadeTexture() }, 'mid'),
-      roofs: mat('Landschaft Dächer', { vertexColors: true, side: THREE.DoubleSide }, 'mid'),
+      roofs: mat('Landschaft Dächer', { vertexColors: true, map: roofTexture(), side: THREE.DoubleSide }, 'mid'),
+      solid: mat('Landschaft Bauten', { vertexColors: true }, 'mid'),
       things: mat('Landschaft Dinge', {}, 'instance'),
+      plants: mat('Landschaft Pflanzen', { vertexColors: true, side: THREE.DoubleSide }, 'instance'),
       road: mat('Landschaft Straßen', { vertexColors: true, map: roadTexture(), side: THREE.DoubleSide }),
       shadow: new THREE.MeshBasicMaterial({
         name: 'Landschaft Schatten', color: 0x0c0a12, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
@@ -246,6 +373,7 @@ export class Landscape {
     this.mats.road.polygonOffset = true;
     this.mats.road.polygonOffsetFactor = -2;
     this.mats.road.polygonOffsetUnits = -2;
+    this.plantGeos = {};
   }
 
   /** Druckwelle der Atombombe: alles im Umkreis r um (x, z) liegt flach; r < 0 = heil */
@@ -253,13 +381,35 @@ export class Landscape {
     BLAST.value.set(x, z, r);
   }
 
+  // Hügel ohne geebnete Flächen
+  _hill(x, z, K) {
+    const away = smooth(FLAT0, FLAT1, Math.hypot(x, z));
+    const n = fbm(x / 260, z / 260, K.seed) - 0.5;
+    return away * Math.max(-6, n * 2 * K.hills);
+  }
+
   /** Höhe des Geländes (Meter) */
   height(x, z) {
     const K = KIND[this.kind] || KIND.wueste;
+    let hill = this._hill(x, z, K);
+    // geebnete Flächen (Orte, Flugplatz, Kreisfelder)
+    const flats = this.plan?.flats;
+    if (flats) {
+      for (const f of flats) {
+        const dx = x - f.x, dz = z - f.z;
+        if (Math.abs(dx) > f.reach || Math.abs(dz) > f.reach) continue;
+        let d;
+        if (f.round) d = Math.max(0, Math.hypot(dx, dz) - f.hu);
+        else {
+          const c = Math.cos(f.yaw), s = Math.sin(f.yaw);
+          d = Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - f.hu), Math.max(0, Math.abs(-dx * s + dz * c) - f.hv));
+        }
+        const w = 1 - smooth(0, f.margin, d);
+        if (w > 0) hill = mix(hill, f.level, w);
+      }
+    }
+    let h = -0.4 + hill;
     const r = Math.hypot(x, z);
-    const away = smooth(FLAT0, FLAT1, r);
-    const n = fbm(x / 260, z / 260, K.seed) - 0.5;
-    let h = -0.4 + away * Math.max(-6, n * 2 * K.hills);
     // Berge in einem Ring; zum Rand des Geländes hin fallen sie wieder ab (sonst wären sie abgeschnitten)
     let far = smooth(820, 1300, r) * (1 - 0.9 * smooth(1380, 1690, Math.max(Math.abs(x), Math.abs(z))));
     // an der Küste keine Steilwände
@@ -268,10 +418,8 @@ export class Landscape {
       const ridge = 1 - Math.abs(fbm(x / 420, z / 420, K.seed + 50) * 2 - 1);
       h += far * ridge * ridge * K.peaks * 1.6;
     }
-    if (K.ships) {
-      // Küste: Land nur hinter den beiden Enden der Mole, sonst Meer
-      h = mix(-14, h, this._land(x, z));
-    }
+    // Küste: Land nur hinter den beiden Enden der Mole, sonst Meer
+    if (K.ships) h = mix(-14, h, this._land(x, z));
     return h;
   }
 
@@ -283,23 +431,6 @@ export class Landscape {
     return smooth(-6, 22, halfWidth - Math.abs(z)) * smooth(43, 47.5, ax);
   }
 
-  // Straßen: geschwungene Linien an der Karte vorbei (im Hafen eine auf jeder Seite der Mole)
-  _roads() {
-    const list = [];
-    const line = (fn, a, b) => {
-      const pts = [];
-      for (let t = a; t <= b; t += ROAD_STEP) pts.push(fn(t));
-      list.push(pts);
-    };
-    if (this.kind === 'kueste') {
-      for (const s of [-1, 1]) line((t) => [s * t, Math.sin(t / 110) * 16], 50, ROAD_END);
-    } else {
-      line((t) => [-62 - Math.sin(t / 130) * 24, t], -ROAD_END, ROAD_END);
-      line((t) => [t, 74 + Math.sin(t / 150) * 26], -ROAD_END, ROAD_END);
-    }
-    return list;
-  }
-
   build() {
     const kind = MAP.land || 'wueste';
     if (this.kind === kind) return;
@@ -308,20 +439,39 @@ export class Landscape {
       o.geometry.dispose();
       o.dispose?.();
     }
+    this.over?.dispose();
+    const t0 = performance.now();
     this.kind = kind;
     const K = KIND[kind];
-    let seed = K.seed * 7919;
-    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    this.plan = null;
+    const api = {
+      hill: (x, z) => this._hill(x, z, K),
+      land: (x, z) => (K.ships ? this._land(x, z) : 1),
+      water: MAP.water ?? 0,
+    };
+    const plan = planLand(kind, K, api);
+    this.plan = plan;
     this._ground(K);
-    const roads = this._roads();
-    this._paveRoads(K, roads);
-    this._things(K, rand, roads);
+    this.over = paintLand(plan, kind, this.sun, api);
+    this.mats.land.uniforms.uOver.value = this.over;
+    this._paveRoads(K, plan.roads);
+    this._buildings(plan);
+    this._plants(plan);
+    this._things(K, plan);
     this.group.traverse((o) => {
       o.updateMatrix();
       o.matrixAutoUpdate = false;
       if (o.isInstancedMesh) o.frustumCulled = false;
     });
     this.group.updateMatrixWorld(true);
+    this.stats = { ms: Math.round(performance.now() - t0), houses: plan.houses.length, trees: plan.trees.length };
+  }
+
+  /** Texturen schon beim Laden auf die Grafikkarte (sonst ruckelt es beim Einsteigen) */
+  prepare(renderer) {
+    for (const t of [this.over, this.grain, this.mats.walls.uniforms.map?.value, this.mats.roofs.uniforms.map?.value, this.mats.road.uniforms.map?.value]) {
+      if (t) renderer.initTexture(t);
+    }
   }
 
   // Gelände: in der Mitte fein, außen grob
@@ -330,17 +480,18 @@ export class Landscape {
       const u = (i / N) * 2 - 1;
       return Math.sign(u) * Math.abs(u) ** 1.55 * (SIZE / 2);
     };
-    const pos = [], col = [], idx = [], uv = [];
-    const hs = [];
+    this._at = at;
+    const pos = [], col = [], idx = [];
+    const hs = new Float32Array((N + 1) * (N + 1));
     for (let j = 0; j <= N; j++) {
       for (let i = 0; i <= N; i++) {
         const x = at(i), z = at(j);
         const h = this.height(x, z);
-        hs.push(h);
+        hs[j * (N + 1) + i] = h;
         pos.push(x, h, z);
-        uv.push(x / 34, z / 34);
       }
     }
+    this.hs = hs;
     for (let j = 0; j <= N; j++) {
       for (let i = 0; i <= N; i++) {
         const k = j * (N + 1) + i;
@@ -350,12 +501,6 @@ export class Landscape {
         const w = at(Math.min(N, i + 1)) - at(Math.max(0, i - 1)) || 1;
         const steep = Math.hypot(hx, hz) / w;
         let c = mix3(K.low, K.high, clamp01(fbm(x / 120, z / 120, K.seed + 9)));
-        if (K.fields) {
-          // Felder: Flicken in verschiedenen Farben
-          const fx = Math.floor((x + noise(z / 300, 1, 5) * 80) / 130), fz = Math.floor((z + noise(x / 300, 2, 6) * 80) / 95);
-          const f = hash(fx, fz, 77);
-          if (f > 0.35 && Math.hypot(x, z) > 130) c = mix3(c, K.fields[Math.floor(f * 97) % K.fields.length], 0.85);
-        }
         c = mix3(c, K.rock, smooth(0.22, 0.6, steep));
         c = mix3(c, K.rock, 0.55 * smooth(60, 180, h));
         if (K.beach) c = mix3(c, K.beach, 1 - smooth(-1.2, 2.6, h));
@@ -372,7 +517,6 @@ export class Landscape {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
     const land = new THREE.Mesh(geo, this.mats.land);
@@ -380,37 +524,301 @@ export class Landscape {
     this.group.add(land);
   }
 
+  /** Höhe des Bodens, wie er gezeichnet ist (zwischen den Ecken des Netzes gerade) */
+  meshY(x, z) {
+    if (!this.hs) return this.height(x, z);
+    const inv = (v) => ((Math.sign(v) * (Math.min(1, Math.abs(v) / (SIZE / 2)) ** (1 / 1.55)) + 1) / 2) * N;
+    const i = Math.min(N - 1, Math.max(0, Math.floor(inv(x)))), j = Math.min(N - 1, Math.max(0, Math.floor(inv(z))));
+    const x0 = this._at(i), x1 = this._at(i + 1), z0 = this._at(j), z1 = this._at(j + 1);
+    const fx = clamp01((x - x0) / (x1 - x0)), fz = clamp01((z - z0) / (z1 - z0));
+    const H = (a, b) => this.hs[b * (N + 1) + a];
+    const ha = H(i, j), hb = H(i + 1, j), hd = H(i, j + 1), he = H(i + 1, j + 1);
+    return fx + fz <= 1 ? ha + (hb - ha) * fx + (hd - ha) * fz : he + (hd - he) * (1 - fx) + (hb - he) * (1 - fz);
+  }
+
   _paveRoads(K, roads) {
     const b = new Builder();
     const c = K.road;
+    const water = (MAP.water ?? 0) - 0.3;
+    const [mw, md] = MAP.size || [66, 46];
     for (const pts of roads) {
       let len = 0;
       for (let i = 0; i + 1 < pts.length; i++) {
         const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
         const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1;
-        const nx = (-dz / l) * (ROAD / 2), nz = (dx / l) * (ROAD / 2);
-        const y0 = this.height(x0, z0), y1 = this.height(x1, z1);
         len += l;
-        // unter Wasser, durch Berge oder zu nah an der Karte: keine Straße
-        if (Math.min(y0, y1) < -1 || Math.max(y0, y1) > 60 || Math.abs(y1 - y0) > 9) continue;
-        if (Math.abs(x0) < 46 && Math.abs(z0) < 34) continue;
-        const up = 0.55 + 1.3 * smooth(FLAT0, ROAD_END, Math.hypot(x0, z0));
+        const y0 = this.meshY(x0, z0), y1 = this.meshY(x1, z1);
+        // unter Wasser, durch Berge oder auf der Karte: keine Straße
+        if (Math.min(y0, y1) < (K.ships ? water : -1) || Math.max(y0, y1) > 60 || Math.abs(y1 - y0) > 9) continue;
+        if (Math.abs(x0) < mw / 2 + 12 && Math.abs(z0) < md / 2 + 12) continue;
+        // Ecken: Mittel der Richtung davor und danach, damit Kurven keine Lücken haben
+        const dir = (k) => {
+          const p = pts[Math.max(0, k - 1)], q = pts[Math.min(pts.length - 1, k + 1)];
+          const ex = q[0] - p[0], ez = q[1] - p[1], el = Math.hypot(ex, ez) || 1;
+          return [(-ez / el) * (ROAD / 2), (ex / el) * (ROAD / 2)];
+        };
+        const [ax, az] = dir(i), [bx, bz] = dir(i + 1);
         const v0 = (len - l) / 16, v1 = len / 16;
-        b.quad(
-          [x0 - nx, y0 + up, z0 - nz], [x0 + nx, y0 + up, z0 + nz], [x1 + nx, y1 + up, z1 + nz], [x1 - nx, y1 + up, z1 - nz],
-          [0, 1, 0], c, [[0, v0], [1, v0], [1, v1], [0, v1]], [0, 0, 0],
+        b.poly(
+          [[x0 - ax, y0 + 0.35, z0 - az], [x1 - bx, y1 + 0.35, z1 - bz], [x1 + bx, y1 + 0.35, z1 + bz], [x0 + ax, y0 + 0.35, z0 + az]],
+          c, [0, 0, 0], [[0, v0], [0, v1], [1, v1], [1, v0]],
         );
       }
     }
     if (!b.pos.length) return;
+    // Straßen zeigen immer nach oben (die Reihenfolge der Ecken hängt von der Richtung ab)
+    const n = b.nor;
+    for (let i = 0; i < n.length; i += 3) {
+      if (n[i + 1] < 0) {
+        n[i] = -n[i];
+        n[i + 1] = -n[i + 1];
+        n[i + 2] = -n[i + 2];
+      }
+    }
     const m = new THREE.Mesh(b.geometry(), this.mats.road);
     m.name = 'Straßen';
     m.frustumCulled = false;
     this.group.add(m);
   }
 
-  // Häuser mit Dächern, Bäume, Felsen, Schiffe und ihre Schatten
-  _things(K, rand, roads) {
+  // Boden unter einem Haus: tiefste Ecke (damit nichts schwebt)
+  _footY(x, z, W, D, c, s) {
+    let y = this.meshY(x, z);
+    for (const [u, v] of [[-W, -D], [W, -D], [W, D], [-W, D]]) y = Math.min(y, this.meshY(x + u * c - v * s, z + u * s + v * c));
+    return y;
+  }
+
+  // ---------- Häuser, besondere Bauten, Kästen, Mole und die aufgemalten Schatten ----------
+  _buildings(plan) {
+    const B = { walls: new Builder(), roofs: new Builder(), solid: new Builder(), shade: new Builder() };
+    const sy = Math.max(0.3, this.sun.y);
+    this._sx = -this.sun.x / sy;
+    this._sz = -this.sun.z / sy;
+    for (const h of plan.houses) this._house(h, B);
+    for (const sp of plan.specials) this._special(sp, B);
+    for (const b of plan.solids) {
+      const y0 = b.y ?? this.meshY(b.x, b.z) - 0.2;
+      const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+      const T = (u, y, v) => [b.x + u * c - v * s, y, b.z + u * s + v * c];
+      box(B.solid, T, 0, 0, b.w / 2, b.d / 2, y0, y0 + b.h, b.c, [b.mx ?? b.x, b.base ?? y0, b.mz ?? b.z]);
+    }
+    for (const p of plan.piers) {
+      const T = (u, y, v) => [p.x + u, y, p.z + v];
+      box(B.solid, T, 0, 0, p.hu, p.hv, -15, p.top, [0.4, 0.39, 0.37], [p.x, p.top, p.z]);
+      // Kante zum Wasser: dunkle Fender
+      for (const s of [-1, 1]) box(B.solid, T, s * (p.hu + 0.3), 0, 0.3, p.hv - 2, p.top - 2.4, p.top - 0.4, [0.05, 0.05, 0.05], [p.x, p.top, p.z]);
+    }
+    const add = (b, mat, name) => {
+      if (!b.pos.length) return;
+      const o = new THREE.Mesh(b.geometry(), mat);
+      o.name = name;
+      o.frustumCulled = false;
+      this.group.add(o);
+    };
+    add(B.walls, this.mats.walls, 'Wände');
+    add(B.roofs, this.mats.roofs, 'Dächer');
+    add(B.solid, this.mats.solid, 'Bauten');
+    add(B.shade, this.mats.shadow, 'Schatten');
+  }
+
+  // aufgemalter Schatten: Grundriss und der in Sonnenrichtung verschobene Umriss in der Höhe h
+  _shadow(B, corners, h, y) {
+    const pts = hull([...corners, ...corners.map(([x, z]) => [x + this._sx * h, z + this._sz * h])]);
+    for (let i = 1; i + 1 < pts.length; i++) {
+      B.shade.poly([[pts[0][0], y, pts[0][1]], [pts[i + 1][0], y, pts[i + 1][1]], [pts[i][0], y, pts[i][1]]], [1, 1, 1], [0, 0, 0]);
+    }
+  }
+
+  /** Haus: Wände mit Fenstern, Flachdach mit Brüstung und Aufbauten, Giebel- oder Walmdach. Gibt die Höhe des Fußes zurück. */
+  _house(h, B) {
+    let { w, d, yaw } = h;
+    const { x, z } = h;
+    if (d > w) {
+      [w, d] = [d, w];
+      yaw += Math.PI / 2;
+    }
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const W = w / 2, D = d / 2;
+    const y0 = this._footY(x, z, W, D, c, s) - 0.4;
+    const T = (u, y, v) => [x + u * c - v * s, y0 + y, z + u * s + v * c];
+    const mid = [x, y0, z];
+    const flat = h.roof === 'flat';
+    const top = h.h + (flat ? h.par : 0);
+    const wallB = h.plain ? B.solid : B.walls;
+    const wall = (a, b, len) => {
+      const u = Math.max(1, Math.round(len / 5)), v = top / 3.4;
+      wallB.poly([T(a[0], 0, a[1]), T(b[0], 0, b[1]), T(b[0], top, b[1]), T(a[0], top, a[1])], h.wall, mid, [[0, 0], [u, 0], [u, v], [0, v]]);
+    };
+    wall([-W, D], [W, D], w);
+    wall([W, -D], [-W, -D], w);
+    wall([W, D], [W, -D], d);
+    wall([-W, -D], [-W, D], d);
+    const Y = h.h;
+    let shadowH = top;
+    if (flat) {
+      const p = h.par, t = 0.32;
+      B.solid.poly([T(-W, Y, D), T(W, Y, D), T(W, Y, -D), T(-W, Y, -D)], h.top, mid);
+      const inner = h.wall.map((v) => v * 0.8);
+      const loop = [[-W, D], [W, D], [W, -D], [-W, -D]];
+      const inset = [[-W + t, D - t], [W - t, D - t], [W - t, -D + t], [-W + t, -D + t]];
+      for (let i = 0; i < 4; i++) {
+        const j = (i + 1) % 4;
+        const [pu, pv] = loop[i], [qu, qv] = loop[j], [iu, iv] = inset[i], [ju, jv] = inset[j];
+        B.solid.poly([T(ju, Y, jv), T(iu, Y, iv), T(iu, Y + p, iv), T(ju, Y + p, jv)], inner, mid);
+        B.solid.poly([T(pu, Y + p, pv), T(qu, Y + p, qv), T(ju, Y + p, jv), T(iu, Y + p, iv)], h.wall, mid);
+      }
+      for (const e of h.extras || []) box(B.solid, T, e.u, e.v, e.w / 2, e.d / 2, Y, Y + e.h, e.c || h.wall, mid);
+    } else {
+      const pitch = h.pitch ?? 0.6, o = 0.5;
+      const g = Y + pitch * D, e = Y - pitch * o;
+      const sl = Math.hypot(D + o, g - e) / 2;
+      const R = B.roofs;
+      if (h.roof === 'gable') {
+        const a = (-W - o) / 2, b = (W + o) / 2;
+        R.poly([T(-W - o, e, D + o), T(W + o, e, D + o), T(W + o, g, 0), T(-W - o, g, 0)], h.top, mid, [[a, 0], [b, 0], [b, sl], [a, sl]]);
+        R.poly([T(W + o, e, -D - o), T(-W - o, e, -D - o), T(-W - o, g, 0), T(W + o, g, 0)], h.top, mid, [[b, 0], [a, 0], [a, sl], [b, sl]]);
+        B.solid.poly([T(W, Y, D), T(W, Y, -D), T(W, g, 0)], h.wall, mid);
+        B.solid.poly([T(-W, Y, -D), T(-W, Y, D), T(-W, g, 0)], h.wall, mid);
+      } else {
+        const r = Math.max(0, W - D);
+        const a = (-W - o) / 2, b = (W + o) / 2, q = (D + o) / 2;
+        R.poly([T(-W - o, e, D + o), T(W + o, e, D + o), T(r, g, 0), T(-r, g, 0)], h.top, mid, [[a, 0], [b, 0], [r / 2, sl], [-r / 2, sl]]);
+        R.poly([T(W + o, e, -D - o), T(-W - o, e, -D - o), T(-r, g, 0), T(r, g, 0)], h.top, mid, [[b, 0], [a, 0], [-r / 2, sl], [r / 2, sl]]);
+        R.poly([T(W + o, e, D + o), T(W + o, e, -D - o), T(r, g, 0)], h.top, mid, [[q, 0], [-q, 0], [0, sl]]);
+        R.poly([T(-W - o, e, -D - o), T(-W - o, e, D + o), T(-r, g, 0)], h.top, mid, [[q, 0], [-q, 0], [0, sl]]);
+      }
+      shadowH = Y + pitch * D * 0.6;
+    }
+    const corners = [[-W, -D], [W, -D], [W, D], [-W, D]].map(([u, v]) => [x + u * c - v * s, z + u * s + v * c]);
+    this._shadow(B, corners, shadowH, this.meshY(x, z) + 0.3);
+    return y0;
+  }
+
+  _special(sp, B) {
+    const S = B.solid;
+    const ground = this.meshY(sp.x, sp.z);
+    const mid = [sp.x, ground - 0.3, sp.z];
+    const shadowRound = (r, h) => {
+      const pts = [];
+      for (let i = 0; i < 8; i++) pts.push([sp.x + Math.cos((i / 8) * Math.PI * 2) * r, sp.z + Math.sin((i / 8) * Math.PI * 2) * r]);
+      this._shadow(B, pts, h, ground + 0.3);
+    };
+    if (sp.type === 'dome') {
+      // Halle mit Kuppel und vier kleinen Ecktürmen
+      const y0 = this._house({ x: sp.x, z: sp.z, w: sp.w, d: sp.d, yaw: sp.yaw, h: sp.h, wall: sp.wall, roof: 'flat', par: 1, top: [0.6, 0.58, 0.54], extras: [] }, B);
+      const m = [sp.x, y0, sp.z];
+      cylinder(S, sp.x, sp.z, y0 + sp.h, y0 + sp.h + 1.6, sp.r, sp.r, 16, sp.wall, m, false);
+      dome(S, sp.x, y0 + sp.h + 1.6, sp.z, sp.r, 16, 5, sp.cap, m, 1.05);
+      cylinder(S, sp.x, sp.z, y0 + sp.h + 1.6 + sp.r * 1.05, y0 + sp.h + 4 + sp.r * 1.05, 0.25, 0.05, 5, [0.6, 0.5, 0.2], m);
+      const c = Math.cos(sp.yaw), s = Math.sin(sp.yaw);
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const tx = sp.x + (u * c - v * s) * (sp.w / 2 - 1.2), tz = sp.z + (u * s + v * c) * (sp.d / 2 - 1.2);
+        cylinder(S, tx, tz, y0 + sp.h, y0 + sp.h + 3.2, 1.2, 1.2, 8, sp.wall, m, false);
+        dome(S, tx, y0 + sp.h + 3.2, tz, 1.2, 8, 2, sp.cap, m);
+      }
+      shadowRound(sp.r, sp.h + sp.r);
+    } else if (sp.type === 'tower') {
+      // Wasserturm: vier Beine, Tank, flaches Kegeldach
+      const y0 = ground - 0.3, top = y0 + sp.h;
+      const legs = sp.r * 0.62;
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        const T = (a, y, b) => [sp.x + a, y, sp.z + b];
+        box(S, T, u * legs, v * legs, 0.3, 0.3, y0, top - 5, [0.4, 0.39, 0.37], mid);
+      }
+      cylinder(S, sp.x, sp.z, top - 5, top, sp.r, sp.r, 12, sp.c, mid, false, true);
+      cylinder(S, sp.x, sp.z, top, top + 1.8, sp.r + 0.2, 0.3, 12, sp.c.map((v) => v * 0.8), mid);
+      shadowRound(sp.r, sp.h);
+    } else if (sp.type === 'church') {
+      // Kirche: Schiff mit Satteldach, Turm mit spitzem Dach am Ende
+      const y0 = this._house({ x: sp.x, z: sp.z, w: sp.w, d: sp.d, yaw: sp.yaw, h: sp.h, wall: sp.wall, roof: 'gable', top: sp.roof, pitch: 0.9 }, B);
+      const c = Math.cos(sp.yaw), s = Math.sin(sp.yaw);
+      const tu = -sp.w / 2 - 3;
+      const tx = sp.x + tu * c, tz = sp.z + tu * s;
+      const T = (u, y, v) => [tx + u * c - v * s, y0 + y, tz + u * s + v * c];
+      const m = [tx, y0, tz];
+      const tw = 3.2;
+      const loop = [[-tw, tw], [tw, tw], [tw, -tw], [-tw, -tw]];
+      for (let i = 0; i < 4; i++) {
+        const [pu, pv] = loop[i], [qu, qv] = loop[(i + 1) % 4];
+        const v = sp.tower / 3.4;
+        B.walls.poly([T(pu, 0, pv), T(qu, 0, qv), T(qu, sp.tower, qv), T(pu, sp.tower, pv)], sp.wall, m, [[0, 0], [1, 0], [1, v], [0, v]]);
+        S.poly([T(pu, sp.tower, pv), T(qu, sp.tower, qv), T(0, sp.tower + 9, 0)], sp.roof.map((x) => x * 0.7), m);
+      }
+      const corners = loop.map(([u, v]) => [tx + u * c - v * s, tz + u * s + v * c]);
+      this._shadow(B, corners, sp.tower + 3, ground + 0.3);
+    } else if (sp.type === 'silo') {
+      const y0 = ground - 0.3;
+      cylinder(S, sp.x, sp.z, y0, y0 + sp.h, sp.r, sp.r, 12, [0.46, 0.47, 0.48], mid, false);
+      dome(S, sp.x, y0 + sp.h, sp.z, sp.r, 12, 3, [0.36, 0.37, 0.38], mid, 0.6);
+      shadowRound(sp.r, sp.h + sp.r * 0.3);
+    } else if (sp.type === 'hangar') {
+      // Halle mit Tonnendach, das Tor zur Rollbahn
+      const c = Math.cos(sp.yaw), s = Math.sin(sp.yaw);
+      const W = sp.w / 2, D = sp.d / 2;
+      const y0 = this._footY(sp.x, sp.z, W, D, c, s) - 0.4;
+      const T = (u, y, v) => [sp.x + u * c - v * s, y0 + y, sp.z + u * s + v * c];
+      const wallC = [0.36, 0.37, 0.34], roofC = [0.42, 0.43, 0.42];
+      box(S, T, 0, 0, W, D, 0, sp.h, wallC, mid);
+      const arch = [];
+      for (let k = 0; k <= 8; k++) {
+        const a = (k / 8) * Math.PI;
+        arch.push([D * Math.cos(a), sp.h + D * 0.42 * Math.sin(a)]);
+      }
+      for (let k = 0; k < 8; k++) {
+        const [v0, h0] = arch[k], [v1, h1] = arch[k + 1];
+        S.poly([T(-W, h0, v0), T(W, h0, v0), T(W, h1, v1), T(-W, h1, v1)], roofC, mid);
+      }
+      S.poly([T(W, sp.h, D), T(W, sp.h, -D), ...arch.slice(1, -1).reverse().map(([v, h]) => T(W, h, v))], wallC, mid);
+      S.poly([T(-W, sp.h, -D), T(-W, sp.h, D), ...arch.slice(1, -1).map(([v, h]) => T(-W, h, v))], wallC, mid);
+      S.poly([T(W - 3, 0.1, -D - 0.06), T(-W + 3, 0.1, -D - 0.06), T(-W + 3, sp.h - 1, -D - 0.06), T(W - 3, sp.h - 1, -D - 0.06)], [0.12, 0.13, 0.12], mid);
+      const corners = [[-W, -D], [W, -D], [W, D], [-W, D]].map(([u, v]) => [sp.x + u * c - v * s, sp.z + u * s + v * c]);
+      this._shadow(B, corners, sp.h + D * 0.3, ground + 0.3);
+    } else if (sp.type === 'ctower') {
+      // Tower: Schaft, Kanzel mit dunklen Scheiben, Dach
+      const y0 = ground - 0.3;
+      const c = Math.cos(sp.yaw), s = Math.sin(sp.yaw);
+      const T = (u, y, v) => [sp.x + u * c - v * s, y, sp.z + u * s + v * c];
+      box(S, T, 0, 0, 2.2, 2.2, y0, y0 + sp.h, [0.62, 0.6, 0.56], mid);
+      box(S, T, 0, 0, 3.6, 3.6, y0 + sp.h, y0 + sp.h + 3.4, [0.06, 0.08, 0.09], mid);
+      box(S, T, 0, 0, 4.1, 4.1, y0 + sp.h + 3.4, y0 + sp.h + 3.9, [0.55, 0.54, 0.5], mid);
+      shadowRound(3, sp.h + 3);
+    } else if (sp.type === 'shed') {
+      this._house({ x: sp.x, z: sp.z, w: sp.w, d: sp.d, yaw: sp.yaw, h: sp.h, wall: [0.44, 0.45, 0.46], roof: 'gable', top: [0.3, 0.32, 0.34], pitch: 0.22, plain: true }, B);
+    } else if (sp.type === 'lighthouse') {
+      const y0 = ground - 0.3, H = sp.h, r = sp.r;
+      cylinder(S, sp.x, sp.z, y0, y0 + H * 0.55, r, r * 0.84, 12, [0.82, 0.82, 0.8], mid, false);
+      cylinder(S, sp.x, sp.z, y0 + H * 0.55, y0 + H * 0.72, r * 0.84, r * 0.78, 12, [0.55, 0.08, 0.05], mid, false);
+      cylinder(S, sp.x, sp.z, y0 + H * 0.72, y0 + H, r * 0.78, r * 0.72, 12, [0.82, 0.82, 0.8], mid, false);
+      cylinder(S, sp.x, sp.z, y0 + H, y0 + H + 0.5, r + 0.7, r + 0.7, 12, [0.08, 0.08, 0.08], mid, true, true);
+      cylinder(S, sp.x, sp.z, y0 + H + 0.5, y0 + H + 3.2, r * 0.55, r * 0.55, 10, [0.1, 0.13, 0.13], mid, false);
+      cylinder(S, sp.x, sp.z, y0 + H + 3.2, y0 + H + 5, r * 0.7, 0.2, 10, [0.5, 0.08, 0.05], mid);
+      shadowRound(r, H);
+    }
+  }
+
+  // ---------- Bäume und Palmen: je Art eine Instanz-Gruppe ----------
+  _plants(plan) {
+    const byKind = {};
+    for (const t of plan.trees) (byKind[t.k] ||= []).push(t);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    const color = new THREE.Color();
+    for (const [k, list] of Object.entries(byKind)) {
+      this.plantGeos[k] ||= mergeGeometries(PLANT_MODELS[k]());
+      const mesh = new THREE.InstancedMesh(this.plantGeos[k], this.mats.plants, list.length);
+      mesh.name = `Pflanzen ${k}`;
+      list.forEach((t, i) => {
+        const y = this.meshY(t.x, t.z) - 0.3;
+        m.compose(p.set(t.x, y, t.z), q.setFromAxisAngle(up, t.rot), s.set(t.w, t.h, t.w));
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, color.setRGB(t.tint, t.tint * (0.95 + 0.1 * ((i * 7) % 3) / 2), t.tint));
+      });
+      this.group.add(mesh);
+    }
+  }
+
+  // ---------- Felsen und Schiffe ----------
+  _things(K, plan) {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -431,107 +839,16 @@ export class Landscape {
       });
       this.group.add(mesh);
     };
-    const walls = new Builder(), roofs = new Builder(), shade = new Builder();
-    // Schatten: so weit wirft ein Ding der Höhe 1
-    const sx = -this.sun.x / Math.max(0.3, this.sun.y), sz = -this.sun.z / Math.max(0.3, this.sun.y);
-    const shadow = (corners, h, y) => {
-      const pts = hull([...corners, ...corners.map(([x, z]) => [x + sx * h, z + sz * h])]);
-      for (let i = 1; i + 1 < pts.length; i++) {
-        shade.tri([pts[0][0], y, pts[0][1]], [pts[i][0], y, pts[i][1]], [pts[i + 1][0], y, pts[i + 1][1]], [0, 1, 0], [1, 1, 1], [0, 0, 0]);
-      }
-    };
-    const dry = (x, z) => !K.ships || this._land(x, z) > 0.95;
-    const onRoad = (x, z, pad) => roads.some((pts) => pts.some(([rx, rz]) => Math.abs(rx - x) < ROAD_STEP + pad && Math.abs(rz - z) < ROAD_STEP + pad && Math.hypot(rx - x, rz - z) < ROAD / 2 + pad));
-    // Kasten mit Wänden (Fenster) und flachem oder Satteldach
-    const house = (x, z, y, w, d, h, yaw, wall, roof, gable) => {
-      const c = Math.cos(yaw), sn = Math.sin(yaw);
-      const at = (lx, ly, lz) => [x + lx * c + lz * sn, y + ly, z - lx * sn + lz * c];
-      const dir = (lx, lz) => [lx * c + lz * sn, 0, -lx * sn + lz * c];
-      const mid = [x, y, z];
-      const W = w / 2, D = d / 2;
-      const side = (ax, az, bx, bz, n, len) => {
-        const u = Math.max(1, Math.round(len / 5)), v = Math.max(1, Math.round(h / 3.4));
-        walls.quad(at(ax, 0, az), at(bx, 0, bz), at(bx, h, bz), at(ax, h, az), n, wall, [[0, 0], [u, 0], [u, v], [0, v]], mid);
-      };
-      side(-W, D, W, D, dir(0, 1), w);
-      side(W, -D, -W, -D, dir(0, -1), w);
-      side(W, D, W, -D, dir(1, 0), d);
-      side(-W, -D, -W, D, dir(-1, 0), d);
-      const no = [[0, 0], [0, 0], [0, 0], [0, 0]];
-      if (!gable) {
-        roofs.quad(at(-W, h, D), at(W, h, D), at(W, h, -D), at(-W, h, -D), [0, 1, 0], roof, no, mid);
-      } else {
-        const g = h + gable, o = 0.6;
-        const slope = dir(gable / W, 0);
-        const nl = [-slope[0], 1, -slope[2]], nr = [slope[0], 1, slope[2]];
-        roofs.quad(at(-W - o, h - 0.3, D + o), at(0, g, D + o), at(0, g, -D - o), at(-W - o, h - 0.3, -D - o), nl, roof, no, mid);
-        roofs.quad(at(W + o, h - 0.3, -D - o), at(0, g, -D - o), at(0, g, D + o), at(W + o, h - 0.3, D + o), nr, roof, no, mid);
-        roofs.tri(at(-W, h, D), at(W, h, D), at(0, g, D), dir(0, 1), wall, mid);
-        roofs.tri(at(W, h, -D), at(-W, h, -D), at(0, g, -D), dir(0, -1), wall, mid);
-      }
-      shadow([[-W, -D], [W, -D], [W, D], [-W, D]].map(([lx, lz]) => {
-        const v = at(lx, 0, lz);
-        return [v[0], v[2]];
-      }), h + (gable || 0) * 0.5, y + 1.35);
-    };
-    // Ortschaften: ein paar Haufen rund um die Karte, dazu Einzelhäuser
-    const towns = [];
-    for (let i = 0; i < 10; i++) {
-      const a = rand() * Math.PI * 2, r = 140 + rand() * 480;
-      towns.push([Math.cos(a) * r, Math.sin(a) * r, 45 + rand() * 75, rand() * 1.57]);
-    }
-    const taken = [];
-    for (let i = 0, tries = 0; i < K.houses && tries < K.houses * 12; tries++) {
-      const [tx, tz, tr, ty] = towns[Math.floor(rand() * towns.length)];
-      const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * tr;
-      const x = tx + Math.cos(a) * r, z = tz + Math.sin(a) * r;
-      const w = 8 + rand() * 11, d = 8 + rand() * 9;
-      const size = Math.hypot(w, d) / 2 + 2;
-      if (Math.hypot(x, z) < 96 || !dry(x, z) || onRoad(x, z, size)) continue;
-      if (taken.some((t) => Math.hypot(t[0] - x, t[1] - z) < t[2] + size)) continue;
-      taken.push([x, z, size]);
-      i++;
-      const h = 4.5 + rand() * rand() * 17;
-      const y = this.height(x, z) - 1;
-      // im Ort stehen die Häuser nach einem gemeinsamen Raster
-      const yaw = ty + Math.round(rand() * 4) * (Math.PI / 2) + (rand() - 0.5) * 0.12;
-      const k = 0.85 + rand() * 0.25;
-      const wall = K.wall[Math.floor(rand() * K.wall.length)].map((v) => v * k);
-      const gable = K.roofs && h < 11 && rand() < 0.85 ? 2.4 + rand() * 1.8 : 0;
-      const roof = gable ? (rand() < 0.65 ? [0.33, 0.1, 0.06] : [0.13, 0.13, 0.15]) : K.flat.map((v) => v * k);
-      house(x, z, y, w, d, h + 1, yaw, wall, roof, gable);
-    }
-    const trees = [], rocks = [];
-    for (let i = 0, tries = 0; i < K.trees && tries < K.trees * 6; tries++) {
-      const a = rand() * Math.PI * 2, r = 110 + Math.sqrt(rand()) * 800;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (fbm(x / 140, z / 140, K.seed + 31) < 0.46 || !dry(x, z) || onRoad(x, z, 5)) continue;
-      i++;
-      const h = 7 + rand() * 8;
-      const k = 0.7 + rand() * 0.5;
-      const y = this.height(x, z) - 0.5;
-      trees.push({ x, y, z, w: h * 0.58, h, d: h * 0.58, yaw: rand() * 3, c: [0.055 * k, 0.11 * k, 0.03 * k] });
-      const t = h * 0.22;
-      if (r < 500) shadow([[x - t, z - t], [x + t, z - t], [x + t, z + t], [x - t, z + t]], h * 0.7, y + 0.9);
-    }
-    for (let i = 0; i < K.rocks; i++) {
-      const a = rand() * Math.PI * 2, r = 120 + rand() * 1000;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const h = 3 + rand() * rand() * 26;
-      const k = 0.75 + rand() * 0.4;
-      if (onRoad(x, z, h)) continue;
-      const y = this.height(x, z) - h * 0.3;
-      rocks.push({ x, y, z, w: h * (0.8 + rand() * 0.8), h, d: h * (0.8 + rand() * 0.8), yaw: rand() * 6, c: [0.27 * k, 0.19 * k, 0.125 * k] });
-      const t = h * 0.36;
-      if (r < 600) shadow([[x - t, z - t], [x + t, z - t], [x + t, z + t], [x - t, z + t]], h * 0.5, y + h * 0.3 + 0.5);
-    }
-    // Schiffe: Rumpf, Aufbau und Ladung aus Kästen
+    const rocks = plan.rocks.map((r) => ({
+      x: r.x, y: this.meshY(r.x, r.z) - r.h * 0.3, z: r.z, w: r.w, h: r.h, d: r.d, yaw: r.rot,
+      c: [0.27 * r.tint, 0.19 * r.tint, 0.125 * r.tint],
+    }));
+    // Schiffe: Rumpf, Aufbau und Ladung aus Kästen (die festgemachten am Hafen und weitere draußen)
+    let seed = K.seed * 31 + 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const plain = [];
-    for (let i = 0; i < (K.ships || 0); i++) {
-      const side = i % 2 ? 1 : -1;
-      const x = (rand() - 0.5) * 900, z = side * (130 + rand() * 560), yaw = rand() * Math.PI;
-      if (this._land(x, z) > 0.02) continue;
-      const len = 46 + rand() * 70, wid = len * 0.16;
+    const ship = (x, z, len, yaw) => {
+      const wid = len * 0.16;
       const dir = [Math.sin(yaw), Math.cos(yaw)];
       const y = (MAP.water ?? 0) - 2;
       plain.push({ x, y, z, w: wid, h: 7, d: len, yaw, c: rand() < 0.5 ? [0.28, 0.06, 0.05] : [0.06, 0.1, 0.17] });
@@ -540,19 +857,15 @@ export class Landscape {
         const f = -0.2 + k * 0.15;
         plain.push({ x: x + dir[0] * len * f, y: y + 7, z: z + dir[1] * len * f, w: wid * 0.82, h: 2.5 + rand() * 4, d: len * 0.12, yaw, c: [[0.5, 0.14, 0.08], [0.12, 0.25, 0.45], [0.16, 0.36, 0.2], [0.7, 0.4, 0.08]][Math.floor(rand() * 4)] });
       }
-    }
-    const mesh = (b, mat, name) => {
-      if (!b.pos.length) return;
-      const o = new THREE.Mesh(b.geometry(), mat);
-      o.name = name;
-      o.frustumCulled = false;
-      this.group.add(o);
     };
-    mesh(walls, this.mats.walls, 'Wände');
-    mesh(roofs, this.mats.roofs, 'Dächer');
-    mesh(shade, this.mats.shadow, 'Schatten');
+    for (const sh of plan.ships) ship(sh.x, sh.z, sh.len, sh.rot);
+    for (let i = 0; i < (K.ships || 0); i++) {
+      const side = i % 2 ? 1 : -1;
+      const x = (rand() - 0.5) * 900, z = side * (130 + rand() * 560), yaw = rand() * Math.PI;
+      if (this._land(x, z) > 0.02 || plan.piers.some((pr) => Math.abs(pr.x - x) < pr.hu + 90 && Math.abs(pr.z - z) < pr.hv + 90)) continue;
+      ship(x, z, 46 + rand() * 70, yaw);
+    }
     add(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), plain, 'Schiffe');
-    add(new THREE.ConeGeometry(0.5, 1, 6, 1).translate(0, 0.5, 0), trees, 'Bäume');
     add(new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.5, 0), rocks, 'Felsen');
   }
 

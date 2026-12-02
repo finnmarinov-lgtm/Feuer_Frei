@@ -1,4 +1,4 @@
-import { DRONE, DUEL, ECONOMY, TRAINING, WEAPONS, ARMOR, KILLERS, STREAKS, STREAK_IDS } from '../config.js';
+import { DRONE, DUEL, ECONOMY, TRAINING, WEAPONS, ARMOR, KILLERS, LOADOUT, STREAKS, STREAK_IDS } from '../config.js';
 import { MAP, SPAWN } from '../world/map.js';
 import { count, stat, unlockTask, useVoucher, vouchers, weaponUnlocked } from './cosmetics.js';
 
@@ -70,6 +70,12 @@ export class Match {
     return id !== 'luftschlag' || MAP.airstrike;
   }
 
+  /** die Serie aus der Ausrüstung; wo es keinen Luftschlag gibt (Halle), statt dessen die Drohne */
+  get myStreak() {
+    const id = STREAKS[this.g.loadout?.streak] ? this.g.loadout.streak : LOADOUT.streak;
+    return this.streakAllowed(id) ? id : 'drohne';
+  }
+
   /** was man jetzt einsetzen könnte: verdient oder als Gutschein aus einer Kiste */
   streakOptions() {
     const out = [];
@@ -92,17 +98,14 @@ export class Match {
     return this.phase === 'live' && p.alive && !this.fireBlocked && !this.busy && !this.g.flight.busy && !this.g.nuke.cur;
   }
 
-  /** eigener Abschuss (nicht mit Luftschlag oder Atombombe): zählt für die Serien */
+  /** eigener Abschuss (nicht mit Luftschlag oder Atombombe): zählt für die Serie aus der Ausrüstung */
   addStreak() {
     this.streak++;
-    for (const id of STREAK_IDS) {
-      if (this.streak !== this.needFor(id) || !this.streakAllowed(id) || this.earned[id]) continue;
-      this.earned[id] = 1;
-      this.g.audio.play(id === 'atombombe' ? 'nukeReady' : 'specialReady');
-      this.g.hud.streakReady(id);
-    }
-    // oben angekommen: die nächste Runde Serien fängt von vorne an
-    if (this.streak >= this.needFor('atombombe')) this.streak = 0;
+    const id = this.myStreak;
+    if (this.streak < this.needFor(id) || this.earned[id]) return;
+    this.earned[id] = 1;
+    this.g.audio.play(id === 'atombombe' ? 'nukeReady' : 'specialReady');
+    this.g.hud.streakReady(id);
   }
 
   /** selbst gestorben: die Zählung fängt von vorne an (schon verdiente Serien bleiben) */
@@ -114,6 +117,8 @@ export class Match {
   takeStreak(id) {
     if (this.earned[id] > 0) {
       this.earned[id]--;
+      // eingesetzt: die ganze Serie ist weg, auch Abschüsse über die nötige Zahl hinaus
+      this.streak = 0;
       return true;
     }
     if (this.ticketsFor(id) > 0) {
@@ -257,6 +262,7 @@ export class Match {
     const p = g.player;
     const inv = g.weapons.inv;
     if (!this.canBuy) return this.phase === 'live' && this.buyTimer <= 0 ? 'Kaufzeit vorbei' : 'Nur im Spawn';
+    if (WEAPONS[id]?.slot === 'secondary' && !g.loadout.pistols.includes(id)) return 'Nicht in deiner Ausrüstung';
     // besondere Waffe: erst freischalten (Kiste oder Aufgabe), im Training darf sie jeder ausprobieren
     if (WEAPONS[id]?.unlock && !this.free && !weaponUnlocked(id)) {
       const t = unlockTask(id);

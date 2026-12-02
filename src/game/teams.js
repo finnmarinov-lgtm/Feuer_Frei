@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DUEL, KILLERS, QUICK_CHAT, SLOT_KEYS, WEAPONS } from '../config.js';
+import { DUEL, KILLERS, QUICK_CHAT, ROCKETS, SLOT_KEYS, WEAPONS } from '../config.js';
 import { SPAWNS } from '../world/map.js';
 import { PROTOCOL } from '../net/net.js';
 import { session } from '../net/session.js';
@@ -704,7 +704,10 @@ export class TeamMatch extends Duel {
         break;
       }
       case 'b':
-        g.grenades.remoteBoom(ev.id, ev.k, unpack(ev.p), from);
+        (ROCKETS[ev.k] ? g.rockets : g.grenades).remoteBoom(ev.id, ev.k, unpack(ev.p), from);
+        break;
+      case 'rk':
+        this._onRocket(ev, from);
         break;
       default:
         break;

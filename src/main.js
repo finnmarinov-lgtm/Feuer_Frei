@@ -12,8 +12,8 @@ import { parseCode } from './net/net.js';
 import { maskUrl, session, setUrlLobby } from './net/session.js';
 import { loadSettings, saveSettings, QUALITY, SENSITIVITY } from './settings.js';
 import {
-  CASE, COIN_RATE, LOCKER, cleanLooks, coins, coinsFor, emptyLooks, mergeProgress, onProgress, onProgressSaved, progressSnapshot, resetProgress,
-  setAccountBonus, skinOf, takeCoinGain,
+  CASE, COIN_RATE, LOCKER, cleanLoadout, cleanLooks, coins, coinsFor, emptyLooks, mergeProgress, onProgress, onProgressSaved, progressSnapshot,
+  resetProgress, setAccountBonus, skinOf, takeCoinGain, withPistol,
 } from './game/cosmetics.js';
 import { Konto } from './net/konto.js';
 import { rude } from './names.js';
@@ -47,8 +47,13 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 const fmtMoney = geld;
 const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 
+// Vorschau (Waffe oder Figur, die sich rechts dreht) nur dort, wo sie hingehört
+const SHOWCASE_SCREENS = new Set(['locker', 'kisten']);
+let onShow = null;
+
 function show(name) {
   for (const s of SCREENS) $(s).hidden = s !== name;
+  onShow?.(name);
 }
 
 const settings = loadSettings();
@@ -80,6 +85,9 @@ async function boot() {
   const audio = new Audio();
   audio.setVolume(settings.volume);
   const game = new Game({ renderer, physics, assets, input, audio, settings });
+  onShow = (name) => {
+    if (!SHOWCASE_SCREENS.has(name)) game.setShowcase(null);
+  };
   text.textContent = 'Bereite Grafik vor …';
   await nextFrame();
   // meldet ein Grafiktreiber nie "fertig übersetzt", nach 10 s trotzdem weiter (dann ruckelt höchstens
@@ -281,9 +289,18 @@ function setupMenus(game, input, audio) {
     looks: () => game.looks,
   });
 
-  // ---------- Skins und Aufgaben ----------
+  // ---------- Charakter: Ausrüstung, Skins und Aufgaben ----------
+  // Ausrüstung (zwei Pistolen, eine Serie) speichern; im Konto reist sie bei den Skins mit
+  const setLoadout = (l) => {
+    settings.loadout = cleanLoadout(l);
+    saveSettings(settings);
+    game.setLoadout(settings.loadout);
+    konto.merken('looks');
+  };
   const locker = new Locker(game, {
     show,
+    loadout: () => settings.loadout,
+    setLoadout,
     looks: () => settings.looks,
     setLooks: (looks) => {
       settings.looks = looks;
@@ -309,6 +326,8 @@ function setupMenus(game, input, audio) {
     show, looks: () => settings.looks, setLooks,
     // Geschenk fürs Konto: nur anbieten, wenn es Konten gibt und man noch nicht angemeldet ist
     kontoOffen: () => konto.bereit && !konto.angemeldet,
+    // neue Waffe aus der Kiste: gleich ins Kaufmenü (statt der Natter)
+    onWeapon: (id) => setLoadout(withPistol(settings.loadout, id)),
     onKonto: () => {
       show('menu');
       kontoModus = 'neu';
@@ -333,8 +352,11 @@ function setupMenus(game, input, audio) {
   onProgress(({ task, done }) => {
     if (!done) return;
     freshSkins.push(task);
-    // Aufgabe, die eine Waffe freischaltet: nichts anzulegen
-    if (task.weapon) return;
+    // Aufgabe, die eine Waffe freischaltet: gleich ins Kaufmenü (statt der Natter)
+    if (task.weapon) {
+      setLoadout(withPistol(settings.loadout, task.weapon));
+      return;
+    }
     const looks = cleanLooks(settings.looks, true);
     const [target, skin] = task.reward;
     if (skinOf(looks, target) !== 'standard') return;
@@ -350,7 +372,7 @@ function setupMenus(game, input, audio) {
   const konto = new Konto({
     lesen: () => ({
       fortschritt: progressSnapshot(),
-      looks: cleanLooks(settings.looks, true),
+      looks: { ...cleanLooks(settings.looks, true), ausruestung: cleanLoadout(settings.loadout) },
       notizen: { title: $('notes-title').value, text: $('notes-text').value },
     }),
     schreiben: ({ fortschritt, looks, notizen }) => {
@@ -358,8 +380,10 @@ function setupMenus(game, input, audio) {
       if (fortschritt) mergeProgress(fortschritt);
       if (looks) {
         settings.looks = cleanLooks(looks, true);
+        if (looks.ausruestung) settings.loadout = cleanLoadout(looks.ausruestung);
         saveSettings(settings);
         game.setLooks(settings.looks);
+        game.setLoadout(settings.loadout);
       }
       if (notizen) setNotes(notizen);
       if (!$('locker').hidden) locker.render();
@@ -368,8 +392,10 @@ function setupMenus(game, input, audio) {
     leeren: () => {
       resetProgress();
       settings.looks = emptyLooks();
+      settings.loadout = null;
       saveSettings(settings);
       game.setLooks(settings.looks);
+      game.setLoadout(null);
       setNotes(null);
     },
     onChange: () => renderKonto(),
@@ -392,7 +418,7 @@ function setupMenus(game, input, audio) {
     if (!list.length) return;
     const gun = list.length === 1 && list[0].weapon;
     $('res-gift-title').textContent = gun ? 'Neue Waffe freigeschaltet!' : list.length === 1 ? 'Neuer Skin freigeschaltet!' : `${list.length} neue Skins freigeschaltet!`;
-    $('res-gift-text').textContent = gun ? `${skinLabel(list[0])}. Du findest sie ab jetzt im Kaufmenü.`
+    $('res-gift-text').textContent = gun ? `${skinLabel(list[0])}. Sie ist jetzt in deiner Ausrüstung (Charakter) und damit im Kaufmenü.`
       : `${list.map(skinLabel).join(', ')}. Auswählen kannst du alle Skins unter „Skins & Aufgaben“.`;
     audio.play('specialReady');
   }

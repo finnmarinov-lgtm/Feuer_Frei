@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMS, BANANA, BOMB, DUEL, ECONOMY, KILLERS, KNIFE_SKINS, NUKE, QUICK_CHAT, SLOT_KEYS, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
+import { ARMS, BANANA, BOMB, DUEL, ECONOMY, KILLERS, KNIFE_SKINS, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
 import { BOMB_SITES, MAPS, SPAWNS } from '../world/map.js';
 import { PROTOCOL } from '../net/net.js';
 import { session } from '../net/session.js';
@@ -28,6 +28,7 @@ const SURFACES = ['', 'stone', 'sand', 'metal', 'wood', 'bell'];
 
 const _muzzle = new THREE.Vector3();
 const _p = new THREE.Vector3();
+const _rk = new THREE.Vector3();
 const _n = new THREE.Vector3();
 
 /** Bombenmodus: in ungeraden Runden greift der Host an, in geraden der Gast */
@@ -906,6 +907,26 @@ export class Duel extends Match {
     this._queue({ t: 'b', id, k: type, p: pack(pos) }, true);
   }
 
+  /** eigene Rakete abgefeuert (Richtung hundertmal genauer); tg = Ziel der Lenkrakete */
+  rocketFx(id, type, pos, dir, target) {
+    const tg = !target ? 0 : target.kind === 'plane' ? ['p', target.key] : ['d', target.owner, target.seed];
+    this._queue({ t: 'rk', id, k: type, p: pack(pos), v: pack(_rk.copy(dir).multiplyScalar(100)), tg }, true);
+  }
+
+  // Rakete eines anderen (from): fliegt zum Ansehen mit, Treffer und Explosion meldet sein Spiel
+  _onRocket(ev, from) {
+    const g = this.g;
+    if (!ROCKETS[ev.k] || !Array.isArray(ev.p) || !Array.isArray(ev.v)) return;
+    const pos = unpack(ev.p);
+    const dir = unpack(ev.v);
+    if (dir.lengthSq() < 1e-6) return;
+    dir.normalize();
+    let target = null;
+    if (Array.isArray(ev.tg)) target = ev.tg[0] === 'p' ? { kind: 'plane', key: ev.tg[1] } : { kind: 'drone', owner: ev.tg[1], seed: ev.tg[2] };
+    g.rockets.fire(ev.k, pos, dir, { ghost: true, id: ev.id, owner: from, target });
+    g.audio.play('rocketLaunch', { position: pos });
+  }
+
   airFx(point, seed, yaw) {
     this._queue({ t: 'air', p: pack(point), s: seed, y: Math.round(yaw * 1000) }, true);
   }
@@ -932,11 +953,11 @@ export class Duel extends Match {
     else if (ev.t === 'dh') g.drones.damage(ev.o, ev.s, Math.min(200, Math.max(0, Number(ev.d) || 0)), from);
     else if (ev.a === 'drop') {
       if (Array.isArray(ev.p) && Array.isArray(ev.v) && Array.isArray(ev.i)) g.nuke.drop({ p: unpack(ev.p), v: unpack(ev.v), i: unpack(ev.i) }, from);
-    } else if (this.teamOf(from) === this.myTeam) {
-      g.hud.message('Bomber deines Teams', `${this.name(from)} fliegt die Atombombe`, 3);
     } else {
-      g.hud.message('Feindlicher Bomber im Anflug!', 'Schieß ihn ab, bevor er die Atombombe abwirft', 3.5);
-      g.audio.play('siren', { duration: 3 });
+      // Klang der Atombombe (Funkknistern und Sirene) schon beim Start des Bombers, für alle
+      g.audio.play('siren', { duration: NUKE.fall });
+      if (this.teamOf(from) === this.myTeam) g.hud.message('Bomber deines Teams', `${this.name(from)} fliegt die Atombombe`, 3);
+      else g.hud.message('Feindlicher Bomber im Anflug!', 'Schieß ihn ab, bevor er die Atombombe abwirft', 3.5);
     }
   }
 
@@ -1101,7 +1122,8 @@ export class Duel extends Match {
         g.audio.play('throw', { position: pos });
         break;
       }
-      case 'b': g.grenades.remoteBoom(ev.id, ev.k, unpack(ev.p), this.them); break;
+      case 'b': (ROCKETS[ev.k] ? g.rockets : g.grenades).remoteBoom(ev.id, ev.k, unpack(ev.p), this.them); break;
+      case 'rk': this._onRocket(ev, this.them); break;
       default: break;
     }
   }

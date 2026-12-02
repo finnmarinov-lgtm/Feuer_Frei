@@ -2,6 +2,7 @@
 // eine feste Szene und misst Bilder pro Sekunde und Zeit auf der Grafikkarte.
 // Aufruf (der Entwicklungsserver muss laufen):
 //   node scripts/testlauf/leistung.mjs --gpu=intel --map=hafen --quality=niedrig --scale=1 --size=1920x1080
+//   (dazu --bomber für die Luftansicht aus dem Bomber, --atom für die Explosion von weitem)
 import { launch } from './chrome.mjs';
 
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
@@ -75,6 +76,18 @@ try {
         await page.sleep(2500);
         // Blick quer über die Karte
         await page.eval(`(() => { const g = __game; g.state = 'playing'; g.player.yaw = -1.2; g.player.pitch = -0.03; return 1; })()`);
+        // --bomber: im Bomber über der Umgebung (Luftansicht), --atom: dazu die Explosion von weitem
+        if (opt.bomber || opt.atom) {
+          await page.eval(`__game.flight.begin(); 1`);
+          await page.sleep(2500);
+        }
+        if (opt.atom) {
+          await page.eval(`(() => { const f = __game.flight; f.pos.set(-260, 300, 30); f.yaw = f.aimYaw = f.camYaw = Math.atan2(f.pos.x, f.pos.z); f._drop(); return 1; })()`);
+          await page.sleep(9000);
+        }
+        if (opt.bomber || opt.atom) {
+          console.log('Luftansicht:', await page.eval(`JSON.stringify({ flug: __game.flight.state, luft: __game.aerial, atom: __game.nuke.cine, aufrufe: __game.renderer.renderer.info.render.calls, dreiecke: __game.renderer.renderer.info.render.triangles })`));
+        }
         const r = await page.eval(`await __mess(${secs})`, secs * 1000 + 30000);
         console.log(`${map} ${quality} ${scale}:`, JSON.stringify(r));
       }

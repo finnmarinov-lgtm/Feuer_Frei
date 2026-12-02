@@ -160,9 +160,11 @@ export class Bot {
   resetMatch() {
     this.money = ECONOMY.startMoney;
     this.lossStreak = 0;
-    // Abschussserie und verdiente Serien (eine Atombombe fliegt die KI nicht)
+    // Abschussserie und verdiente Serien (eine Atombombe fliegt die KI nicht). Wie ein Spieler nimmt sie
+    // eine Serie mit, meist den Luftschlag
     this.kills = 0;
     this.earned = { drohne: 0, luftschlag: 0 };
+    this.pick = Math.random() < 0.6 ? 'luftschlag' : 'drohne';
     this.round = 0;
     this.phase = 'idle';
     this.lives = 0;
@@ -313,11 +315,11 @@ export class Bot {
     this.money = Math.max(0, Math.min(ECONOMY.maxMoney, this.money + v));
   }
 
-  /** eigener Abschuss: zählt für die Abschussserien (nach der letzten fängt sie von vorne an) */
+  /** eigener Abschuss: zählt für die eine Serie (in der Halle gibt es keinen Luftschlag, dort die Drohne) */
   _streak() {
     this.kills++;
-    for (const id of Object.keys(this.earned)) if (this.kills === STREAKS[id].kills) this.earned[id] = 1;
-    if (this.kills >= STREAKS.luftschlag.kills) this.kills = 0;
+    const id = MAP.airstrike ? this.pick || 'luftschlag' : 'drohne';
+    if (this.kills >= STREAKS[id].kills) this.earned[id] = 1;
   }
 
   _hear(pos, range) {
@@ -1162,6 +1164,8 @@ export class Bot {
     this.droneT = this.time + 1.2;
     if (this.time - this.seenAt < 2.5 || Math.random() > this.L.air) return;
     this.earned.drohne--;
+    // eingesetzt: die Serie ist weg, die Zählung fängt von vorne an
+    this.kills = 0;
     this.protectT = 0;
     // so lange weiß sie nach jedem Suchlauf, wo die Gegner sind (siehe scanned)
     this._event({ t: 'dr', p: pack(this.body.feet), s: Math.floor(Math.random() * 100000) });
@@ -1193,6 +1197,7 @@ export class Bot {
     // unter einem Dach kommt der Jet nicht hin: lieber warten
     if (!this.g.airstrikes.openSky(point)) return;
     this.earned.luftschlag--;
+    this.kills = 0;
     this.protectT = 0;
     this._event({ t: 'air', p: pack(point), s: Math.floor(Math.random() * 2147483647), y: Math.round(this.body.yaw * 1000) });
   }

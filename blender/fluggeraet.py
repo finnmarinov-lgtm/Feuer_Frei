@@ -144,12 +144,13 @@ def build_jet():
 
 # ---------- Bomber: Nurflügler, den man mit der Atombombe selbst fliegt ----------
 def build_bomber():
-    skin = mat('BomberSkin', (0.07, 0.077, 0.085), 0.3, 0.5)
-    panel = mat('BomberPanel', (0.105, 0.112, 0.12), 0.3, 0.5)
+    skin = mat('BomberSkin', (0.118, 0.126, 0.136), 0.3, 0.46)
+    panel = mat('BomberPanel', (0.15, 0.158, 0.168), 0.3, 0.46)
     dark = mat('BomberDark', (0.008, 0.009, 0.01), 0.3, 0.7)
-    glass = mat('BomberGlass', (0.3, 0.2, 0.06), 0.9, 0.06)
-    hot = mat('BomberHot', (0.12, 0.1, 0.085), 0.8, 0.45)
-    mark = mat('BomberMark', (0.35, 0.28, 0.03), 0.0, 0.6)
+    glass = mat('BomberGlass', (0.035, 0.05, 0.062), 0.9, 0.05)
+    hot = mat('BomberHot', (0.2, 0.17, 0.14), 0.8, 0.45)
+    # hitzefeste Rinne hinter den Triebwerken (heller als der Rest)
+    trough = mat('BomberTrough', (0.36, 0.345, 0.32), 0.35, 0.55)
     root = empty('Bomber')
 
     # Vorderkante gerade nach hinten gepfeilt, Hinterkante als doppeltes W
@@ -164,41 +165,71 @@ def build_bomber():
     thick = ((0, 2.5), (1.5, 2.4), (3.0, 1.95), (4.5, 1.6), (6.0, 1.35), (7.1, 1.15), (8.2, 1.0), (12.0, 0.72), (16.0, 0.42), (17.0, 0.2))
     for s, tag in ((1, 'R'), (-1, 'L')):
         wing('Body' + tag, [((x * s, le(x), 0.0), (x * s, te(x), 0.0), t) for x, t in thick], skin, up=0.58)
-    # Rumpfbuckel mit Kanzel
-    loft('Hump', [
-        ((0, 6.5, 0.1), 0, 0), ((0, 5.6, 0.3), 0.8, 0.45), ((0, 4.4, 0.55), 1.45, 0.85), ((0, 2.6, 0.75), 1.75, 1.05),
-        ((0, 0.2, 0.75), 1.7, 1.0), ((0, -2.4, 0.5), 1.25, 0.75), ((0, -4.8, 0.2), 0.55, 0.4), ((0, -5.9, 0.0), 0, 0),
-    ], panel, segs=20)
-    # Fenster rund um die Nase (vier dunkle Scheiben)
-    for x, y, rz in ((-1.05, 4.15, 0.75), (-0.42, 4.75, 0.28), (0.42, 4.75, -0.28), (1.05, 4.15, -0.75)):
-        box(f'Window{x}', (0.62, 0.1, 0.34), (x, y, 1.04), glass, bevel=0.03, segs=1, rot=(-0.75, 0, rz))
+    # Rumpfbuckel mit Kanzel: Querschnitte (y, Mitte z, halbe Breite, halbe Höhe)
+    hump = ((6.5, 0.1, 0, 0), (5.6, 0.3, 0.8, 0.45), (4.4, 0.55, 1.45, 0.85), (2.6, 0.75, 1.75, 1.05),
+            (0.2, 0.75, 1.7, 1.0), (-2.4, 0.5, 1.25, 0.75), (-4.8, 0.2, 0.55, 0.4), (-5.9, 0.0, 0, 0))
+
+    def hump_at(y):
+        for (y0, *a), (y1, *b) in zip(hump, hump[1:]):
+            if y1 <= y <= y0:
+                f = (y0 - y) / (y0 - y1)
+                return [p + (q - p) * f for p, q in zip(a, b)]
+        return [0.0, 0.0, 0.0]
+    loft('Hump', [((0, y, zc), w, h) for y, zc, w, h in hump], panel, segs=24)
+    # Kanzel: dunkles Scheibenband vorne um den Buckel (unten steckt es im Flügel), Streben teilen vier Scheiben ab
+    rows = []
+    for y in (5.2, 4.4, 4.0):
+        zc, w, h = hump_at(y)
+        rows.append(((0, y, zc), w + 0.03, h + 0.03))
+    loft('Visor', rows, glass, segs=24)
+
+    def on_hump(x, y, out=0.05):
+        zc, w, h = hump_at(y)
+        return (x, y, zc + (h + out) * math.sqrt(max(0.0, 1 - (x / (w + out)) ** 2)))
+    for k, x in enumerate((-0.72, 0.0, 0.72)):
+        cyl_between(f'Post{k}', on_hump(x * 0.85, 5.18), on_hump(x, 4.02), 0.05, 0.05, panel, segs=6, bevel=0)
+    # Rahmen oben am Ende der Scheiben
+    rows = []
+    for y in (4.08, 3.9):
+        zc, w, h = hump_at(y)
+        rows.append(((0, y, zc), w + 0.05, h + 0.05))
+    loft('VisorFrame', rows, panel, segs=24)
 
     def engine(name, s):
         x = 3.7 * s
+        # Gondel: ragt deutlich aus dem Flügel, vorne Einlauf, hinten flach auslaufend
         loft(name + 'Pod', [
-            ((x, 2.6, 0.5), 1.15, 0.28, 3), ((x, 1.6, 0.7), 1.3, 0.55, 2.8), ((x, -0.6, 0.75), 1.25, 0.55, 2.6),
-            ((x, -2.6, 0.5), 1.0, 0.4, 2.6), ((x, -3.7, 0.25), 0.7, 0.15, 2.6),
-        ], panel, segs=16)
-        # gezackter Einlauf vorne, flacher Auslass hinten
-        loft(name + 'Intake', [((x, 2.5, 0.6), 1.0, 0.24, 3), ((x, 2.72, 0.56), 0.94, 0.2, 3)], dark, segs=14)
-        for k in (-0.55, 0.0, 0.55):
-            profile(name + f'Lip{k}', [(2.55, 0.72), (2.95, 0.5), (2.55, 0.44)], 0.5, skin, offset=x + k, bevel=0, segs=1)
-        box(name + 'Exhaust', (1.3, 1.3, 0.06), (x, -3.5, 0.36), hot, bevel=0, rot=(0.12, 0, 0))
-        box(name + 'Slot', (1.2, 0.4, 0.12), (x, -2.75, 0.5), dark, bevel=0)
+            ((x, 2.6, 0.85), 1.2, 0.42, 2.6), ((x, 1.8, 0.95), 1.32, 0.58, 2.5), ((x, 0.0, 0.95), 1.3, 0.6, 2.4),
+            ((x, -1.6, 0.78), 1.15, 0.46, 2.4), ((x, -2.72, 0.6), 0.98, 0.3, 2.4),
+        ], panel, segs=20)
+        # Einlauf: Lippe in Hautfarbe, innen dunkel
+        loft(name + 'Lip', [((x, 2.55, 0.85), 1.24, 0.46, 2.6), ((x, 2.9, 0.84), 1.15, 0.37, 2.6)], skin, segs=20, caps=False)
+        loft(name + 'Intake', [((x, 2.86, 0.84), 1.12, 0.34, 2.6), ((x, 2.62, 0.85), 1.1, 0.33, 2.6)], dark, segs=20)
+        # flacher Auslass hinten an der Gondel, mit heißem Rand; dahinter die helle Rinne auf dem Flügel
+        box(name + 'Exhaust', (0.98, 0.05, 0.32), (x, -2.725, 0.62), hot, bevel=0)
+        box(name + 'Slot', (0.86, 0.05, 0.22), (x, -2.745, 0.62), dark, bevel=0)
+        box(name + 'Trough', (1.35, 1.17, 0.06), (x, -3.33, 0.305), trough, bevel=0, rot=(0.21, -0.1 * s, 0))
         # Ruder an der Hinterkante (hellere Streifen)
         box(name + 'Flap', (5.6, 0.7, 0.06), (11.2 * s, -5.25, 0.04), panel, bevel=0, rot=(0, 0, 0.344 * -s))
-        box(name + 'Tip', (0.1, 1.6, 0.14), (16.9 * s, -5.2, 0.0), mark, bevel=0)
+        # gespaltene Seitenruder an den Spitzen: oben und unten leicht aufgeklappt
+        for k, tilt in (('Up', -0.22), ('Down', 0.22)):
+            box(name + 'Split' + k, (2.5, 0.7, 0.04), (14.55 * s, -6.42, 0.07 if tilt < 0 else -0.07), panel, bevel=0,
+                rot=(tilt, 0, 0.345 * -s))
         # Positionslicht
         sphere(name + 'Light', 0.14, (15.9 * s, -3.75, 0.06), pbr_mat('BomberLight' + name[-1], (0.9, 0.05, 0.03) if s < 0 else (0.04, 0.8, 0.15), rough=0.4, emission=2.0), segs=8)
     both(engine, 'Engine')
+    # rotes Blinklicht oben auf dem Buckel und unter dem Bauch
+    beacon = pbr_mat('BomberBeacon', (1.0, 0.08, 0.04), rough=0.4, emission=2.5)
+    sphere('BeaconTop', 0.13, on_hump(0, -0.6, 0.02), beacon, segs=10)
+    sphere('BeaconBottom', 0.12, (0, 2.5, -1.02), beacon, segs=10)
     # Schacht unter dem Bauch: dunkle Öffnung und zwei Klappen an Gelenken (gehen im Spiel auf)
     box('Bay', (1.7, 4.6, 0.1), (0, -0.2, -1.02), dark, bevel=0)
     for s, tag in ((1, 'R'), (-1, 'L')):
         hinge = empty('Door' + tag, (0.88 * s, -0.2, -1.06))
         box('DoorPanel' + tag, (0.87, 4.6, 0.06), (0.44 * s, -0.2, -1.08), skin, bevel=0, parent=hinge)
     empty('Drop', (0, -0.2, -1.6))
-    empty('EngR', (3.7, -3.9, 0.3))
-    empty('EngL', (-3.7, -3.9, 0.3))
+    empty('EngR', (3.7, -3.35, 0.62))
+    empty('EngL', (-3.7, -3.35, 0.62))
     parent_all(root)
     return root
 

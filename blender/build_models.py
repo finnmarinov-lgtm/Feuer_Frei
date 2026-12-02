@@ -962,6 +962,118 @@ def build_target():
     return root
 
 
+# ---------- Raketenwerfer "Nashorn" (Rakete fliegt geradeaus) ----------
+def launcher_grip(m, front_y):
+    """Griffstück unter dem Rohr (Pistolengriff mit Abzug) und vorne ein zweiter Griff für die linke Hand."""
+    box('GripMount', (0.034, 0.13, 0.042), (0, 0.025, 0.018), m['gun'], bevel=0.004)
+    profile('Grip', [(-0.008, -0.004), (0.036, -0.004), (0.028, -0.03), (0.012, -0.115), (-0.026, -0.118),
+                     (-0.032, -0.105), (-0.016, -0.03)], 0.03, m['polymer'], bevel=0.006, segs=3)
+    trigger_group(m, 0.03, 0.105, -0.042, 0.042)
+    box('FrontMount', (0.03, 0.05, 0.03), (0, front_y, 0.024), m['gun'], bevel=0.004)
+    profile('FrontGrip', [(front_y - 0.022, 0.012), (front_y + 0.022, 0.012), (front_y + 0.018, -0.085),
+                          (front_y - 0.02, -0.088)], 0.03, m['polymer'], bevel=0.006, segs=3)
+
+
+def build_nashorn():
+    m = M()
+    root = empty('Nashorn')
+    olive = mat('LauncherOlive', (0.12, 0.14, 0.075), 0.0, 0.82)
+    warhead = mat('Warhead', (0.2, 0.24, 0.12), 0.15, 0.5)
+    z = 0.078
+    # Rohr: vorne offen (dunkel innen), hinten der Trichter für den Feuerstrahl
+    tube('Tube', 0.038, 0.032, 0.96, (0, -0.06, z), olive)
+    cyl('BoreIn', 0.0318, 0.9, (0, -0.06, z), m['bore'], bevel=0)
+    cyl('Venturi', 0.064, 0.13, (0, -0.605, z), m['gun_dark'], r2=0.038)
+    cyl('VenturiBore', 0.055, 0.004, (0, -0.669, z), m['bore'], bevel=0)
+    cyl('MuzzleRing', 0.043, 0.03, (0, 0.405, z), m['gun'])
+    cyl('RearRing', 0.043, 0.03, (0, -0.52, z), m['gun'])
+    # Hitzeschutz aus Holz in der Mitte, eingefasst von zwei Ringen
+    cyl('HeatGuard', 0.047, 0.3, (0, 0.05, z), m['wood'])
+    for i, yy in enumerate((-0.1, 0.2)):
+        cyl(f'GuardRing{i}', 0.049, 0.014, (0, yy, z), m['gun'])
+    launcher_grip(m, 0.24)
+    # Kimme und Korn oben auf dem Rohr
+    box('RearSight', (0.022, 0.03, 0.05), (0, -0.04, z + 0.06), m['gun'], bevel=0.003)
+    for sx in (-1, 1):
+        box(f'RearEar{sx}', (0.006, 0.014, 0.014), (0.0075 * sx, -0.04, z + 0.091), m['gun_dark'], bevel=0.001)
+    box('FrontSightBase', (0.018, 0.026, 0.056), (0, 0.33, z + 0.064), m['gun'], bevel=0.003)
+    box('FrontPost', (0.0035, 0.005, 0.016), (0, 0.33, z + 0.1), m['gun_dark'], bevel=0.0006)
+    # Optik links neben dem Rohr: im Anschlag schaut man hindurch, das Bild ist leicht orange
+    # (Wunsch von Finn, 02.12.2026; im Spiel ui/optik.js und effects/toenung.js), daher auch die Gläser
+    amber = mat('LensAmber', (0.2, 0.08, 0.015), 0.5, 0.06)
+    ox, oz = -0.078, z + 0.044
+    box('OpticBracket', (0.036, 0.08, 0.024), (-0.054, -0.01, z + 0.018), m['gun'], bevel=0.003)
+    box('OpticBody', (0.036, 0.13, 0.05), (ox, -0.01, oz - 0.004), m['gun_dark'], bevel=0.005)
+    cyl('OpticEyepiece', 0.0155, 0.04, (ox, -0.095, oz), m['gun_dark'])
+    cyl('OpticEyecup', 0.021, 0.034, (ox, -0.13, oz), m['rubber'], r2=0.0165, bevel=0.003)
+    cyl('OpticLensRear', 0.0135, 0.002, (ox, -0.114, oz), amber, bevel=0)
+    cyl('OpticObjective', 0.0195, 0.035, (ox, 0.072, oz), m['gun_dark'])
+    tube('OpticShade', 0.0215, 0.0185, 0.04, (ox, 0.105, oz), m['gun_dark'])
+    cyl('OpticLensFront', 0.018, 0.002, (ox, 0.09, oz), amber, bevel=0)
+    cyl('OpticKnobTop', 0.009, 0.014, (ox, -0.02, oz + 0.027), m['gun'], axis='Z')
+    cyl('OpticKnobSide', 0.008, 0.012, (ox - 0.022, 0.02, oz - 0.004), m['gun'], axis='X')
+    # Rakete vorne im Rohr (Round): verschwindet beim Schuss, kommt beim Nachladen wieder
+    rnd = empty('Round', (0, 0.42, z))
+    cyl('RoundStem', 0.029, 0.09, (0, 0.465, z), m['gun_dark'], parent=rnd)
+    cyl('WarheadBack', 0.032, 0.06, (0, 0.54, z), warhead, r2=0.052, parent=rnd)
+    cyl('WarheadMid', 0.052, 0.09, (0, 0.615, z), warhead, parent=rnd)
+    cyl('WarheadNose', 0.052, 0.17, (0, 0.745, z), warhead, r2=0.013, parent=rnd)
+    cyl('WarheadTip', 0.013, 0.035, (0, 0.847, z), m['steel'], r2=0.007, parent=rnd)
+    cyl('WarheadBand', 0.0535, 0.012, (0, 0.6, z), m['gun_dark'], parent=rnd)
+    arm(1, (0, 0.004, -0.058), (0.07, 0.085, 0.1), (0.13, -0.42, -0.26), m, hand_rot=(-0.2, 0, 0))
+    left_arm((-0.012, 0.24, -0.04), (0.064, 0.09, 0.075), (-0.22, -0.02, -0.3), m, wrist=(-0.03, 0.2, -0.06))
+    empty('Muzzle', (0, 0.56, z))
+    empty('SightRear', (ox, -0.147, oz))
+    empty('SightFront', (ox, 0.12, oz))
+    parent_all(root)
+    return root
+
+
+# ---------- Lenkrakete "Habicht" (schaltet auf Bomber und Spähdrohnen auf) ----------
+def build_habicht():
+    m = M()
+    root = empty('Habicht')
+    olive = mat('LauncherOlive', (0.12, 0.14, 0.075), 0.0, 0.82)
+    seeker = mat('Seeker', (0.03, 0.04, 0.06), 0.7, 0.06)
+    z = 0.082
+    # langes Startrohr mit Kappen an beiden Enden
+    cyl('Tube', 0.042, 1.32, (0, 0.06, z), olive)
+    cyl('FrontCap', 0.047, 0.04, (0, 0.705, z), m['gun_dark'])
+    cyl('RearCap', 0.047, 0.05, (0, -0.585, z), m['gun_dark'])
+    cyl('FrontBore', 0.036, 0.004, (0, 0.726, z), m['bore'], bevel=0)
+    cyl('RearBore', 0.036, 0.004, (0, -0.611, z), m['bore'], bevel=0)
+    for i, yy in enumerate((-0.25, 0.42)):
+        cyl(f'Band{i}', 0.044, 0.02, (0, yy, z), m['gun_dark'])
+    # Kasten mit Elektronik und Batterie unter dem Rohr
+    box('Electronics', (0.05, 0.14, 0.04), (0, 0.11, z - 0.05), m['polymer'], bevel=0.006)
+    launcher_grip(m, 0.3)
+    cyl('Battery', 0.019, 0.07, (0.032, 0.3, -0.03), m['gun_dark'], axis='Z')
+    # Zielgerät mit Optik links neben dem Rohr: im Anschlag schaut man hindurch, das Bild ist leicht
+    # orange (Wunsch von Finn, 02.12.2026; im Spiel ui/optik.js und effects/toenung.js)
+    amber = mat('LensAmber', (0.2, 0.08, 0.015), 0.5, 0.06)
+    ox, oz = -0.09, z + 0.05
+    box('SightBracket', (0.04, 0.1, 0.026), (-0.056, 0.03, z + 0.022), m['gun'], bevel=0.003)
+    box('SightBody', (0.044, 0.15, 0.058), (ox, 0.03, oz - 0.004), m['polymer'], bevel=0.006)
+    box('SightWindow', (0.032, 0.003, 0.034), (ox, 0.1055, oz), amber, bevel=0.001)
+    box('SightHood', (0.04, 0.02, 0.006), (ox, 0.112, oz + 0.022), m['polymer'], bevel=0.002)
+    cyl('SightEyepiece', 0.0155, 0.03, (ox, -0.06, oz), m['gun_dark'])
+    cyl('SightEyecup', 0.021, 0.034, (ox, -0.092, oz), m['rubber'], r2=0.0165, bevel=0.003)
+    cyl('SightLensRear', 0.0135, 0.002, (ox, -0.076, oz), amber, bevel=0)
+    cyl('SightKnob', 0.009, 0.012, (ox - 0.026, 0.03, oz), m['gun'], axis='X')
+    box('SightSwitch', (0.012, 0.016, 0.008), (ox, -0.02, oz + 0.029), m['gun'], bevel=0.002)
+    # Suchkopf vorne im Rohr (Round): nach dem Schuss ist das Rohr vorne leer
+    rnd = empty('Round', (0, 0.726, z))
+    sphere('SeekerDome', 0.034, (0, 0.726, z), seeker, scale=(1, 0.55, 1), parent=rnd)
+    torus('SeekerRing', 0.034, 0.004, (0, 0.726, z), m['gun'], axis='Y', parent=rnd)
+    arm(1, (0, 0.004, -0.058), (0.07, 0.085, 0.1), (0.13, -0.42, -0.26), m, hand_rot=(-0.2, 0, 0))
+    left_arm((-0.012, 0.3, -0.04), (0.064, 0.09, 0.075), (-0.22, -0.02, -0.3), m, wrist=(-0.03, 0.26, -0.06))
+    empty('Muzzle', (0, 0.74, z))
+    empty('SightRear', (ox, -0.109, oz))
+    empty('SightFront', (ox, 0.105, oz))
+    parent_all(root)
+    return root
+
+
 def build_textures():
     """Gemeinsame Oberflächen der Waffen (Abrieb, Stahl, Korn, Holz, Narbung, Stoff) als Bilder."""
     weapon_surfaces(os.path.join(ROOT, 'public', 'assets', 'textures', 'waffen'))
@@ -969,7 +1081,7 @@ def build_textures():
 
 # Modelle mit Textur-Koordinaten an allen Teilen (für die gemeinsamen Oberflächen im Spiel)
 WEAPON_MODELS = ('wolf', 'falke', 'adler', 'keiler', 'luchs', 'natter', 'kobra', 'hornisse', 'karambit', 'butterfly',
-                 'he', 'flash', 'smoke', 'brand')
+                 'he', 'flash', 'smoke', 'brand', 'nashorn', 'habicht')
 
 BUILDS = [
     ('texturen', build_textures, None),
@@ -987,6 +1099,8 @@ BUILDS = [
     ('flash', build_flash, (1.0, -0.6, 0.4)),
     ('smoke', build_smoke, (1.0, -0.6, 0.4)),
     ('brand', build_brand, (1.0, -0.6, 0.4)),
+    ('nashorn', build_nashorn, (1.0, -0.2, 0.3)),
+    ('habicht', build_habicht, (1.0, -0.2, 0.3)),
     ('crates', build_crates, (0.5, -1.0, 0.55)),
     ('target', build_target, (0.6, -1.0, 0.3)),
     ('props', build_props, (0.5, -1.0, 0.5)),

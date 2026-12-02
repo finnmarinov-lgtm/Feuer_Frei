@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { BOMB, NUKE, QUICK_CHAT, SLOT_KEYS, STREAKS, STREAK_IDS, WEAPONS } from '../config.js';
+import { BOMB, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, WEAPONS } from '../config.js';
 import { HEADSHOT_ICON, streakIcon, weaponIcon } from './icons.js';
 import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS, vouchers } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
 import { TEAM_NAMES, otherTeam } from '../game/sides.js';
 import { Radar } from './radar.js';
+import { opticSvg } from './optik.js';
 import { geld, t } from '../i18n.js';
 
 const TARGET_NAME = Object.fromEntries(LOCKER.map((l) => [l.id, l.name]));
@@ -59,7 +60,7 @@ export class Hud {
       health: $('hud-health'), armor: $('hud-armor'), helmet: $('hud-helmet'), lives: $('hud-lives'), livesBox: $('lives-box'),
       ammo: $('ammo'), weapon: $('hud-weapon'), mag: $('hud-mag'), reserve: $('hud-reserve'),
       slots: $('slots'), killfeed: $('killfeed'), center: $('center-msg'), roundEnd: $('round-end'),
-      stats: $('stats-panel'), fps: $('fps'), scope: $('scope'), vignette: $('vignette'), flash: $('flash'),
+      stats: $('stats-panel'), fps: $('fps'), scope: $('scope'), optic: $('optic'), vignette: $('vignette'), flash: $('flash'),
       duelbar: $('duelbar'), duelMe: $('duel-me'), duelThem: $('duel-them'), duelScore: $('duel-score'),
       livesMe: $('lives-me'), livesThem: $('lives-them'), net: $('net-status'), dmgdir: $('dmgdir'),
       protect: $('protect'), chatMenu: $('chat-menu'), chatLog: $('chat-log'),
@@ -430,6 +431,68 @@ export class Hud {
     }
   }
 
+  /** Raketenwerfer voll im Anschlag (def) oder null: Rand und Fadenkreuz der Optik (ui/optik.js) */
+  _optic(def) {
+    const el = this.el.optic;
+    const on = !!def;
+    if (this._opticOn !== on) {
+      this._opticOn = on;
+      el.classList.toggle('on', on);
+      this.el.root.classList.toggle('optic', on);
+    }
+    if (!on) return;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const fov = 2 * Math.atan(Math.tan((this.g.settings.fov * Math.PI) / 360) / def.ads.zoom);
+    const key = `${def.rocket}|${w}|${h}|${fov.toFixed(5)}`;
+    if (this._opticKey === key) return;
+    this._opticKey = key;
+    el.innerHTML = opticSvg(def.rocket, w, h, fov);
+  }
+
+  /**
+   * Habicht: im Anschlag ein Kreis, in dem der Suchkopf Ziele findet; um das Ziel ein Rahmen, gelb beim
+   * Aufschalten, rot, sobald es aufgeschaltet ist
+   */
+  _lock(camera) {
+    const g = this.g;
+    const ws = g.weapons;
+    const def = ws.active?.def;
+    if (!this.lockEl) {
+      const box = document.createElement('div');
+      box.className = 'lock-box';
+      box.innerHTML = '<span></span>';
+      const ring = document.createElement('div');
+      ring.className = 'lock-ring';
+      box.hidden = ring.hidden = true;
+      this.el.pings.append(box, ring);
+      this.lockEl = { box, text: box.firstChild, ring };
+    }
+    const { box, text, ring } = this.lockEl;
+    const away = this.spectating || g.flight.busy || !g.player.alive;
+    const h = window.innerHeight;
+    const seek = !!def?.lock && ws.ads > 0.5 && !away;
+    this._show(ring, seek);
+    if (seek) {
+      const cone = ROCKETS[def.rocket].lockCone;
+      const size = `${Math.round((Math.tan((cone * Math.PI) / 180) / Math.tan((camera.fov * Math.PI) / 360)) * h)}px`;
+      this._set(ring.style, 'width', size);
+      this._set(ring.style, 'height', size);
+    }
+    const l = ws.lock;
+    let on = !!l && !away;
+    if (on) {
+      _p.copy(l.pos).project(camera);
+      on = _p.z < 1;
+    }
+    this._show(box, on);
+    if (!on) return;
+    const w = window.innerWidth;
+    this._set(box.style, 'transform', `translate(${Math.round((_p.x * 0.5 + 0.5) * w)}px, ${Math.round((-_p.y * 0.5 + 0.5) * h)}px)`);
+    if (box.classList.contains('locked') !== l.locked) box.classList.toggle('locked', l.locked);
+    this._text(text, l.locked ? 'Aufgeschaltet' : 'Aufschalten …');
+  }
+
   /** Anzeige im Bomber (f = game.flight) oder null = aus */
   flight(f) {
     const el = this.el;
@@ -478,13 +541,13 @@ export class Hud {
     // Steuerungshinweis nur am Anfang
     this._set(el.flHint.style, 'opacity', f.t < 9 ? '1' : '0');
     const touch = g.input.touch;
-    const key = touch ? 'touch' : g.input.label('forward');
+    const key = touch ? 'touch' : g.input.label('forward') + g.input.label('crouch', 'KeyC');
     if (el.flHint._key !== key) {
       el.flHint._key = key;
-      const k = (a) => `<kbd>${escapeHtml(g.input.label(a))}</kbd>`;
+      const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
       el.flHint.innerHTML = touch
         ? '<span>Wischen lenkt</span> · <span>Stick: Schub und Kurve</span> · <span>roter Knopf wirft ab</span>'
-        : `<span>Maus lenkt</span> · ${k('forward')}${k('back')} <span>Schub</span> · <kbd>${t('Linksklick')}</kbd> <span>Abwurf</span> · <kbd>${t('Rechtsklick')}</kbd> <span>Visier</span>`;
+        : `<span>Maus lenkt</span> · ${k('forward')}${k('back')} <span>Schub</span> · <kbd>${t('Linksklick')}</kbd> <span>Abwurf</span> · <kbd>${t('Rechtsklick')}</kbd> <span>Visier</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
     }
   }
 
@@ -844,18 +907,20 @@ export class Hud {
     this._show(el.waypoint, visible);
   }
 
-  // Abschussserien: Ring je Serie (Abschüsse), leuchtet, wenn bereit; Zahl = Gutscheine aus Kisten. Dazu der
-  // Hinweis beim Zielen für den Luftschlag
+  // Abschussserien: Ring für die Serie aus der Ausrüstung (füllt sich mit den Abschüssen), leuchtet, wenn
+  // bereit; andere nur, wenn man sie hat (Gutschein aus einer Kiste, Zahl daneben). Dazu der Hinweis beim
+  // Zielen für den Luftschlag
   _special(m) {
     const el = this.el;
     let any = false;
+    const mine = m.myStreak;
     for (const e of this.streakEls) {
       const id = e.dataset.id;
-      this._show(e, m.streakAllowed(id));
       const ready = m.earned[id] > 0;
       const tickets = m.ticketsFor(id);
+      this._show(e, m.streakAllowed(id) && (id === mine || ready || tickets > 0));
       any ||= ready || tickets > 0;
-      const k = ready ? 1 : Math.min(1, m.streak / m.needFor(id));
+      const k = ready ? 1 : id === mine ? Math.min(1, m.streak / m.needFor(id)) : 0;
       this._setVar(e, '--k', `${Math.round(k * 360)}deg`);
       if (e._ready !== ready) {
         e._ready = ready;
@@ -897,6 +962,7 @@ export class Hud {
     this._pings(dt, camera);
     this._spots(dt, camera);
     this._planes(camera);
+    this._lock(camera);
     this.radar.update(dt);
     this._bomb(m, camera);
     this._special(m);
@@ -951,7 +1017,10 @@ export class Hud {
       this._setVar(el.cross, '--gap', `${Math.round(4 + Math.min(px, 90))}px`);
       this._set(el.cross.style, 'opacity', String(1 - ws.ads * 2));
     }
-    el.scope.classList.toggle('on', scoped);
+    // Raketenwerfer: eigene Optik statt des Zielfernrohrs
+    const opticDef = !scoped ? null : spec ? kc.optic : def?.optic ? def : null;
+    el.scope.classList.toggle('on', scoped && !opticDef);
+    this._optic(opticDef);
 
     this.hitT -= dt;
     this._set(el.hit.style, 'opacity', this.hitT > 0 ? String(Math.min(1, this.hitT * 6)) : '0');

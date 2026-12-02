@@ -36,6 +36,7 @@
   <!-- HUD -->
   <div id="hud" hidden>
     <div id="scope"><div class="scope-lines"></div></div>
+    <div id="optic"></div>
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
     <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
     <div id="damage-layer"></div>
@@ -194,7 +195,7 @@
       <button class="primary" id="btn-duel">Mehrspieler</button>
       <button id="btn-bots">Gegen KI</button>
       <button id="btn-start">Training</button>
-      <button id="btn-locker">Skins &amp; Aufgaben</button>
+      <button id="btn-locker">Charakter</button>
       <button id="btn-kisten" class="kisten-btn"><span>Kisten</span><em><i class="coin"></i><b id="menu-coins" data-roh></b></em></button>
     </div>
     <div class="menu-map">Karte <div class="seg" id="menu-map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button></div>
@@ -467,12 +468,22 @@
     </div>
   </div>
 
-  <!-- Skins und Aufgaben: links die Auswahl, rechts dreht sich die Waffe (im Spiel-Bild gezeichnet) -->
+  <!-- Charakter: Ausrüstung, Skins und Aufgaben; links die Auswahl, rechts dreht sich Figur oder Waffe (im Spiel-Bild gezeichnet) -->
   <div id="locker" class="screen" hidden>
     <div class="locker-panel">
-      <h1>Skins &amp; Aufgaben</h1>
-      <div class="seg" id="locker-tabs"><button data-v="skins" class="on">Skins</button><button data-v="tasks">Alle Aufgaben</button></div>
-      <div class="locker-body" id="locker-body">
+      <h1>Charakter</h1>
+      <div class="seg" id="locker-tabs"><button data-v="loadout" class="on">Ausrüstung</button><button data-v="skins">Skins</button><button data-v="tasks">Alle Aufgaben</button></div>
+      <div class="loadout" id="locker-loadout">
+        <h3>Pistolen <small>Zwei davon gibt es im Kaufmenü. Die Natter hast du jede Runde ohnehin.</small></h3>
+        <div class="lo-row" id="lo-pistols"></div>
+        <h3>Abschussserie <small>Eine nimmst du mit. Einsetzen kostet die ganze Serie, danach zählt es von vorne.</small></h3>
+        <div class="lo-row" id="lo-streak"></div>
+        <h3>Aussehen</h3>
+        <div class="lo-row two" id="lo-looks"></div>
+        <h3 id="lo-skin-title">Skins</h3>
+        <div class="lo-skins" id="lo-skins"></div>
+      </div>
+      <div class="locker-body" id="locker-body" hidden>
         <div class="locker-cats" id="locker-cats"></div>
         <div class="locker-skins" id="locker-skins"></div>
       </div>

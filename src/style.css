@@ -110,6 +110,12 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; border: 1px so
 /* Bomber am Himmel: Zeichen mit Entfernung und Trefferpunkten */
 #pings .plane-tag { position: absolute; left: 0; top: 0; width: 90px; margin: 14px 0 0 -45px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 700; color: #a9ceff; will-change: transform; }
 #pings .plane-tag.foe { color: #ff8a76; }
+/* Habicht: Rahmen ums Ziel beim Aufschalten (gelb), aufgeschaltet (rot), Suchkreis in der Bildmitte */
+#pings .lock-box { position: absolute; left: 0; top: 0; width: 64px; height: 64px; margin: -32px 0 0 -32px; border: 2px dashed #ffd76a; border-radius: 4px; will-change: transform; }
+#pings .lock-box span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 6px; font-size: 14px; font-weight: 700; color: #ffd76a; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+#pings .lock-box.locked { width: 50px; height: 50px; margin: -25px 0 0 -25px; border: 3px solid #ff4b3a; box-shadow: 0 0 12px rgba(255, 75, 58, 0.6); }
+#pings .lock-box.locked span { color: #ff7466; }
+#pings .lock-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 1.5px solid rgba(255, 215, 106, 0.55); border-radius: 50%; }
 #pings .plane-tag svg { width: 22px; height: 22px; fill: currentColor; filter: drop-shadow(0 1px 2px #000); }
 #pings .plane-tag span { background: var(--panel); padding: 0 8px; border-radius: 4px; }
 #pings .plane-tag div { width: 64px; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.5); overflow: hidden; }
@@ -159,7 +165,7 @@ body.flying #protect, body.flying #name-tags, body.flying #pings, body.flying #s
 body.aerial #crosshair, body.aerial #vitals, body.aerial #ammo, body.aerial #slots, body.aerial #special, body.aerial #money,
 body.aerial #buyhint, body.aerial #radar, body.aerial #tasks-hud, body.aerial #waypoint, body.aerial #useprompt, body.aerial #usebar,
 body.aerial #protect, body.aerial #name-tags, body.aerial #pings, body.aerial #scanned, body.aerial #topbar, body.aerial #net-status,
-body.aerial #spectate, body.aerial #dmgdir, body.aerial #scope { display: none !important; }
+body.aerial #spectate, body.aerial #dmgdir, body.aerial #scope, body.aerial #optic { display: none !important; }
 body.cine #center-msg { top: 78%; }
 body.cine #round-end { top: auto; bottom: 11vh; }
 @keyframes glow { from { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.6); } to { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 1), 0 0 14px rgba(242, 179, 61, 0.55); } }
@@ -302,6 +308,11 @@ body.radar #tasks-hud { top: 328px; }
 
 #scope { position: absolute; inset: 0; display: none; background: radial-gradient(circle at center, transparent 0, transparent calc(min(46vh, 46vw)), #000 calc(min(46vh, 46vw) + 2px)); }
 #scope.on { display: block; }
+/* Optik der Raketenwerfer (ui/optik.js): der Suchkreis des Habichts gehört dann zum Fadenkreuz */
+#optic { position: absolute; inset: 0; display: none; }
+#optic.on { display: block; }
+#optic svg { position: absolute; left: 0; top: 0; }
+#hud.optic #pings .lock-ring { display: none; }
 #scope .scope-lines::before, #scope .scope-lines::after { content: ''; position: absolute; background: #000; }
 #scope .scope-lines::before { left: 0; right: 0; top: 50%; height: 1px; }
 #scope .scope-lines::after { top: 0; bottom: 0; left: 50%; width: 1px; }
@@ -310,16 +321,17 @@ body.radar #tasks-hud { top: 328px; }
 #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 
 /* ---------- Kaufmenü ---------- */
-#buymenu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(980px, 94vw); max-height: 88vh; overflow: auto; background: rgba(14, 16, 19, 0.93); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 18px 22px 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+#buymenu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1120px, 96vw); max-height: 88vh; overflow: auto; background: rgba(14, 16, 19, 0.93); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 18px 22px 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
 .buy-head { display: flex; align-items: center; gap: 22px; margin-bottom: 12px; }
 .buy-head h2 { margin: 0; font-size: 28px; }
 .buy-money { font-size: 26px; font-weight: 700; color: var(--money); }
 .buy-time { color: var(--muted); font-size: 18px; font-weight: 600; flex: 1; }
 .buy-head .close { background: none; border: 1px solid rgba(255,255,255,0.2); color: var(--text); font-size: 18px; width: 36px; height: 36px; border-radius: 6px; cursor: pointer; }
-.buy-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.buy-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
 .buy-col h3 { margin: 0 0 8px; font-size: 16px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
 .buy-item { display: block; width: 100%; text-align: left; margin-bottom: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); color: var(--text); border-radius: 7px; padding: 8px 10px; cursor: pointer; font-family: var(--font); transition: background 0.1s, border-color 0.1s; }
 .buy-item:hover { background: rgba(242, 179, 61, 0.14); border-color: rgba(242, 179, 61, 0.6); }
+.buy-hint { display: block; margin: -4px 0 8px; font-size: 12px; color: var(--muted); }
 .buy-item .n { font-size: 19px; font-weight: 700; display: block; }
 .buy-item .t { font-size: 13px; color: var(--muted); display: block; }
 .buy-item .p { font-size: 17px; font-weight: 700; color: var(--money); display: block; margin-top: 2px; }
@@ -721,6 +733,33 @@ body.touch .buy-foot { display: none; }
 .trow em { grid-column: 2; grid-row: 2; text-align: right; }
 .trow .ok { grid-column: 2; grid-row: 1 / 3; color: var(--money); text-align: right; }
 .trow.done { opacity: 0.6; }
+/* Charakter, Reiter Ausrüstung: Karten für Pistolen, Serie und Aussehen, darunter kleine Skin-Kacheln */
+.loadout { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; padding-right: 4px; }
+.loadout h3 { margin: 6px 0 0; font-size: 18px; color: var(--text); display: flex; flex-direction: column; }
+.loadout h3 small { font-size: 13px; font-weight: 600; color: var(--muted); }
+.lo-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.lo-row.two { grid-template-columns: repeat(2, 1fr); }
+.lo-card { position: relative; font: 600 14px var(--font); text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: var(--text); cursor: pointer;
+  display: grid; grid-template-columns: 40px 1fr; column-gap: 9px; row-gap: 2px; align-items: center; }
+.lo-card:hover { background: rgba(255,255,255,0.1); }
+.lo-card .swatch { grid-row: span 2; width: 40px; height: 40px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); display: grid; place-items: center; }
+.lo-card .swatch .wicon { width: 86%; fill: #f4f1ea; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8)); }
+.lo-card b { font-size: 17px; }
+.lo-card small { font-size: 12px; color: var(--muted); line-height: 1.2; }
+.lo-card.on { border-color: var(--money); box-shadow: inset 0 0 0 1px var(--money); }
+.lo-card.focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lo-card.locked b { color: var(--muted); }
+.lo-card .tick { position: absolute; right: 8px; top: 6px; color: var(--money); font-weight: 700; }
+.lo-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.mini { font: 600 13px var(--font); padding: 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: var(--text); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mini:hover { background: rgba(255,255,255,0.1); }
+.mini .swatch { width: 44px; height: 44px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); }
+.mini b { font-size: 13px; text-align: center; line-height: 1.1; }
+.mini.locked { opacity: 0.5; }
+.mini.worn { border-color: var(--money); box-shadow: inset 0 0 0 1px var(--money); }
+.mini.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lo-info { margin: 0; font-size: 15px; color: var(--muted); }
 .locker-label { position: fixed; left: 71%; bottom: 13%; transform: translateX(-50%); text-align: center; font-size: 20px; font-weight: 600; color: var(--muted); text-shadow: 0 2px 8px rgba(0,0,0,0.8); pointer-events: none; }
 .locker-label b { display: block; font-size: 32px; color: var(--text); }
 .locker-label small { display: block; font-size: 15px; color: var(--accent); }
@@ -744,6 +783,7 @@ body.touch .buy-foot { display: none; }
   .locker-panel { width: 100%; }
   .locker-skins { grid-template-columns: 1fr; }
   .locker-label { display: none; }
+  .lo-row, .lo-row.two { grid-template-columns: 1fr 1fr; }
 }
 
 /* Aufgaben im Spiel: Live-Fortschritt links, Einblendung bei neuem Skin */

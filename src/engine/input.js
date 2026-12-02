@@ -9,7 +9,7 @@ export const ACTIONS = [
   { id: 'left', label: 'Links', keys: ['KeyA'] },
   { id: 'right', label: 'Rechts', keys: ['KeyD'] },
   { id: 'jump', label: 'Springen', keys: ['Space'] },
-  { id: 'crouch', label: 'Ducken (genauer, leiser)', keys: ['ControlLeft', 'KeyC'] },
+  { id: 'crouch', label: 'Ducken (genauer, leiser) · im Bomber halten: umsehen', keys: ['ControlLeft', 'KeyC'] },
   { id: 'sprint', label: 'Sprinten (nur vorwärts, dabei ducken = rutschen)', keys: ['ShiftLeft'] },
   { id: 'walk', label: 'Schleichen (lautlos, genauer)', keys: ['AltLeft'] },
   { id: 'reload', label: 'Nachladen', keys: ['KeyR'] },
@@ -217,9 +217,10 @@ export class Input {
     this.down.clear();
   }
 
-  /** Beschriftung der (ersten) Taste einer Aktion, z. B. für Hinweise im Spiel */
-  label(action) {
-    return keyLabel(this.keys[action]?.[0]);
+  /** Beschriftung der (ersten) Taste einer Aktion, z. B. für Hinweise im Spiel; prefer: diese Taste nennen, wenn sie dazugehört */
+  label(action, prefer) {
+    const keys = this.keys[action] || [];
+    return keyLabel(prefer && keys.includes(prefer) ? prefer : keys[0]);
   }
 
   /** Taste gehört schon zum Spiel (Aktion oder Esc) */

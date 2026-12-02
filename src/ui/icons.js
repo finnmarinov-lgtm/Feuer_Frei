@@ -15,6 +15,8 @@ const PATHS = {
   bomb: 'M7 7h34v10H7zM11 4h7v3h-7zM36 9h3v2h-3z',
   hornet: 'M6 4h27l5 1v4H29l-1 2h-4l-1 8h-5l1-8h-3l-3 6H9l3-6H7zM36 6h7v2h-7z',
   flame: 'M24 1c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 1-5 1-8z',
+  launcher: 'M2 7h4l1 1h26V6.5h7l6 3.5-6 3.5h-7V12H7l-1 1H2zM14 12h4l-1 6h-4zM22 12h3v4h-3z',
+  missile: 'M2 8h41l3 1v2l-3 1H2zM18 12h4l-1 6h-4zM27 3h7v5h-1.5V4.5h-4V8H27zM29 12h6v3h-6z',
   drone: 'M20 8h8l2 2h6v2h-6l-2 3h-8l-2-3h-6v-2h6zM6 5h14v2H6zM28 5h14v2H28zM12 7h2v3h-2zM34 7h2v3h-2zM22 15h4v3h-4z',
   nuke: 'M24 8.2a2 2 0 1 1-.1 0zM22.4 6.4l-3-5.2a10 10 0 0 1 9.2 0l-3 5.2a4 4 0 0 0-3.2 0zM28 10h6a10 10 0 0 1-4.600 8l-3-5.200A4 4 0 0 0 28 10zM20 10h-6a10 10 0 0 0 4.600 8l3-5.200A4 4 0 0 1 20 10z',
 };
@@ -31,6 +33,7 @@ export const streakIcon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true"><
 const WEAPON_ICON = {
   natter: 'pistol', kobra: 'heavy', falke: 'smg', keiler: 'shotgun', wolf: 'rifle', luchs: 'rifle',
   adler: 'sniper', he: 'grenade', flash: 'grenade', smoke: 'grenade', luftschlag: 'plane', bombe: 'bomb', hornisse: 'hornet', brand: 'flame', drohne: 'drone', atombombe: 'nuke',
+  nashorn: 'launcher', habicht: 'missile',
   karambit: 'karambit', butterfly: 'butterfly',
 };
 

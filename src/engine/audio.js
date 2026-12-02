@@ -1,4 +1,14 @@
-// Alle Geräusche werden per WebAudio erzeugt, es gibt keine Audiodateien.
+// Fast alle Geräusche werden per WebAudio erzeugt. Drei Aufnahmen kommen als Datei dazu (public/assets/sounds,
+// Herkunft in public/lizenzen/klaenge.txt): Alarm und Explosion der Atombombe und das Nachladen. Bis sie
+// geladen sind (oder wenn das Laden scheitert), klingt es wie vorher.
+const SAMPLES = ['atom-alarm', 'atom-knall', 'nachladen'];
+
+// Glocke im Uhrturm: Jeder Treffer spielt den nächsten Ton von "Jingle Bells" (Refrain, frei von Rechten).
+// Den Rhythmus geben die Schüsse vor, die Tonhöhe kommt von selbst (Finns Wunsch vom 02.12.2026). Nach
+// JINGLE_PAUSE Sekunden ohne Treffer fängt das Lied von vorne an. Tonart C-Dur: E ist der eigene Ton der Glocke.
+const JINGLE = 'EEE EEE EGCDE FFFF FEEEE EDDE DG EEE EEE EGCDE FFFF FEEEE GGFD C'.replace(/ /g, '');
+const NOTE = { C: 261.63, D: 293.66, E: 329.63, F: 349.23, G: 392.0 };
+const JINGLE_PAUSE = 4;
 
 const GUN = {
   pistol: { crack: 2600, crackDecay: 0.06, body: 950, bodyDecay: 0.12, thump: 150, thumpDecay: 0.07, gain: 0.75, tail: 0.35 },
@@ -9,6 +19,8 @@ const GUN = {
   sniper: { crack: 1500, crackDecay: 0.11, body: 430, bodyDecay: 0.32, thump: 62, thumpDecay: 0.22, gain: 1.15, tail: 1.1 },
   rifle2: { crack: 2500, crackDecay: 0.06, body: 820, bodyDecay: 0.13, thump: 120, thumpDecay: 0.085, gain: 0.85, tail: 0.5 },
   shotgun: { crack: 1300, crackDecay: 0.1, body: 380, bodyDecay: 0.34, thump: 58, thumpDecay: 0.24, gain: 1.25, tail: 0.95 },
+  // Raketenwerfer: dumpfer Schlag, dazu das Fauchen ('rocketLaunch')
+  rocket: { crack: 900, crackDecay: 0.12, body: 300, bodyDecay: 0.42, thump: 46, thumpDecay: 0.34, gain: 1.3, tail: 1.3 },
 };
 
 export class Audio {
@@ -52,6 +64,43 @@ export class Audio {
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this._loadSamples();
+  }
+
+  // Aufnahmen einmal laden (klein: zusammen etwa 380 KB)
+  _loadSamples() {
+    this.samples ||= {};
+    for (const name of SAMPLES) {
+      if (this.samples[name]) continue;
+      fetch(`${import.meta.env.BASE_URL}assets/sounds/${name}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`))))
+        .then((b) => this.ctx.decodeAudioData(b))
+        .then((buf) => { this.samples[name] = buf; })
+        .catch(() => {});
+    }
+  }
+
+  /** ist die Aufnahme da? */
+  hasSample(name) {
+    return !!this.samples?.[name];
+  }
+
+  // Ausschnitt einer Aufnahme ab Zeit t: offset/duration in Sekunden der Datei, kurze Blenden gegen Knacken
+  _sample(dest, t, name, { offset = 0, duration, gain = 1, fade = 0.004 } = {}) {
+    const buf = this.samples?.[name];
+    if (!buf) return false;
+    const ctx = this.ctx;
+    const len = Math.max(0.01, Math.min(duration ?? Infinity, buf.duration - offset));
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + fade);
+    g.gain.setValueAtTime(gain, t + Math.max(fade, len - fade));
+    g.gain.linearRampToValueAtTime(0, t + len);
+    src.connect(g).connect(dest);
+    src.start(t, offset, len);
+    return true;
   }
 
   setVolume(v) {
@@ -176,11 +225,21 @@ export class Audio {
 
   // Glocke im Uhrturm: Teiltöne wie bei einer Kirchenglocke (Unteroktave, Grundton, kleine Terz,
   // Quinte, Oktave ...), die tiefen klingen am längsten nach; trägt über die ganze Karte
-  _bell(pos, vol, t) {
+  /** song: nächster Ton des Lieds (nicht bei der Wiederholung in der Kill-Cam) */
+  _bell(pos, vol, t, song = true) {
     const o = this._out(pos, 1.0 * vol, 1.0, 30);
-    const f = 330 * (0.985 + Math.random() * 0.03);
+    let f = 330 * (0.985 + Math.random() * 0.03);
+    // im Lied klingen die Töne kürzer nach, sonst verschwimmt die Melodie
+    let ring = 1;
+    if (song) {
+      if (t - (this.jingleAt ?? -1e9) > JINGLE_PAUSE) this.jingleI = 0;
+      this.jingleAt = t;
+      f = NOTE[JINGLE[this.jingleI]];
+      this.jingleI = (this.jingleI + 1) % JINGLE.length;
+      ring = 0.45;
+    }
     for (const [k, gain, decay] of [[0.5, 0.32, 8], [1, 0.5, 6], [1.19, 0.3, 4.5], [1.5, 0.2, 3.4], [2, 0.24, 2.6], [2.52, 0.12, 1.6], [3.01, 0.1, 1.2], [4.1, 0.05, 0.7]]) {
-      this._tone(o, t, { freq: f * k, gain, decay });
+      this._tone(o, t, { freq: f * k, gain, decay: decay * ring });
     }
     this._noise(o, t, { type: 'bandpass', freq: 2600, q: 1.5, gain: 0.6, decay: 0.04 });
   }
@@ -241,7 +300,7 @@ export class Audio {
   }
 
   /**
-   * Dauergeräusch: 'bomber' (Triebwerke), 'drone' (Rotoren), 'fire' (Flammen). position = Ort in der Welt
+   * Dauergeräusch: 'bomber' (Triebwerke), 'drone' (Rotoren), 'rocket' (Raketenmotor), 'fire' (Flammen). position = Ort in der Welt
    * (sonst überall gleich laut), ref = Abstand, ab dem es leiser wird. Liefert { move, set, stop }.
    */
   loop(name, { position = null, ref = 5 } = {}) {
@@ -299,6 +358,12 @@ export class Audio {
       noise('lowpass', 210, 0.7, 1.1);
       noise('bandpass', 620, 0.8, 0.28);
       tuned.push([tone('sawtooth', 58, 0.06), 58], [tone('sawtooth', 59.3, 0.06), 59.3], [tone('triangle', 116, 0.08), 116]);
+    } else if (name === 'rocket') {
+      // Raketenmotor: Fauchen und Rauschen
+      vol = 0.9;
+      noise('bandpass', 1500, 0.7, 0.8);
+      noise('lowpass', 380, 0.8, 0.9);
+      noise('highpass', 4200, 0.5, 0.2);
     } else if (name === 'drone') {
       vol = 0.5;
       tuned.push([tone('sawtooth', 182, 0.12), 182], [tone('sawtooth', 187, 0.12), 187], [tone('triangle', 366, 0.12), 366]);
@@ -371,6 +436,7 @@ export class Audio {
         break;
       }
       case 'magOut': {
+        if (this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 0.2, duration: 0.4 })) break;
         const o = this._out(pos, 0.45 * vol, 0.15);
         this._noise(o, t, { type: 'bandpass', freq: 2600, q: 3, gain: 1, decay: 0.03 });
         this._noise(o, t + 0.03, { type: 'bandpass', freq: 1500, q: 2, gain: 0.6, decay: 0.12 });
@@ -386,6 +452,7 @@ export class Audio {
         break;
       }
       case 'magIn': {
+        if (this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 0.86, duration: 0.17 })) break;
         const o = this._out(pos, 0.55 * vol, 0.15);
         this._noise(o, t, { type: 'bandpass', freq: 1800, q: 2, gain: 1, decay: 0.05 });
         this._noise(o, t, { type: 'lowpass', freq: 400, q: 1, gain: 0.8, decay: 0.06 });
@@ -393,6 +460,7 @@ export class Audio {
         break;
       }
       case 'rack': {
+        if (opt.mag && this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 1.02, duration: 0.49 })) break;
         const o = this._out(pos, 0.5 * vol, 0.15);
         this._noise(o, t, { type: 'bandpass', freq: 2200, q: 3, gain: 0.8, decay: 0.04 });
         this._noise(o, t + 0.11, { type: 'bandpass', freq: 2800, q: 3, gain: 1, decay: 0.05 });
@@ -468,7 +536,7 @@ export class Audio {
       case 'impact': {
         const s = opt.surface || 'stone';
         if (s === 'bell') {
-          this._bell(pos, vol, t);
+          this._bell(pos, vol, t, !opt.replay);
           break;
         }
         const o = this._out(pos, 0.35 * vol, 0.2);
@@ -553,6 +621,25 @@ export class Audio {
         this._noise(o, t, { type: 'bandpass', freq: 1600, q: 0.6, gain: 1, decay: 0.12 });
         this._tone(o, t, { freq: 70, freqEnd: 28, gain: 1.4, decay: 0.8 });
         this._noise(o, t + 0.15, { type: 'highpass', freq: 2500, q: 0.5, gain: 0.15, attack: 0.1, decay: 0.8 });
+        break;
+      }
+      // Abschuss einer Rakete: Fauchen, das sich entfernt
+      case 'rocketLaunch': {
+        const o = this._out(pos, 0.9 * vol, 0.6, 14);
+        this._noise(o, t, { type: 'bandpass', freq: 500, freqEnd: 2600, q: 0.8, gain: 1, attack: 0.02, decay: 0.55 });
+        this._noise(o, t, { type: 'lowpass', freq: 900, freqEnd: 200, q: 0.7, gain: 0.9, decay: 0.7 });
+        break;
+      }
+      // Suchkopf des Habicht: tief beim Suchen, hoch, sobald aufgeschaltet
+      case 'lockTone': {
+        const o = this._out(null, 0.16 * vol, 0);
+        this._tone(o, t, { type: 'square', freq: opt.locked ? 1320 : 880, gain: 0.5, decay: opt.locked ? 0.07 : 0.05 });
+        break;
+      }
+      // im Bomber: eine Lenkrakete kommt
+      case 'missileWarn': {
+        const o = this._out(null, 0.22 * vol, 0);
+        for (let i = 0; i < 6; i++) this._tone(o, t + i * 0.16, { type: 'square', freq: i % 2 ? 1500 : 1150, gain: 0.5, decay: 0.08 });
         break;
       }
       case 'flashbang': {
@@ -823,6 +910,8 @@ export class Audio {
       // Luftschutzsirene: auf- und abschwellendes Heulen aus zwei Tönen
       case 'siren': {
         const dur = opt.duration || 5;
+        // Aufnahme: Funkknistern und Sirene, 7 s (die Bombe fällt 6,5 s)
+        if (this._sample(this._out(null, 1.1 * vol, 0.25), t, 'atom-alarm', { duration: dur + 0.5, fade: 0.05 })) break;
         const o = this._out(null, 0.2 * vol, 0.6);
         const ctx = this.ctx;
         for (const k of [1, 1.335]) {
@@ -856,6 +945,8 @@ export class Audio {
       }
       // die Druckwelle kommt an: gewaltiger Schlag, langes Grollen, darunter ein tiefer Ton
       case 'nukeBlast': {
+        // Aufnahme: Knall und langes Grollen (knapp 19 s)
+        if (this._sample(this._out(null, 1.25 * vol, 0.3), t, 'atom-knall', { fade: 0.01 })) break;
         const o = this._out(null, 1.5 * vol, 1.4);
         this._noise(o, t, { type: 'lowpass', freq: 2400, freqEnd: 60, q: 0.6, gain: 1.6, attack: 0.01, decay: 4.2 });
         this._noise(o, t, { type: 'bandpass', freq: 900, q: 0.5, gain: 1.3, decay: 0.35 });

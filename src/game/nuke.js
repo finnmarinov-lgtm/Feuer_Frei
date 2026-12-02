@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { NUKE } from '../config.js';
-import { NukeEffect } from '../effects/nuke.js';
+import { NukeEffect, DUST } from '../effects/nuke.js';
 import { mergeByMaterial } from '../engine/merge.js';
+import { lookHint } from './freelook.js';
 
 // Atombombe nach dem Abwurf: Sie fällt am Fallschirm (bei allen gleich, aus Abwurf, Schwung und Einschlag),
 // unten heult die Sirene. Wer sie abgeworfen hat, sieht ihr nach; beim Einschlag sehen alle die Explosion
@@ -80,7 +81,7 @@ export class Nuke {
     this.cur = { p: drop.p.clone(), v: drop.v.clone(), i: drop.i.clone(), owner, mine, ours, t: 0, hit: false, beep: Math.ceil(NUKE.fall) };
     this.bomb.visible = true;
     g.audio.play('siren', { duration: NUKE.fall });
-    if (mine) g.hud.message('Bombe abgeworfen', '', 1.6);
+    if (mine) g.hud.message('Bombe abgeworfen', lookHint(g.input), 2.6);
     else if (ours) g.hud.message('Atombombe deines Teams', `${m.name(owner)} hat sie abgeworfen`, 3);
     else g.hud.message('Atombombe!', 'Dagegen hilft nichts mehr', 3);
   }
@@ -136,10 +137,12 @@ export class Nuke {
     c.t = NUKE.fall;
     this.bomb.visible = false;
     this.fx.setSimple(g.renderer.quality.simple === true);
+    this.fx.dust = DUST[g.landscape.kind] || DUST.wueste;
     this.fx.start(c.i);
     g.hud.flashbang(0.95, 1);
     g.audio.play('nukeFlash');
-    g.audio.play('nukeBlast', { delay: 1.15 });
+    // Aufnahme: der Knall folgt gleich auf Blitz und Sirene (wie in der Vorlage), sonst erst nach 1,15 s
+    g.audio.play('nukeBlast', { delay: g.audio.hasSample('atom-knall') ? 0.12 : 1.15 });
     this.shakeT = 0;
     // Kamera: quer zur Flugrichtung, auf der Seite, auf der die Sonne nicht im Bild steht
     const h = Math.hypot(c.v.x, c.v.z) || 1;
@@ -153,6 +156,7 @@ export class Nuke {
     this.eye.set(c.i.x + nx * dist, 0, c.i.z + nz * dist);
     this.eye.y = Math.max(0, g.landscape.height(this.eye.x, this.eye.z)) + CAM_HEIGHT;
     this.side = new THREE.Vector3(-nz, 0, nx);
+    if (lookHint(g.input)) g.hud.message('', lookHint(g.input), 3.5);
     g.match.onNukeImpact(c.owner);
   }
 
@@ -196,7 +200,7 @@ export class Nuke {
     env.sky.material.uniforms.uIntensity.value = 1 + 1.6 * k;
     env.syncSimple(k > 0 ? 1 + 2.4 * k : 1);
     // die "Kamera" blendet ab: nach dem Blitz wird das Bild etwas dunkler, so leuchtet die Glut
-    g.renderer.renderer.toneMappingExposure = b.exposure * (this.cine ? 1 - 0.32 * smooth(0.2, 1.2, this.since) : 1);
+    g.renderer.renderer.toneMappingExposure = b.exposure * (this.cine ? 1 - 0.2 * smooth(0.2, 1.2, this.since) : 1);
     // der Dunst färbt sich warm
     const warm = Math.min(1, k * 1.3);
     g.scene.fog.color.copy(b.fog).lerp(WARM, warm * 0.75);
@@ -224,7 +228,9 @@ export class Nuke {
       const down = _look.length();
       _look.multiplyScalar(Math.min(20 * k, down * 0.5) / Math.max(1, down)).add(_p);
       cam.up.set(0, 1, 0);
-      cam.lookAt(_look);
+      // mit C umsehen: um die fallende Bombe herum
+      if (g.freeLook.active) g.freeLook.apply(cam, _p, _look, 3);
+      else cam.lookAt(_look);
       g.setFov(66);
       cam.updateMatrixWorld();
       return true;
@@ -239,7 +245,9 @@ export class Nuke {
     const H = this.fx.height;
     _look.set(c.i.x, Math.max(60, H * 0.66), c.i.z);
     cam.up.set(0, 1, 0);
-    cam.lookAt(_look);
+    // mit C umsehen: einmal um den Pilz herum (nicht unter den Boden)
+    if (g.freeLook.active) g.freeLook.apply(cam, _look, _look, 6);
+    else cam.lookAt(_look);
     // Druckwelle kommt an: Kamera bebt
     const arrive = cam.position.distanceTo(c.i) / 345;
     const since = t - arrive;

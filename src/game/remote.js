@@ -380,11 +380,11 @@ export class RemotePlayer {
   }
 
   fire(def) {
-    this.kick = def.anim === 'shotgun' || def.anim === 'sniper' ? 1 : 0.5;
+    this.kick = def.anim === 'shotgun' || def.anim === 'sniper' || def.anim === 'launcher' ? 1 : 0.5;
     this.flashT = 0.05;
     this.flash.visible = true;
     this.flash.material.rotation = Math.random() * Math.PI;
-    this.flash.scale.setScalar({ pistol: 0.25, sniper: 0.5, shotgun: 0.55 }[def.anim] ?? 0.38);
+    this.flash.scale.setScalar({ pistol: 0.25, sniper: 0.5, shotgun: 0.55, launcher: 0.75 }[def.anim] ?? 0.38);
   }
 
   /** kurzer Stoß nach vorne (Messer, Granatenwurf) */

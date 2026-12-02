@@ -1,0 +1,15 @@
+Klänge aus Aufnahmen (alle anderen Geräusche erzeugt das Spiel selbst per WebAudio)
+
+Die drei Vorlagen hat Finn am 02.12.2026 ausgesucht. Dem Dateinamen nach (Nutzer-Titel-Nummer) stammen sie
+von Pixabay und stehen damit unter der Pixabay-Inhaltslizenz: frei nutzbar, auch in Spielen, ohne Nennung.
+Genannt werden sie trotzdem.
+
+atom-alarm.mp3   Sirene aus "Siren and Nuke" (Pixabay-Nutzer shrek_30, Nr. 326461), die ersten 7 Sekunden,
+                 9 dB lauter gemischt mit dem Knistern aus "Nuke" (Pixabay-Nutzer singularitysmarauder,
+                 Nr. 542188), ebenfalls die ersten 7 Sekunden, am Ende ausgeblendet.
+atom-knall.mp3   Explosion aus "Siren and Nuke" (shrek_30, Nr. 326461) ab Sekunde 11,95 bis zum Ende,
+                 am Ende ausgeblendet.
+nachladen.mp3    "Gun Reload 2" (Pixabay-Nutzer dragon-studio, Nr. 511308), in Mono. Im Spiel in drei
+                 Stücken: Magazin raus, Magazin rein, Verschluss.
+
+Lizenz: https://pixabay.com/service/license-summary/

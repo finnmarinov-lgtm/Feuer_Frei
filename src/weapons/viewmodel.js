@@ -114,7 +114,7 @@ export class Viewmodel {
         const find = (n) => model.getObjectByName(n) || null;
         const parts = {
           mag: find('Mag'), slide: find('Slide'), bolt: find('Bolt'), pin: find('Pin'), pump: find('Pump'),
-          muzzle: find('Muzzle'), eject: find('Eject'), armL: find('ArmL'),
+          muzzle: find('Muzzle'), eject: find('Eject'), armL: find('ArmL'), round: find('Round'),
           // Messer: Karambit dreht um den Ring, beim Butterfly klappen Klinge und zweite Griffhälfte
           spin: find('Spin'), blade: find('BladePivot'), bite: find('BitePivot'), toss,
         };
@@ -291,7 +291,7 @@ export class Viewmodel {
     this._resetParts();
     if (this.current.parts.muzzle) this.current.parts.muzzle.add(this.flash);
     this.flash.visible = false;
-    const size = { pistol: 0.1, sniper: 0.2, shotgun: 0.24 }[def.anim] ?? 0.15;
+    const size = { pistol: 0.1, sniper: 0.2, shotgun: 0.24, launcher: 0.34 }[def.anim] ?? 0.15;
     this.flash.scale.setScalar(size);
     this.drawT = 0;
     this.drawDur = def.draw;
@@ -302,6 +302,12 @@ export class Viewmodel {
     this.shellTilt = 0;
     this.shellBump = 0;
     this.slideLocked = false;
+  }
+
+  /** Raketenwerfer: Rakete vorne im Rohr zeigen (geladen) oder nicht (leer) */
+  setRound(on) {
+    const r = this.current?.parts.round;
+    if (r) r.visible = on;
   }
 
   /** andere Skins (Waffenkammer, Kill-Cam): gelten sofort für die Waffe in der Hand */
@@ -345,7 +351,7 @@ export class Viewmodel {
   }
 
   fire(def) {
-    const kick = def.kick ?? { pistol: [0.045, 0.09], sniper: [0.07, 0.12], shotgun: [0.08, 0.16] }[def.anim] ?? [0.028, 0.035];
+    const kick = def.kick ?? { pistol: [0.045, 0.09], sniper: [0.07, 0.12], shotgun: [0.08, 0.16], launcher: [0.09, 0.1] }[def.anim] ?? [0.028, 0.035];
     this.kickZ += kick[0];
     this.kickRot += kick[1];
     this.flashT = def.anim === 'shotgun' ? 0.06 : 0.045;
@@ -353,6 +359,7 @@ export class Viewmodel {
     this.flash.rotation.z = Math.random() * Math.PI;
     this.inspectT = -1;
     if (def.slide) this.slideBack = 1;
+    if (def.rocket) this.setRound(false);
     if (def.anim !== 'shotgun') this._eject(def);
   }
 
@@ -558,6 +565,8 @@ export class Viewmodel {
         parts.mag.rotation.x = rest.mag.r.x - 0.3 * out;
         parts.mag.visible = r < 0.35 || r > 0.5;
       }
+      // Raketenwerfer: die neue Rakete steckt ab der Mitte des Nachladens im Rohr
+      if (parts.round && r > 0.55) parts.round.visible = true;
       if (r > 0.8) this.slideLocked = false;
       if (parts.slide && r > 0.8 && r < 0.95) this.slideBack = Math.max(this.slideBack, 1 - Math.abs(r - 0.87) * 14);
       if (parts.bolt && r > 0.78) this._boltPose(parts, rest, (r - 0.78) / 0.22);

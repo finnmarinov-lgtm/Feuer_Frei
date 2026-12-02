@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DUEL, GRENADES, HIP_RECOIL, MOVE, NUKE, SLOT_KEYS } from '../config.js';
+import { DUEL, GRENADES, HIP_RECOIL, MOVE, NUKE, ROCKETS, SLOT_KEYS } from '../config.js';
 import { Inventory } from './inventory.js';
 import { shotEnd } from '../game/duel.js';
 
@@ -14,6 +14,7 @@ const _up = new THREE.Vector3();
 const _muzzle = new THREE.Vector3();
 const _end = new THREE.Vector3();
 const _vel = new THREE.Vector3();
+const _to = new THREE.Vector3();
 
 function dirFromAngles(out, pitch, yaw) {
   const cp = Math.cos(pitch);
@@ -49,6 +50,9 @@ export class WeaponSystem {
     this.shotBuffer = 0;
     // nach dem Bestätigen des Luftschlags: erst loslassen, dann wird wieder geschossen
     this.holdFire = false;
+    // Habicht: Aufschaltung auf einen Bomber oder eine Spähdrohne
+    // ({ kind, ref, pos, t, locked }, pos zeigt auf den Ort des Ziels) oder null
+    this.lock = null;
     // ausgeworfenes Magazin schlägt kurz darauf am Boden auf
     game.viewmodel.onMagDrop = () => game.audio.play('magDrop', { delay: 0.35 });
     game.viewmodel.onToss = (k) => game.audio.play(k === 'up' ? 'swing' : 'knifeCatch', { volume: k === 'up' ? 0.45 : 1 });
@@ -62,9 +66,10 @@ export class WeaponSystem {
     return this.inv.active.def;
   }
 
-  /** Zielfernrohr voll angelegt: Bild durch das Fernrohr statt Waffe in der Hand */
+  /** Zielfernrohr (oder Optik eines Raketenwerfers) voll angelegt: Bild durch das Glas statt Waffe in der Hand */
   get scoped() {
-    return !!this.inv.active?.def.scope && this.ads >= 0.98;
+    const def = this.inv.active?.def;
+    return !!(def?.scope || def?.optic) && this.ads >= 0.98;
   }
 
   resetForRound() {
@@ -75,6 +80,7 @@ export class WeaponSystem {
     this.grenade = null;
     this.throwTimer = 0;
     this.pendingKnife = null;
+    this.lock = null;
     this.recoil.pitch = this.recoil.yaw = 0;
     this.recoilIndex = 0;
     this.fireInacc = 0;
@@ -92,6 +98,7 @@ export class WeaponSystem {
     this.adsBlockUntil = 0;
     this.grenade = null;
     this.pendingKnife = null;
+    this.lock = null;
     if (slot !== this.inv.current) this.inv.last = this.inv.current;
     this.inv.current = slot;
     const def = this.def;
@@ -100,6 +107,8 @@ export class WeaponSystem {
     this.recoilIndex = 0;
     this.fireInacc = 0;
     this.g.viewmodel.equip(def);
+    // Raketenwerfer: ohne Rakete ist das Rohr vorne leer
+    this.g.viewmodel.setRound((this.inv.active?.mag ?? 1) > 0);
     this.g.audio.play('draw');
     this.g.hud.onWeaponChange();
   }
@@ -163,7 +172,10 @@ export class WeaponSystem {
       this.throwTimer -= dt;
       if (this.throwTimer <= 0) this.equip(inv.slots[inv.last] ? inv.last : inv.bestSlot(), true);
     }
-    if (!p.alive || !inv.active) return;
+    if (!p.alive || !inv.active) {
+      this.lock = null;
+      return;
+    }
     const w = inv.active;
     const def = w.def;
     this.drawTimer = Math.max(0, this.drawTimer - dt);
@@ -198,6 +210,8 @@ export class WeaponSystem {
     } else {
       this._tickGun(dt, input, w, blocked || this.sprintBlock);
     }
+    if (def.lock) this._tickLock(dt, w);
+    else this.lock = null;
 
     p.maxSpeed = def.ads ? def.speed * (1 + (def.ads.speed - 1) * this.ads) : def.speed;
 
@@ -251,7 +265,8 @@ export class WeaponSystem {
     const wants = !blocked && (def.auto ? input.fire : input.firePressed || this.shotBuffer > 0);
     if (wants && this.drawTimer <= 0 && !this.reloading && this.time >= this.nextFire) {
       if (w.mag > 0) {
-        this._shoot(w);
+        if (def.rocket) this._launch(w);
+        else this._shoot(w);
       } else {
         if (input.firePressed) this.g.audio.play('dry');
         this.nextFire = this.time + 0.2;
@@ -283,7 +298,7 @@ export class WeaponSystem {
     const wasScoped = this.scoped;
     const step = dt / def.ads.time;
     this.ads = want ? Math.min(1, this.ads + step) : Math.max(0, this.ads - step);
-    if (def.scope && !wasScoped && this.scoped) this.g.audio.play('scope');
+    if ((def.scope || def.optic) && !wasScoped && this.scoped) this.g.audio.play('scope');
   }
 
   startReload(w) {
@@ -298,9 +313,15 @@ export class WeaponSystem {
     }
     this.reloadTimer = def.reload;
     this.g.viewmodel.reload(def, def.reload);
+    if (def.rocket) {
+      // neue Rakete vorne ins Rohr schieben, dann einrasten
+      a.play('magIn', { delay: def.reload * 0.55 });
+      a.play('rack', { delay: def.reload * 0.8 });
+      return;
+    }
     a.play('magOut', { delay: def.reload * 0.12 });
     a.play('magIn', { delay: def.reload * 0.67 });
-    a.play('rack', { delay: def.reload * 0.84 });
+    a.play('rack', { delay: def.reload * 0.84, mag: true });
   }
 
   _endShellReload(pump) {
@@ -391,6 +412,114 @@ export class WeaponSystem {
     if (def.anim === 'shotgun') {
       this.g.viewmodel.pump(0.14);
       this.g.audio.play('pump', { delay: 0.3 });
+    }
+  }
+
+  // ---------- Raketenwerfer ----------
+  /**
+   * Rakete abfeuern: Sie kommt aus dem Rohr und fliegt auf den Punkt, auf den man zielt (Streuung wie
+   * bei den Gewehren). Mit Aufschaltung (Habicht) lenkt sie sich selbst ins Ziel.
+   */
+  _launch(w) {
+    const def = w.def;
+    const g = this.g;
+    const p = g.player;
+    g.match.onAttack?.();
+    this.shotBuffer = 0;
+    w.mag--;
+    // gleich danach darf nachgeladen werden (Feuerrate ergibt sich aus dem Nachladen)
+    this.nextFire = this.time + 0.5;
+    this.lastShot = this.time;
+    this.shotCounter++;
+    p.eyePosition(_eye);
+    const spread = this.currentSpread(def) / 1000;
+    const pitch = p.pitch + this.recoil.pitch * DEG;
+    const yaw = p.yaw + this.recoil.yaw * DEG;
+    dirFromAngles(_dir, pitch, yaw);
+    _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    _up.crossVectors(_right, _dir);
+    const a = Math.random() * Math.PI * 2;
+    const r = spread * Math.random();
+    _dir.addScaledVector(_right, Math.cos(a) * r).addScaledVector(_up, Math.sin(a) * r).normalize();
+    const world = g.physics.raycast(_eye, _dir, 300);
+    _end.copy(_eye).addScaledVector(_dir, world ? Math.max(world.distance, 3) : 300);
+    // Start an der Mündung; steckt das Rohr in einer Wand, am Auge
+    g.viewmodel.muzzleWorld(_muzzle, _eye);
+    _to.subVectors(_muzzle, _eye);
+    const reach = _to.length();
+    const blocked = !Number.isFinite(reach) || (reach > 0.01 && g.physics.raycast(_eye, _to.normalize(), reach));
+    const start = (blocked ? _eye : _muzzle).clone();
+    _vel.subVectors(_end, start).normalize();
+    const target = def.lock && this.lock?.locked ? g.rockets.descriptor(this.lock) : null;
+    const id = g.rockets.fire(def.rocket, start, _vel, { target });
+    g.match.rocketFx?.(id, def.rocket, start, _vel, target);
+    this.lock = null;
+    // Rückstoß: ein kräftiger Ruck nach oben
+    const rc = def.recoil;
+    this.kick.pitch += rc.viewKick * (0.8 + Math.random() * 0.4);
+    this.kick.yaw += (Math.random() - 0.5) * rc.viewKick * 0.3;
+    this.recoil.pitch += rc.up;
+    this.recoil.yaw -= (Math.random() * 2 - 1) * rc.side;
+    g.viewmodel.fire(def);
+    g.audio.shot(def.sound);
+    g.audio.play('rocketLaunch');
+    g.effects.muzzleFlash(_muzzle);
+    g.rockets.backblast(_eye, _dir);
+    g.shake(0.25);
+    g.match.shotFx?.(def, _muzzle, [], false);
+    g.match.onShot();
+    g.hud.onAmmo();
+  }
+
+  /**
+   * Habicht: Im Anschlag (rechte Maustaste) sucht der Suchkopf feindliche Bomber und Spähdrohnen in
+   * einem kleinen Kreis um die Bildmitte. Bleibt das Ziel lockTime Sekunden drin, ist es aufgeschaltet.
+   * Schnelles Piepen beim Suchen, schnelleres beim Aufgeschaltet-Sein.
+   */
+  _tickLock(dt, w) {
+    const g = this.g;
+    const cfg = ROCKETS[w.def.rocket];
+    if (this.ads < 0.85 || w.mag <= 0 || this.reloading || this.drawTimer > 0) {
+      this.lock = null;
+      return;
+    }
+    const p = g.player;
+    p.eyePosition(_eye);
+    dirFromAngles(_dir, p.pitch, p.yaw);
+    const cone = Math.cos(cfg.lockCone * DEG);
+    // das bisherige Ziel darf etwas weiter aus der Mitte wandern, bevor es verloren geht
+    const keep = Math.cos(cfg.lockCone * 1.7 * DEG);
+    let best = null, bestDot = -2;
+    const look = (kind, ref, pos) => {
+      _to.subVectors(pos, _eye);
+      const d = _to.length();
+      if (d < 4 || d > cfg.lockRange) return;
+      const dot = _to.dot(_dir) / d;
+      const held = this.lock?.ref === ref;
+      if (dot < (held ? keep : cone)) return;
+      // das gehaltene Ziel geht vor, sonst das, was am nächsten an der Mitte ist
+      const score = dot + (held ? 1 : 0);
+      if (score <= bestDot) return;
+      // Sicht frei? (Mauern und Dächer der Arena)
+      if (g.physics.raycast(_eye, _to.divideScalar(d), d)) return;
+      best = { kind, ref, pos };
+      bestDot = score;
+    };
+    for (const [r, o] of g.flight.others) if (o.enemy && !o.gone) look('plane', r, o.root.position);
+    for (const d of g.drones.list) if (!d.ours && !d.down) look('drone', d, d.pos);
+    if (!best) {
+      this.lock = null;
+      return;
+    }
+    if (this.lock?.ref !== best.ref) this.lock = { kind: best.kind, ref: best.ref, pos: best.pos, t: 0, locked: false, beep: 0 };
+    const l = this.lock;
+    l.pos = best.pos;
+    l.t += dt;
+    if (!l.locked && l.t >= cfg.lockTime) l.locked = true;
+    l.beep -= dt;
+    if (l.beep <= 0) {
+      g.audio.play('lockTone', { locked: l.locked });
+      l.beep = l.locked ? 0.1 : 0.26;
     }
   }
 

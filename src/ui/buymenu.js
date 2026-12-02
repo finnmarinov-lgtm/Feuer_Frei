@@ -19,6 +19,8 @@ const INFO = {
   flash: 'Blendet, wer hinsieht',
   smoke: '16 Sekunden Sichtschutz',
   brand: '7 Sekunden Feuer am Boden',
+  nashorn: 'Explodiert beim Aufschlag',
+  habicht: 'Schaltet auf Bomber und Drohnen auf',
 };
 
 export class BuyMenu {
@@ -40,6 +42,8 @@ export class BuyMenu {
       const col = document.createElement('div');
       col.className = 'buy-col';
       col.innerHTML = `<h3>${cat.title}</h3>`;
+      // Pistolen: nur die zwei aus der Ausrüstung (Charakter im Hauptmenü)
+      if (cat.items.some((id) => WEAPONS[id]?.slot === 'secondary')) col.innerHTML += '<small class="buy-hint">Auswahl: Charakter im Hauptmenü</small>';
       for (const id of cat.items) {
         const b = document.createElement('button');
         b.className = 'buy-item';
@@ -85,6 +89,7 @@ export class BuyMenu {
     this.time._v = this._timeText();
     this.time.textContent = this.time._v;
     for (const [id, b] of Object.entries(this.items)) {
+      b.hidden = WEAPONS[id]?.slot === 'secondary' && !this.g.loadout.pistols.includes(id);
       const why = m.blockReason(id);
       const owned = WEAPONS[id] && WEAPONS[id].slot !== 'utility'
         ? inv.has(id)

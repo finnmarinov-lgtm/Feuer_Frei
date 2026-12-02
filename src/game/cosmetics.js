@@ -1,4 +1,5 @@
 import { FINISHES } from '../weapons/finishes.js';
+import { LOADOUT, PISTOLS, STREAKS } from '../config.js';
 
 // Skins und Aufgaben: Jede Waffe (und das Messer) hat drei Skins, dazu gibt es Spieler-Skins.
 // Freigeschaltet wird jeder Skin durch eine Aufgabe (Abschüsse, Kopfschüsse, Bomben, Siege …).
@@ -291,6 +292,25 @@ export const unlockTask = (weapon) => TASKS.find((t) => t.weapon === weapon) || 
 export function weaponUnlocked(weapon) {
   const t = unlockTask(weapon);
   return !t || isDone(t);
+}
+
+/**
+ * Ausrüstung: zwei verschiedene Pistolen, die man hat, und eine Abschussserie. Was fehlt oder nicht passt,
+ * kommt aus der Vorgabe (LOADOUT in config.js).
+ */
+export function cleanLoadout(raw) {
+  const ok = (id) => PISTOLS.includes(id) && weaponUnlocked(id);
+  const pistols = [...new Set(Array.isArray(raw?.pistols) ? raw.pistols.filter(ok) : [])].slice(0, 2);
+  for (const id of [...LOADOUT.pistols, ...PISTOLS]) if (pistols.length < 2 && ok(id) && !pistols.includes(id)) pistols.push(id);
+  const streak = typeof raw?.streak === 'string' && STREAKS[raw.streak] ? raw.streak : LOADOUT.streak;
+  return { pistols, streak };
+}
+
+/** neu freigeschaltete Pistole gleich ins Kaufmenü: statt der Natter (die gibt es ohnehin zu jeder Runde) */
+export function withPistol(raw, id) {
+  const l = cleanLoadout(raw);
+  if (l.pistols.includes(id) || !l.pistols.includes('natter')) return l;
+  return cleanLoadout({ ...l, pistols: l.pistols.map((p) => (p === 'natter' ? id : p)) });
 }
 
 // Gutscheine: gezogene und benutzte zählen getrennt und wachsen nur, damit das Konto sie wie alle

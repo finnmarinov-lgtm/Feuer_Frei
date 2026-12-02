@@ -100,8 +100,10 @@ export const BANANA = {
 };
 
 // Abschussserien: so viele Abschüsse hintereinander, ohne selbst zu sterben (auch Klappziele im
-// Training). Verdiente Serien bleiben über den Tod und die Runden, bis man sie einsetzt (X). Bei der
-// Atombombe hängt die Zahl davon ab, wie viele Gegner es gibt. Danach fängt die Zählung von vorne an.
+// Training). Man nimmt eine davon mit (Ausrüstung beim Charakter, siehe LOADOUT). Verdient bleibt sie über
+// den Tod und die Runden, bis man sie einsetzt (X). Einsetzen kostet die ganze Serie: Wer 4 Abschüsse hat
+// und den Luftschlag für 3 nimmt, fängt wieder bei 0 an (Finns Wunsch vom 02.12.2026). Bei der Atombombe
+// hängt die Zahl davon ab, wie viele Gegner es gibt.
 export const STREAKS = {
   drohne: { id: 'drohne', name: 'Spähdrohne', kills: 2, info: 'Zeigt deinem Team 20 Sekunden lang alle Gegner auf der Karte' },
   luftschlag: { id: 'luftschlag', name: 'Luftschlag', kills: 3, info: 'Ein Jet feuert mit der Bordkanone in den Kreis' },
@@ -111,6 +113,10 @@ export const STREAKS = {
   },
 };
 export const STREAK_IDS = Object.keys(STREAKS);
+
+// Ausrüstung (Charakter): zwei Pistolen, die man im Kaufmenü kaufen kann, und eine Abschussserie.
+// Die Natter bekommt man zu jeder Runde ohnehin (Standardpistole).
+export const LOADOUT = { pistols: ['natter', 'kobra'], streak: 'luftschlag' };
 
 // Spähdrohne: fliegt time Sekunden über der Karte und sucht alle every Sekunden nach Gegnern. Wer sie
 // sieht, kann sie abschießen (hp), dafür gibt es reward.
@@ -238,6 +244,22 @@ const HORNISSE_PATTERN = [
 // bleibt alles wie gehabt (Ansicht 0,65), dazwischen wird überblendet.
 export const HIP_RECOIL = { aim: 1.6, view: 1.3 };
 
+// Raketenwerfer (Finns Wunsch vom 02.12.2026). gerade (Nashorn): Die Rakete fliegt geradeaus, sinkt
+// kaum und explodiert beim Aufschlag. lenk (Habicht): Lenkrakete gegen Bomber und Spähdrohnen. Zum
+// Aufschalten die rechte Maustaste halten und das Ziel lockTime Sekunden im Kreis (lockCone Grad) halten:
+// erst schnelles Piepen, dann Dauerton. Ohne Aufschaltung fliegt sie geradeaus, mit kleiner Sprengladung.
+// speed in m/s (start: Ausstoß, accel: bis dahin wird sie schneller), life: so lange fliegt sie
+// höchstens (dann zerlegt sie sich). Explosion: damage in der Mitte, nimmt bis radius ab wie bei der
+// Splittergranate, eine Weste hält (1 - armorPen) davon ab. Direkte Treffer am Bomber (420 Trefferpunkte)
+// ziehen plane ab, an einer Spähdrohne drone. near: Abstandszünder am aufgeschalteten Ziel (Meter).
+export const ROCKETS = {
+  gerade: { start: 38, speed: 62, accel: 120, gravity: 1.6, life: 6, radius: 6, damage: 175, armorPen: 0.8, plane: 140, drone: 200, size: 1 },
+  lenk: {
+    start: 30, speed: 175, accel: 260, gravity: 0, life: 7, radius: 3.2, damage: 70, armorPen: 0.6, plane: 230, drone: 200, size: 0.8,
+    turn: 2.8, near: { plane: 9, drone: 2.2 }, lockTime: 1.1, lockCone: 6, lockRange: 1100,
+  },
+};
+
 export const WEAPONS = {
   natter: {
     name: 'Natter', type: 'Pistole', slot: 'secondary', price: 200, reward: 150, model: 'natter',
@@ -355,6 +377,28 @@ export const WEAPONS = {
     grenade: 'brand', draw: 0.5, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
     view: { pos: [0.15, -0.125, -0.33], rot: [0.15, 0.25, -0.1] }, anim: 'grenade',
   },
+  // Raketenwerfer (siehe ROCKETS): eine Rakete im Rohr, Nachschub für die Runde in reserve.
+  // optic: im Anschlag Blick durch die Optik, das Bild leicht orange (ui/optik.js, effects/toenung.js)
+  nashorn: {
+    name: 'Nashorn', type: 'Raketenwerfer', slot: 'primary', price: 3800, reward: 100, model: 'nashorn',
+    auto: false, rpm: 20, damage: ROCKETS.gerade.damage, headMul: 1, armorPen: ROCKETS.gerade.armorPen, rangeMod: 1,
+    mag: 1, reserve: 2, reload: 2.9, draw: 1.1, speed: 4.9, sprint: 6.3, sprintOut: 0.3,
+    spread: { base: 5, move: 25, air: 70, fire: 0, recovery: 0.3 },
+    recoil: { up: 3.5, side: 0.6, decay: 3, viewKick: 5 },
+    ads: { eye: 0.05, zoom: 2, time: 0.26, speed: 0.6, spread: 0.3 },
+    view: { pos: [0.245, -0.255, -0.52], rot: [0.035, 0.055, -0.03] },
+    sound: 'rocket', tracer: 0, anim: 'launcher', rocket: 'gerade', optic: true,
+  },
+  habicht: {
+    name: 'Habicht', type: 'Lenkrakete', slot: 'primary', price: 2600, reward: 100, model: 'habicht',
+    auto: false, rpm: 20, damage: ROCKETS.lenk.damage, headMul: 1, armorPen: ROCKETS.lenk.armorPen, rangeMod: 1,
+    mag: 1, reserve: 1, reload: 3.2, draw: 1.1, speed: 5.0, sprint: 6.4, sprintOut: 0.3,
+    spread: { base: 5, move: 25, air: 70, fire: 0, recovery: 0.3 },
+    recoil: { up: 3, side: 0.5, decay: 3, viewKick: 4 },
+    ads: { eye: 0.05, zoom: 2.5, time: 0.26, speed: 0.6, spread: 0.3 },
+    view: { pos: [0.245, -0.255, -0.52], rot: [0.035, 0.055, -0.03] },
+    sound: 'rocket', tracer: 0, anim: 'launcher', rocket: 'lenk', lock: true, optic: true,
+  },
 };
 
 // Messer: Team Rot (im 1 gegen 1 der Host) hat ein Karambit, Team Blau (Gast) ein Butterflymesser, im
@@ -368,6 +412,8 @@ export const TEAM_KNIFE = { host: 'karambit', guest: 'butterfly', rot: 'karambit
 // feste Reihenfolge, damit die Waffe im Netz als kleine Zahl übertragen werden kann
 export const WEAPON_IDS = Object.keys(WEAPONS);
 for (const id of WEAPON_IDS) WEAPONS[id].id = id;
+// alle Pistolen (für die Ausrüstung: zwei davon kommen ins Kaufmenü)
+export const PISTOLS = WEAPON_IDS.filter((id) => WEAPONS[id].slot === 'secondary');
 
 export const GRENADES = {
   // Splittergranate: 130 direkt daneben (vorher 100), nimmt mit dem Abstand ab: 1 m 105, 2 m 82,
@@ -392,6 +438,7 @@ export const SHOP = [
   { title: 'Gewehre', items: ['wolf', 'luchs', 'adler'] },
   { title: 'Ausrüstung', items: ['vest', 'helmet'] },
   { title: 'Granaten', items: ['he', 'flash', 'smoke', 'brand'] },
+  { title: 'Werfer', items: ['nashorn', 'habicht'] },
 ];
 
 export const SLOT_KEYS = ['primary', 'secondary', 'knife', 'util1', 'util2'];

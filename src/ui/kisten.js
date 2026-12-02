@@ -34,13 +34,14 @@ export class Kisten {
    * kontoOffen(): true, wenn es Konten gibt und man nicht angemeldet ist (dann wirbt ein Knopf für
    * das Geschenk fürs Konto); onKonto(): zum Bildschirm "Konto erstellen"
    */
-  constructor(game, audio, { show, looks, setLooks, kontoOffen, onKonto }) {
+  constructor(game, audio, { show, looks, setLooks, kontoOffen, onKonto, onWeapon }) {
     this.g = game;
     this.audio = audio;
     this.show = show;
     this.getLooks = looks;
     this.putLooks = setLooks;
     this.kontoOffen = kontoOffen;
+    this.onWeapon = onWeapon;
     $('btn-kisten-konto').addEventListener('click', () => {
       if (this.back()) onKonto();
     });
@@ -77,8 +78,9 @@ export class Kisten {
 
   open() {
     this.hover = this.picked = null;
-    this.render();
+    // erst zeigen, dann füllen: die Vorschau gibt es nur bei offenem Bildschirm
     this.show('kisten');
+    this.render();
   }
 
   /** Zurück: erst die Rolle schließen (läuft sie noch, zum Ergebnis springen); true = Bildschirm darf zu */
@@ -122,6 +124,8 @@ export class Kisten {
 
   // Vorschau rechts: Karte unter der Maus, sonst die angeklickte, sonst der Gewinn, sonst die Atombombe
   _preview() {
+    // nur bei offenen Kisten: Mausereignisse der versteckten Liste kommen auch noch nach Esc
+    if ($('kisten').hidden) return;
     const id = this.hover || this.picked;
     const item = (id && CASE_ITEMS.find((i) => i.id === id)) || this.result?.item
       || CASE_ITEMS.find((i) => i.target === 'atombombe');
@@ -224,7 +228,10 @@ export class Kisten {
     const plus = (n) => `<b class="plus" data-roh>+${num(n)}</b> <span>Münzen</span>`;
     let note = fresh ? '<span>Neuer Skin!</span>' : '<span>Schon in deiner Sammlung</span>';
     if (item.kind === 'serie') note = '<span>Einmal einsetzen, ganz ohne Abschüsse: in der Partie mit der Taste für Abschussserien</span>';
-    else if (item.kind === 'waffe') note = '<span>Ab jetzt für immer im Kaufmenü</span>';
+    else if (item.kind === 'waffe') {
+      note = '<span>Ab jetzt für immer in deiner Ausrüstung (Charakter)</span>';
+      this.onWeapon?.(item.target);
+    }
     if (refund) note += ` ${plus(refund)}`;
     if (bonus) note += ` ${plus(bonus)}`;
     $('roll-note').innerHTML = note;

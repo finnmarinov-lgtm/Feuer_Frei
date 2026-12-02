@@ -54,19 +54,28 @@ void main() {
   float ao = t.b;
   vec3 col = vCol.rgb * (uAmbient * (0.25 + 0.75 * ao) + 1.25 * d * (0.4 + 0.6 * ao));
   // Glut: in den Furchen zuerst, je heißer, desto gelber und flächiger
+  // (weich verteilt, in den Furchen nur etwas stärker: sonst sieht es nach Lava aus)
   float g = vGlow;
   vec3 hot = mix(vec3(1.5, 0.2, 0.02), vec3(3.8, 1.7, 0.35), smoothstep(0.15, 0.9, g));
   hot = mix(hot, vec3(5.0, 4.0, 2.6), smoothstep(1.0, 1.9, g));
   float deep = smoothstep(0.3, 0.72, 1.0 - ao);
-  col += hot * g * (0.05 + 1.35 * deep + 0.8 * smoothstep(0.6, 1.7, g));
+  col += hot * g * (0.32 + 0.75 * deep + 0.8 * smoothstep(0.6, 1.7, g)) * (0.55 + 0.45 * t.a);
   gl_FragColor = vec4(col, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
 
-const COUNT = { cap: 96, core: 30, stem: 48, base: 84 };
+const COUNT = { cap: 96, core: 30, stem: 48, base: 84, ring: 26 };
 const TOTAL = Object.values(COUNT).reduce((a, b) => a + b, 0);
+
+// Farben (linear): oben auf dem Kopf hell in der Sonne, darunter dunkel und glühend, der Stiel zieht
+// Staub hoch, der Kondensring ist weiß. Der Staub hat die Farbe der Gegend (world/landplan.js KIND).
+const TOP = [0.6, 0.54, 0.47];
+const UNDER = [0.19, 0.155, 0.13];
+const STEM = [0.3, 0.25, 0.21];
+const CLOUD = [0.92, 0.92, 0.95];
+export const DUST = { wueste: [0.6, 0.5, 0.38], gruen: [0.42, 0.37, 0.31], kueste: [0.56, 0.52, 0.47] };
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const smooth = (a, b, x) => {
@@ -74,6 +83,12 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 const mix = (a, b, t) => a + (b - a) * t;
+// Farbe zwischen a und b (in ein festes Feld, wird sofort verbraucht)
+const _c = [0, 0, 0];
+const mix3 = (a, b, t) => {
+  for (let i = 0; i < 3; i++) _c[i] = a[i] + (b[i] - a[i]) * t;
+  return _c;
+};
 
 /**
  * Rauchballen aus vielen weich verschmolzenen Beulen in verschiedenen Größen (wie Blumenkohl).
@@ -165,6 +180,9 @@ export class NukeEffect {
     this.simple = false;
     this.t = 0;
     this.pos = new THREE.Vector3();
+    this.sun = sunDir;
+    // Farbe des Staubs (setzt game/nuke.js nach der Gegend)
+    this.dust = DUST.wueste;
     this.group = new THREE.Group();
     this.group.name = 'Atompilz';
     this.group.visible = false;
@@ -284,6 +302,8 @@ export class NukeEffect {
     this.puffs.geometry.instanceCount = this.list.length;
     this.scorch.position.set(pos.x, pos.y + 0.35, pos.z);
     this.ring.position.set(pos.x, pos.y + 5, pos.z);
+    const d = this.dust;
+    this.ring.material.uniforms.uColor.value.setRGB(Math.min(1, d[0] * 1.3), Math.min(1, d[1] * 1.3), Math.min(1, d[2] * 1.3));
     this.dome.position.copy(pos);
   }
 
@@ -323,21 +343,29 @@ export class NukeEffect {
     const heat = Math.exp(-t / 1.9);
     const ember = Math.exp(-t / 6.5);
     const grow = smooth(0, 0.55, t);
+    // erst nur Feuerball, dann Rauch: oben hell in der Sonne, unten dunkel
+    const cool = smooth(1.2, 6, t);
+    // Richtung zur Sonne, waagerecht: die Sonnenseite des Pilzes ist heller
+    const sl = Math.hypot(this.sun.x, this.sun.z) || 1;
+    const sx = this.sun.x / sl, sz = this.sun.z / sl;
+    const dust = this.dust;
     for (const p of this.list) {
-      let x = 0, y = 0, z = 0, s = 1, al = 0, gl = 0, shade = p.shade;
+      let x = 0, y = 0, z = 0, s = 1, al = 0, gl = 0, shade = p.shade, col = TOP, tone = 0, sunny = 0;
       if (p.kind === 'cap') {
-        // Wulst, der sich nach innen einrollt
+        // Wulst, der sich nach innen einrollt; breiter als hoch
         const w = p.w + roll * 1.5;
-        const rr = R + Math.cos(w) * thick * 0.8;
+        const sw = Math.sin(w);
+        const rr = R + Math.cos(w) * thick * 0.85;
         x = Math.cos(p.a) * rr;
         z = Math.sin(p.a) * rr;
-        y = H + Math.sin(w) * thick * 0.68 + p.off * 6;
+        y = H + sw * thick * 0.6 + p.off * 6;
         s = (30 + R * 0.62) * p.size;
         al = grow;
-        // unten und innen glüht es am längsten
-        const low = clamp01(0.55 - 0.6 * Math.sin(w));
-        gl = heat * 2 + ember * 0.75 * low;
-        shade *= 0.72 + 0.28 * Math.sin(w);
+        // unten glüht es am längsten
+        const low = clamp01(0.55 - 0.6 * sw);
+        gl = heat * 2 + ember * 0.85 * low * low;
+        tone = clamp01(0.5 + 0.55 * sw) * cool;
+        sunny = (Math.cos(p.a) * sx + Math.sin(p.a) * sz) * clamp01(rr / R);
       } else if (p.kind === 'core') {
         const rr = R * 0.85 * Math.sqrt(p.u);
         x = Math.cos(p.a) * rr;
@@ -345,20 +373,23 @@ export class NukeEffect {
         y = H + thick * (0.6 + 0.32 * (1 - p.u)) + p.off * 8;
         s = (34 + R * 0.7) * p.size;
         al = grow;
-        gl = heat * 1.9 + ember * 0.16;
-        shade *= 1.05;
+        gl = heat * 1.9 + ember * 0.1;
+        tone = (0.75 + 0.25 * (1 - p.u)) * cool;
+        sunny = (Math.cos(p.a) * sx + Math.sin(p.a) * sz) * Math.sqrt(p.u) * 0.6;
       } else if (p.kind === 'stem') {
         // Stiel: unten breit, in der Mitte schlank, zieht Staub nach oben
         const h = (p.u + t * 0.045) % 1;
-        const narrow = 20 + 34 * (1 - h) ** 2.6 + 18 * h * h;
+        const narrow = 26 + 40 * (1 - h) ** 2.6 + 22 * h * h;
         const rr = narrow * (0.3 + 0.7 * Math.abs(p.off)) * (0.6 + 0.4 * grow);
         x = Math.cos(p.a + t * 0.22) * rr;
         z = Math.sin(p.a + t * 0.22) * rr;
         y = 8 + h * Math.max(12, H - thick * 0.3);
-        s = (46 + 20 * grow) * p.size * (0.85 + 0.45 * (1 - h));
+        s = (52 + 24 * grow) * p.size * (0.85 + 0.45 * (1 - h));
         al = smooth(0.2, 1.1, t) * smooth(0, 0.06, h) * (1 - smooth(0.93, 1, h));
-        gl = heat * 1.5 + ember * 0.6 * h;
-        shade *= 0.82;
+        gl = heat * 1.5 + ember * 0.45 * h * h;
+        col = mix3(dust, STEM, smooth(0.05, 0.7, h));
+        shade *= 0.95;
+        sunny = Math.cos(p.a + t * 0.22) * sx + Math.sin(p.a + t * 0.22) * sz;
       } else if (p.kind === 'base') {
         // Staub, der am Boden nach allen Seiten wegläuft
         const rr = (30 + 420 * (1 - Math.exp(-t / 2.9))) * (0.28 + 0.72 * Math.sqrt(p.u));
@@ -366,9 +397,20 @@ export class NukeEffect {
         z = Math.sin(p.a) * rr;
         y = 10 + 15 * Math.abs(p.off) + 20 * smooth(0.5, 6, t) * (1 - p.u);
         s = (52 + 78 * (1 - Math.exp(-t / 2.4))) * p.size;
-        al = smooth(0.08, 0.7, t) * 0.92 * (1 - 0.55 * smooth(5, 14, t)) * (1 - 0.35 * p.u);
+        al = smooth(0.08, 0.7, t) * 0.85 * (1 - 0.55 * smooth(5, 14, t)) * (1 - 0.35 * p.u);
         gl = heat * 1.1 * (1 - p.u);
-        shade *= 0.92;
+        col = dust;
+        shade *= 0.9;
+      } else {
+        // Kondensring: feuchte Luft kondensiert hinter der Druckwelle rund um den Stiel, kommt und vergeht
+        const rr = (R * 0.92 + 24) * (1 + 0.05 * p.off);
+        x = Math.cos(p.a) * rr;
+        z = Math.sin(p.a) * rr;
+        y = H * 0.52 + p.off * 4;
+        s = (30 + R * 0.32) * p.size;
+        al = 0.6 * smooth(1.3, 2.8, t) * (1 - smooth(5, 11, t));
+        col = CLOUD;
+        shade = 1;
       }
       p.x = P.x + x;
       p.y = P.y + y;
@@ -377,10 +419,11 @@ export class NukeEffect {
       p.al = al;
       p.gl = gl;
       p.rotNow = p.rot + p.spin * t;
-      const c = p.kind === 'base' ? [0.4, 0.31, 0.22] : [0.275, 0.225, 0.19];
-      p.r = c[0] * shade;
-      p.g = c[1] * shade;
-      p.b = c[2] * shade;
+      if (col === TOP) col = mix3(UNDER, TOP, tone);
+      shade *= 0.86 + 0.2 * sunny;
+      p.r = col[0] * shade;
+      p.g = col[1] * shade;
+      p.b = col[2] * shade;
     }
     this._upload(camera);
 

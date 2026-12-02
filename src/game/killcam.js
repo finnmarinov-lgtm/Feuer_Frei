@@ -72,6 +72,7 @@ export class KillCam {
     this.ads = 0;
     this.flags = 0;
     this.scoped = false;
+    this.optic = null;
     // letztes Leben im Team-Spiel: Kill-Cam nur einmal kurz, danach nur noch Mitspieler
     this.last = false;
   }
@@ -156,6 +157,7 @@ export class KillCam {
     this.active = false;
     this.view = this.shown = null;
     this.scoped = false;
+    this.optic = null;
     this.eyes = this.watch = this.killer = null;
     for (const r of g.others) r.firstPerson = false;
     g.remote.firstPerson = false;
@@ -306,9 +308,11 @@ export class KillCam {
     }
     if (view === 'overview') {
       this.scoped = false;
+      this.optic = null;
       this._overview(dt);
     } else if (!fp) {
       this.scoped = false;
+      this.optic = null;
       this._deathView(dt, eye);
     } else {
       if (view === 'live') copyState(r.state, this.s);
@@ -342,7 +346,9 @@ export class KillCam {
     const adsTime = def?.ads?.time ?? 0.2;
     const aiming = !!def?.ads && (f & FLAG.ADS) !== 0;
     this.ads = aiming ? Math.min(1, this.ads + dt / adsTime) : Math.max(0, this.ads - dt / adsTime);
-    this.scoped = !!def?.scope && this.ads >= 0.98;
+    this.scoped = !!(def?.scope || def?.optic) && this.ads >= 0.98;
+    // Raketenwerfer: Blick durch seine Optik (orange getönt)
+    this.optic = this.scoped && def.optic ? def : null;
 
     const eyeH = MOVE.eyeStand + (MOVE.eyeCrouch - MOVE.eyeStand) * s.duck;
     cam.position.set(s.pos.x, s.pos.y + eyeH, s.pos.z);
@@ -492,7 +498,7 @@ export class KillCam {
         _n.set(e[4] / 100, e[5] / 100, e[6] / 100).normalize();
         const surface = SURFACES[e[3]];
         g.effects.impact(_p, _n, surface, false);
-        if (sound) g.audio.play('impact', { position: _p, surface, volume: 0.8 });
+        if (sound) g.audio.play('impact', { position: _p, surface, volume: 0.8, replay: true });
         sound = false;
       } else if (gh?.shown && !gh.dead) {
         // Treffer an der eigenen Figur: Blut und Trefferzeichen wie beim Schützen

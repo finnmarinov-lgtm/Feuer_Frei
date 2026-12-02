@@ -34,6 +34,9 @@ const SURFACES = {
   SmokeBody: ['korn', 1.5, 0.3, WEAR.steel],
   Rubber: ['narbung', 1.6, 0.5, null],
   OliveStock: ['narbung', 1, 0.5, WEAR.olive],
+  // Werferrohre ohne abgegriffene Kanten: auf dem langen runden Rohr wirkten die hellen Stellen wie ein Schleier
+  LauncherOlive: ['korn', 1, 0.35, null],
+  Warhead: ['korn', 1.5, 0.3, WEAR.olive],
   Wood: ['holz', 0.5, 0.4, WEAR.wood],
   Glove: ['korn', 2, 0.8, null],
   Sleeve: ['stoff', 1, 0.6, null],
@@ -41,7 +44,7 @@ const SURFACES = {
 
 // Waffen, Messer und Granaten (die Uniform der Figur kommt am Ende von applySurfaces; Kisten und
 // Kulissen haben keine Textur-Koordinaten dafür)
-const MODELS = ['wolf', 'luchs', 'falke', 'keiler', 'adler', 'natter', 'kobra', 'karambit', 'butterfly', 'he', 'flash', 'smoke', 'hornisse', 'brand'];
+const MODELS = ['wolf', 'luchs', 'falke', 'keiler', 'adler', 'natter', 'kobra', 'karambit', 'butterfly', 'he', 'flash', 'smoke', 'hornisse', 'brand', 'nashorn', 'habicht'];
 
 /** sets: { name: { col, arm, nor } } (Texturen); legt sie auf die passenden Materialien der Modelle */
 export function applySurfaces(models, sets) {
