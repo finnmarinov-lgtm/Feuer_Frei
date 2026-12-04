@@ -265,11 +265,15 @@ export function planLand(kind, K, api) {
     for (let t = a; t <= b; t += ROAD_STEP) pts.push(fn(t));
     return pts;
   };
+  // Hauptstraße westlich der Karte (Nord-Süd) und südlich davon (Ost-West); die Zufahrten zur Karte (unten)
+  // zweigen von ihnen ab
+  const westX = (z) => -62 - Math.sin(z / 130) * 24;
+  const southZ = (x) => 74 + Math.sin(x / 150) * 26;
   if (kind === 'kueste') {
     for (const s of [-1, 1]) addRoad(line((t) => [s * t, Math.sin(t / 110) * 16], 50, REACH + 120));
   } else {
-    addRoad(line((t) => [-62 - Math.sin(t / 130) * 24, t], -REACH - 120, REACH + 120));
-    addRoad(line((t) => [t, 74 + Math.sin(t / 150) * 26], -REACH - 120, REACH + 120));
+    addRoad(line((z) => [westX(z), z], -REACH - 120, REACH + 120));
+    addRoad(line((x) => [x, southZ(x)], -REACH - 120, REACH + 120));
   }
 
   // ---------- Orte ----------
@@ -891,8 +895,8 @@ export function planLand(kind, K, api) {
     }
   }
 
-  // ---------- Feldwege: zur nächsten Straße, dazu ein paar lange ins Nirgendwo ----------
-  for (const [x, z, r] of ends) {
+  // ---------- Feldwege: zur nächsten Straße, dazu ein paar lange hinaus bis an die Berge ----------
+  const nearestRoad = (x, z) => {
     let best = null, bd = Infinity;
     for (const pts of P.roads) {
       for (let i = 0; i < pts.length; i += 2) {
@@ -903,6 +907,10 @@ export function planLand(kind, K, api) {
         }
       }
     }
+    return [best, bd];
+  };
+  for (const [x, z, r] of ends) {
+    const [best, bd] = nearestRoad(x, z);
     if (!best || bd > 650 || bd < r + 10) continue;
     const a = Math.atan2(best[1] - z, best[0] - x);
     const pts = curve([x + Math.cos(a) * r, z + Math.sin(a) * r], best, range(-0.15, 0.15));
@@ -910,14 +918,208 @@ export function planLand(kind, K, api) {
     if (pts.every(([px, pz]) => mount(px, pz) <= 2.5)) P.tracks.push(pts);
   }
   for (let i = 0; i < 9; i++) {
-    const a = rand() * Math.PI * 2, d0 = range(220, 700), a2 = a + range(-0.7, 0.7);
-    const pts = curve([Math.cos(a) * d0, Math.sin(a) * d0], [Math.cos(a2) * (REACH + 60), Math.sin(a2) * (REACH + 60)], range(-0.2, 0.2));
-    // endet am Fuß der Berge
-    const end = pts.findIndex(([px, pz]) => mount(px, pz) > 2.5);
-    const kept = end < 0 ? pts : pts.slice(0, end);
-    if (kept.length > 8) P.tracks.push(kept);
+    const a = rand() * Math.PI * 2, d0 = range(220, 700), a2 = a + range(-0.7, 0.7), bend = range(-0.2, 0.2);
+    // zweigt von einer Straße ab (bis 04.12.2026 fing er irgendwo im Gelände an, ein Weg aus dem Nichts)
+    const [from, bd] = nearestRoad(Math.cos(a) * d0, Math.sin(a) * d0);
+    if (!from || bd > 260) continue;
+    const pts = curve(from, [Math.cos(a2) * (REACH + 60), Math.sin(a2) * (REACH + 60)], bend);
+    // endet am Fuß der Berge oder am Ufer, dort steht eine Hütte (bis 04.12.2026 hörte er einfach auf); wer bis
+    // hinaus kommt, läuft am Rand des Geländes weiter
+    const end = pts.findIndex(([px, pz]) => mount(px, pz) > 2.5 || !dry(px, pz));
+    let kept = end < 0 ? pts : pts.slice(0, end);
+    let hut = null;
+    while (end >= 0 && kept.length > 8 && !(hut = hutAt(kept))) kept = kept.slice(0, -1);
+    if (kept.length <= 8 || (end >= 0 && !hut)) continue;
+    P.tracks.push(kept);
+    if (!hut) continue;
+    const [hx, hz, yaw] = hut;
+    const roof = K.style === 'flach' ? { roof: 'flat', par: 0.6, extras: [] } : { roof: 'gable', pitch: range(0.55, 0.7) };
+    P.houses.push({ x: hx, z: hz, w: 6.5, d: 5, yaw, h: 3.4, wall: pick(K.walls), top: pick(K.roofs), ...roof });
+    busy.push([hx, hz, 10, 'hütte']);
+    const [tx, tz] = at(hx, hz, yaw, range(-2, 2), (rand() < 0.5 ? -1 : 1) * range(6, 8));
+    plant(tx, tz, townTree(), 0.85);
   }
+  // Platz für die Hütte am Ende eines Weges: gleich dahinter, in Richtung des Weges
+  function hutAt(pts) {
+    const [x1, z1] = pts[pts.length - 1], [x0, z0] = pts[pts.length - 2];
+    const yaw = Math.atan2(z1 - z0, x1 - x0);
+    const x = x1 + Math.cos(yaw) * 6, z = z1 + Math.sin(yaw) * 6;
+    if (!dry(x, z) || !low(x, z, 8, 2.5) || !free(x, z, 10) || onRoad(x, z, 8) || inTown(x, z, 10) || inBed(x, z, 10) || Math.hypot(x, z) > REACH - 40) return null;
+    return [x, z, yaw];
+  }
+
+  // ---------- Die Karte in der Mitte gehört dazu ----------
+  // Bis 04.12.2026 lag sie als Kasten allein im Gelände, keine Straße führte hin. Jetzt: Zufahrt von der
+  // nächsten Hauptstraße, Vorplatz und Tor, drumherum, was zur Karte passt. Steht hier am Schluss, damit der
+  // Zufall für alles davor gleich bleibt (die Gegend sieht sonst überall anders aus). Im roten Abwurfkreis
+  // (90 m) nur Flaches und Niedriges: Aus dem Bomber soll man das Ziel gut sehen.
+  aroundMap();
 
   P.style = K.style;
   return P;
+
+  function aroundMap() {
+    const map = api.map || { gruen: 'halle', kueste: 'hafen' }[kind] || 'hof';
+    const before = new Set(P.trees);
+    const solid = (x, z, w, d, h, c, more = {}) => P.solids.push({ x, z, w, d, h, yaw: 0, c, ...more });
+    // gerade Stücke durch die Ecken, alle step Meter ein Punkt
+    const polyline = (corners, step) => {
+      const pts = [];
+      for (let i = 0; i + 1 < corners.length; i++) {
+        const [ax, az] = corners[i], [bx, bz] = corners[i + 1];
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / step));
+        for (let k = i ? 1 : 0; k <= n; k++) pts.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+      }
+      return pts;
+    };
+    // Zufahrt (gepflastert, w breit): darf bis an die Karte heran (near), liegt 2 cm über der Hauptstraße
+    const drive = (corners, w) => {
+      const pts = polyline(corners, ROAD_STEP);
+      pts.near = true;
+      pts.w = w;
+      addRoad(pts);
+    };
+    // Fahrzeuge aus Kästen, das reicht von oben: [u längs, v quer, Länge, Breite, Höhe über dem Boden, Höhe, Farbe]
+    const vehicle = (x, z, yaw, parts) => {
+      for (const [u, v, len, wid, lift, h, c] of parts) {
+        const [px, pz] = at(x, z, yaw, u, v);
+        P.solids.push({ x: px, z: pz, w: len, d: wid, h, yaw, c, lift, mx: x, mz: z });
+      }
+    };
+    const dark = [0.06, 0.06, 0.07];
+    const car = (x, z, yaw, c) => vehicle(x, z, yaw, [[0, 0, 4.4, 1.8, 0.3, 0.75, c], [-0.3, 0, 2.3, 1.62, 1.05, 0.55, c.map((k) => k * 0.82)]]);
+    const pickup = (x, z, yaw, c) => vehicle(x, z, yaw, [[0, 0, 5.2, 1.9, 0.35, 0.8, c], [0.9, 0, 2.2, 1.75, 1.15, 0.7, c.map((k) => k * 0.85)], [-1.4, 0, 2.2, 1.6, 1.15, 0.12, dark]]);
+    const truck = (x, z, yaw, c, load) => vehicle(x, z, yaw, [
+      [0, 0, 15.6, 2.2, 0.35, 0.75, dark], [-1.1, 0, 13.4, 2.5, 1.1, 2.7, load], [6.9, 0, 2.2, 2.5, 0.5, 2.9, c],
+    ]);
+    const COLORS = [[0.62, 0.62, 0.6], [0.08, 0.08, 0.09], [0.42, 0.1, 0.07], [0.12, 0.2, 0.36], [0.45, 0.45, 0.46], [0.66, 0.6, 0.48], [0.18, 0.28, 0.2]];
+    // Bäume, die schon vorher hier standen (Hecken, Wald), weg; die eben gepflanzten bleiben (am Objekt
+    // erkannt, nicht an der Stelle in der Liste: die verschiebt sich, sobald ein alter Baum fehlt)
+    const clear = (x0, x1, z0, z1) => {
+      const out = (t) => t.x < x0 || t.x > x1 || t.z < z0 || t.z > z1;
+      P.trees = P.trees.filter((t) => !before.has(t) || out(t));
+      P.rocks = P.rocks.filter(out);
+    };
+
+    if (map === 'hof') {
+      // Hof: Mauern bei x ±30..31 und z ±20..21, 7 m hoch (world/map.js). Tore in West- und Ostmauer,
+      // vorn ein Vorplatz mit Zufahrt von der Straße im Westen, hinten Gärten mit Palmen und ein Feldweg zur
+      // Straße im Süden, Anbauten an den langen Mauern: ein Gehöft an einer Oase
+      const stone = [0.6, 0.48, 0.34], wood = [0.2, 0.12, 0.07];
+      for (const s of [-1, 1]) {
+        solid(s * 31.11, 0, 0.18, 4.4, 4.5, wood, { y: 0 });
+        solid(s * 31.2, 0, 0.36, 4.9, 0.8, stone, { y: 4.5 });
+        for (const k of [-1, 1]) solid(s * 31.45, k * 3.05, 0.95, 1.3, 8.1, stone, { y: 0 });
+      }
+      P.pads.push({ type: 'court', x: -42, z: 0, yaw: 0, hu: 9, hv: 12 });
+      drive([[westX(0) + ROAD / 2, 0], [-33.4, 0]], 6);
+      for (const k of [-1, 1]) plant(-36.5, k * 8.2, 'palm', 0.9);
+      pickup(-45.5, -8.4, Math.PI / 2 + 0.08, [0.66, 0.64, 0.6]);
+      pickup(-41, 8.6, -Math.PI / 2 - 0.12, [0.42, 0.12, 0.08]);
+      // Anbauten außen an der Nord- und Südmauer (flach, niedriger als die Mauer)
+      const wall = K.walls[0].map((c) => c * 0.95), top = K.roofs[0];
+      for (const s of [-1, 1]) {
+        P.houses.push({ x: s * 17, z: s * 23.6, w: 14, d: 5, yaw: 0, h: 3.6, base: -0.4, wall, roof: 'flat', par: 0.6, top, extras: [] });
+      }
+      // Palmen an den langen Mauern
+      for (const s of [-1, 1]) {
+        for (let x = -26; x <= 26; x += 8.7) if (rand() < 0.8) plant(x + range(-1.2, 1.2), s * (29 + range(-1, 1)), 'palm', range(0.75, 1));
+      }
+      // Gärten hinter dem Osttor, Palmen in Reihen dazwischen, Feldweg zur Straße im Süden
+      for (const x of [45, 64]) {
+        for (const z of [-13.5, 13.5]) P.fields.push({ x, z, yaw: 0, hu: 8, hv: 10, crop: pick(CROPS.wueste.slice(0, 3)), rows: rand() < 0.5 ? 0 : 1 });
+      }
+      for (const x of [35, 54.5, 74]) {
+        for (let z = -24; z <= 24; z += 6) {
+          if (Math.abs(z) > 4 && rand() < 0.8) plant(x + range(-0.8, 0.8), z + range(-0.8, 0.8), 'palm', range(0.7, 1));
+        }
+      }
+      P.tracks.push(polyline([[31.5, 0], [74, 0], [88, 22], [88, southZ(88) - 2]], 6));
+    } else if (map === 'halle') {
+      // Lagerhalle: Halle bis x ±17,3, Höfe bis x ±31 mit 6 m hohen Mauern (world/map.js). Rundherum ein
+      // Betriebshof mit Zaun: Lkw-Stellplätze im Norden, Parkplatz im Süden, Pförtnerhaus und Verwaltung an der
+      // Einfahrt von der Straße im Westen; Tore in den Hofmauern; im Osten eine Werkstraße zur Straße im Süden
+      // und zu einer zweiten Halle
+      const X0 = -44, X1 = 46, Z0 = -46, Z1 = 36;
+      P.pads.push({ type: 'hard', x: (X0 + X1) / 2, z: (Z0 + Z1) / 2, yaw: 0, hu: (X1 - X0) / 2, hv: (Z1 - Z0) / 2 });
+      P.pads.push({ type: 'bays', x: 0, z: -37, yaw: 0, hu: 26.4, hv: 9, step: 4.4, back: -1 });
+      P.pads.push({ type: 'bays', x: 2.6, z: 32.6, yaw: 0, hu: 37.8, hv: 3.4, step: 2.7, back: 1 });
+      for (const s of [-1, 1]) {
+        solid(s * 31.11, 0, 0.18, 8, 4.8, [0.24, 0.3, 0.28], { y: 0 });
+        for (const k of [-1, 1]) solid(s * 31.3, k * 4.3, 0.55, 0.55, 6.4, [0.55, 0.55, 0.52], { y: 0 });
+      }
+      const fence = (x0, z0, x1, z1) => solid((x0 + x1) / 2, (z0 + z1) / 2, Math.max(0.1, Math.abs(x1 - x0)), Math.max(0.1, Math.abs(z1 - z0)), 2.2, [0.16, 0.19, 0.17]);
+      fence(X0, Z0, X1, Z0);
+      fence(X0, Z1, X1, Z1);
+      for (const x of [X0, X1]) {
+        fence(x, Z0, x, -6.5);
+        fence(x, 6.5, x, Z1);
+      }
+      const white = [0.7, 0.7, 0.68], flat = [0.3, 0.3, 0.32];
+      P.houses.push({ x: X0 + 3.6, z: -10.5, w: 5, d: 4, yaw: 0, h: 3.2, wall: white, roof: 'flat', par: 0.4, top: flat, extras: [] });
+      P.houses.push({ x: -36.5, z: -40, w: 13, d: 10, yaw: 0, h: 6.8, wall: [0.66, 0.65, 0.6], roof: 'flat', par: 0.8, top: flat, extras: rooftop(13, 10) });
+      for (let k = 0; k < 12; k++) {
+        if (rand() < 0.45) continue;
+        truck(-24.2 + k * 4.4, -37.6, Math.PI / 2, pick(COLORS), rand() < 0.6 ? [0.72, 0.72, 0.7] : pick(COLORS));
+      }
+      for (let k = 0; k < 28; k++) {
+        if (rand() < 0.35) continue;
+        car(-33.85 + k * 2.7, 32.7, (rand() < 0.5 ? 1 : -1) * Math.PI / 2, pick(COLORS));
+      }
+      const xs = 62;
+      drive([[westX(0) + ROAD / 2, 0], [-33.4, 0]], 7);
+      drive([[33.4, 0], [xs - 3.4, 0]], 7);
+      drive([[xs, southZ(xs) - ROAD / 2], [xs, -48]], 7);
+      // zweite Halle mit eigenem Hof am Ende der Werkstraße (außerhalb des Abwurfkreises)
+      P.pads.push({ type: 'hard', x: 95, z: -48, yaw: 0, hu: 37, hv: 18 });
+      P.specials.push({ type: 'shed', x: 106, z: -48, yaw: 0, w: 36, d: 22, h: 9 });
+      truck(76, -60, 0, pick(COLORS), [0.72, 0.72, 0.7]);
+      truck(78, -35, Math.PI, pick(COLORS), pick(COLORS));
+      // Bäume: am Zaun im Süden und Westen, an der Werkstraße, hinter der zweiten Halle
+      for (let x = X0 + 3; x <= X1 - 2; x += 9.5) if (rand() < 0.85) plant(x + range(-1, 1), Z1 + 5 + range(-1, 1), 'leaf', range(0.75, 1));
+      for (const z of [14, 24, 34]) plant(X0 - 6 + range(-1, 1), z, 'leaf', range(0.75, 1));
+      for (let z = -21; z <= 76; z += 9.5) if (Math.abs(z) > 8 && rand() < 0.85) plant(xs + 7 + range(-1, 1), z, 'leaf', range(0.75, 1));
+      for (let x = 62; x <= 128; x += 11) if (rand() < 0.8) plant(x + range(-1.5, 1.5), -71 + range(-1.5, 1.5), 'leaf', range(0.8, 1));
+      clear(X0 - 3, X1 + 3, Z0 - 3, Z1 + 3);
+      clear(56, 134, -68, -28);
+      clear(56, 72, -28, 82);
+    } else if (map === 'hafen') {
+      // Hafen: Mole x ±47, z ±30, an den Enden die Backsteinwand des Speichers bei x ±44..47, 11 m hoch
+      // (world/hafen.js). Die Mole geht als Kaiplatte an Land weiter, darauf der Speicher selbst (die Wand der
+      // Karte ist seine Traufseite), dahinter ein Hafenhof mit Zaun und Tor, durch das die Küstenstraße kommt
+      const brick = [0.46, 0.22, 0.15], slate = [0.2, 0.21, 0.23];
+      const X0 = 79, X1 = 117, Z0 = -26, Z1 = 34;
+      for (const s of [-1, 1]) {
+        P.piers.push({ x: s * 63, z: 0, hu: 16, hv: 30.35, top: 0, edge: 'z' });
+        P.houses.push({ x: s * 58.1, z: 0, w: 22, d: 60.8, yaw: 0, h: 11, base: 0, wall: brick, roof: 'gable', top: slate, pitch: 0.5, noShadow: true });
+        P.pads.push({ type: 'quay', x: (s * (X0 + X1)) / 2, z: (Z0 + Z1) / 2, yaw: 0, hu: (X1 - X0) / 2, hv: (Z1 - Z0) / 2 });
+        const fence = (x0, z0, x1, z1) => solid(s * ((x0 + x1) / 2), (z0 + z1) / 2, Math.max(0.1, Math.abs(x1 - x0)), Math.max(0.1, Math.abs(z1 - z0)), 2.2, [0.16, 0.18, 0.18]);
+        fence(X0, Z0, X1, Z0);
+        fence(X0, Z1, X1, Z1);
+        fence(X1, Z0, X1, 5);
+        fence(X1, 23, X1, Z1);
+        P.houses.push({ x: s * 113.5, z: 27.5, w: 5, d: 4, yaw: 0, h: 3.2, wall: [0.8, 0.79, 0.75], roof: 'flat', par: 0.4, top: [0.3, 0.3, 0.32], extras: [] });
+        // Container in zwei Blöcken (12-m-Container längs, ein bis drei hoch)
+        const CONT = [[0.42, 0.07, 0.04], [0.06, 0.16, 0.36], [0.08, 0.28, 0.13], [0.62, 0.3, 0.05], [0.42, 0.42, 0.4], [0.7, 0.68, 0.62]];
+        for (const [cx0, cz0, rows] of [[83, -24, 4], [97, -24, 4], [83, 25, 3], [97, 25, 2]]) {
+          for (let r = 0; r < rows; r++) {
+            const levels = 1 + Math.floor(rand() * rand() * 3.5);
+            for (let lv = 0; lv < levels; lv++) {
+              P.solids.push({ x: s * (cx0 + 6.1), z: cz0 + r * 2.5 + 1.22, w: 12.1, d: 2.38, h: 2.53, yaw: 0, c: pick(CONT), lift: 0.2 + lv * 2.59 });
+            }
+          }
+        }
+        truck(s * 92, 4, s < 0 ? 0 : Math.PI, pick(COLORS), pick(CONT));
+        truck(s * 104, -6, s < 0 ? Math.PI : 0, pick(COLORS), [0.72, 0.72, 0.7]);
+        // Lichtmasten
+        for (const z of [-8, 21]) {
+          solid(s * 81, z, 0.45, 0.45, 19, [0.5, 0.5, 0.5]);
+          solid(s * 81, z, 2.4, 0.9, 0.7, [0.25, 0.25, 0.26], { lift: 19 });
+        }
+        for (let x = X0 + 3; x <= X1 - 2; x += 8.5) {
+          for (const z of [Z0 - 5, Z1 + 5]) if (rand() < 0.75) plant(s * (x + range(-1, 1)), z + range(-1.5, 1.5), 'pine', range(0.7, 0.95));
+        }
+      }
+    }
+  }
 }

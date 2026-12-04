@@ -8,22 +8,23 @@ import { CLEAR } from './landplan.js';
 
 export const PAINT = { half: 1450, size: 2048 };
 
+// court: Vorplatz aus Kies, hard: Asphalt eines Betriebshofs, quay: Beton am Hafen (rund um die Karte in der Mitte)
 const PAL = {
   wueste: {
     gravel: '#5c4c3e', sheet: '#cdb189', bed: '#d6c09a', channel: '#e6d3ad', bank: '#55513a', scrub: '#3e3b25', around: '#6e5c48',
     street: '#5b5550', walk: '#9e927f', lot: '#a48d6c', plaza: '#c0b29a', park: '#4d6833', pitch: '#4a7330', line: '#e8e6dc',
     track: '#c8b28e', grove: '#4b4330', yard: '#a7977c', apron: '#8e8c86', runway: '#38383a', shoulder: '#7d7462', taxi: '#4a4a4c',
-    dune: ['#d4ba90', '#8c6e4d'],
+    dune: ['#d4ba90', '#8c6e4d'], court: '#bdb19c', hard: '#4f4c49', quay: '#8a8680',
   },
   gruen: {
     street: '#4a4a4d', walk: '#8a877f', lot: '#56713a', plaza: '#8d887e', park: '#4a6a32', pitch: '#4c7532', line: '#e6e6de',
     track: '#857559', yard: '#8a8270', hedge: '#2c4120', forest: '#25361a', water: '#2a3c44', water2: '#3d5560', bank: '#36502a',
-    border: '#3b3a25',
+    border: '#3b3a25', court: '#8a8270', hard: '#4e4e51', quay: '#7e7c78',
   },
   kueste: {
     street: '#58544f', walk: '#b6ab98', lot: '#a39885', plaza: '#cbbfaa', park: '#55703a', pitch: '#4c7532', line: '#e8e6de',
     track: '#9c8a6a', yard: '#a8a090', garden: '#5a7340', pool: '#3aa0c6', poolRim: '#d8d2c4', macchia: '#33452a', grove: '#8f7a5c',
-    around: '#8a7c64',
+    around: '#8a7c64', court: '#a39885', hard: '#55524e', quay: '#8c8984',
   },
 };
 
@@ -191,36 +192,55 @@ export function paintLand(P, kind, sun, api) {
   const sy = Math.max(0.3, sun.y);
   const sx = -sun.x / sy, sz = -sun.z / sy;
   const ang = Math.atan2(sz, sx), len = Math.hypot(sx, sz);
-  g.globalAlpha = 0.36;
-  g.fillStyle = '#0a0806';
-  g.beginPath();
-  for (const t of P.trees) {
-    const off = t.h * (t.k === 'palm' ? 0.85 : 0.62);
-    const cx = t.x + sx * off, cz = t.z + sz * off;
-    const rx = t.w * 0.5 + t.h * 0.1 * len, ry = t.w * 0.45;
-    g.moveTo(cx + rx * Math.cos(ang), cz + rx * Math.sin(ang));
-    g.ellipse(cx, cz, rx, ry, ang, 0, Math.PI * 2);
-  }
-  g.fill();
-  g.globalAlpha = 0.3;
-  g.strokeStyle = '#0a0806';
-  g.lineWidth = 0.7;
-  g.beginPath();
-  for (const t of P.trees) {
-    if (t.k !== 'palm' && t.k !== 'pine') continue;
-    const off = t.h * (t.k === 'palm' ? 0.85 : 0.62);
-    g.moveTo(t.x, t.z);
-    g.lineTo(t.x + sx * off, t.z + sz * off);
-  }
-  g.stroke();
-
+  shadows(P.trees);
   g.restore();
+
+  // ---------- rund um die Karte in der Mitte ----------
+  // Bis hierher bleibt der Kreis um die Mitte leer (oben ausgespart). Seit 05.12.2026 malt dieser zweite Gang dort
+  // nur, was zur Karte gehört: Vorplatz, Betriebshof, Gärten, Wege und die Schatten der Bäume.
+  g.save();
+  g.beginPath();
+  g.arc(0, 0, CLEAR - 25, 0, Math.PI * 2);
+  g.clip();
+  const inner = (x, z, r) => Math.hypot(x, z) < CLEAR - 25 + r;
+  for (const f of P.fields) if (inner(f.x, f.z, Math.hypot(f.hu, f.hv))) field(f);
+  for (const t of P.tracks) if (t.some(([x, z]) => inner(x, z, 4))) stroke(t, 3.6, C.track, kind === 'gruen' ? 0.75 : 0.6);
+  for (const p of P.pads) if (inner(p.x, p.z, Math.hypot(p.hu, p.hv))) pad(p);
+  shadows(P.trees.filter((t) => inner(t.x, t.z, t.h * 2.5)));
+  g.restore();
+
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false;
   tex.anisotropy = 8;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
+
+  // Schatten der Bäume (zur Sonne hin versetzt), dazu die Stämme von Palmen und Pinien als Strich
+  function shadows(list) {
+    g.globalAlpha = 0.36;
+    g.fillStyle = '#0a0806';
+    g.beginPath();
+    for (const t of list) {
+      const off = t.h * (t.k === 'palm' ? 0.85 : 0.62);
+      const cx = t.x + sx * off, cz = t.z + sz * off;
+      const rx = t.w * 0.5 + t.h * 0.1 * len, ry = t.w * 0.45;
+      g.moveTo(cx + rx * Math.cos(ang), cz + rx * Math.sin(ang));
+      g.ellipse(cx, cz, rx, ry, ang, 0, Math.PI * 2);
+    }
+    g.fill();
+    g.globalAlpha = 0.3;
+    g.strokeStyle = '#0a0806';
+    g.lineWidth = 0.7;
+    g.beginPath();
+    for (const t of list) {
+      if (t.k !== 'palm' && t.k !== 'pine') continue;
+      const off = t.h * (t.k === 'palm' ? 0.85 : 0.62);
+      g.moveTo(t.x, t.z);
+      g.lineTo(t.x + sx * off, t.z + sz * off);
+    }
+    g.stroke();
+  }
 
   // Dünenfeld vor den Bergen (quer zur Richtung nach außen): lange, leicht gewellte Rippel. Früher lag es in den
   // Bergen, dort zogen sich die Rippel als Streifen die Hänge hinauf.
@@ -326,6 +346,49 @@ export function paintLand(P, kind, sun, api) {
       fill(pts, C.yard, 0.85);
     } else if (p.type === 'garden') {
       fill(pts, C.garden, 0.9);
+    } else if (p.type === 'court') {
+      // Vorplatz aus hellen Steinplatten, zum Rand hin weicher, Fahrspuren zum Tor
+      fill(rect(p.x, p.z, p.yaw, p.hu + 2.5, p.hv + 2.5), C.court, 0.35);
+      fill(pts, C.court, 1);
+      stripes(pts, p.x, p.z, p.yaw, R, 3, 0.25, '#000000', 0.09);
+      stripes(pts, p.x, p.z, p.yaw + Math.PI / 2, R, 3, 0.25, '#000000', 0.09);
+      stroke(pts, 0.8, '#000000', 0.16, true);
+      for (const v of [-1.3, 1.3]) stroke([at(p.x, p.z, p.yaw, -p.hu - 2, v), at(p.x, p.z, p.yaw, p.hu, v)], 0.9, '#000000', 0.1);
+    } else if (p.type === 'hard') {
+      // Asphalt mit Flicken und Fugen
+      fill(pts, C.hard, 1);
+      stripes(pts, p.x, p.z, p.yaw, R, 9, 0.35, '#000000', 0.12);
+      g.save();
+      path(pts);
+      g.clip();
+      for (let i = 0; i < R / 6; i++) fill(rect(...at(p.x, p.z, p.yaw, range(-p.hu, p.hu), range(-p.hv, p.hv)), p.yaw, range(2, 6), range(1.5, 4)), '#000000', 0.07);
+      g.restore();
+      stroke(pts, 0.6, C.line, 0.35, true);
+    } else if (p.type === 'bays') {
+      // Stellplätze: weiße Striche quer, hinten (back: Seite -1 oder 1) eine Linie längs
+      g.globalAlpha = 0.85;
+      g.strokeStyle = C.line;
+      g.lineWidth = 0.55;
+      g.beginPath();
+      for (let u = -p.hu; u <= p.hu + 0.01; u += p.step) {
+        const [ax, az] = at(p.x, p.z, p.yaw, u, -p.hv), [bx, bz] = at(p.x, p.z, p.yaw, u, p.hv);
+        g.moveTo(ax, az);
+        g.lineTo(bx, bz);
+      }
+      const [ax, az] = at(p.x, p.z, p.yaw, -p.hu, p.back * p.hv), [bx, bz] = at(p.x, p.z, p.yaw, p.hu, p.back * p.hv);
+      g.moveTo(ax, az);
+      g.lineTo(bx, bz);
+      g.stroke();
+    } else if (p.type === 'quay') {
+      // Beton in Platten mit Flecken
+      fill(pts, C.quay, 1);
+      stripes(pts, p.x, p.z, p.yaw, R, 6, 0.3, '#000000', 0.14);
+      stripes(pts, p.x, p.z, p.yaw + Math.PI / 2, R, 6, 0.3, '#000000', 0.14);
+      g.save();
+      path(pts);
+      g.clip();
+      for (let i = 0; i < R / 5; i++) fill(rect(...at(p.x, p.z, p.yaw, range(-p.hu, p.hu), range(-p.hv, p.hv)), p.yaw, range(2, 7), range(2, 5)), '#000000', 0.06);
+      g.restore();
     }
   }
 

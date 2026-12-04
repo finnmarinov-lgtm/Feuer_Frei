@@ -507,7 +507,10 @@ export class Landscape {
 
   build() {
     const kind = MAP.land || 'wueste';
-    if (this.kind === kind) return;
+    // die Gegend hängt auch von der Karte ab (Zufahrt, Vorplatz, was drumherum steht)
+    const key = `${kind}/${MAP.id}`;
+    if (this.key === key) return;
+    this.key = key;
     for (const o of [...this.group.children]) {
       this.group.remove(o);
       o.geometry.dispose();
@@ -524,6 +527,8 @@ export class Landscape {
       mount: (x, z) => this._mount(x, z, K),
       land: (x, z) => (K.ships ? this._land(x, z) : 1),
       water: MAP.water ?? 0,
+      map: MAP.id,
+      size: MAP.size || [66, 46],
     };
     const plan = planLand(kind, K, api);
     this.plan = plan;
@@ -633,24 +638,29 @@ export class Landscape {
     const [mw, md] = MAP.size || [66, 46];
     for (const pts of roads) {
       let len = 0;
+      // Zufahrten zur Karte (near) sind schmaler, reichen bis an ihren Rand und liegen 2 cm über der
+      // Hauptstraße, von der sie abzweigen (sonst flimmert die Stelle, wo beide übereinanderliegen)
+      const half = (pts.w ?? ROAD) / 2, lift = pts.near ? 0.37 : 0.35, edge = pts.near ? 0.3 : 12;
       for (let i = 0; i + 1 < pts.length; i++) {
         const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
         const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1;
         len += l;
         const y0 = this.meshY(x0, z0), y1 = this.meshY(x1, z1);
-        // unter Wasser, durch Berge oder auf der Karte: keine Straße
-        if (Math.min(y0, y1) < (K.ships ? water : -1) || Math.max(y0, y1) > 60 || Math.abs(y1 - y0) > 9) continue;
-        if (Math.abs(x0) < mw / 2 + 12 && Math.abs(z0) < md / 2 + 12) continue;
+        // unter Wasser (nur an der Küste), durch Berge oder auf der Karte: keine Straße. Bis 04.12.2026 galt
+        // auch auf dem Land „tiefer als -1 m = Wasser“: Senken und geebnete Orte liegen dort aber oft tiefer,
+        // so fehlten ganze Stücke, und Straßen hörten mitten im Sand auf
+        if ((K.ships && Math.min(y0, y1) < water) || Math.max(y0, y1) > 60 || Math.abs(y1 - y0) > 9) continue;
+        if (Math.abs(x0) < mw / 2 + edge && Math.abs(z0) < md / 2 + edge) continue;
         // Ecken: Mittel der Richtung davor und danach, damit Kurven keine Lücken haben
         const dir = (k) => {
           const p = pts[Math.max(0, k - 1)], q = pts[Math.min(pts.length - 1, k + 1)];
           const ex = q[0] - p[0], ez = q[1] - p[1], el = Math.hypot(ex, ez) || 1;
-          return [(-ez / el) * (ROAD / 2), (ex / el) * (ROAD / 2)];
+          return [(-ez / el) * half, (ex / el) * half];
         };
         const [ax, az] = dir(i), [bx, bz] = dir(i + 1);
         const v0 = (len - l) / 16, v1 = len / 16;
         // jede Ecke auf den Boden darunter: am schrägen Hang versinkt sonst ein Rand im Gelände
-        const P = (px, pz) => [px, this.meshY(px, pz) + 0.35, pz];
+        const P = (px, pz) => [px, this.meshY(px, pz) + lift, pz];
         b.poly([P(x0 - ax, z0 - az), P(x1 - bx, z1 - bz), P(x1 + bx, z1 + bz), P(x0 + ax, z0 + az)], c, [0, 0, 0], [[0, v0], [0, v1], [1, v1], [1, v0]]);
       }
     }
@@ -686,16 +696,21 @@ export class Landscape {
     for (const h of plan.houses) this._house(h, B);
     for (const sp of plan.specials) this._special(sp, B);
     for (const b of plan.solids) {
-      const y0 = b.y ?? this.meshY(b.x, b.z) - 0.2;
+      // y: feste Höhe; lift: so hoch über dem Boden (Teile übereinander, etwa bei Fahrzeugen)
+      const ground = this.meshY(b.x, b.z) - 0.2;
+      const y0 = b.y ?? ground + (b.lift || 0);
       const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
       const T = (u, y, v) => [b.x + u * c - v * s, y, b.z + u * s + v * c];
-      box(B.solid, T, 0, 0, b.w / 2, b.d / 2, y0, y0 + b.h, b.c, [b.mx ?? b.x, b.base ?? y0, b.mz ?? b.z]);
+      box(B.solid, T, 0, 0, b.w / 2, b.d / 2, y0, y0 + b.h, b.c, [b.mx ?? b.x, b.base ?? (b.lift ? ground : y0), b.mz ?? b.z]);
     }
     for (const p of plan.piers) {
       const T = (u, y, v) => [p.x + u, y, p.z + v];
       box(B.solid, T, 0, 0, p.hu, p.hv, -15, p.top, [0.4, 0.39, 0.37], [p.x, p.top, p.z]);
-      // Kante zum Wasser: dunkle Fender
-      for (const s of [-1, 1]) box(B.solid, T, s * (p.hu + 0.3), 0, 0.3, p.hv - 2, p.top - 2.4, p.top - 0.4, [0.05, 0.05, 0.05], [p.x, p.top, p.z]);
+      // Kante zum Wasser: dunkle Fender, an den Seiten längs x (Containermole) oder längs z (Kaiplatte der Karte)
+      for (const s of [-1, 1]) {
+        if (p.edge === 'z') box(B.solid, T, 0, s * (p.hv + 0.3), p.hu - 2, 0.3, p.top - 2.4, p.top - 0.4, [0.05, 0.05, 0.05], [p.x, p.top, p.z]);
+        else box(B.solid, T, s * (p.hu + 0.3), 0, 0.3, p.hv - 2, p.top - 2.4, p.top - 0.4, [0.05, 0.05, 0.05], [p.x, p.top, p.z]);
+      }
     }
     const add = (b, mat, name) => {
       if (!b.pos.length) return;
@@ -728,7 +743,8 @@ export class Landscape {
     }
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const W = w / 2, D = d / 2;
-    const y0 = this._footY(x, z, W, D, c, s) - 0.4;
+    // base: fester Fuß (Speicher auf der Kaiplatte am Hafen, Anbauten an der Mauer der Karte)
+    const y0 = h.base ?? this._footY(x, z, W, D, c, s) - 0.4;
     const T = (u, y, v) => [x + u * c - v * s, y0 + y, z + u * s + v * c];
     const mid = [x, y0, z];
     const flat = h.roof === 'flat';
@@ -778,8 +794,11 @@ export class Landscape {
       }
       shadowH = Y + pitch * D * 0.6;
     }
-    const corners = [[-W, -D], [W, -D], [W, D], [-W, D]].map(([u, v]) => [x + u * c - v * s, z + u * s + v * c]);
-    this._shadow(B, corners, shadowH, this.meshY(x, z) + 0.3);
+    // ohne aufgemalten Schatten, wo er neben einer Kaiplatte über dem Wasser schweben würde
+    if (!h.noShadow) {
+      const corners = [[-W, -D], [W, -D], [W, D], [-W, D]].map(([u, v]) => [x + u * c - v * s, z + u * s + v * c]);
+      this._shadow(B, corners, shadowH, this.meshY(x, z) + 0.3);
+    }
     return y0;
   }
 
