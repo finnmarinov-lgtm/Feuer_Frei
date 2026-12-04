@@ -188,19 +188,30 @@
       <!-- unter Konto und Zahnrad: Bewertung an Finn (bewertung.js) -->
       <button id="btn-bewerten" class="top-btn rate-chip" title="Spiel bewerten" aria-label="Spiel bewerten"><span class="rate-text">Spiel bewerten</span></button>
     </div>
-    <div class="logo">FEUER <span>FREI</span></div>
-    <div class="tagline">Mit Freunden online (1 gegen 1 bis 4 gegen 4), gegen die KI oder Training</div>
-    <div class="online-pill" id="menu-online" data-roh hidden><i></i><span id="menu-online-text"></span></div>
-    <div class="buttons">
-      <button class="primary" id="btn-duel">Mehrspieler</button>
-      <button id="btn-bots">Gegen KI</button>
-      <button id="btn-start">Training</button>
-      <button id="btn-locker">Charakter</button>
-      <button id="btn-kisten" class="kisten-btn"><span>Kisten</span><em><i class="coin"></i><b id="menu-coins" data-roh></b></em></button>
+    <!-- Mitte: Titel, darunter die eigene Figur mit ihrem Skin (im Spiel-Bild gezeichnet, so groß wie
+         #menu-figur, siehe game.setShowcase), zu ihren Füßen die Spieler online -->
+    <div class="menu-head">
+      <div class="logo">FEUER <span>FREI</span></div>
+      <div class="tagline">Mit Freunden online (1 gegen 1 bis 4 gegen 4), gegen die KI oder Training</div>
     </div>
-    <div class="menu-map">Karte <div class="seg" id="menu-map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button></div>
-      <small id="menu-map-info"></small></div>
+    <div class="menu-figur" id="menu-figur" title="Charakter"></div>
+    <div class="menu-foot">
+      <div class="online-pill" id="menu-online" data-roh hidden><i></i><span id="menu-online-text"></span></div>
+    </div>
+    <!-- links: das Spielmenü -->
+    <div class="menu-play">
+      <div class="buttons">
+        <button class="primary" id="btn-duel">Mehrspieler</button>
+        <button id="btn-bots">Gegen KI</button>
+        <button id="btn-start">Training</button>
+        <button id="btn-locker">Charakter</button>
+        <button id="btn-kisten" class="kisten-btn"><span>Kisten</span><em><i class="coin"></i><b id="menu-coins" data-roh></b></em></button>
+      </div>
+      <div class="menu-map">Karte <div class="seg" id="menu-map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button></div>
+        <small id="menu-map-info"></small></div>
+    </div>
 
+    <!-- rechts: Beschreibung für Besucher und Suchmaschinen -->
     <section class="about">
       <h1>Feuer Frei – 3D-Shooter im Browser</h1>
       <p>Ein kostenloses Browserspiel: Der Shooter läuft ohne Installation und ohne Konto direkt im Browser, am PC mit Maus und Tastatur, am Handy und Tablet mit Touch-Steuerung.</p>

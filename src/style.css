@@ -878,11 +878,8 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
   .res-rounds th, .res-rounds td { padding: 4px 6px; }
 }
 
-/* Handy hochkant: Schriftzug in eine Zeile, unter den Knöpfen oben rechts, Unterzeile mit Rand */
+/* Handy hochkant (Hauptmenü siehe ganz unten) */
 @media (max-width: 600px) {
-  #menu { padding-top: 76px; }
-  #menu .logo { font-size: clamp(34px, 11vw, 84px); letter-spacing: 3px; white-space: nowrap; }
-  .tagline { font-size: 17px; text-align: center; padding: 0 16px; }
   /* Formulare (Einstellungen, Konto): Beschriftung über dem Regler bzw. Feld statt daneben */
   .form { padding: 14px; box-sizing: border-box; }
   .form label { grid-template-columns: minmax(0, 1fr) 48px; row-gap: 4px; }
@@ -1090,3 +1087,65 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 /* Gegen KI: Münzen je Stärke */
 .bot-coins { display: flex; align-items: center; gap: 6px; color: var(--muted); }
 .bot-coins b { color: var(--accent); margin-right: 6px; }
+
+/* ---------- Hauptmenü mit der eigenen Figur in der Mitte (Wunsch von Finn, 04.12.2026) ----------
+   Mitte: Titel, darunter die Figur mit ihrem Skin, zu ihren Füßen die Spieler online. Links das Spielmenü,
+   rechts die Beschreibung; dahinter kreist die Kamera über der Karte. Die Figur zeichnet das Spiel selbst
+   (game.setShowcase mit stage): genau so groß und dorthin, wie #menu-figur hier liegt. */
+#menu { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.25fr) minmax(300px, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'play head about' 'play figur about' 'play foot about'; gap: 8px 36px; padding: 22px 44px 18px; align-items: center;
+  background: linear-gradient(90deg, rgba(8, 10, 12, 0.72), rgba(8, 10, 12, 0.2) 30%, rgba(8, 10, 12, 0) 42% 58%, rgba(8, 10, 12, 0.2) 70%, rgba(8, 10, 12, 0.72)); }
+#menu::before, #menu::after { display: none; }
+.menu-head { grid-area: head; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+#menu .logo { font-size: clamp(46px, 4.4vw, 84px); }
+#menu .tagline { margin: 0; max-width: 32em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 8px rgba(0, 0, 0, 0.9); }
+.menu-figur { grid-area: figur; align-self: stretch; justify-self: stretch; min-height: 0; cursor: pointer; }
+.menu-foot { grid-area: foot; display: flex; justify-content: center; min-height: 32px; }
+#menu .online-pill { margin: 0; }
+.menu-play { grid-area: play; justify-self: start; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.menu-map { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
+/* oben rechts stehen Konto, Zahnrad und „Spiel bewerten“: die Beschreibung bleibt darunter */
+#menu .about { grid-area: about; justify-self: end; align-self: center; margin: 96px 0 0; max-width: 430px; max-height: calc(100% - 96px); overflow-y: auto;
+  padding: 14px 18px 8px; border-radius: 10px; background: rgba(12, 14, 17, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+/* große Bildschirme (1440p, 4K): das Menü wächst mit, sonst stünden winzige Knöpfe neben der großen Figur */
+@media (min-width: 2200px) and (min-height: 1250px) { #menu { zoom: 1.3; } }
+@media (min-width: 3000px) and (min-height: 1700px) { #menu { zoom: 1.8; } }
+/* schmaler (Tablet, kleines Fenster): oben der Titel, darunter links das Spielmenü und rechts die Figur,
+   die Beschreibung zum Scrollen darunter */
+@media (max-width: 1099px) and (min-height: 541px) {
+  #menu { grid-template-columns: minmax(260px, 1fr) minmax(0, 1.3fr); grid-template-rows: auto clamp(340px, calc(100vh - 210px), 760px) auto auto;
+    grid-template-areas: 'head head' 'play figur' 'play foot' 'about about'; padding: 24px 28px; gap: 8px 24px; }
+  #menu .logo { font-size: clamp(46px, 7vw, 72px); }
+  #menu .about { justify-self: center; align-self: start; margin: 18px 0 0; max-width: 640px; max-height: none; overflow: visible; }
+}
+/* niedrig (Handy quer): alles kleiner, die Beschreibung scrollt in ihrer Spalte */
+@media (max-height: 540px) {
+  #menu { grid-template-columns: minmax(220px, 1fr) minmax(0, 1.2fr) minmax(190px, 1fr); gap: 4px 16px; padding: 10px 16px 8px; }
+  #menu .logo { font-size: clamp(30px, 4.6vw, 46px); letter-spacing: 3px; }
+  #menu .tagline { font-size: 14px; }
+  .menu-play { gap: 8px; }
+  .menu-play .buttons { width: 220px; }
+  .menu-foot { min-height: 26px; }
+  #menu .about { margin-top: 50px; max-height: calc(100% - 50px); font-size: 13px; padding: 10px 12px 4px; }
+  #menu .about h1 { font-size: 15px; }
+}
+/* sehr niedrig (ältere Handys quer, etwa 640 × 360): flachere Knöpfe, ohne Kartenbeschreibung, sonst ragt
+   das Spielmenü oben und unten aus dem Bild */
+@media (max-height: 400px) {
+  #menu .buttons { gap: 6px; }
+  #menu .buttons button { font-size: 17px; padding: 5px 12px; }
+  .menu-map small { display: none; }
+}
+/* Handy hochkant: alles untereinander (Titel, Figur, Spieler online, Spielmenü, Beschreibung), die Seite scrollt */
+@media (max-width: 600px) {
+  #menu { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto clamp(230px, 40vh, 520px) auto auto auto;
+    grid-template-areas: 'head' 'figur' 'foot' 'play' 'about'; padding: 62px 14px 18px; gap: 8px;
+    background: linear-gradient(rgba(8, 10, 12, 0.35), rgba(8, 10, 12, 0.1) 40%, rgba(8, 10, 12, 0.75) 62%); }
+  #menu .logo { font-size: clamp(34px, 11vw, 84px); letter-spacing: 3px; white-space: nowrap; }
+  #menu .tagline { font-size: 16px; padding: 0 8px; }
+  .menu-play { justify-self: center; }
+  /* Knöpfe zu zweit nebeneinander, Mehrspieler über die ganze Breite: so passt alles auf den ersten Blick */
+  .menu-play .buttons { display: grid; grid-template-columns: 1fr 1fr; width: min(380px, calc(100vw - 28px)); }
+  .menu-play .buttons .primary { grid-column: 1 / -1; }
+  #menu .about { justify-self: center; align-self: start; margin: 12px 0 0; max-width: none; max-height: none; overflow: visible; }
+}

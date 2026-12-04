@@ -47,7 +47,8 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 const fmtMoney = geld;
 const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 
-// Vorschau (Waffe oder Figur, die sich rechts dreht) nur dort, wo sie hingehört
+// Vorschau (Waffe oder Figur, die sich rechts dreht) nur dort, wo sie hingehört; im Hauptmenü steht
+// stattdessen die eigene Figur in der Mitte
 const SHOWCASE_SCREENS = new Set(['locker', 'kisten']);
 let onShow = null;
 
@@ -86,7 +87,9 @@ async function boot() {
   audio.setVolume(settings.volume);
   const game = new Game({ renderer, physics, assets, input, audio, settings });
   onShow = (name) => {
-    if (!SHOWCASE_SCREENS.has(name)) game.setShowcase(null);
+    // Hauptmenü: die eigene Figur mit ihrem Skin groß in der Mitte (im Feld #menu-figur)
+    if (name === 'menu') game.setShowcase({ target: 'spieler', skin: skinOf(game.looks, 'spieler'), stage: $('menu-figur') });
+    else if (!SHOWCASE_SCREENS.has(name)) game.setShowcase(null);
   };
   text.textContent = 'Bereite Grafik vor …';
   await nextFrame();
@@ -310,6 +313,8 @@ function setupMenus(game, input, audio) {
     },
   });
   $('btn-locker').addEventListener('click', () => locker.open());
+  // die Figur in der Mitte des Hauptmenüs anklicken: ebenfalls zum Charakter
+  $('menu-figur').addEventListener('click', () => locker.open());
   $('btn-locker-back').addEventListener('click', () => {
     locker.close();
     show('menu');

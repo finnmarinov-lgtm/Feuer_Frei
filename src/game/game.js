@@ -43,6 +43,29 @@ const VIEW_GROUND = [0.03, 1600, 60, 220];
 const VIEW_AIR = [0.8, 5200, 620, 3300];
 const _eye = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
+// Hauptmenü: so steht die eigene Figur da (zum Betrachter, etwas zur Seite gedreht), um diese Richtung
+// wiegt sie sich. Gezeichnet wird sie mit engem Sichtfeld wie mit einem Teleobjektiv: so wirkt sie nicht verzerrt
+const MENU_YAW = Math.PI - 0.8;
+const MENU_FOV = 30;
+
+// weicher runder Schatten unter den Füßen der Figur (Mitte dunkel, nach außen durchsichtig); y = Sohlen
+function footShadow(y) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0.62)');
+  grad.addColorStop(0.5, 'rgba(0, 0, 0, 0.34)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = y + 0.01;
+  mesh.renderOrder = -1;
+  return mesh;
+}
 
 export class Game {
   constructor({ renderer, physics, assets, input, audio, settings }) {
@@ -158,6 +181,9 @@ export class Game {
       applyFinish(m.model, PAINT[knife || id] || [], skinOf(this.looks, knife ? 'messer' : id), knife ? 40 : 22);
       applyFinish(m.model, SLEEVE, skinOf(this.looks, 'spieler'), 9);
     }
+    // die eigene Figur fürs Hauptmenü gleich mit (sonst hinge das erste Bild des Menüs)
+    this.setShowcase({ target: 'spieler', skin: skinOf(this.looks, 'spieler') });
+    this.setShowcase(null);
     await this.precompile();
   }
 
@@ -393,6 +419,9 @@ export class Game {
     this.looks = cleanLooks(raw, true);
     if (this.killcam.saved) this.killcam.saved.looks = this.looks;
     else this.viewmodel.setLooks(this.looks);
+    // Hauptmenü: die Figur in der Mitte trägt gleich den neuen Skin (etwa nach dem Abgleich mit dem Konto)
+    const fig = this.showcaseModels?.spieler;
+    if (fig?.visible && fig.userData.stage) this.setShowcase({ target: 'spieler', skin: skinOf(this.looks, 'spieler'), stage: fig.userData.stage });
   }
 
   /** eigene Kennung in der laufenden Partie (Rolle im 1 gegen 1, Kennung im Team-Spiel) */
@@ -1056,6 +1085,7 @@ export class Game {
   /**
    * Vorschau in der Waffenkammer: target = Waffe, 'messer' (beide Messer) oder 'spieler', skin =
    * Oberfläche. Gezeichnet wird sie wie die Waffe in der Hand (eigene Szene vor der Kamera). null = aus.
+   * stage (Hauptmenü): Feld auf dem Bildschirm (Element), das die Figur ausfüllt; ohne steht sie rechts.
    */
   setShowcase(spec) {
     if (!this.showcase) {
@@ -1069,10 +1099,21 @@ export class Game {
     if (!spec) {
       sc.visible = false;
       this.viewmodel.root.visible = true;
+      this._viewFov(this.settings.viewmodelFov);
       return;
     }
     const m = (this.showcaseModels[spec.target] ||= this._showcaseModel(spec.target));
     for (const part of m.userData.parts) applyFinish(part.model, part.names, spec.skin, part.scale);
+    // das Gewehr in der Hand der Figur trägt den Skin des Wolfs
+    if (m.userData.gun) applyFinish(m.userData.gun, PAINT.wolf, skinOf(this.looks, 'wolf'));
+    // Hauptmenü: groß im Feld stage, sonst rechts im Bild (Waffenkammer, Kisten)
+    m.userData.stage = spec.stage || null;
+    this._viewFov(m.userData.stage ? MENU_FOV : this.settings.viewmodelFov);
+    if (!m.userData.stage) {
+      m.position.copy(m.userData.home);
+      m.scale.setScalar(1);
+      for (const c of m.children) c.visible = true;
+    }
     m.visible = true;
     sc.visible = true;
     // die Waffe in der Hand gehört nicht in die Vorschau, auch kein Magazin, das noch herausfiel
@@ -1130,6 +1171,10 @@ export class Game {
       gun.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
       applyFinish(gun, PAINT.wolf, skinOf(this.looks, 'wolf'));
       soldier.getObjectByName('WeaponAnchor').add(gun);
+      holder.userData.gun = gun;
+      // weicher Schatten unter den Füßen: sonst schwebt die Figur vor der Karte (Hauptmenü)
+      const box = new THREE.Box3().setFromObject(parts[0].pivot);
+      holder.add(footShadow(box.min.y));
       holder.position.set(1.05, -0.05, -3.4);
       holder.userData.spin = true;
     } else if (target === 'messer') {
@@ -1149,6 +1194,7 @@ export class Game {
     }
     holder.userData.parts = parts;
     holder.userData.t = 0;
+    holder.userData.home = holder.position.clone();
     this.showcase.add(holder);
     return holder;
   }
@@ -1158,13 +1204,54 @@ export class Game {
       if (!m.visible) continue;
       m.userData.t += dt;
       const t = m.userData.t;
+      const staged = m.userData.stage && this._fitStage(m);
       for (const part of m.userData.parts) {
+        // Hauptmenü: halb zur Seite gedreht, wiegt sich langsam hin und her
+        if (staged) {
+          part.pivot.rotation.set(0, MENU_YAW + Math.sin(t * 0.35) * 0.3, 0);
+          continue;
+        }
         // Spieler dreht sich ganz, Waffen schwenken hin und her (Lauf nach rechts)
         const spin = m.userData.spin;
         part.pivot.rotation.set(spin === true ? 0 : spin ? 0.3 : 0.12 + Math.sin(t * 0.7) * 0.12,
           spin ? t * (spin === true ? 0.6 : spin) : -Math.PI / 2 + Math.sin(t * 0.5) * 0.55, 0);
       }
     }
+  }
+
+  /**
+   * Hauptmenü: die Figur so weit vor die Kamera stellen, dass sie das Feld stage auf dem Bildschirm
+   * ausfüllt (Platz und Größe legt das CSS fest, auch beim Scrollen am Handy). false, wenn das Feld
+   * gerade keine Größe hat oder nicht im Bild liegt (dann ist die Figur aus).
+   */
+  _fitStage(m) {
+    const r = m.userData.stage.getBoundingClientRect();
+    const w = window.innerWidth || 1, h = window.innerHeight || 1;
+    // die Figur ist 1,85 m groß; mit dem Gewehr braucht sie gut halb so viel Breite wie Höhe
+    const px = Math.min(r.height * 0.92, r.width * 1.7);
+    // zu klein oder (am Handy) aus dem Bild gescrollt: dann gar nicht zeichnen
+    const ok = px > 40 && r.bottom > 0 && r.top < h;
+    for (const c of m.children) c.visible = ok;
+    if (!ok) return false;
+    const cam = this.viewCamera;
+    const tan = Math.tan((cam.fov * DEG) / 2);
+    let d = (1.85 * h) / (2 * tan * px);
+    // weiter als 8 m (kleines Feld): stattdessen kleiner machen, die Kamera sieht nur 10 m weit
+    const s = Math.min(1, 8 / d);
+    d *= s;
+    m.scale.setScalar(s);
+    const x = ((r.left + r.width / 2) / w) * 2 - 1;
+    const y = 1 - ((r.top + r.height / 2) / h) * 2;
+    m.position.set(x * d * tan * cam.aspect, y * d * tan, -d);
+    return true;
+  }
+
+  // Sichtfeld der Kamera für Waffe und Vorschau (im Hauptmenü enger, siehe MENU_FOV)
+  _viewFov(fov) {
+    const cam = this.viewCamera;
+    if (cam.fov === fov) return;
+    cam.fov = fov;
+    cam.updateProjectionMatrix();
   }
 
   // Waffe im Schatten dunkler machen: Strahl vom Auge Richtung Sonne

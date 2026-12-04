@@ -2,7 +2,8 @@
 // eine feste Szene und misst Bilder pro Sekunde und Zeit auf der Grafikkarte.
 // Aufruf (der Entwicklungsserver muss laufen):
 //   node scripts/testlauf/leistung.mjs --gpu=intel --map=hafen --quality=niedrig --scale=1 --size=1920x1080
-//   (dazu --bomber für die Luftansicht aus dem Bomber, --atom für die Explosion von weitem)
+//   (dazu --bomber für die Luftansicht aus dem Bomber, --atom für die Explosion von weitem,
+//   --menu für das Hauptmenü: einmal mit der eigenen Figur in der Mitte, einmal ohne)
 import { launch } from './chrome.mjs';
 
 const opt = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
@@ -66,7 +67,27 @@ try {
         zeichnenCpu: Math.round(cpu / Math.max(1, frames) * 100) / 100, puffer: [g.renderer.renderer.domElement.width, g.renderer.renderer.domElement.height], scale: g.renderer.renderScale, q: g.renderer.qualityKey };
     };
     true`);
-  for (const map of maps) {
+  // --menu: im Hauptmenü bleiben (die Kamera kreist über der Karte), erst mit der Figur messen, dann
+  // ohne sie (Vorschau aus: kein zweiter Zeichendurchgang)
+  if (opt.menu) {
+    for (const map of maps) {
+      for (const quality of qualities) {
+        for (const scale of scales) {
+          await page.eval(`__game.settings.quality = ${JSON.stringify(quality)}; __game.settings.renderScale = ${JSON.stringify(scale)}; __game.applySettings(); __game.settings.fullscreen = false;`);
+          await page.eval(`document.querySelector('#menu-map [data-v="${map}"]').click(); 1`);
+          await page.sleep(3500);
+          await page.eval(`__game.showcase.visible = true; 1`);
+          const mit = await page.eval(`await __mess(${secs})`, secs * 1000 + 30000);
+          await page.eval(`__game.showcase.visible = false; 1`);
+          const ohne = await page.eval(`await __mess(${secs})`, secs * 1000 + 30000);
+          await page.eval(`__game.showcase.visible = true; 1`);
+          console.log(`Menü ${map} ${quality} ${scale} mit Figur: `, JSON.stringify(mit));
+          console.log(`Menü ${map} ${quality} ${scale} ohne Figur:`, JSON.stringify(ohne));
+        }
+      }
+    }
+  }
+  for (const map of opt.menu ? [] : maps) {
     for (const quality of qualities) {
       for (const scale of scales) {
         await page.eval(`__game.settings.quality = ${JSON.stringify(quality)}; __game.settings.renderScale = ${JSON.stringify(scale)}; __game.applySettings(); __game.settings.fullscreen = false;`);
