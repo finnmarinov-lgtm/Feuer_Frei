@@ -222,12 +222,13 @@ export function paintLand(P, kind, sun, api) {
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
 
-  // Dünenfeld in einer Ecke: lange, leicht gewellte Rippel
+  // Dünenfeld vor den Bergen (quer zur Richtung nach außen): lange, leicht gewellte Rippel. Früher lag es in den
+  // Bergen, dort zogen sich die Rippel als Streifen die Hänge hinauf.
   function dunes() {
-    const a = rand() * Math.PI * 2, cx = Math.cos(a) * 1080, cz = Math.sin(a) * 1080, yaw = a + range(-0.6, 0.6);
+    const a = rand() * Math.PI * 2, cx = Math.cos(a) * 640, cz = Math.sin(a) * 640, yaw = a + Math.PI / 2 + range(-0.4, 0.4);
     g.save();
     g.beginPath();
-    g.ellipse(cx, cz, 540, 340, yaw, 0, Math.PI * 2);
+    g.ellipse(cx, cz, 500, 240, yaw, 0, Math.PI * 2);
     g.clip();
     blob(cx, cz, 580, C.dune[0], 0.4);
     const c = Math.cos(yaw), s = Math.sin(yaw);

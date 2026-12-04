@@ -83,7 +83,10 @@ try {
         }
         if (opt.atom) {
           await page.eval(`(() => { const f = __game.flight; f.pos.set(-260, 300, 30); f.yaw = f.aimYaw = f.camYaw = Math.atan2(f.pos.x, f.pos.z); f._drop(); return 1; })()`);
-          await page.sleep(9000);
+          // auf den Einschlag warten statt einer festen Zeit: Im Test-Chrome läuft die Spielzeit bei langen
+          // Bildern (über 0,1 s) hinter der Uhr her, nach 9 s war die Bombe am Hafen noch nicht unten
+          if (!(await page.until('__game.nuke.cine', 20000))) console.log('Achtung: kein Einschlag nach 20 s');
+          await page.sleep(2500);
         }
         if (opt.bomber || opt.atom) {
           console.log('Luftansicht:', await page.eval(`JSON.stringify({ flug: __game.flight.state, luft: __game.aerial, atom: __game.nuke.cine, aufrufe: __game.renderer.renderer.info.render.calls, dreiecke: __game.renderer.renderer.info.render.triangles })`));

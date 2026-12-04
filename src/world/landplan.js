@@ -55,6 +55,8 @@ export const KIND = {
   gruen: {
     seed: 23, hills: 40, peaks: 150, style: 'giebel', beds: 1, farms: 12,
     low: [0.088, 0.108, 0.05], high: [0.128, 0.14, 0.066], rock: [0.15, 0.145, 0.13], road: [0.075, 0.075, 0.08],
+    // Bergwald (Boden unter den Bäumen); ab welcher Steigung und welcher Höhe (Meter) der Fels durchkommt
+    woods: [0.034, 0.056, 0.026], steepAt: [0.55, 1.3], rockAt: [115, 235],
     walls: [[0.6, 0.58, 0.52], [0.66, 0.6, 0.5], [0.72, 0.7, 0.64], [0.55, 0.42, 0.33], [0.62, 0.62, 0.6], [0.7, 0.62, 0.46]],
     roofs: [[0.33, 0.1, 0.06], [0.27, 0.11, 0.07], [0.13, 0.13, 0.15], [0.4, 0.15, 0.07], [0.2, 0.17, 0.16]],
     towns: [{ r: 150, big: true }, { r: 95 }, { r: 85 }, { r: 75 }],
@@ -68,6 +70,10 @@ export const KIND = {
     towns: [{ r: 185, big: true, x: 400, z: 30 }, { r: 95, x: -640, z: 150 }],
   },
 };
+
+// Bergwald (grün): wächst, wo woodAt über WOOD liegt; landscape.js färbt dort auch den Boden dunkler
+export const WOOD = 0.53;
+export const woodAt = (x, z, K) => fbm(x / 300, z / 300, K.seed + 71);
 
 // Feldfrüchte fürs Luftbild
 export const CROPS = {
@@ -163,8 +169,8 @@ function distPoly(poly, x, z) {
 }
 
 /**
- * Plan für eine Art Gegend. api.hill(x, z): Hügelhöhe ohne geebnete Flächen, api.land(x, z): 1 an Land,
- * 0 im Meer, api.water: Höhe des Wassers.
+ * Plan für eine Art Gegend. api.hill(x, z): Hügelhöhe ohne geebnete Flächen, api.mount(x, z): Höhe der Berge
+ * im Ring um die Karte (ohne die Täler), api.land(x, z): 1 an Land, 0 im Meer, api.water: Höhe des Wassers.
  */
 export function planLand(kind, K, api) {
   let seed = K.seed * 7919 + 101;
@@ -182,6 +188,17 @@ export function planLand(kind, K, api) {
   const busy = [];
   const free = (x, z, r, own) => busy.every((b) => (own !== undefined && b[3] === own) || Math.hypot(b[0] - x, b[1] - z) > b[2] + r);
   const dry = (x, z) => api.land(x, z) > 0.98;
+  // An den Bergen wird nichts gebaut und nichts gemalt (sah im Flug aus wie auf den Hang geklebt). Gefragt wird
+  // die Höhe ohne Täler, also eher zu vorsichtig: in den Tälern der Straßen steht auch nichts.
+  const mount = api.mount || (() => 0);
+  const low = (x, z, r, max = 2) => {
+    if (mount(x, z) > max) return false;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      if (mount(x + Math.cos(a) * r, z + Math.sin(a) * r) > max) return false;
+    }
+    return true;
+  };
   const roadGrid = new PointGrid(24);
   const bedGrid = new PointGrid(32);
   const onRoad = (x, z, pad) => roadGrid.near(x, z, ROAD / 2 + ROAD_STEP / 2 + pad);
@@ -216,10 +233,19 @@ export function planLand(kind, K, api) {
     const pts = [];
     for (let i = 0; i < 800; i++) {
       pts.push([x, z]);
-      if (Math.hypot(tx - x, tz - z) < 20) break;
+      // am Ziel oder schon jenseits des Geländes (früher nur bei 20 m: wer das Ziel knapp verfehlte, kreiste
+      // bis zum Ende der Schleife und zog Schlangenlinien über die Berge)
+      if (Math.hypot(tx - x, tz - z) < 60 || (i > 60 && Math.hypot(x, z) > R + 120)) break;
       dir += wrapA(Math.atan2(tz - z, tx - x) - dir) * 0.04 + (noise(i / 8, 0.5, s) - 0.5) * 0.2;
       const r = Math.hypot(x, z);
       if (r < 320) dir += wrapA(Math.atan2(z, x) - dir) * 0.12 * (1 - r / 320);
+      // in den Bergen wie Wasser etwas zur niedrigeren Seite, aber nie weg vom Ziel (das Tal wird ohnehin noch
+      // ausgeschnitten)
+      if (r < REACH && Math.abs(wrapA(Math.atan2(tz - z, tx - x) - dir)) < 0.9) {
+        const fx = x + Math.cos(dir) * 40, fz = z + Math.sin(dir) * 40, nx = -Math.sin(dir) * 45, nz = Math.cos(dir) * 45;
+        const side = mount(fx + nx, fz + nz) - mount(fx - nx, fz - nz);
+        if (side) dir -= Math.max(-0.08, Math.min(0.08, side * 0.003));
+      }
       x += Math.cos(dir) * 12;
       z += Math.sin(dir) * 12;
     }
@@ -260,7 +286,7 @@ export function planLand(kind, K, api) {
       }
       const r = spec.r;
       if (Math.hypot(x, z) - r < CLEAR + 60 || !free(x, z, r + 70) || inBed(x, z, r * 0.55)) continue;
-      let ok = dry(x, z);
+      let ok = dry(x, z) && low(x, z, r + 30);
       for (let k = 0; k < 16 && ok; k++) {
         const a = (k / 16) * Math.PI * 2;
         ok = dry(x + Math.cos(a) * r, z + Math.sin(a) * r);
@@ -277,14 +303,15 @@ export function planLand(kind, K, api) {
   // ---------- Flugplatz (Wüste) ----------
   if (kind === 'wueste') {
     for (let tries = 0; tries < 500; tries++) {
-      const a = rand() * Math.PI * 2, d = range(700, 1100);
+      const a = rand() * Math.PI * 2, d = range(600, 1000);
       const x = Math.cos(a) * d, z = Math.sin(a) * d, yaw = rand() * Math.PI;
       const len = 560, wid = 24;
       let ok = true;
       for (let u = -300; u <= 300 && ok; u += 40) {
         for (let v = -24; v <= 140 && ok; v += 32) {
           const [px, pz] = at(x, z, yaw, u, v);
-          ok = Math.hypot(px, pz) < REACH - 60 && !inBed(px, pz, 8) && !onRoad(px, pz, 12) && free(px, pz, 4);
+          // höchstens am Fuß der Berge: die geebnete Fläche nimmt die Berge darunter weg
+          ok = Math.hypot(px, pz) < REACH - 60 && !inBed(px, pz, 8) && !onRoad(px, pz, 12) && free(px, pz, 4) && mount(px, pz) < 12;
         }
       }
       if (!ok) continue;
@@ -425,8 +452,19 @@ export function planLand(kind, K, api) {
       if (!crossesRunway(pts) || best[1] >= P.towns.length) addRoad(pts);
     }
     for (const t of P.towns) {
-      const a = Math.atan2(t.z, t.x) + range(-0.5, 0.5);
-      const pts = curve([t.x, t.z], [Math.cos(a) * (REACH + 160), Math.sin(a) * (REACH + 160)]);
+      // hinaus durch die niedrigste Stelle der Berge (dort wird das Tal am wenigsten tief)
+      const a0 = Math.atan2(t.z, t.x) + range(-0.5, 0.5);
+      let a = a0, pass = Infinity;
+      for (let k = -5; k <= 5; k++) {
+        const b = a0 + k * 0.1, ex = Math.cos(b) * (REACH + 160), ez = Math.sin(b) * (REACH + 160);
+        let top = 0;
+        for (let f = 0; f <= 1; f += 0.02) top = Math.max(top, mount(t.x + (ex - t.x) * f, t.z + (ez - t.z) * f));
+        if (top + Math.abs(k) * 4 < pass) {
+          pass = top + Math.abs(k) * 4;
+          a = b;
+        }
+      }
+      const pts = curve([t.x, t.z], [Math.cos(a) * (REACH + 160), Math.sin(a) * (REACH + 160)], range(-0.04, 0.04));
       if (!crossesRunway(pts)) addRoad(pts);
     }
   }
@@ -596,7 +634,7 @@ export function planLand(kind, K, api) {
       const s = rand() < 0.5 ? -1 : 1, off = range(30, 50);
       const x = x0 - (dz / l) * s * off, z = z0 + (dx / l) * s * off;
       const yaw = Math.atan2(dz, dx);
-      if (Math.hypot(x, z) < CLEAR + 60 || Math.hypot(x, z) > REACH - 30 || !dry(x, z) || inTown(x, z, 50) || onRoad(x, z, 18) || inBed(x, z, 25) || !free(x, z, 24)) continue;
+      if (Math.hypot(x, z) < CLEAR + 60 || Math.hypot(x, z) > REACH - 30 || !dry(x, z) || inTown(x, z, 50) || onRoad(x, z, 18) || inBed(x, z, 25) || !free(x, z, 24) || !low(x, z, 26, 1.5)) continue;
       busy.push([x, z, 22, 'hof']);
       build(x, z, yaw);
       ends.push([x, z, 0]);
@@ -650,7 +688,7 @@ export function planLand(kind, K, api) {
         if (rand() < 0.26) continue;
         const [x, z] = at(t.x, t.z, t.yaw, u, v);
         const rr = Math.hypot(fu, fv) / 2;
-        if (Math.hypot(x, z) < CLEAR + rr || !dry(x, z) || onRoad(x, z, rr * 0.7) || inBed(x, z, rr * 0.6) || !free(x, z, rr * 0.5, 'ort' + t.id)) continue;
+        if (Math.hypot(x, z) < CLEAR + rr || !dry(x, z) || onRoad(x, z, rr * 0.7) || inBed(x, z, rr * 0.6) || !free(x, z, rr * 0.5, 'ort' + t.id) || !low(x, z, rr)) continue;
         P.fields.push({ x, z, yaw: t.yaw, hu: fu / 2, hv: fv / 2, crop: pick(CROPS[kind]), rows: rand() < 0.5 ? 0 : 1 });
       }
     }
@@ -672,7 +710,7 @@ export function planLand(kind, K, api) {
       }
       const hu = range(30, 48), hv = range(22, 34), yaw = rand() * Math.PI;
       const rr = Math.hypot(hu, hv);
-      if (Math.hypot(x, z) < CLEAR + rr || Math.hypot(x, z) > REACH - rr || !dry(x, z) || !free(x, z, rr) || onRoad(x, z, rr * 0.8) || inBed(x, z, rr * 0.7)) continue;
+      if (Math.hypot(x, z) < CLEAR + rr || Math.hypot(x, z) > REACH - rr || !dry(x, z) || !free(x, z, rr) || onRoad(x, z, rr * 0.8) || inBed(x, z, rr * 0.7) || !low(x, z, rr)) continue;
       if (type === 'olive' && ![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, b]) => dry(...at(x, z, yaw, a * hu, b * hv)))) continue;
       busy.push([x, z, rr, 'hain']);
       P.groves.push({ x, z, yaw, hu, hv, type });
@@ -693,7 +731,7 @@ export function planLand(kind, K, api) {
     for (let i = 0, tries = 0; i < 4 && tries < 500; tries++) {
       const a = rand() * Math.PI * 2, d = range(420, 1250);
       const x = Math.cos(a) * d, z = Math.sin(a) * d, r = range(50, 88);
-      if (!free(x, z, r + 20) || onRoad(x, z, r + 8) || inBed(x, z, r + 15) || !dry(x, z) || d + r > REACH) continue;
+      if (!free(x, z, r + 20) || onRoad(x, z, r + 8) || inBed(x, z, r + 15) || !dry(x, z) || d + r > REACH || !low(x, z, r + 10)) continue;
       busy.push([x, z, r + 10, 'kreis']);
       const n = 1 + Math.floor(rand() * 3);
       const a0 = rand() * Math.PI * 2;
@@ -729,7 +767,7 @@ export function planLand(kind, K, api) {
     for (let i = 0, tries = 0; i < K.farms && tries < 800; tries++) {
       const a = rand() * Math.PI * 2, d = range(260, 1300);
       const x = Math.cos(a) * d, z = Math.sin(a) * d, yaw = rand() * Math.PI;
-      if (!free(x, z, 45) || onRoad(x, z, 26) || inBed(x, z, 40) || forestAt(x, z)) continue;
+      if (!free(x, z, 45) || onRoad(x, z, 26) || inBed(x, z, 40) || forestAt(x, z) || !low(x, z, 45, 1.5)) continue;
       busy.push([x, z, 42, 'hof']);
       P.pads.push({ type: 'yard', x, z, yaw, hu: 30, hv: 20 });
       const H = (u, v, w, d, h, wall, top) => {
@@ -775,6 +813,8 @@ export function planLand(kind, K, api) {
         for (let j = Math.floor(v0 / s.fv) - 1; j <= Math.ceil(v1 / s.fv); j++) {
           const [x, z] = at(s.x, s.z, s.yaw, (i + 0.5) * s.fu, (j + 0.5) * s.fv);
           if (Math.hypot(x, z) < CLEAR - 20 || distPoly(poly, x, z) > half) continue;
+          // auf den Bergen keine Felder, nur Wiese, Fels und Bergwald (unten)
+          if (mount(x, z) > 3 || [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([a, b]) => mount(...at(x, z, s.yaw, (a * s.fu) / 2, (b * s.fv) / 2)) > 6)) continue;
           const f = { x, z, yaw: s.yaw, hu: s.fu / 2 - 1.3, hv: s.fv / 2 - 1.3, crop: pick(CROPS.gruen), rows: rand() < 0.5 ? 1 : 0 };
           if (forestAt(x, z)) {
             f.forest = true;
@@ -804,6 +844,16 @@ export function planLand(kind, K, api) {
       }
       P.districts.push(s);
     }
+    // Bergwald mit weichem Rand statt Rechtecken, zur Baumgrenze hin lichter; den Boden darunter färbt
+    // landscape.js dunkler
+    for (let gx = -REACH; gx <= REACH; gx += 27) {
+      for (let gz = -REACH; gz <= REACH; gz += 27) {
+        const x = gx + range(-10, 10), z = gz + range(-10, 10), m = mount(x, z);
+        if (m < 3 || m > 125 || woodAt(x, z, K) < WOOD || Math.hypot(x, z) > REACH - 20 || onRoad(x, z, 6) || inBed(x, z, 8) || !free(x, z, 3)) continue;
+        if (m > 85 && rand() < (m - 85) / 40) continue;
+        plant(x, z, rand() < 0.7 ? 'fir' : 'leaf');
+      }
+    }
     // Bäume am Fluss
     for (const bed of P.beds) {
       for (let i = 0; i < bed.pts.length; i++) {
@@ -824,7 +874,7 @@ export function planLand(kind, K, api) {
       const a = rand() * Math.PI * 2, d = range(220, 1300);
       const x = Math.cos(a) * d, z = Math.sin(a) * d, yaw = rand() * Math.PI, hu = range(28, 55), hv = range(18, 36);
       const rr = Math.hypot(hu, hv);
-      if (!dry(x, z) || !free(x, z, rr) || onRoad(x, z, rr * 0.8) || d + rr > REACH) continue;
+      if (!dry(x, z) || !free(x, z, rr) || onRoad(x, z, rr * 0.8) || d + rr > REACH || !low(x, z, rr)) continue;
       if (![[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([p, q]) => dry(...at(x, z, yaw, p * hu, q * hv)))) continue;
       busy.push([x, z, rr * 0.9, 'feld']);
       const vine = rand() < 0.5;
@@ -855,11 +905,17 @@ export function planLand(kind, K, api) {
     }
     if (!best || bd > 650 || bd < r + 10) continue;
     const a = Math.atan2(best[1] - z, best[0] - x);
-    P.tracks.push(curve([x + Math.cos(a) * r, z + Math.sin(a) * r], best, range(-0.15, 0.15)));
+    const pts = curve([x + Math.cos(a) * r, z + Math.sin(a) * r], best, range(-0.15, 0.15));
+    // nicht über einen Berg (gemalt sähe das am Hang aus wie aufgeklebt)
+    if (pts.every(([px, pz]) => mount(px, pz) <= 2.5)) P.tracks.push(pts);
   }
   for (let i = 0; i < 9; i++) {
     const a = rand() * Math.PI * 2, d0 = range(220, 700), a2 = a + range(-0.7, 0.7);
-    P.tracks.push(curve([Math.cos(a) * d0, Math.sin(a) * d0], [Math.cos(a2) * (REACH + 60), Math.sin(a2) * (REACH + 60)], range(-0.2, 0.2)));
+    const pts = curve([Math.cos(a) * d0, Math.sin(a) * d0], [Math.cos(a2) * (REACH + 60), Math.sin(a2) * (REACH + 60)], range(-0.2, 0.2));
+    // endet am Fuß der Berge
+    const end = pts.findIndex(([px, pz]) => mount(px, pz) > 2.5);
+    const kept = end < 0 ? pts : pts.slice(0, end);
+    if (kept.length > 8) P.tracks.push(kept);
   }
 
   P.style = K.style;

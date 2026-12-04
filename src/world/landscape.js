@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './map.js';
 import { simpleMaterial, LIGHT } from './simple.js';
-import { KIND, planLand, ROAD, smooth, mix, mix3, clamp01, noise, fbm } from './landplan.js';
+import { KIND, planLand, ROAD, WOOD, woodAt, smooth, mix, mix3, clamp01, noise, fbm } from './landplan.js';
 import { paintLand, PAINT } from './landpaint.js';
 
 // Umgebung rund um die Karte, wie man sie aus dem Bomber und aus der Ferne sieht: Gelände bis zu den
@@ -12,12 +12,19 @@ import { paintLand, PAINT } from './landpaint.js';
 // davon nichts (Mauern), deshalb wird sie nur im Flug und bei der Explosion gezeichnet und kostet sonst
 // nichts. Gebäude sind in wenigen großen Zeichenaufrufen zusammengefasst, Bäume und Felsen sind Instanzen.
 // Die Druckwelle der Atombombe (blast) drückt Häuser und Bäume platt, wenn sie vorbeikommt.
+// Seit 04.12.2026: Straßen, Wadis und Fluss laufen durch Täler (Vales), an den Bergen wird nichts gebaut oder
+// gemalt, und an steilen Hängen zeigt der Boden kein Luftbild (es wäre dort lang gezogen).
 
 const SIZE = 3400;
 const N = 112;
 // so weit um die Karte herum bleibt es flach
 const FLAT0 = 85;
 const FLAT1 = 300;
+// Ring der Berge: von hier an steigen sie an, ab hier sind sie ganz da
+const MOUNT0 = 820;
+const MOUNT1 = 1300;
+// Täler: flacher Grund beiderseits der Mitte, dann steigen die Hänge über diese Breite an (Meter)
+const VALE = { road: [ROAD / 2 + 14, 95], bed: [22, 115] };
 
 // Druckwelle: Mitte (x, z) und Radius; Häuser und Bäume innerhalb liegen flach (alle Materialien teilen sich das)
 const BLAST = { value: new THREE.Vector3(0, 0, -1) };
@@ -37,6 +44,7 @@ uniform vec3 uGlare;
 varying vec3 vBase;
 varying vec3 vLight;
 varying vec2 vXZ;
+varying float vSteep;
 void main() {
   #include <begin_vertex>
   #include <project_vertex>
@@ -46,6 +54,7 @@ void main() {
   vLight = max(vec3(0.0), uAmb0 + uAmbX * n.x + uAmbY * n.y + uAmbZ * n.z + uGlare * toSun) + uSunColor * toSun;
   vBase = color;
   vXZ = position.xz;
+  vSteep = 1.0 - n.y;
 }`;
 const GROUND_FRAG = /* glsl */ `
 #include <common>
@@ -56,10 +65,13 @@ uniform vec4 uOverRect;
 varying vec3 vBase;
 varying vec3 vLight;
 varying vec2 vXZ;
+varying float vSteep;
 void main() {
   float grain = texture2D(uGrain, vXZ / 34.0).r;
   vec4 over = texture2D(uOver, (vXZ - uOverRect.xy) * uOverRect.zw);
-  vec3 albedo = mix(vBase, over.rgb * 1.6, over.a) * grain;
+  // an steilen Hängen wäre das Luftbild lang gezogen (Streifen): dort nur die Farbe des Geländes
+  float paint = over.a * (1.0 - smoothstep(0.25, 0.45, vSteep));
+  vec3 albedo = mix(vBase, over.rgb * 1.6, paint) * grain;
   gl_FragColor = vec4(albedo * vLight, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -166,6 +178,56 @@ const roadTexture = () => canvasTexture(64, 128, (g, w, h) => {
 });
 
 const ZERO_UV = [0, 0];
+
+/**
+ * Täler durch die Berge: Straßen, Wadis und der Fluss laufen auf flachem Grund, die Hänge steigen erst seitlich
+ * an. Vorher kletterten sie über die Gipfel und sahen aus wie auf den Hang gemalt. Wadis und Fluss graben sich
+ * auch in die Hügel ein (deep), Straßen nur in die Berge. Die Strecken liegen in einem Raster, jede in allen
+ * Feldern, die ihr Tal berührt: eine Abfrage braucht dann nur ein Feld.
+ */
+class Vales {
+  constructor(lines) {
+    this.cell = 100;
+    this.cells = new Map();
+    for (const { pts, flat, side, deep } of lines) {
+      const R = flat + side;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+        // Straßen brauchen nur in den Bergen ein Tal
+        if (!deep && Math.max(Math.hypot(ax, az), Math.hypot(bx, bz)) < MOUNT0 - R) continue;
+        const seg = [ax, az, bx, bz, flat, side, deep ? 1 : 0];
+        const c = this.cell;
+        for (let ci = Math.floor((Math.min(ax, bx) - R) / c); ci <= Math.floor((Math.max(ax, bx) + R) / c); ci++) {
+          for (let cj = Math.floor((Math.min(az, bz) - R) / c); cj <= Math.floor((Math.max(az, bz) + R) / c); cj++) {
+            const k = (ci + 2048) * 4096 + (cj + 2048);
+            let l = this.cells.get(k);
+            if (!l) this.cells.set(k, (l = []));
+            l.push(seg);
+          }
+        }
+      }
+    }
+  }
+
+  /** wie sehr (x, z) im Tal liegt, 0 bis 1: out.m für die Berge, out.h für die Hügel */
+  at(x, z, out) {
+    out.m = out.h = 0;
+    const l = this.cells.get((Math.floor(x / this.cell) + 2048) * 4096 + (Math.floor(z / this.cell) + 2048));
+    if (!l) return out;
+    for (let i = 0; i < l.length; i++) {
+      const [ax, az, bx, bz, flat, side, deep] = l[i];
+      const dx = bx - ax, dz = bz - az;
+      const t = clamp01(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1));
+      const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+      if (d >= flat + side) continue;
+      const v = 1 - smooth(flat, flat + side, d);
+      if (v > out.m) out.m = v;
+      if (deep && v > out.h) out.h = v;
+    }
+    return out;
+  }
+}
+const _vale = { m: 0, h: 0 };
 
 /** Dreiecke sammeln: Lage, Normale, Farbe, Textur-Koordinaten, Mitte des Dings (für die Druckwelle) */
 class Builder {
@@ -388,11 +450,29 @@ export class Landscape {
     return away * Math.max(-6, n * 2 * K.hills);
   }
 
+  // Berge in einem Ring, noch ohne Täler; zum Rand des Geländes hin fallen sie wieder ab (sonst wären sie
+  // abgeschnitten)
+  _mount(x, z, K) {
+    let far = smooth(MOUNT0, MOUNT1, Math.hypot(x, z)) * (1 - 0.9 * smooth(1380, 1690, Math.max(Math.abs(x), Math.abs(z))));
+    // an der Küste keine Steilwände
+    if (K.ships) far *= smooth(20, 420, 33 + Math.max(0, Math.abs(x) - 50) * 0.95 - Math.abs(z));
+    if (far <= 0) return 0;
+    const ridge = 1 - Math.abs(fbm(x / 420, z / 420, K.seed + 50) * 2 - 1);
+    return far * ridge * ridge * K.peaks * 1.6;
+  }
+
   /** Höhe des Geländes (Meter) */
   height(x, z) {
     const K = KIND[this.kind] || KIND.wueste;
     let hill = this._hill(x, z, K);
-    // geebnete Flächen (Orte, Flugplatz, Kreisfelder)
+    let mount = this._mount(x, z, K);
+    // Täler für Straßen, Wadis und Fluss
+    if (this.vales) {
+      const v = this.vales.at(x, z, _vale);
+      mount *= 1 - v.m;
+      if (v.h > 0 && hill > 0) hill *= 1 - v.h;
+    }
+    // geebnete Flächen (Orte, Flugplatz, Kreisfelder); dort weichen auch die Berge
     const flats = this.plan?.flats;
     if (flats) {
       for (const f of flats) {
@@ -405,19 +485,13 @@ export class Landscape {
           d = Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - f.hu), Math.max(0, Math.abs(-dx * s + dz * c) - f.hv));
         }
         const w = 1 - smooth(0, f.margin, d);
-        if (w > 0) hill = mix(hill, f.level, w);
+        if (w > 0) {
+          hill = mix(hill, f.level, w);
+          mount *= 1 - w;
+        }
       }
     }
-    let h = -0.4 + hill;
-    const r = Math.hypot(x, z);
-    // Berge in einem Ring; zum Rand des Geländes hin fallen sie wieder ab (sonst wären sie abgeschnitten)
-    let far = smooth(820, 1300, r) * (1 - 0.9 * smooth(1380, 1690, Math.max(Math.abs(x), Math.abs(z))));
-    // an der Küste keine Steilwände
-    if (K.ships) far *= smooth(20, 420, 33 + Math.max(0, Math.abs(x) - 50) * 0.95 - Math.abs(z));
-    if (far > 0) {
-      const ridge = 1 - Math.abs(fbm(x / 420, z / 420, K.seed + 50) * 2 - 1);
-      h += far * ridge * ridge * K.peaks * 1.6;
-    }
+    let h = -0.4 + hill + mount;
     // Küste: Land nur hinter den beiden Enden der Mole, sonst Meer
     if (K.ships) h = mix(-14, h, this._land(x, z));
     return h;
@@ -444,13 +518,19 @@ export class Landscape {
     this.kind = kind;
     const K = KIND[kind];
     this.plan = null;
+    this.vales = null;
     const api = {
       hill: (x, z) => this._hill(x, z, K),
+      mount: (x, z) => this._mount(x, z, K),
       land: (x, z) => (K.ships ? this._land(x, z) : 1),
       water: MAP.water ?? 0,
     };
     const plan = planLand(kind, K, api);
     this.plan = plan;
+    this.vales = new Vales([
+      ...plan.roads.map((pts) => ({ pts, flat: VALE.road[0], side: VALE.road[1], deep: false })),
+      ...plan.beds.map((b) => ({ pts: b.pts, flat: b.width / 2 + VALE.bed[0], side: VALE.bed[1], deep: true })),
+    ]);
     this._ground(K);
     this.over = paintLand(plan, kind, this.sun, api);
     this.mats.land.uniforms.uOver.value = this.over;
@@ -501,8 +581,18 @@ export class Landscape {
         const w = at(Math.min(N, i + 1)) - at(Math.max(0, i - 1)) || 1;
         const steep = Math.hypot(hx, hz) / w;
         let c = mix3(K.low, K.high, clamp01(fbm(x / 120, z / 120, K.seed + 9)));
-        c = mix3(c, K.rock, smooth(0.22, 0.6, steep));
-        c = mix3(c, K.rock, 0.55 * smooth(60, 180, h));
+        // Fels an steilen Hängen und oben auf den Bergen
+        const [s0, s1] = K.steepAt || [0.22, 0.6];
+        c = mix3(c, K.rock, smooth(s0, s1, steep));
+        const [r0, r1] = K.rockAt || [60, 180];
+        c = mix3(c, K.rock, 0.55 * smooth(r0, r1, h));
+        // Bergwald (grün): dunkler Boden, wo der Plan Bäume setzt (gleiche Regel wie in landplan.js), nur an
+        // Felswänden nicht
+        if (K.woods) {
+          const m = this._mount(x, z, K);
+          const wood = smooth(WOOD - 0.03, WOOD + 0.03, woodAt(x, z, K)) * smooth(3, 12, m) * (1 - smooth(100, 135, m));
+          c = mix3(c, K.woods, wood * (1 - smooth(1.1, 1.6, steep)));
+        }
         if (K.beach) c = mix3(c, K.beach, 1 - smooth(-1.2, 2.6, h));
         const shade = (0.8 + 0.4 * noise(x / 31, z / 31, K.seed + 3)) * 1.5;
         col.push(c[0] * shade, c[1] * shade, c[2] * shade);
@@ -559,10 +649,9 @@ export class Landscape {
         };
         const [ax, az] = dir(i), [bx, bz] = dir(i + 1);
         const v0 = (len - l) / 16, v1 = len / 16;
-        b.poly(
-          [[x0 - ax, y0 + 0.35, z0 - az], [x1 - bx, y1 + 0.35, z1 - bz], [x1 + bx, y1 + 0.35, z1 + bz], [x0 + ax, y0 + 0.35, z0 + az]],
-          c, [0, 0, 0], [[0, v0], [0, v1], [1, v1], [1, v0]],
-        );
+        // jede Ecke auf den Boden darunter: am schrägen Hang versinkt sonst ein Rand im Gelände
+        const P = (px, pz) => [px, this.meshY(px, pz) + 0.35, pz];
+        b.poly([P(x0 - ax, z0 - az), P(x1 - bx, z1 - bz), P(x1 + bx, z1 + bz), P(x0 + ax, z0 + az)], c, [0, 0, 0], [[0, v0], [0, v1], [1, v1], [1, v0]]);
       }
     }
     if (!b.pos.length) return;

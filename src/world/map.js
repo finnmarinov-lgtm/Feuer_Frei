@@ -604,10 +604,11 @@ export class Arena {
     }
   }
 
-  // Wasser rund um die Karte (Hafen): eine große Fläche bis zum Horizont, ohne Kollision
+  // Wasser rund um die Karte (Hafen): eine große Fläche bis zum Horizont, ohne Kollision. Größer als das Gelände
+  // der Luftansicht (3.400 m), sonst sah man aus dem Bomber am Horizont einen Streifen Meeresboden.
   _buildWater() {
     if (this.map.water === undefined) return;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), this._material('water'));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), this._material('water'));
     mesh.position.y = this.map.water;
     mesh.receiveShadow = true;
     mesh.name = 'Arena_water';
