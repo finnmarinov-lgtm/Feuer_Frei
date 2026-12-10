@@ -85,6 +85,71 @@ function centerOf(group) {
   return box.getCenter(new THREE.Vector3());
 }
 
+// Okularglas der Raketenwerfer-Optik: getöntes Glas, dunkler zum Rand, darauf das Absehen der Optik
+// (Nashorn: Winkel mit Entfernungsstrichen wie in ui/optik.js, Habicht: Kreis) und eine Spiegelung
+const EYEPIECE = {};
+function eyepieceTexture(kind) {
+  if (EYEPIECE[kind]) return EYEPIECE[kind];
+  const S = 256, r = S / 2;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const x = c.getContext('2d');
+  let gr = x.createRadialGradient(r * 0.92, r * 0.88, 0, r, r, r);
+  gr.addColorStop(0, '#c26a22');
+  gr.addColorStop(0.5, '#74360f');
+  gr.addColorStop(0.86, '#2a1005');
+  gr.addColorStop(1, '#0d0502');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, S, S);
+  x.strokeStyle = 'rgba(18, 7, 1, 0.9)';
+  x.lineWidth = S * 0.024;
+  x.lineCap = 'round';
+  x.beginPath();
+  if (kind === 'lenk') {
+    x.arc(r, r, r * 0.38, 0, Math.PI * 2);
+    x.moveTo(r + S * 0.018, r);
+    x.arc(r, r, S * 0.018, 0, Math.PI * 2);
+  } else {
+    x.moveTo(r - r * 0.32, r + r * 0.22);
+    x.lineTo(r, r);
+    x.lineTo(r + r * 0.32, r + r * 0.22);
+    for (let i = 1; i <= 3; i++) {
+      const y = r + r * (0.22 + 0.15 * i), w = r * (0.17 - 0.035 * i);
+      x.moveTo(r - w, y);
+      x.lineTo(r + w, y);
+    }
+  }
+  x.stroke();
+  // Spiegelung: weicher heller Bogen oben links, kleiner Lichtpunkt unten rechts
+  x.save();
+  x.translate(r * 0.66, r * 0.6);
+  x.rotate(-0.65);
+  x.scale(1, 0.42);
+  gr = x.createRadialGradient(0, 0, 0, 0, 0, r * 0.46);
+  gr.addColorStop(0, 'rgba(255, 238, 210, 0.6)');
+  gr.addColorStop(1, 'rgba(255, 238, 210, 0)');
+  x.fillStyle = gr;
+  x.beginPath();
+  x.arc(0, 0, r * 0.46, 0, Math.PI * 2);
+  x.fill();
+  x.restore();
+  gr = x.createRadialGradient(r * 1.36, r * 1.38, 0, r * 1.36, r * 1.38, r * 0.09);
+  gr.addColorStop(0, 'rgba(255, 245, 225, 0.55)');
+  gr.addColorStop(1, 'rgba(255, 245, 225, 0)');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, S, S);
+  // Fassung: dunkler Ring am Rand
+  x.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+  x.lineWidth = S * 0.05;
+  x.beginPath();
+  x.arc(r, r, r - S * 0.025, 0, Math.PI * 2);
+  x.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return (EYEPIECE[kind] = tex);
+}
+
 // Die Waffe in der Hand, in einer eigenen Szene und Kamera gezeichnet.
 export class Viewmodel {
   constructor(assets, scene, camera) {
@@ -128,6 +193,7 @@ export class Viewmodel {
         };
         const ads = def.ads ? adsPose(model, def.ads.eye) : null;
         const dot = def.reddot ? this._setupRedDot(model) : null;
+        if (def.optic) this._setupEyepiece(model, def.rocket);
         const reload = parts.mag && parts.armL ? this._reloadSetup(parts) : null;
         this.models[v.key] = { model, parts, rest, hip, ads, dot, reload, tossCenter: toss ? centerOf(toss) : null };
       }
@@ -270,6 +336,17 @@ export class Viewmodel {
       anchor.add(m);
     }
     return { core, glow };
+  }
+
+  // Optik der Raketenwerfer: Im Modell ist die Gummimuschel hinten geschlossen, ohne Zielen sah man nur
+  // eine schwarze Scheibe. Auf ihre Rückseite (dort sitzt der Visierpunkt SightRear) kommt das Okularglas.
+  _setupEyepiece(model, kind) {
+    const anchor = model.getObjectByName('SightRear');
+    if (!anchor) return;
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.0148, 40), new THREE.MeshBasicMaterial({ map: eyepieceTexture(kind) }));
+    lens.position.z = 0.0008;
+    lens.frustumCulled = false;
+    anchor.add(lens);
   }
 
   equip(def) {

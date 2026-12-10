@@ -954,8 +954,9 @@ export class Duel extends Match {
     else if (ev.a === 'drop') {
       if (Array.isArray(ev.p) && Array.isArray(ev.v) && Array.isArray(ev.i)) g.nuke.drop({ p: unpack(ev.p), v: unpack(ev.v), i: unpack(ev.i) }, from);
     } else {
-      // Klang der Atombombe (Funkknistern und Sirene) schon beim Start des Bombers, für alle
-      g.audio.play('siren', { duration: NUKE.fall });
+      // Alarm der Atombombe (Funkknistern und Sirene) schon beim Start des Bombers, für alle; er heult, bis
+      // die Bombe einschlägt oder der Bomber weg ist (flight._others)
+      g.audio.alarm(true, NUKE.flyTime + NUKE.fall + 5);
       if (this.teamOf(from) === this.myTeam) g.hud.message('Bomber deines Teams', `${this.name(from)} fliegt die Atombombe`, 3);
       else g.hud.message('Feindlicher Bomber im Anflug!', 'Schieß ihn ab, bevor er die Atombombe abwirft', 3.5);
     }

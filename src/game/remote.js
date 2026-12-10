@@ -575,8 +575,10 @@ export class RemotePlayer {
       this.airT = 0;
     }
     if ((s.f & FLAG.RELOAD) && !(this.lastFlags & FLAG.RELOAD)) {
-      g.audio.play('magOut', { position: feet, delay: 0.3 });
-      g.audio.play('magIn', { position: feet, delay: 1.2 });
+      // Aufnahme nur bei Gewehren (Hauptwaffen), bei Pistolen der alte Klang
+      const rifle = WEAPONS[this.weaponId]?.slot === 'primary';
+      g.audio.play('magOut', { position: feet, delay: 0.3, rifle });
+      g.audio.play('magIn', { position: feet, delay: 1.2, rifle });
     }
     // Bombe legen (Tastentöne) oder entschärfen (Klicken) hört man in der Nähe
     if (s.f & FLAG.BUSY) {

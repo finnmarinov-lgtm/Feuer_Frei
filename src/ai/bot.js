@@ -520,8 +520,9 @@ export class Bot {
   }
 
   /**
-   * Explosion in der Nähe (Granate, Luftschlag, Bombe): Schaden nach Abstand. by: wer geworfen
-   * bzw. angefordert hat (Granaten und Luftschläge von Mitspielern schaden nicht, die Bombe allen)
+   * Explosion in der Nähe (Granate, Luftschlag, Bombe, Rakete): Schaden nach Abstand. by: wer geworfen
+   * bzw. angefordert hat (Granaten und Luftschläge von Mitspielern schaden nicht, die Bombe allen).
+   * los: true = nur bei freier Sicht, 'splash' = auch hinter kleiner Deckung (Raketen, physics.blastReach)
    */
   blast(pos, radius, damage, armorPen, exp, by, weapon, los) {
     const b = this.body;
@@ -530,8 +531,11 @@ export class Bot {
     _c.copy(b.feet);
     _c.y += 1.0;
     const d = _c.distanceTo(pos);
-    if (d >= radius || (los && !this.g.physics.lineOfSight(pos, _c))) return;
-    const dealt = b.applyDamage(damage * Math.pow(1 - d / radius, exp), { armorPen });
+    if (d >= radius) return;
+    const reach = los === 'splash' ? this.g.physics.blastReach(pos, b.feet, b.ducked ? MOVE.crouchHeight : MOVE.standHeight)
+      : !los || this.g.physics.lineOfSight(pos, _c) ? 1 : 0;
+    if (!reach) return;
+    const dealt = b.applyDamage(damage * reach * Math.pow(1 - d / radius, exp), { armorPen });
     const a = this.world.actor(by);
     if (dealt > 0 && a && a.team !== this.team) this._hear(a.feet, 999);
     if (!b.alive) this._die(by, weapon, false);

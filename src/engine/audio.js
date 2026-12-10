@@ -2,6 +2,11 @@
 // Herkunft in public/lizenzen/klaenge.txt): Alarm und Explosion der Atombombe und das Nachladen. Bis sie
 // geladen sind (oder wenn das Laden scheitert), klingt es wie vorher.
 const SAMPLES = ['atom-alarm', 'atom-knall', 'nachladen'];
+// Alarm der Atombombe in Schleife (Sekunden in atom-alarm.mp3): bis 3,6 s knistert der Funk und die Sirene
+// heult auf, danach wiederholt sich der gleichmäßige Heulton bis 5,55 s, bis die Bombe einschlägt.
+// ALARM_FADE: Überblendung am Ende der Schleife in den Klang kurz vor ihrem Anfang (kein Knacken)
+const ALARM_LOOP = [3.6, 5.55];
+const ALARM_FADE = 0.12;
 
 // Glocke im Uhrturm: Jeder Treffer spielt den nächsten Ton von "Jingle Bells" (Refrain, frei von Rechten).
 // Den Rhythmus geben die Schüsse vor, die Tonhöhe kommt von selbst (Finns Wunsch vom 02.12.2026). Nach
@@ -101,6 +106,107 @@ export class Audio {
     src.connect(g).connect(dest);
     src.start(t, offset, len);
     return true;
+  }
+
+  /**
+   * Alarm der Atombombe: heult vom Start des Bombers, bis alarm(false) kommt (Einschlag, Abschuss,
+   * Rundenende), spätestens nach max Sekunden. Erst Funkknistern und Aufheulen, dann wiederholt sich der
+   * Heulton, so lange der Bomber fliegt und die Bombe fällt (Finns Wunsch vom 04.12.2026)
+   */
+  alarm(on, max = 60) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    if (!on) {
+      const a = this._alarm;
+      if (!a) return;
+      this._alarm = null;
+      a.gain.gain.setTargetAtTime(0, t, 0.08);
+      for (const n of a.nodes) n.stop(t + 0.6);
+      return;
+    }
+    if (this._alarm) return;
+    const gain = ctx.createGain();
+    gain.connect(this._out(null, 1.1, 0.25));
+    const nodes = [];
+    const loop = this._alarmBuffer();
+    if (loop) {
+      const src = ctx.createBufferSource();
+      src.buffer = loop.buf;
+      src.loop = true;
+      src.loopStart = loop.start;
+      src.loopEnd = loop.end;
+      src.connect(gain);
+      src.start(t);
+      nodes.push(src);
+    } else {
+      // Aufnahme (noch) nicht da: zwei Sägezahntöne, die auf- und abschwellen
+      const o = ctx.createGain();
+      o.gain.setValueAtTime(0.0001, t);
+      o.gain.exponentialRampToValueAtTime(0.07, t + 0.5);
+      o.connect(gain);
+      for (const k of [1, 1.335]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 1700;
+        osc.frequency.setValueAtTime(180 * k, t);
+        for (let s = 0; s < max; s += 3) {
+          osc.frequency.linearRampToValueAtTime(460 * k, t + s + 1.3);
+          osc.frequency.linearRampToValueAtTime(330 * k, t + s + 3);
+        }
+        osc.connect(lp).connect(o);
+        osc.start(t);
+        nodes.push(osc);
+      }
+    }
+    const me = { gain, nodes };
+    for (const n of nodes) n.stop(t + max);
+    nodes[0].onended = () => { if (this._alarm === me) this._alarm = null; };
+    this._alarm = me;
+  }
+
+  // Alarm-Aufnahme einmal für die Schleife vorbereiten: Die letzten ALARM_FADE Sekunden vor dem Ende blenden
+  // in den Klang kurz vor dem Anfang über, so geht es beim Zurückspringen nahtlos weiter. Das Ende rückt
+  // dafür um höchstens eine Schwingung so, dass der Heulton beim Überblenden in Phase ist (sonst würde er
+  // dort kurz leiser).
+  _alarmBuffer() {
+    const buf = this.samples?.['atom-alarm'];
+    if (!buf) return null;
+    if (this._alarmLoop?.from === buf) return this._alarmLoop;
+    const rate = buf.sampleRate;
+    const S = Math.round(ALARM_LOOP[0] * rate);
+    const X = Math.round(ALARM_FADE * rate);
+    const W = Math.round(0.025 * rate);
+    const R = Math.round(0.0025 * rate);
+    let E = Math.min(buf.length - R - 1, Math.round(ALARM_LOOP[1] * rate));
+    // Vergleich auf der Änderung von Wert zu Wert: betont den Heulton gegenüber dem tiefen Knistern
+    const ref = buf.getChannelData(0);
+    const a0 = S - (X >> 1) - (W >> 1);
+    let best = -Infinity, shift = 0;
+    for (let k = -R; k <= R; k++) {
+      const b0 = E + k - (X >> 1) - (W >> 1);
+      let s = 0;
+      for (let i = 1; i < W; i++) s += (ref[a0 + i] - ref[a0 + i - 1]) * (ref[b0 + i] - ref[b0 + i - 1]);
+      if (s > best) {
+        best = s;
+        shift = k;
+      }
+    }
+    E += shift;
+    const out = this.ctx.createBuffer(buf.numberOfChannels, E, rate);
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const src = buf.getChannelData(c);
+      const dst = out.getChannelData(c);
+      dst.set(src.subarray(0, E));
+      for (let j = 0; j < X; j++) {
+        const w = j / X;
+        dst[E - X + j] = src[E - X + j] * (1 - w) + src[S - X + j] * w;
+      }
+    }
+    this._alarmLoop = { from: buf, buf: out, start: S / rate, end: E / rate };
+    return this._alarmLoop;
   }
 
   setVolume(v) {
@@ -435,8 +541,9 @@ export class Audio {
         this._noise(o, t, { type: 'bandpass', freq: 3200, q: 4, gain: 1, decay: 0.03 });
         break;
       }
+      // Nachladen: Finns Aufnahme nur bei Gewehren (opt.rifle), Pistolen klingen wie früher
       case 'magOut': {
-        if (this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 0.2, duration: 0.4 })) break;
+        if (opt.rifle && this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 0.2, duration: 0.4 })) break;
         const o = this._out(pos, 0.45 * vol, 0.15);
         this._noise(o, t, { type: 'bandpass', freq: 2600, q: 3, gain: 1, decay: 0.03 });
         this._noise(o, t + 0.03, { type: 'bandpass', freq: 1500, q: 2, gain: 0.6, decay: 0.12 });
@@ -452,7 +559,7 @@ export class Audio {
         break;
       }
       case 'magIn': {
-        if (this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 0.86, duration: 0.17 })) break;
+        if (opt.rifle && this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 0.86, duration: 0.17 })) break;
         const o = this._out(pos, 0.55 * vol, 0.15);
         this._noise(o, t, { type: 'bandpass', freq: 1800, q: 2, gain: 1, decay: 0.05 });
         this._noise(o, t, { type: 'lowpass', freq: 400, q: 1, gain: 0.8, decay: 0.06 });
@@ -460,7 +567,7 @@ export class Audio {
         break;
       }
       case 'rack': {
-        if (opt.mag && this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 1.02, duration: 0.49 })) break;
+        if (opt.mag && opt.rifle && this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 1.02, duration: 0.49 })) break;
         const o = this._out(pos, 0.5 * vol, 0.15);
         this._noise(o, t, { type: 'bandpass', freq: 2200, q: 3, gain: 0.8, decay: 0.04 });
         this._noise(o, t + 0.11, { type: 'bandpass', freq: 2800, q: 3, gain: 1, decay: 0.05 });
@@ -907,35 +1014,7 @@ export class Audio {
         this._tone(o, t + 0.4, { type: 'sine', freq: 1500, freqEnd: 520, gain: 0.14, attack: 0.6, decay: 5 });
         break;
       }
-      // Luftschutzsirene: auf- und abschwellendes Heulen aus zwei Tönen
-      case 'siren': {
-        const dur = opt.duration || 5;
-        // Aufnahme: Funkknistern und Sirene, 7 s (die Bombe fällt 6,5 s)
-        if (this._sample(this._out(null, 1.1 * vol, 0.25), t, 'atom-alarm', { duration: dur + 0.5, fade: 0.05 })) break;
-        const o = this._out(null, 0.2 * vol, 0.6);
-        const ctx = this.ctx;
-        for (const k of [1, 1.335]) {
-          const osc = ctx.createOscillator();
-          osc.type = 'sawtooth';
-          const g = ctx.createGain();
-          const lp = ctx.createBiquadFilter();
-          lp.type = 'lowpass';
-          lp.frequency.value = 1700;
-          osc.frequency.setValueAtTime(180 * k, t);
-          for (let s = 0; s < dur; s += 3) {
-            osc.frequency.linearRampToValueAtTime(460 * k, t + s + 1.3);
-            osc.frequency.linearRampToValueAtTime(330 * k, t + s + 3);
-          }
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.exponentialRampToValueAtTime(0.4, t + 0.5);
-          g.gain.setValueAtTime(0.4, t + Math.max(0.6, dur - 0.5));
-          g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.4);
-          osc.connect(lp).connect(g).connect(o);
-          osc.start(t);
-          osc.stop(t + dur + 0.5);
-        }
-        break;
-      }
+      // Luftschutzsirene der Atombombe: siehe alarm()
       // Blitz der Atombombe: kurzes Zischen, danach ist es einen Moment still
       case 'nukeFlash': {
         const o = this._out(null, 0.5 * vol, 0.4);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROCKETS, WEAPONS } from '../config.js';
+import { MOVE, ROCKETS, WEAPONS } from '../config.js';
 import { sparkTexture } from '../effects/textures.js';
 import { MAP } from '../world/map.js';
 
@@ -308,6 +308,9 @@ export class Rockets {
     }
     this._remove(r);
     const pos = hit.point;
+    // Mitte der Explosion ein Stück zurück auf die Flugbahn, nicht genau auf der Wand (sonst fängt jede
+    // Prüfung der Druckwelle in der Wand an und niemand dahinter oder davor bekommt etwas ab)
+    if (!hit.prox && !hit.drone && !hit.plane) pos.addScaledVector(_v.copy(r.vel).normalize(), -0.2);
     g.match.boomFx?.(r.id, r.type, pos);
     this._explode(pos, r.owner, r.type);
   }
@@ -315,6 +318,8 @@ export class Rockets {
   /**
    * Explosion: Klappziele trifft nur die eigene Rakete; den Schaden am eigenen Spieler rechnet jedes
    * Spiel selbst (Raketen von Mitspielern schaden nicht, siehe damagePlayer), die KI rechnet mit.
+   * Die Druckwelle kommt auch über und um kleine Deckung herum (physics.blastReach): hinter einer Kiste
+   * oder einem Mäuerchen gibt es weniger Schaden, aber nicht keinen.
    */
   _explode(pos, owner, type) {
     const g = this.g;
@@ -332,8 +337,9 @@ export class Rockets {
     for (const t of remote ? [] : g.targets.standing()) {
       _b.copy(t.root.position).y += 1.2;
       const d = _a.distanceTo(_b);
-      if (d > cfg.radius || !g.physics.lineOfSight(_a, _b)) continue;
-      const dmg = Math.round(cfg.damage * Math.pow(1 - d / cfg.radius, 1.5));
+      if (d > cfg.radius) continue;
+      const reach = g.physics.blastReach(_a, t.root.position);
+      const dmg = Math.round(cfg.damage * reach * Math.pow(1 - d / cfg.radius, 1.5));
       if (dmg <= 0) continue;
       const res = g.targets.damage(t, dmg);
       g.hud.damageNumber(_b, res.damage, false);
@@ -343,11 +349,12 @@ export class Rockets {
     const pl = g.player;
     _b.copy(pl.feet).y += 1.0;
     const d = _a.distanceTo(_b);
-    if (d < cfg.radius && g.physics.lineOfSight(_a, _b)) {
-      const dmg = cfg.damage * Math.pow(1 - d / cfg.radius, 1.5);
+    const reach = d < cfg.radius ? g.physics.blastReach(_a, pl.feet, pl.ducked ? MOVE.crouchHeight : MOVE.standHeight) : 0;
+    if (reach > 0) {
+      const dmg = cfg.damage * reach * Math.pow(1 - d / cfg.radius, 1.5);
       if (dmg >= 1) g.damagePlayer(dmg, { armorPen: cfg.armorPen, from: pos, by: owner, weapon });
     }
-    g.onBlast?.(_a, cfg.radius, cfg.damage, cfg.armorPen, 1.5, owner, weapon, true);
+    g.onBlast?.(_a, cfg.radius, cfg.damage, cfg.armorPen, 1.5, owner, weapon, 'splash');
     g.shake(Math.max(0, 1 - d / (type === 'gerade' ? 28 : 18)));
   }
 

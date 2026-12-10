@@ -5,7 +5,8 @@ import { mergeByMaterial } from '../engine/merge.js';
 import { lookHint } from './freelook.js';
 
 // Atombombe nach dem Abwurf: Sie fällt am Fallschirm (bei allen gleich, aus Abwurf, Schwung und Einschlag),
-// unten heult die Sirene. Wer sie abgeworfen hat, sieht ihr nach; beim Einschlag sehen alle die Explosion
+// der Alarm vom Start des Bombers heult weiter bis zum Einschlag. Wer sie abgeworfen hat, sieht ihr nach;
+// beim Einschlag sehen alle die Explosion
 // von weitem. Danach ist die Runde vorbei (das entscheidet der Host, siehe Duel._hostNuke) bzw. es geht im
 // Training weiter.
 
@@ -80,7 +81,8 @@ export class Nuke {
     const ours = mine || (!!m.teamOf && m.teamOf(owner) === m.myTeam);
     this.cur = { p: drop.p.clone(), v: drop.v.clone(), i: drop.i.clone(), owner, mine, ours, t: 0, hit: false, beep: Math.ceil(NUKE.fall) };
     this.bomb.visible = true;
-    g.audio.play('siren', { duration: NUKE.fall });
+    // kein neuer Alarm beim Abwurf: Er heult seit dem Start des Bombers weiter bis zum Einschlag (Finn,
+    // 04.12.2026), im Fall piepen dazu die letzten Sekunden (tick)
     if (mine) g.hud.message('Bombe abgeworfen', lookHint(g.input), 2.6);
     else if (ours) g.hud.message('Atombombe deines Teams', `${m.name(owner)} hat sie abgeworfen`, 3);
     else g.hud.message('Atombombe!', 'Dagegen hilft nichts mehr', 3);
@@ -88,6 +90,7 @@ export class Nuke {
 
   clear() {
     this.cur = null;
+    this.g.audio.alarm(false);
     this.bomb.visible = false;
     this.fx.clear();
     this._light(0);
@@ -140,6 +143,8 @@ export class Nuke {
     this.fx.dust = DUST[g.landscape.kind] || DUST.wueste;
     this.fx.start(c.i);
     g.hud.flashbang(0.95, 1);
+    // der Alarm hört mit dem Blitz auf
+    g.audio.alarm(false);
     g.audio.play('nukeFlash');
     // Aufnahme: der Knall folgt gleich auf Blitz und Sirene (wie in der Vorlage), sonst erst nach 1,15 s
     g.audio.play('nukeBlast', { delay: g.audio.hasSample('atom-knall') ? 0.12 : 1.15 });

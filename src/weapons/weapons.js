@@ -313,15 +313,17 @@ export class WeaponSystem {
     }
     this.reloadTimer = def.reload;
     this.g.viewmodel.reload(def, def.reload);
+    // Finns Aufnahme vom Nachladen nur bei Hauptwaffen (Gewehre), Pistolen klingen wie früher (Finn, 04.12.2026)
+    const rifle = def.slot === 'primary';
     if (def.rocket) {
       // neue Rakete vorne ins Rohr schieben, dann einrasten
-      a.play('magIn', { delay: def.reload * 0.55 });
+      a.play('magIn', { delay: def.reload * 0.55, rifle });
       a.play('rack', { delay: def.reload * 0.8 });
       return;
     }
-    a.play('magOut', { delay: def.reload * 0.12 });
-    a.play('magIn', { delay: def.reload * 0.67 });
-    a.play('rack', { delay: def.reload * 0.84, mag: true });
+    a.play('magOut', { delay: def.reload * 0.12, rifle });
+    a.play('magIn', { delay: def.reload * 0.67, rifle });
+    a.play('rack', { delay: def.reload * 0.84, mag: true, rifle });
   }
 
   _endShellReload(pump) {

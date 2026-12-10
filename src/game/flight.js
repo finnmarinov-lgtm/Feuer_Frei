@@ -292,8 +292,9 @@ export class Flight {
     g.airstrikes.cancel();
     if (g.buyMenu.open) g.closeBuyMenu();
     this.engine = g.audio.loop('bomber');
-    // der Klang der Atombombe (Funkknistern und Sirene) schon beim Start (Wunsch von Finn, 02.12.2026)
-    g.audio.play('siren', { duration: NUKE.fall });
+    // der Alarm der Atombombe (Funkknistern und Sirene) schon beim Start (Wunsch von Finn, 02.12.2026); er
+    // heult, bis die Bombe einschlägt oder der Bomber abgeschossen wird (04.12.2026)
+    g.audio.alarm(true, NUKE.flyTime + NUKE.fall + 5);
     g.hud.message('Du sitzt im Bomber', g.input.touch ? 'Wischen lenkt · roter Knopf wirft die Bombe ab' : 'Maus lenkt · Linksklick wirft die Bombe ab', 4);
   }
 
@@ -326,6 +327,7 @@ export class Flight {
     if (this.state !== 'fly') return;
     this.reset();
     const g = this.g;
+    g.audio.alarm(false);
     g.match.earned.atombombe = 1;
     g.hud.message('Zurück am Boden', 'Die Atombombe behältst du', 2);
   }
@@ -347,6 +349,7 @@ export class Flight {
     const g = this.g;
     this.burst(this.pos);
     g.audio.play('bombExplode');
+    g.audio.alarm(false);
     this.reset();
     const p = g.player;
     p.alive = false;
@@ -560,6 +563,8 @@ export class Flight {
         }
         this._drop1(o);
         this.others.delete(r);
+        // kein Bomber mehr in der Luft und keine Bombe im Fall (abgeschossen, Runde vorbei): Alarm aus
+        if (this.state === null && this.others.size === 0 && !g.nuke.cur) g.audio.alarm(false);
         continue;
       }
       if (!o) {

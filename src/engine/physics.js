@@ -12,6 +12,10 @@ const NO_ROT = { x: 0, y: 0, z: 0, w: 1 };
 /** alles Feste inklusive der unsichtbaren Rampen (für das Wegenetz der KI) */
 export const SOLID = groups(0xffff, GROUP.WORLD | GROUP.STAIR | GROUP.CLIP);
 
+// Hilfspunkte für blastReach
+const _bc = { x: 0, y: 0, z: 0 }, _bp = { x: 0, y: 0, z: 0 }, _bq = { x: 0, y: 0, z: 0 };
+const at = (o, x, y, z) => { o.x = x; o.y = y; o.z = z; return o; };
+
 export class Physics {
   static async create() {
     await RAPIER.init();
@@ -66,6 +70,39 @@ export class Physics {
     if (len < 1e-4) return true;
     const hit = this.raycast(a, { x: dx / len, y: dy / len, z: dz / len }, len);
     return !hit || hit.distance >= len - 0.05;
+  }
+
+  /**
+   * Wie viel einer Druckwelle (Rakete) kommt bei einem Körper an? a: Mitte der Explosion, feet: Füße,
+   * tall: Größe des Körpers. 1 = frei, 0.85 = halb gedeckt (Kopf oder Beine schauen hervor),
+   * 0.7 = hinter kleiner Deckung (Kiste, Mäuerchen, kurzes Wandstück: die Welle kommt darüber oder
+   * seitlich herum), 0 = hinter großen Wänden, unter Decken, im Haus.
+   */
+  blastReach(a, feet, tall = 1.83) {
+    const c = at(_bc, feet.x, feet.y + Math.min(1, tall * 0.55), feet.z);
+    if (this.lineOfSight(a, c)) return 1;
+    if (this.lineOfSight(a, at(_bp, feet.x, feet.y + tall - 0.15, feet.z))
+      || this.lineOfSight(a, at(_bp, feet.x, feet.y + 0.3, feet.z))) return 0.85;
+    // darüber hinweg: hoch, hinüber, herunter (höchstens gut 2 m über den Füßen, also nur über niedrige Hindernisse)
+    const top = Math.min(Math.max(a.y, c.y) + 0.9, feet.y + 2.2);
+    if (this._clearPath(a, at(_bp, a.x, top, a.z), at(_bq, c.x, top, c.z), c)) return 0.7;
+    // seitlich herum, 2 m neben der direkten Linie (nur um kurze Wandstücke)
+    let dx = c.x - a.x, dz = c.z - a.z;
+    const len = Math.hypot(dx, dz);
+    if (len > 0.3) {
+      dx /= len;
+      dz /= len;
+      const y = Math.max(a.y, Math.min(c.y, a.y + 0.6));
+      for (const s of [2, -2]) {
+        if (this._clearPath(a, at(_bp, a.x - dz * s, y, a.z + dx * s), at(_bq, c.x - dz * s, c.y, c.z + dx * s), c)) return 0.7;
+      }
+    }
+    return 0;
+  }
+
+  /** true, wenn der Weg a → p → q → b frei ist */
+  _clearPath(a, p, q, b) {
+    return this.lineOfSight(a, p) && this.lineOfSight(p, q) && this.lineOfSight(q, b);
   }
 
   /** prüft, ob eine Form an dieser Stelle (gedreht um rot) etwas Festes überlappt */
