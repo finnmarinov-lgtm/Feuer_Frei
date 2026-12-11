@@ -53,7 +53,7 @@ export class Match {
     // Abschussserien: Abschüsse in Folge und welche Serien verdient, aber noch nicht eingesetzt sind.
     // Beides bleibt über die Runden.
     this.streak = 0;
-    this.earned = { drohne: 0, luftschlag: 0, atombombe: 0 };
+    this.earned = { drohne: 0, luftschlag: 0, hubschrauber: 0, atombombe: 0 };
   }
 
   // ---------- Abschussserien ----------
@@ -63,9 +63,9 @@ export class Match {
     return typeof k === 'number' ? k : this.teamMode ? k.team : this.duel ? k.duel : k.training;
   }
 
-  /** gibt es diese Serie auf dieser Karte? (in der Halle kein Luftschlag) */
+  /** gibt es diese Serie auf dieser Karte? (in der Halle kein Luftschlag und kein Hubschrauber, sie hat ein Dach) */
   streakAllowed(id) {
-    return id !== 'luftschlag' || MAP.airstrike;
+    return (id !== 'luftschlag' && id !== 'hubschrauber') || MAP.airstrike;
   }
 
   /** die Serie aus der Ausrüstung; wo es keinen Luftschlag gibt (Halle), statt dessen die Drohne */
@@ -89,7 +89,7 @@ export class Match {
 
   get canUseSpecial() {
     const p = this.g.player;
-    return this.phase === 'live' && p.alive && !this.fireBlocked && !this.busy && !this.g.flight.busy && !this.g.nuke.cur;
+    return this.phase === 'live' && p.alive && !this.fireBlocked && !this.busy && !this.g.piloting && !this.g.nuke.cur;
   }
 
   /** eigener Abschuss (nicht mit Luftschlag oder Atombombe): zählt für die Serie aus der Ausrüstung (im Training für alle) */
@@ -128,6 +128,12 @@ export class Match {
     const seed = Math.floor(Math.random() * 100000);
     g.drones.start(g.player.feet, seed, g.myKey);
     this.droneFx?.(g.player.feet, seed);
+  }
+
+  /** Kampfhubschrauber: einsteigen und losfliegen */
+  callHeli() {
+    if (!this.takeStreak('hubschrauber')) return;
+    this.g.heli.begin();
   }
 
   /** Atombombe: in den Bomber steigen */
@@ -381,6 +387,7 @@ export class Training extends Match {
     g.airstrikes.clear();
     g.drones.clear();
     g.flight.reset();
+    g.heli.reset();
     g.nuke.clear();
     g.targets.clear();
     this._spawn();
@@ -418,8 +425,8 @@ export class Training extends Match {
     }
     if (refilled) g.hud.onAmmo();
     // selbst erwischt: kurz warten, dann mit allen Waffen zurück an den Startpunkt (nicht während der
-    // Bomber fliegt oder die Explosion zu sehen ist)
-    if (!g.player.alive && !g.flight.busy) {
+    // Bomber oder Hubschrauber fliegt oder die Explosion zu sehen ist)
+    if (!g.player.alive && !g.piloting) {
       this.respawnT += dt;
       if (this.respawnT >= TRAINING.respawn) {
         this.respawnT = 0;
@@ -472,6 +479,7 @@ export class Training extends Match {
     const g = this.g;
     g.nuke.clear();
     g.flight.reset();
+    g.heli.reset();
     this._spawn();
     g.hud.message('Weiter geht’s', 'Deine Waffen hast du noch', 1.5);
   }

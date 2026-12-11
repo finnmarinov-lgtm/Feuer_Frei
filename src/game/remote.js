@@ -5,7 +5,7 @@ import { flattenParts, skinParts, worldMaterial } from '../engine/merge.js';
 import { muzzleTexture } from '../effects/textures.js';
 import { applyFinish } from '../weapons/finishes.js';
 import { PAINT, emptyLooks, skinOf } from './cosmetics.js';
-import { mixPlane, unpackPlane } from './plane.js';
+import { mixHeli, mixPlane, unpackHeli, unpackPlane } from './plane.js';
 
 // Farben der beiden Seiten (sRGB). Im 1 gegen 1 heißen sie nach den Rollen (Host = Rot), im
 // Team-Spiel nach den Teams.
@@ -74,6 +74,7 @@ export function sampleSnaps(snaps, rt, s) {
   s.f = a.f;
   s.w = a.w;
   s.pl = a.pl;
+  s.hc = a.hc;
   if (!b) {
     s.pos.copy(a.pos);
     s.yaw = a.yaw;
@@ -90,6 +91,8 @@ export function sampleSnaps(snaps, rt, s) {
   const k = (rt - a.t) / (b.t - a.t);
   // Bomber: Lage überblenden (beim Einsteigen gleich die neue)
   if (a.pl || b.pl) s.pl = b.pl ? mixPlane(a.pl, b.pl, k) : null;
+  // Kampfhubschrauber ebenso
+  if (a.hc || b.hc) s.hc = b.hc ? mixHeli(a.hc, b.hc, k) : null;
   if (a.pos.distanceToSquared(b.pos) > 9) {
     // Sprung (Wiederbelebung, neue Runde): nicht quer durch die Arena gleiten
     s.pos.copy(b.pos);
@@ -209,7 +212,7 @@ export class RemotePlayer {
     this.looks = emptyLooks();
     this.snaps = [];
     this.history = [];
-    this.state = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, duck: 0, f: 0, w: -1, t: 0, pl: null };
+    this.state = { pos: new THREE.Vector3(), yaw: 0, pitch: 0, duck: 0, f: 0, w: -1, t: 0, pl: null, hc: null };
     this._reset();
   }
 
@@ -239,9 +242,10 @@ export class RemotePlayer {
     this.busy = 0;
     this.busyT = 0;
     this.hidden = false;
-    // sitzt gerade im Bomber (der Körper ist so lange weg)
+    // sitzt gerade im Bomber oder im Hubschrauber (der Körper ist so lange weg)
     this.pilot = false;
     this.state.pl = null;
+    this.state.hc = null;
     for (const m of this.bodyMaterials ?? []) m.emissive.setRGB(0, 0, 0);
     // Waffe aus der letzten Partie weglegen, sonst bliebe sie in der Hand sichtbar, egal was
     // der Gegner gerade hält (weaponId fängt ja wieder bei null an)
@@ -359,6 +363,7 @@ export class RemotePlayer {
       t: msg.k, pos: new THREE.Vector3(msg.p[0] / 100, msg.p[1] / 100, msg.p[2] / 100),
       yaw: msg.y / 1000, pitch: msg.a / 1000, duck: msg.d / 100, f: msg.f, w: msg.w,
       pl: msg.pl ? unpackPlane(msg.pl) : null,
+      hc: msg.hc ? unpackHeli(msg.hc) : null,
     };
     this.snaps.push(snap);
     if (this.snaps.length > 40) this.snaps.shift();

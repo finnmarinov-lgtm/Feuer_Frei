@@ -168,6 +168,23 @@ body.aerial #crosshair, body.aerial #vitals, body.aerial #ammo, body.aerial #slo
 body.aerial #buyhint, body.aerial #radar, body.aerial #tasks-hud, body.aerial #waypoint, body.aerial #useprompt, body.aerial #usebar,
 body.aerial #protect, body.aerial #name-tags, body.aerial #pings, body.aerial #scanned, body.aerial #topbar, body.aerial #net-status,
 body.aerial #spectate, body.aerial #dmgdir, body.aerial #scope, body.aerial #optic { display: none !important; }
+
+/* Anzeige im Kampfhubschrauber: Fadenkreuz mit Hitzering, Tempo, Höhe, Trefferpunkte, Sprit; Radar und Stand bleiben */
+#heli-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; pointer-events: none; }
+#heli-hud.hot { --fc: #ff6a3a; }
+#heli-hud.far, #heli-hud.fuel { --fc: #ffb13a; }
+.hc-cross { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; --h: 0; }
+.hc-cross::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--fc) calc(var(--h) * 360deg), rgba(255, 255, 255, 0.3) 0); -webkit-mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 22px, transparent 22.5px); mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 22px, transparent 22.5px); filter: drop-shadow(0 0 1px #000); }
+.hc-cross::after { content: ''; position: absolute; left: -9px; top: -9px; right: -9px; bottom: -9px; background: linear-gradient(var(--fc), var(--fc)) 0 50% / 13px 2px no-repeat, linear-gradient(var(--fc), var(--fc)) 100% 50% / 13px 2px no-repeat, linear-gradient(var(--fc), var(--fc)) 50% 100% / 2px 13px no-repeat; }
+.hc-cross i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--fc); box-shadow: 0 0 2px #000; }
+#heli-hud.hot .hc-cross { animation: hc-hot 0.4s steps(2) infinite; }
+@keyframes hc-hot { 50% { opacity: 0.35; } }
+.hc-state { position: absolute; left: 50%; top: calc(50% + 44px); transform: translateX(-50%); font-size: 18px; color: var(--fc); background: var(--panel); padding: 2px 12px 3px; border-radius: 6px; white-space: nowrap; }
+.hc-state:empty { display: none; }
+.hc-sight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 30vh, rgba(0, 0, 0, 0.8) 30.3vh); }
+body.heli #crosshair, body.heli #vitals, body.heli #ammo, body.heli #slots, body.heli #special, body.heli #money,
+body.heli #buyhint, body.heli #tasks-hud, body.heli #waypoint, body.heli #useprompt, body.heli #usebar,
+body.heli #protect, body.heli #scanned, body.heli #dmgdir, body.heli #scope, body.heli #optic, body.heli #spectate { display: none !important; }
 body.cine #center-msg { top: 78%; }
 body.cine #round-end { top: auto; bottom: 11vh; }
 @keyframes glow { from { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.6); } to { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 1), 0 0 14px rgba(242, 179, 61, 0.55); } }
@@ -612,6 +629,10 @@ body.touch .fl-box.right { left: calc(50% + 130px); }
 body.touch .fl-low { left: 14px; right: auto; top: 10px; bottom: auto; flex-direction: column; gap: 8px; transform: scale(0.66); transform-origin: top left; }
 body.cine .t-fire, body.cine .t-aim, body.cine #t-move { display: none !important; }
 body.touch .fl-hint { bottom: 8px; transform: translateX(-50%) scale(0.78); transform-origin: bottom center; }
+body.heli .t-reload, body.heli .t-special, body.heli .t-use, body.heli .t-buy, body.heli .t-chat, body.heli .t-ping, body.heli #t-slots { display: none !important; }
+/* am Handy unter dem Radar (unten links und rechts liegen Stick und Knöpfe, oben in der Mitte der Spielstand) */
+body.touch .hc-low { top: 98px; transform: scale(0.6); }
+body.touch .hc-cross { transform: scale(0.85); }
 body.aerial .t-jump, body.aerial .t-crouch, body.aerial .t-reload, body.aerial .t-special, body.aerial .t-use, body.aerial .t-buy, body.aerial .t-chat, body.aerial .t-ping, body.aerial #t-slots { display: none !important; }
 #t-special-icon { display: grid; place-items: center; width: 100%; height: 100%; }
 .t-special { right: 44px; bottom: 170px; width: 60px; height: 60px; background: conic-gradient(rgba(242, 179, 61, 0.55) var(--k, 0deg), rgba(12, 14, 17, 0.36) 0); }
@@ -755,6 +776,8 @@ body.touch .buy-foot { display: none; }
 .lo-card .swatch { grid-row: span 2; width: 40px; height: 40px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); display: grid; place-items: center; }
 .lo-card .swatch .wicon { width: 86%; fill: #f4f1ea; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8)); }
 .lo-card b { font-size: 17px; }
+/* gewählt: Platz für den Haken (lange Namen wie Kampfhubschrauber werden getrennt) */
+.lo-card.on b { padding-right: 12px; hyphens: auto; }
 .lo-card small { font-size: 12px; color: var(--muted); line-height: 1.2; }
 .lo-card.on { border-color: var(--money); box-shadow: inset 0 0 0 1px var(--money); }
 .lo-card.focus { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -1042,7 +1065,7 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 .sw-blutmond { background: radial-gradient(circle at 30% 35%, #ff7a3a 4%, #c4121c 22%, transparent 46%), radial-gradient(circle at 72% 68%, #ff4a3a 5%, #c4121c 20%, transparent 42%), #120204; }
 .sw-strahlung { background: radial-gradient(circle at 30% 35%, #eaff3c 4%, #93b400 22%, transparent 46%), radial-gradient(circle at 72% 68%, #d8ff3a 5%, #7f9d00 20%, transparent 42%), #0c1002; }
 /* Kisten: Abschussserien und die Waffe (Symbol statt Farbe) */
-.swatch.sw-serie-drohne, .swatch.sw-serie-luftschlag, .swatch.sw-serie-atombombe, .swatch.sw-waffe-hornisse { display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #2f5f7c, #10202b 75%); }
+.swatch.sw-serie-drohne, .swatch.sw-serie-luftschlag, .swatch.sw-serie-hubschrauber, .swatch.sw-serie-atombombe, .swatch.sw-waffe-hornisse { display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, #2f5f7c, #10202b 75%); }
 .swatch.sw-serie-atombombe { background: radial-gradient(circle at 50% 35%, #5f6d12, #1a2003 75%); }
 .swatch.sw-waffe-hornisse { background: radial-gradient(circle at 50% 35%, #7c5a1c, #231805 75%); }
 .swatch svg { width: 62%; height: 78%; fill: #cfeeff; }

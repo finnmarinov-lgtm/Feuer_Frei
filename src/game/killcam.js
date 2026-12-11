@@ -137,8 +137,9 @@ export class KillCam {
     this.killerHp = r && by !== m.me && r.alive ? Math.max(1, Math.round(r.hp ?? 0)) : null;
     this.killerLives = this.killerHp !== null && m.cfg?.lives > 1 ? m.lives?.[by] ?? null : null;
     const h = r?.history;
-    // Kill-Cam nur, wenn ein anderer einen erwischt hat und genug von ihm aufgezeichnet ist
-    this.canReplay = !!r && w !== 'bombe' && r.clockOff !== null && h.length > 5;
+    // Kill-Cam nur, wenn ein anderer einen erwischt hat und genug von ihm aufgezeichnet ist; nicht beim
+    // Kampfhubschrauber (der Schütze saß darin, seine Figur am Boden war weg)
+    this.canReplay = !!r && w !== 'bombe' && w !== 'hubschrauber' && r.clockOff !== null && h.length > 5;
     if (!this.canReplay) return;
     const kill = performance.now() + r.clockOff;
     this.r1 = kill + AFTER * 1000;

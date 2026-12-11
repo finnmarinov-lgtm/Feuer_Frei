@@ -322,7 +322,7 @@ export class Drones {
         g.hud.radar.spotted(f);
         g.hud.spot(f, _p.copy(f.root.position).setY(f.root.position.y + 2.15));
       }
-    } else if (g.player.alive && !g.flight.flying) {
+    } else if (g.player.alive && !g.piloting) {
       g.hud.scanned();
     }
     // KI-Spieler im selben Browser: ihr Team erfährt, wo die Gegner sind

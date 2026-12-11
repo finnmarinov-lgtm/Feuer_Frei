@@ -24,3 +24,24 @@ export function mixPlane(a, b, k) {
     pitch: l(a.pitch, b.pitch), roll: l(a.roll, b.roll), hp: b.hp,
   };
 }
+
+// Kampfhubschrauber (Feld "hc"): dieselbe Lage, dazu die Zielrichtung des MG-Turms (Tausendstel Radiant)
+export function packHeli(pos, yaw, pitch, roll, hp, aimYaw, aimPitch) {
+  return [...packPlane(pos, yaw, pitch, roll, hp), Math.round(aimYaw * 1000), Math.round(aimPitch * 1000)];
+}
+
+export function unpackHeli(a) {
+  const p = unpackPlane(a);
+  if (!p || a.length < 9 || !Number.isFinite(a[7]) || !Number.isFinite(a[8])) return null;
+  p.aimYaw = a[7] / 1000;
+  p.aimPitch = a[8] / 1000;
+  return p;
+}
+
+export function mixHeli(a, b, k) {
+  const m = mixPlane(a, b, k);
+  if (!m || !a || !b) return m;
+  m.aimYaw = a.aimYaw + wrap(b.aimYaw - a.aimYaw) * k;
+  m.aimPitch = a.aimPitch + (b.aimPitch - a.aimPitch) * k;
+  return m;
+}

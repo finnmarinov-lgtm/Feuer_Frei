@@ -106,9 +106,9 @@ function duelWorld(game) {
   const human = {
     key: 'host',
     team: 'host',
-    // im Bomber ist der Körper nicht am Boden
+    // im Bomber und im Hubschrauber ist der Körper nicht am Boden
     get alive() {
-      return game.player.alive && !game.flight.busy;
+      return game.player.alive && !game.piloting;
     },
     get feet() {
       return game.player.feet;

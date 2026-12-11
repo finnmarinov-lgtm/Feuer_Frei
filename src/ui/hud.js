@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOMB, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, WEAPONS } from '../config.js';
+import { BOMB, HELI, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, WEAPONS } from '../config.js';
 import { HEADSHOT_ICON, streakIcon, weaponIcon } from './icons.js';
 import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
@@ -71,6 +71,8 @@ export class Hud {
       streakMenu: $('streak-menu'), scanned: $('scanned'), nukeWarn: $('nuke-warn'),
       flight: $('flight-hud'), flNose: $('fl-nose'), flAim: $('fl-aim'), flGoal: $('fl-goal'), flGoalText: $('fl-goal-text'),
       flState: $('fl-state'), flSpeed: $('fl-speed'), flAlt: $('fl-alt'), flHp: $('fl-hp'), flTime: $('fl-time'), flHint: $('fl-hint'), flSight: $('fl-sight'),
+      heli: $('heli-hud'), hcCross: $('hc-cross'), hcState: $('hc-state'), hcSpeed: $('hc-speed'), hcAlt: $('hc-alt'),
+      hcHp: $('hc-hp'), hcTime: $('hc-time'), hcHint: $('hc-hint'), hcSight: $('hc-sight'),
       spectate: $('spectate'), specTag: $('spec-tag'), specWho: $('spec-who'), specHint: $('spec-hint'),
       specLeft: $('spec-left'), specInfo: $('spec-info'), killbars: $('killbars'),
       tasks: $('tasks-hud'), toast: $('task-toast'), tags: $('name-tags'), pings: $('pings'),
@@ -99,6 +101,8 @@ export class Hud {
     this.spots = new Map();
     // Bomber am Himmel: Zeichen mit Entfernung und Trefferpunkten (Figur -> Element)
     this.planes = new Map();
+    // Kampfhubschrauber ebenso
+    this.helis = new Map();
     this.scanT = 0;
     this.roundEndT = 0;
     this.cineOn = false;
@@ -323,6 +327,7 @@ export class Hud {
     this.pings.clear();
     this.spots.clear();
     this.planes.clear();
+    this.helis.clear();
     this.toggleStreaks(false);
     this.el.scanned.hidden = true;
     this.scanT = 0;
@@ -396,26 +401,33 @@ export class Hud {
     }
   }
 
-  // Bomber der anderen: Zeichen auf dem Bildschirm (am Rand, wenn er woanders ist), rot = Gegner
+  // Bomber und Kampfhubschrauber der anderen: Zeichen auf dem Bildschirm (am Rand, wenn er woanders ist),
+  // rot = Gegner. Im eigenen Hubschrauber sieht man sie auch.
   _planes(camera) {
-    const list = this.g.flight.others;
-    const off = this.g.aerial || this.g.nuke.falling;
-    for (const [r, tag] of this.planes) {
+    const g = this.g;
+    const off = (g.aerial && !g.heli.busy) || g.nuke.falling;
+    this._aircraft(camera, g.flight.others, this.planes, 'luftschlag', NUKE.hp, off);
+    this._aircraft(camera, g.heli.others, this.helis, 'hubschrauber', HELI.hp, off);
+  }
+
+  // list: Figur -> Fluggerät, tags: Figur -> Zeichen, icon: Symbol, full: volle Trefferpunkte
+  _aircraft(camera, list, tags, icon, full, off) {
+    for (const [r, tag] of tags) {
       if (list.has(r) && !off) continue;
       tag.el.remove();
-      this.planes.delete(r);
+      tags.delete(r);
     }
     if (off) return;
     const w = window.innerWidth, h = window.innerHeight;
     for (const [r, o] of list) {
-      let tag = this.planes.get(r);
+      let tag = tags.get(r);
       if (!tag) {
         const el = document.createElement('div');
         el.className = `plane-tag${o.enemy ? ' foe' : ''}`;
-        el.innerHTML = `${streakIcon('luftschlag')}<span data-roh></span><div><i></i></div>`;
+        el.innerHTML = `${streakIcon(icon)}<span data-roh></span><div><i></i></div>`;
         this.el.pings.appendChild(el);
         tag = { el, text: el.children[1], bar: el.querySelector('i') };
-        this.planes.set(r, tag);
+        tags.set(r, tag);
       }
       const p = o.root.position;
       const d = camera.position.distanceTo(p);
@@ -428,7 +440,7 @@ export class Hud {
       const y = Math.min(h - 120, Math.max(70, (-_p.y * 0.5 + 0.5) * h));
       this._set(tag.el.style, 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`);
       this._text(tag.text, `${Math.round(d / 10) * 10} m`);
-      this._set(tag.bar.style, 'width', `${Math.round(Math.max(0, (o.hp ?? NUKE.hp) / NUKE.hp) * 100)}%`);
+      this._set(tag.bar.style, 'width', `${Math.round(Math.max(0, (o.hp ?? full) / full) * 100)}%`);
     }
   }
 
@@ -470,7 +482,7 @@ export class Hud {
       this.lockEl = { box, text: box.firstChild, ring };
     }
     const { box, text, ring } = this.lockEl;
-    const away = this.spectating || g.flight.busy || !g.player.alive;
+    const away = this.spectating || g.piloting || !g.player.alive;
     const h = window.innerHeight;
     const seek = !!def?.lock && ws.ads > 0.5 && !away;
     this._show(ring, seek);
@@ -551,6 +563,41 @@ export class Hud {
       el.flHint.innerHTML = touch
         ? '<span>Wischen lenkt</span> · <span>Stick: Schub und Kurve</span> · <span>roter Knopf wirft ab</span>'
         : `<span>Maus lenkt</span> · ${k('forward')}${k('back')} <span>Schub</span> · <kbd>${t('Linksklick')}</kbd> <span>Abwurf</span> · <kbd>${t('Rechtsklick')}</kbd> <span>Visier</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+    }
+  }
+
+  /** Anzeige im Kampfhubschrauber (h = game.heli) oder null = aus */
+  heli(h) {
+    const el = this.el;
+    const on = !!h;
+    this._show(el.heli, on);
+    if (!on) return;
+    const g = this.g;
+    this._show(el.hcSight, h.sight > 0.5);
+    // Fadenkreuz: der Ring füllt sich mit der Hitze des MG
+    this._setVar(el.hcCross, '--h', h.heat.toFixed(2));
+    this._text(el.hcSpeed, `${Math.round(h.speedKmh / 5) * 5} km/h`);
+    this._text(el.hcAlt, `${Math.round(h.altitude)} m`);
+    this._set(el.hcHp.style, 'width', `${Math.round(Math.max(0, h.hp / HELI.hp) * 100)}%`);
+    const left = Math.max(0, HELI.time - h.t);
+    this._set(el.hcTime.style, 'width', `${Math.round((left / HELI.time) * 100)}%`);
+    const state = h.hot ? 'hot' : h.farWarn ? 'far' : left < 8 ? 'fuel' : 'ok';
+    if (el.heli._state !== state) {
+      el.heli._state = state;
+      el.heli.className = state;
+      this._text(el.hcState, { hot: 'MG überhitzt', far: 'Zu weit draußen, kehr um', fuel: 'Sprit fast alle', ok: '' }[state]);
+    }
+    // Steuerungshinweis nur am Anfang
+    this._set(el.hcHint.style, 'opacity', h.t < 9 ? '1' : '0');
+    const touch = g.input.touch;
+    const keys = ['forward', 'left', 'back', 'right', 'jump', 'sprint'];
+    const key = touch ? 'touch' : keys.map((a) => g.input.label(a)).join('') + g.input.label('crouch', 'KeyC');
+    if (el.hcHint._key !== key) {
+      el.hcHint._key = key;
+      const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
+      el.hcHint.innerHTML = touch
+        ? '<span>Wischen zielt</span> · <span>Stick fliegt</span> · <span>Pfeile: hoch und runter</span> · <span>Feuerknopf schießt</span>'
+        : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
     }
   }
 
@@ -1106,7 +1153,7 @@ export class Hud {
     this._show(el.scanned, this.scanT > 0);
     // Atombombe fällt: wer noch am Boden ist, sieht die Sekunden bis zum Einschlag
     const left = g.nuke.left;
-    this._show(el.nukeWarn, left > 0 && !g.aerial);
+    this._show(el.nukeWarn, left > 0 && !(g.aerial && !g.heli.busy));
     if (left > 0) this._text(el.nukeWarn.lastElementChild, String(Math.ceil(left)));
     if (this.streaksOpen) this._streakMenu();
     this.slotsT -= dt;

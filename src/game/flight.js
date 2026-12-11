@@ -80,8 +80,11 @@ const smooth = (t) => {
   return x * x * (3 - 2 * x);
 };
 
-/** Strahl gegen einen Bomber (root: sein Modell): Entfernung des Treffers vor maxDist oder null */
-export function hitPlane(root, origin, dir, maxDist) {
+/**
+ * Strahl gegen die Trefferkästen eines Fluggeräts (root: sein Modell, Drehung in der Reihenfolge YXZ; boxes:
+ * [Mitte, halbe Größe], Nase nach -Z): Entfernung des Treffers vor maxDist oder null
+ */
+export function hitBoxes(root, origin, dir, maxDist, boxes) {
   _o.subVectors(origin, root.position);
   if (_o.lengthSq() > (maxDist + 25) ** 2) return null;
   // in die Richtung des Bombers drehen, dann gegen die Kästen prüfen
@@ -89,7 +92,7 @@ export function hitPlane(root, origin, dir, maxDist) {
   _o.applyQuaternion(_q);
   _d.copy(dir).applyQuaternion(_q);
   let best = null;
-  for (const [c, h] of BOXES) {
+  for (const [c, h] of boxes) {
     let t0 = 0, t1 = best ?? maxDist;
     for (let i = 0; i < 3; i++) {
       const oo = _o.getComponent(i) - c[i], dd = _d.getComponent(i);
@@ -105,6 +108,11 @@ export function hitPlane(root, origin, dir, maxDist) {
     if (t1 >= t0) best = t0;
   }
   return best;
+}
+
+/** Strahl gegen einen Bomber (root: sein Modell): Entfernung des Treffers vor maxDist oder null */
+export function hitPlane(root, origin, dir, maxDist) {
+  return hitBoxes(root, origin, dir, maxDist, BOXES);
 }
 
 /** Bomber: Rumpf ein Zeichenaufruf, dazu Positionslichter und die Bombenklappen (beweglich) */
@@ -346,6 +354,8 @@ export class Flight {
 
   /** Treffer auf den eigenen Bomber; liefert den Schaden, der ankam */
   damage(amount, by, weapon) {
+    // Treffer am eigenen Kampfhubschrauber kommen auf demselben Weg an (Zone 'plane', siehe heli.js)
+    if (this.g.heli?.flying) return this.g.heli.damage(amount, by, weapon);
     if (this.state !== 'fly' || this.hp <= 0) return 0;
     const dealt = Math.min(this.hp, Math.round(amount));
     this.hp -= dealt;

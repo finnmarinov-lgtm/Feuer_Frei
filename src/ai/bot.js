@@ -5,6 +5,7 @@ import { Player } from '../player/player.js';
 import { FLAG } from '../game/remote.js';
 import { shotEnd } from '../game/duel.js';
 import { hitPlane } from '../game/flight.js';
+import { hitHeli } from '../game/heli.js';
 import { flashAmount } from '../weapons/grenades.js';
 
 // KI-Spieler. Er spielt wie ein Mensch: eigener Körper mit derselben Bewegung, Kaufen in der
@@ -28,7 +29,7 @@ export const BOT_NAMES = ['Otto', 'Lina', 'Kurt', 'Mia', 'Paul', 'Emma', 'Theo',
 
 // Bomber und Drohnen: so weit schießt sie (Meter), mit Schrot nur aus der Nähe; auf eine Drohne höchstens so
 // lange am Stück (Sekunden), dann macht sie erst einmal weiter
-const SKY = { plane: 760, drone: 45, shotgun: 16, time: 3 };
+const SKY = { plane: 760, heli: 320, drone: 45, shotgun: 16, time: 3 };
 
 const DEG = Math.PI / 180;
 const DOWN = { x: 0, y: -1, z: 0 };
@@ -1091,7 +1092,8 @@ export class Bot {
   _skyLook() {
     const g = this.g;
     const bombers = g.flight.bombers();
-    if (!bombers.length && !g.drones.list.length) {
+    const helis = g.heli.targets();
+    if (!bombers.length && !helis.length && !g.drones.list.length) {
       if (this.skyMind.size) this.skyMind.clear();
       return null;
     }
@@ -1102,6 +1104,12 @@ export class Bot {
       if (this.world.teamOf(b.key) === this.team) continue;
       const mind = this._skyCare(`b${b.key}`, 1, 1);
       if (mind && this.time >= mind.at && sees(b.pos, SKY.plane)) return { plane: b, pos: b.pos, mind };
+    }
+    // Kampfhubschrauber fliegen tief und jagen sie: Dagegen wehren sich fast alle (ab Mittel jede), und schneller
+    for (const h of helis) {
+      if (this.world.teamOf(h.key) === this.team) continue;
+      const mind = this._skyCare(`h${h.key}`, 2, 0.7);
+      if (mind && this.time >= mind.at && sees(h.pos, SKY.heli)) return { plane: h, pos: h.pos, mind };
     }
     for (const d of g.drones.list) {
       if (d.down || d.t > DRONE.time || this.world.teamOf(d.owner) === this.team) continue;
@@ -1431,7 +1439,7 @@ export class Bot {
 
   /** Strahl gegen das Ziel am Himmel: Entfernung oder null */
   _skyHit(s, eye, dir, maxDist) {
-    if (s.plane) return hitPlane(s.plane.root, eye, dir, maxDist);
+    if (s.plane) return (s.plane.heli ? hitHeli : hitPlane)(s.plane.root, eye, dir, maxDist);
     const ox = eye.x - s.pos.x, oy = eye.y - s.pos.y, oz = eye.z - s.pos.z;
     const b = ox * dir.x + oy * dir.y + oz * dir.z;
     const disc = b * b - (ox * ox + oy * oy + oz * oz - DRONE.radius * DRONE.radius);

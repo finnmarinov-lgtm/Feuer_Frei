@@ -17,6 +17,7 @@ import { KillCam } from './killcam.js';
 import { Airstrikes } from './airstrike.js';
 import { Drones } from './drone.js';
 import { Flight } from './flight.js';
+import { Heli } from './heli.js';
 import { Nuke } from './nuke.js';
 import { FreeLook } from './freelook.js';
 import { Banana } from './banana.js';
@@ -122,6 +123,8 @@ export class Game {
     this.landscape = new Landscape(this.scene, this.env.sunDir);
     this.drones = new Drones(this);
     this.flight = new Flight(this);
+    // Kampfhubschrauber: selbst fliegen und mit dem MG schießen
+    this.heli = new Heli(this);
     this.nuke = new Nuke(this);
     // Umsehen mit C im Bomber, beim Fall der Bombe und bei der Explosion
     this.freeLook = new FreeLook((x, z) => Math.max(0, this.landscape.height(x, z)));
@@ -210,7 +213,7 @@ export class Game {
     const extra = new THREE.Group();
     this._smokeProbe ||= new THREE.Mesh(this.grenades.smokeQuad, this.grenades._smokeMaterial());
     moved.push([remote.flash, extra], [this._smokeProbe, extra], [this.airstrikes.planeTemplate, extra]);
-    moved.push([this.drones.template, extra], [this.flight.template, extra], [this.grenades.fireGlow, extra], [this.grenades.fireProbe, extra]);
+    moved.push([this.drones.template, extra], [this.flight.template, extra], [this.heli.template, extra], [this.grenades.fireGlow, extra], [this.grenades.fireProbe, extra]);
     // die Umgebung für die Luftansicht: gleich mit bauen, sonst hinge das Spiel beim Einsteigen
     this.landscape.build();
     this.landscape.prepare(r);
@@ -545,11 +548,17 @@ export class Game {
     this.hud.onMoney(0);
   }
 
+  /** der eigene Körper ist nicht am Boden: man fliegt den Bomber oder den Kampfhubschrauber */
+  get piloting() {
+    return this.flight.busy || this.heli.busy;
+  }
+
   // alles von den Abschussserien weg (neue Partie, andere Karte, zurück ins Menü)
   _clearStreaks() {
     this.airstrikes.clear();
     this.drones.clear();
     this.flight.clear();
+    this.heli.clear();
     this.nuke.clear();
     this._updateAerial();
   }
@@ -559,7 +568,11 @@ export class Game {
    * statt Nebel. Am Boden ist davon nichts an und es kostet nichts.
    */
   _updateAerial() {
-    const on = this.state !== 'menu' && (this.flight.busy || this.nuke.view);
+    const heli = this.state !== 'menu' && this.heli.busy;
+    const on = this.state !== 'menu' && (this.flight.busy || heli || this.nuke.view);
+    // Anzeige: im Bomber und bei der Explosion fast nichts, im Hubschrauber seine eigene (Radar und Stand bleiben)
+    document.body.classList.toggle('aerial', on && !heli);
+    document.body.classList.toggle('heli', heli);
     if (on === this.aerial) return;
     this.aerial = on;
     const [near, far, fog0, fog1] = on ? VIEW_AIR : VIEW_GROUND;
@@ -573,7 +586,6 @@ export class Game {
     this.env.sky.material.uniforms.uHazeAmount.value = on ? 1 : 0;
     // Verdeckung (Hoch) bringt aus der Ferne nichts
     if (this.renderer.gtao) this.renderer.gtao.enabled = !on;
-    document.body.classList.toggle('aerial', on);
     if (!on) this.hud.cine(false);
   }
 
@@ -664,8 +676,8 @@ export class Game {
   }
 
   openBuyMenu() {
-    // im Bomber und bei der Explosion gibt es nichts zu kaufen
-    if (this.flight.busy || this.nuke.cine) return;
+    // im Bomber, im Hubschrauber und bei der Explosion gibt es nichts zu kaufen
+    if (this.piloting || this.nuke.cine) return;
     if (this.state !== 'playing' || !this.match.canBuy) {
       if (this.state === 'playing') this.hud.message('Kaufen nicht möglich', this.match.blockReason('natter') || 'Nur im Spawn während der Kaufzeit', 1.5);
       return;
@@ -684,8 +696,8 @@ export class Game {
   damagePlayer(amount, { armorPen, from, by = null, weapon = 'he' }) {
     const p = this.player;
     const m = this.match;
-    // im Bomber ist der Körper nicht am Boden
-    if (!p.alive || m.immune || this.flight.busy) return 0;
+    // im Bomber und im Hubschrauber ist der Körper nicht am Boden
+    if (!p.alive || m.immune || this.piloting) return 0;
     // Team-Spiel: Granaten und Luftschläge von Mitspielern schaden nicht (die eigenen schon)
     if (by !== null && by !== this.myKey && m.teamOf && m.teamOf(by) === m.myTeam) return 0;
     const dealt = p.applyDamage(amount, { armorPen });
@@ -754,9 +766,10 @@ export class Game {
     // Spiel gegen die KI: sie rechnet im selben Takt mit
     this.match.net?.tick?.(dt);
     this.flight.tick(dt, this.input);
+    this.heli.tick(dt, this.input);
     // beim Legen und Entschärfen steht man still (beim Zielen für den Luftschlag nicht mehr), ebenso
-    // der Körper, solange man im Bomber sitzt
-    const away = this.flight.busy || this.nuke.cine;
+    // der Körper, solange man im Bomber oder im Hubschrauber sitzt
+    const away = this.piloting || this.nuke.cine;
     this.player.busy = this.match.busy || away;
     this.player.tick(dt, this.input);
     if (away) this.input.takeWheel();
@@ -783,7 +796,7 @@ export class Game {
     const as = this.airstrikes;
     const m = this.match;
     const hud = this.hud;
-    if (input.consume('special') && !this.flight.busy && !this.nuke.cine) {
+    if (input.consume('special') && !this.piloting && !this.nuke.cine) {
       if (as.targeting) as.cancel();
       else if (hud.streaksOpen) hud.toggleStreaks(false);
       else this._openStreaks();
@@ -841,6 +854,7 @@ export class Game {
     if (!m.canUseSpecial || !m.streakOptions().some((o) => o.id === id)) return;
     if (id === 'drohne') m.callDrone();
     else if (id === 'luftschlag') this.airstrikes.beginTargeting();
+    else if (id === 'hubschrauber') m.callHeli();
     else m.callNuke();
   }
 
@@ -882,12 +896,14 @@ export class Game {
       this.hud.showStats(input.isDown('scores'));
       mouse = input.takeMouse();
       const look = input.takeLook();
-      if (this.flight.busy || this.nuke.cine) {
-        // im Bomber lenkt die Maus das Flugzeug; mit gehaltener Ducken-Taste (C) sieht man sich stattdessen um
+      if (this.piloting || this.nuke.cine) {
+        // im Bomber lenkt die Maus das Flugzeug, im Hubschrauber zielt sie; mit gehaltener Ducken-Taste (C)
+        // sieht man sich stattdessen um
         const fl = this.freeLook;
         // (nicht am Handy: dort ist Ducken ein Schalter, der noch vom Boden an sein kann)
         fl.held = !input.touch && input.isDown('crouch');
         if (fl.held) fl.turn(mouse, look, this.settings.sensitivity);
+        else if (this.heli.busy) this.heli.steer(mouse, look);
         else this.flight.steer(mouse, look);
         mouse = { x: 0, y: 0 };
       } else if (this.airstrikes.targeting) {
@@ -955,6 +971,7 @@ export class Game {
     if (simulate) {
       this.drones.update(dt);
       this.flight.update(dt);
+      this.heli.update(dt);
       this.nuke.update(dt);
     }
     this.banana.update(dt);
@@ -1015,9 +1032,9 @@ export class Game {
     }
     // Atombombe von weitem bzw. Sicht aus dem Bomber
     this.hud.cine(this.nuke.cine && this.state !== 'results');
-    if (this.flight.busy || this.nuke.cine) this.freeLook.relax(dt);
+    if (this.piloting || this.nuke.cine) this.freeLook.relax(dt);
     else this.freeLook.reset();
-    if (this.state !== 'results' && (this.nuke.camera(dt) || this.flight.camera(dt))) return;
+    if (this.state !== 'results' && (this.nuke.camera(dt) || this.flight.camera(dt) || this.heli.camera(dt))) return;
     const p = this.player;
     const ws = this.weapons;
     p.eyePosition(_eye, alpha);
@@ -1188,8 +1205,8 @@ export class Game {
       add('butterfly', PAINT.butterfly, 40, 0.34, 0.2);
       holder.position.set(0.5, 0, -1.15);
     } else if (STREAKS[target]) {
-      // Abschussserien aus Kisten: Drohne, Jet, Atombombe
-      const model = { drohne: 'drohne', luftschlag: 'jet', atombombe: 'atombombe' }[target];
+      // Abschussserien: Drohne, Jet, Kampfhubschrauber, Atombombe
+      const model = { drohne: 'drohne', luftschlag: 'jet', hubschrauber: 'heli', atombombe: 'atombombe' }[target];
       add(model, [], 1, target === 'drohne' ? 0.72 : 0.95, 0);
       holder.position.set(0.55, 0, -1.5);
       holder.userData.spin = 0.45;

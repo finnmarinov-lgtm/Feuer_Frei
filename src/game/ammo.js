@@ -195,7 +195,7 @@ export class AmmoCrates {
     }
     this.near = null;
     const m = g.match;
-    if (!p.alive || p.busy || g.flight.busy || g.nuke.cine || m.spectator || m.waiting) return;
+    if (!p.alive || p.busy || g.piloting || g.nuke.cine || m.spectator || m.waiting) return;
     let best = AMMO.reach;
     for (const c of this.list) {
       const dy = c.pos.y - p.feet.y;

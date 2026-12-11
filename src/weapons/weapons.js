@@ -509,6 +509,7 @@ export class WeaponSystem {
       bestDot = score;
     };
     for (const [r, o] of g.flight.others) if (o.enemy && !o.gone) look('plane', r, o.root.position);
+    for (const [r, o] of g.heli.others) if (o.enemy) look('plane', r, o.root.position);
     for (const d of g.drones.list) if (!d.ours && !d.down) look('drone', d, d.pos);
     if (!best) {
       this.lock = null;
@@ -527,8 +528,8 @@ export class WeaponSystem {
   }
 
   /**
-   * Nächster Treffer auf einem Klappziel, einem Gegner, einer feindlichen Spähdrohne oder einem
-   * feindlichen Bomber (vor der Wand in maxDist). Mitspieler im eigenen Team zählen nicht: Kugeln
+   * Nächster Treffer auf einem Klappziel, einem Gegner, einer feindlichen Spähdrohne, einem feindlichen
+   * Bomber oder Kampfhubschrauber (vor der Wand in maxDist). Mitspieler im eigenen Team zählen nicht: Kugeln
    * fliegen an ihnen vorbei (kein Eigenbeschuss).
    */
   _hitscan(eye, dir, maxDist) {
@@ -540,6 +541,7 @@ export class WeaponSystem {
     }
     if (g.drones.list.length) best = g.drones.raycast(eye, dir, best ? best.distance : maxDist) || best;
     if (g.flight.reach) best = g.flight.raycast(eye, dir, best ? best.distance : maxDist) || best;
+    if (g.heli.reach) best = g.heli.raycast(eye, dir, best ? best.distance : maxDist) || best;
     return best;
   }
 
@@ -549,8 +551,9 @@ export class WeaponSystem {
     return base * zone * Math.pow(def.rangeMod, hit.distance / 10);
   }
 
-  _trace(eye, dir, def, ends) {
-    const range = Math.max(MAX_RANGE, this.g.flight.reach);
+  // maxRange: so weit (sonst weiter, solange ein feindliches Fluggerät in der Luft ist)
+  _trace(eye, dir, def, ends, maxRange = null) {
+    const range = maxRange ?? Math.max(MAX_RANGE, this.g.flight.reach, this.g.heli.reach);
     const world = this.g.physics.raycast(eye, dir, range);
     const worldDist = world ? world.distance : range;
     const hit = this._hitscan(eye, dir, worldDist);

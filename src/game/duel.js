@@ -7,6 +7,7 @@ import { Match } from './match.js';
 import { COIN_RATE, cleanLooks, coinsFor, count, isDone, taskFor } from './cosmetics.js';
 import { bananaNav, findBananaSpot } from './banana.js';
 import { FLAG } from './remote.js';
+import { HELI_TRACER } from './heli.js';
 import { cleanName } from '../names.js';
 import { locale } from '../i18n.js';
 
@@ -175,9 +176,10 @@ export class Duel extends Match {
   }
 
   // Schaden gibt es nur in der laufenden Runde, nicht direkt nach dem Wiedereinstieg
-  // und nicht, solange auf den Gegner gewartet wird; im Bomber zählen nur Treffer auf den Bomber
+  // und nicht, solange auf den Gegner gewartet wird; im Bomber und im Hubschrauber zählen nur Treffer auf das
+  // Fluggerät
   get immune() {
-    return this.phase !== 'live' || this.protectT > 0 || this.waiting || this.g.flight.busy;
+    return this.phase !== 'live' || this.protectT > 0 || this.waiting || this.g.piloting;
   }
 
   get roundLabel() {
@@ -322,6 +324,7 @@ export class Duel extends Match {
     g.grenades.clear();
     g.drones.clear();
     g.flight.clear();
+    g.heli.clear();
     g.nuke.clear();
     const sp = this._spawnPoint();
     g.player.spawn(sp.pos, sp.yaw);
@@ -519,6 +522,7 @@ export class Duel extends Match {
     const p = g.player;
     if (msg.win !== this.myTeam && p.alive && !this.spectator) {
       g.flight.abort();
+      g.heli.destroy();
       p.alive = false;
       p.health = 0;
       g.viewmodel.root.visible = false;
@@ -992,13 +996,14 @@ export class Duel extends Match {
     if (p.sprinting) f |= FLAG.SPRINT;
     if (this.protectT > 0 && this.phase === 'live') f |= FLAG.PROTECT;
     if (this.busy) f |= FLAG.BUSY;
-    if (g.flight.busy) f |= FLAG.PILOT;
+    if (g.piloting) f |= FLAG.PILOT;
     const msg = {
       t: 's', k: Math.round(g.simNow || performance.now()), p: pack(p.feet),
       y: Math.round(p.yaw * 1000), a: Math.round(p.pitch * 1000), d: Math.round(p.duckAmount * 100),
       w: ws.active ? WEAPON_IDS.indexOf(ws.active.id) : -1, f, hp: Math.ceil(p.health),
     };
     if (g.flight.busy && g.flight.plane) msg.pl = g.flight.packed();
+    if (g.heli.flying) msg.hc = g.heli.packed();
     // für die Kill-Cam: so hat einen der Gegner gesehen
     g.killcam.noteSelf(msg);
     if (this.queue.length) {
@@ -1166,14 +1171,20 @@ export class Duel extends Match {
   /** Schuss eines anderen (r: seine Figur, im 1 gegen 1 der Gegner) */
   _onFire(ev, r = this.g.remote) {
     const g = this.g;
-    const def = WEAPONS[ev.w];
+    // MG eines Kampfhubschraubers: aus dessen Mündung, nicht aus der Figur
+    const heli = ev.w === 'hubschrauber';
+    const def = heli ? KILLERS.hubschrauber : WEAPONS[ev.w];
     if (!def) return;
-    r.fire(def);
-    // in der Gegner-Sicht kommt die Leuchtspur aus der Waffe in der Hand
-    g.killcam.liveEvent(ev, r);
-    if (g.killcam.watching(r)) g.viewmodel.muzzleWorld(_muzzle, g.camera.position, g.camera);
-    else r.muzzlePosition(_muzzle);
-    g.audio.shot(def.sound, _muzzle);
+    if (heli) {
+      if (!g.heli.muzzleOf(r, _muzzle)) unpack(ev.m, _muzzle);
+    } else {
+      r.fire(def);
+      // in der Gegner-Sicht kommt die Leuchtspur aus der Waffe in der Hand
+      g.killcam.liveEvent(ev, r);
+      if (g.killcam.watching(r)) g.viewmodel.muzzleWorld(_muzzle, g.camera.position, g.camera);
+      else r.muzzlePosition(_muzzle);
+    }
+    g.audio.shot(heli ? 'chopper' : def.sound, _muzzle);
     g.effects.muzzleFlash(_muzzle);
     let sound = true;
     for (const e of ev.e || []) {
@@ -1185,7 +1196,7 @@ export class Duel extends Match {
         if (sound) g.audio.play('impact', { position: _p, surface, volume: 0.8 });
         sound = false;
       }
-      if (ev.tr) g.effects.tracer(_muzzle, _p);
+      if (ev.tr) g.effects.tracer(_muzzle, _p, heli ? HELI_TRACER : undefined);
     }
   }
 
@@ -1374,6 +1385,7 @@ export class Duel extends Match {
     g.airstrikes.clear();
     g.drones.clear();
     g.flight.clear();
+    g.heli.clear();
     g.nuke.clear();
     g.bombSites.remove();
     g.bombSites.show(this.bombMode ? this.siteSide : null);

@@ -54,6 +54,8 @@ const GUN = {
   shotgun: { crack: 1300, crackDecay: 0.1, body: 380, bodyDecay: 0.34, thump: 58, thumpDecay: 0.24, gain: 1.25, tail: 0.95 },
   // Raketenwerfer: dumpfer Schlag, dazu das Fauchen ('rocketLaunch')
   rocket: { crack: 900, crackDecay: 0.12, body: 300, bodyDecay: 0.42, thump: 46, thumpDecay: 0.34, gain: 1.3, tail: 1.3 },
+  // MG des Kampfhubschraubers: schwer und dumpf
+  chopper: { crack: 1700, crackDecay: 0.08, body: 520, bodyDecay: 0.2, thump: 70, thumpDecay: 0.14, gain: 0.95, tail: 0.75 },
 };
 
 export class Audio {
@@ -475,7 +477,7 @@ export class Audio {
   }
 
   /**
-   * Dauergeräusch: 'bomber' (Triebwerke), 'drone' (Rotoren), 'rocket' (Raketenmotor), 'fire' (Flammen). position = Ort in der Welt
+   * Dauergeräusch: 'bomber' (Triebwerke), 'heli' (Kampfhubschrauber), 'drone' (Rotoren), 'rocket' (Raketenmotor), 'fire' (Flammen). position = Ort in der Welt
    * (sonst überall gleich laut), ref = Abstand, ab dem es leiser wird. Liefert { move, set, stop }.
    */
   loop(name, { position = null, ref = 5 } = {}) {
@@ -539,6 +541,27 @@ export class Audio {
       noise('bandpass', 1500, 0.7, 0.8);
       noise('lowpass', 380, 0.8, 0.9);
       noise('highpass', 4200, 0.5, 0.2);
+    } else if (name === 'heli') {
+      // Kampfhubschrauber: Rotor wummert (die Blätter schlagen gut 18-mal pro Sekunde, das Rauschen schwillt
+      // dazu jedes Mal an), darunter das Brummen des Getriebes, darüber das Pfeifen der Turbine
+      vol = position ? 1.7 : 0.6;
+      const thump = noise('lowpass', 170, 0.9, 1.2);
+      const slap = noise('bandpass', 380, 1.1, 0.42);
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sawtooth';
+      lfo.frequency.value = 18.4;
+      const d1 = ctx.createGain();
+      d1.gain.value = -0.5;
+      const d2 = ctx.createGain();
+      d2.gain.value = -0.16;
+      lfo.connect(d1).connect(thump.g.gain);
+      lfo.connect(d2).connect(slap.g.gain);
+      lfo.start(t);
+      nodes.push(lfo);
+      tuned.push([lfo, 18.4]);
+      tuned.push([tone('sine', 46, 0.1), 46], [tone('sawtooth', 92, 0.025), 92]);
+      tuned.push([tone('triangle', 2350, 0.012), 2350], [tone('triangle', 2380, 0.012), 2380]);
+      noise('highpass', 3200, 0.6, 0.05);
     } else if (name === 'drone') {
       vol = 0.5;
       tuned.push([tone('sawtooth', 182, 0.12), 182], [tone('sawtooth', 187, 0.12), 187], [tone('triangle', 366, 0.12), 366]);

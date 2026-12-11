@@ -17,9 +17,9 @@ function playerActor(game, match) {
   return {
     key: match.me,
     team: match.team,
-    // im Bomber ist der Körper nicht am Boden
+    // im Bomber und im Hubschrauber ist der Körper nicht am Boden
     get alive() {
-      return game.player.alive && match.phase !== 'idle' && !game.flight.busy;
+      return game.player.alive && match.phase !== 'idle' && !game.piloting;
     },
     get feet() {
       return game.player.feet;

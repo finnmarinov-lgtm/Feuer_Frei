@@ -113,6 +113,10 @@ export const BANANA = {
 export const STREAKS = {
   drohne: { id: 'drohne', name: 'Spähdrohne', kills: 2, info: 'Zeigt deinem Team 20 Sekunden lang alle Gegner auf der Karte' },
   luftschlag: { id: 'luftschlag', name: 'Luftschlag', kills: 3, info: 'Ein Jet feuert mit der Bordkanone in den Kreis' },
+  hubschrauber: {
+    id: 'hubschrauber', name: 'Kampfhubschrauber', kills: 4,
+    info: 'Du fliegst ihn selbst und schießt mit dem MG genau dorthin, wohin du zielst',
+  },
   atombombe: {
     id: 'atombombe', name: 'Atombombe', kills: { training: 5, duel: 5, team: 7 }, unlock: true,
     info: 'Du fliegst den Bomber selbst. Wer getroffen wird, verliert die Runde',
@@ -127,6 +131,27 @@ export const LOADOUT = { pistols: ['natter', 'kobra'], streak: 'luftschlag' };
 // Spähdrohne: fliegt time Sekunden über der Karte und sucht alle every Sekunden nach Gegnern. Wer sie
 // sieht, kann sie abschießen (hp), dafür gibt es reward.
 export const DRONE = { time: 20, every: 2.4, hp: 70, rise: 1.7, radius: 0.75, reward: 200 };
+
+// Kampfhubschrauber (Abschussserie, Finns Wunsch vom 11.12.2026): Man fliegt ihn selbst, langsam und auch im
+// Schwebeflug, und schießt mit dem MG unter der Nase genau dorthin, wohin man zielt (siehe game/heli.js). Er hat
+// hp Trefferpunkte; wird er abgeschossen, ist man ausgeschaltet. Nach time Sekunden ist der Sprit alle: Er fliegt
+// allein davon, und man steht wieder am Boden.
+export const HELI = {
+  time: 40,
+  hp: 600,
+  // Panzerung: Kugeln richten nur diesen Anteil aus (Raketen voll)
+  armor: 0.45,
+  // Start: so hoch über der Stelle, an der man ihn ruft (Meter)
+  height: 24,
+  // Tempo in Metern pro Sekunde: vorwärts, seitwärts, rückwärts, hoch und runter; Beschleunigung (m/s²)
+  speed: { forward: 34, side: 16, back: 12, climb: 10, accel: 15 },
+  // höchstens so hoch über dem Boden (Meter), so weit weg von der Kartenmitte; ab warn kommt der Hinweis
+  ceiling: 110, far: 700, warn: 560,
+  // MG: Schuss pro Minute, Streuung (Grad) bei kaltem MG und so viel mehr bei voller Hitze (kurze Feuerstöße
+  // treffen genau, Dauerfeuer streut), Hitze pro Schuss, Abkühlen pro Sekunde (bei 1 überhitzt, weiter geht es
+  // erst unter cool), so weit reichen die Kugeln (Meter)
+  gun: { rpm: 700, spread: 0.25, bloom: 0.45, heat: 0.04, cooling: 0.2, cool: 0.3, range: 420 },
+};
 
 // Atombombe: Anflug im Bomber (siehe game/flight.js). Wirkung: Das gegnerische Team ist ausgelöscht,
 // die Runde ist gewonnen. Der Bomber hat hp Trefferpunkte; wird er abgeschossen, ist es vorbei.
@@ -193,6 +218,8 @@ export const ARMS = {
 // Was außer Waffen noch jemanden ausschalten kann (für Abschussliste und Prämie)
 export const KILLERS = {
   luftschlag: { id: 'luftschlag', name: 'Luftschlag', reward: 300 },
+  // MG des Kampfhubschraubers: Schaden je Kugel wie ein Gewehr
+  hubschrauber: { id: 'hubschrauber', name: 'Kampfhubschrauber', reward: 150, damage: 24, headMul: 1.6, armorPen: 0.8, rangeMod: 0.985 },
   bombe: { id: 'bombe', name: 'Bombe', reward: 0 },
   atombombe: { id: 'atombombe', name: 'Atombombe', reward: 0 },
 };

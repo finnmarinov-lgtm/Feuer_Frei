@@ -90,6 +90,20 @@
       <div class="fl-hint" id="fl-hint"></div>
     </div>
 
+    <!-- Anzeige im Kampfhubschrauber (game/heli.js, ui/hud.js heli) -->
+    <div id="heli-hud" hidden>
+      <div class="hc-sight" id="hc-sight" hidden></div>
+      <div class="hc-cross" id="hc-cross"><i></i></div>
+      <div class="hc-state" id="hc-state"></div>
+      <div class="fl-box left"><small>Tempo</small><b id="hc-speed" data-roh></b></div>
+      <div class="fl-box right"><small>Höhe</small><b id="hc-alt" data-roh></b></div>
+      <div class="fl-low hc-low">
+        <div class="fl-bar"><small>Hubschrauber</small><div><i id="hc-hp"></i></div></div>
+        <div class="fl-bar time"><small>Sprit</small><div><i id="hc-time"></i></div></div>
+      </div>
+      <div class="fl-hint" id="hc-hint"></div>
+    </div>
+
     <!-- Radar: Karte von oben mit Mitspielern und entdeckten Gegnern (ui/radar.js) -->
     <canvas id="radar" hidden></canvas>
     <div id="money">

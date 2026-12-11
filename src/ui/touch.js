@@ -1,4 +1,4 @@
-import { SLOT_KEYS, STREAK_IDS } from '../config.js';
+import { SLOT_KEYS } from '../config.js';
 import { streakIcon } from './icons.js';
 
 // Touch-Steuerung fürs Handy (quer halten): linker Daumen bewegt über einen Stick, der dort
@@ -140,6 +140,20 @@ export class TouchControls {
     }
     this.el.crouch.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      // im Kampfhubschrauber: sinken, solange der Finger drauf ist
+      if (this.g.heli?.busy) {
+        this._own(e, {
+          down: () => {
+            this.el.crouch.classList.add('on');
+            this.input.setAction('crouch', true);
+          },
+          up: () => {
+            this.el.crouch.classList.remove('on');
+            this.input.setAction('crouch', false);
+          },
+        });
+        return;
+      }
       this.crouch = !this.crouch;
       this.input.setAction('crouch', this.crouch);
       this.el.crouch.classList.toggle('on', this.crouch);
@@ -298,7 +312,7 @@ export class TouchControls {
     const m = g.match;
     const p = g.player;
     // Ducken: Zustand angleichen (z. B. nach neuer Runde oder Pause)
-    if (!p.alive && this.crouch) {
+    if ((!p.alive || g.heli.busy) && this.crouch) {
       this.crouch = false;
       this.input.setAction('crouch', false);
       this.el.crouch.classList.remove('on');
@@ -319,7 +333,7 @@ export class TouchControls {
     this._toggle(this.el.ping, !!m.teamMode && !m.spectator);
     // Abschussserie: zeigt die nächste (Ring füllt sich mit den Abschüssen) bzw. die beste, die bereit ist
     const opts = m.streakOptions();
-    const ids = STREAK_IDS.filter((id) => m.streakAllowed(id));
+    const ids = m.streakIds();
     const next = opts.length ? opts[opts.length - 1].id : ids.find((id) => m.needFor(id) > m.streak) || ids[0];
     const k = opts.length ? 1 : Math.min(1, m.streak / m.needFor(next));
     const sp = this.el.special;

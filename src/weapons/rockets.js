@@ -95,6 +95,10 @@ export class Rockets {
       const last = g.flight.hp <= cfg.plane;
       g.hud.message('Rakete im Anflug!', last ? 'Noch ein Treffer, und der Bomber stürzt ab' : 'Ein Treffer kostet mehr als die Hälfte deiner Trefferpunkte', 2.4);
       g.audio.play('missileWarn');
+    } else if (ghost && target?.kind === 'plane' && target.key === g.myKey && g.heli.flying) {
+      const last = g.heli.hp <= cfg.plane;
+      g.hud.message('Rakete im Anflug!', last ? 'Noch ein Treffer, und der Hubschrauber stürzt ab' : 'Ein Treffer kostet viele Trefferpunkte', 2.4);
+      g.audio.play('missileWarn');
     }
     return r.id;
   }
@@ -276,9 +280,15 @@ export class Rockets {
       const d = g.drones.list.find((x) => x.owner === target.owner && x.seed === target.seed && !x.down);
       return d ? out.copy(d.pos) : null;
     }
-    if (target.key === g.myKey) return g.flight.flying && g.flight.plane ? out.copy(g.flight.pos) : null;
+    if (target.key === g.myKey) {
+      if (g.flight.flying && g.flight.plane) return out.copy(g.flight.pos);
+      return g.heli.flying ? out.copy(g.heli.pos) : null;
+    }
     for (const [r, o] of g.flight.others) {
       if (!o.gone && this._keyOf(r) === target.key) return out.copy(o.root.position);
+    }
+    for (const [r, o] of g.heli.others) {
+      if (this._keyOf(r) === target.key) return out.copy(o.root.position);
     }
     return null;
   }
@@ -294,10 +304,13 @@ export class Rockets {
         const d = g.drones.list.find((x) => x.owner === r.target.owner && x.seed === r.target.seed && !x.down);
         if (d) g.weapons._hitDrone({ drone: d, point: hit.point, normal: _v.set(0, 1, 0) }, def, cfg.drone);
       } else {
-        for (const [who, o] of g.flight.others) {
-          if (!o.gone && o.enemy && this._keyOf(who) === r.target.key) {
+        // Bomber oder Kampfhubschrauber
+        let done = false;
+        for (const list of [g.flight.others, g.heli.others]) {
+          for (const [who, o] of list) {
+            if (done || o.gone || !o.enemy || this._keyOf(who) !== r.target.key) continue;
             g.weapons._hitPlane({ plane: true, who, point: hit.point, normal: _v.set(0, 1, 0) }, def, cfg.plane);
-            break;
+            done = true;
           }
         }
       }

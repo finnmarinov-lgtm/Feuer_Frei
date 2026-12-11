@@ -167,7 +167,9 @@ export class Radar {
   _spot() {
     const g = this.g;
     const eyes = [];
-    if (g.player.alive && !g.flight.busy) eyes.push([g.player.eyePosition(new THREE.Vector3()), g.player.yaw]);
+    if (g.player.alive && !g.piloting) eyes.push([g.player.eyePosition(new THREE.Vector3()), g.player.yaw]);
+    // aus dem Kampfhubschrauber sieht man von oben
+    if (g.heli.flying) eyes.push([g.heli.pos.clone(), g.heli.aimYaw]);
     for (const r of g.others) {
       if (g.foes.includes(r) || !r.alive || r.hidden || r.pilot) continue;
       eyes.push([r.headPosition(new THREE.Vector3()), r.root.rotation.y]);
@@ -248,7 +250,8 @@ export class Radar {
       c.fillStyle = '#ff9a3d';
       for (const t of g.targets.standing()) c.fillRect(this._sx(t.root.position.x) - 2, this._sy(t.root.position.z) - 2, 4, 4);
     }
-    if (g.player.alive && !g.flight.busy) this._arrow(c, g.player.feet.x, g.player.feet.z, g.player.yaw, ME, 6.5 * this.u);
+    if (g.player.alive && !g.piloting) this._arrow(c, g.player.feet.x, g.player.feet.z, g.player.yaw, ME, 6.5 * this.u);
+    if (g.heli.flying) this._heli(c, g.heli.rpos, g.heli.aimYaw);
     if (big) this._cursor(c, as);
   }
 
@@ -468,6 +471,19 @@ export class Radar {
   }
 
   // Pfeil in Blickrichtung (Spitze vorne)
+  // eigener Kampfhubschrauber: Pfeil im Kreis, am Rand festgehalten, wenn er außerhalb der Karte fliegt
+  _heli(c, pos, yaw) {
+    const m = 10 * this.u;
+    const x = Math.min(this.w - m, Math.max(m, this._sx(pos.x)));
+    const y = Math.min(this.h - m, Math.max(m, this._sy(pos.z)));
+    c.beginPath();
+    c.arc(x, y, 9 * this.u, 0, Math.PI * 2);
+    c.lineWidth = 2;
+    c.strokeStyle = ME;
+    c.stroke();
+    this._arrow(c, (x - this.ox) / this.k, (y - this.oz) / this.k, yaw, ME, 5.5 * this.u);
+  }
+
   _arrow(c, x, z, yaw, fill, size) {
     c.save();
     c.translate(this._sx(x), this._sy(z));

@@ -443,7 +443,7 @@ export class Grenades {
       const inFire = (feet) => Math.abs(feet.y - f.center.y) < cfg.height && Math.hypot(feet.x - f.center.x, feet.z - f.center.z) < r + 0.2
         && g.physics.lineOfSight(_a, _b.copy(feet).setY(feet.y + 0.5));
       const p = g.player;
-      if (p.alive && !g.flight.busy && inFire(p.feet)) g.damagePlayer(cfg.damage, { armorPen: 1, by: f.owner, weapon: 'brand' });
+      if (p.alive && !g.piloting && inFire(p.feet)) g.damagePlayer(cfg.damage, { armorPen: 1, by: f.owner, weapon: 'brand' });
       if (f.owner === g.myKey) {
         for (const t of g.targets.standing()) {
           if (!inFire(t.root.position)) continue;

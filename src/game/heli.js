@@ -1,0 +1,839 @@
+import * as THREE from 'three';
+import { HELI, KILLERS, TICK, WEAPONS } from '../config.js';
+import { flattenParts } from '../engine/merge.js';
+import { MAP } from '../world/map.js';
+import { hitBoxes } from './flight.js';
+import { packHeli } from './plane.js';
+
+// Kampfhubschrauber (Abschussserie, Finns Wunsch vom 11.12.2026): wie den Bomber fliegt man ihn selbst, aber
+// langsam und auch im Schwebeflug, damit man mit dem MG unter der Nase richtig zielen kann (ein Jet wäre für die
+// kleinen Ziele zu schnell). Die Maus zielt, der Hubschrauber dreht sich mit. W A S D fliegen vor, zur Seite und
+// zurück, Leertaste steigt, Shift sinkt (am Handy: Stick, Springen und Ducken). Linksklick schießt, das MG wird
+// dabei heiß; Rechtsklick holt das Ziel heran (Sicht aus dem Turm). Auf Dächern und am Boden kann man landen, an
+// Wänden gleitet er entlang. Der eigene Körper ist so lange weg vom Boden (unsichtbar, nicht zu treffen), der
+// Hubschrauber selbst lässt sich abschießen, auch von der KI und mit Lenkraketen. Nach HELI.time Sekunden ist
+// der Sprit alle: Er fliegt allein davon, und man steht wieder dort, wo man ihn gerufen hat.
+//
+// Die anderen sehen ihn wie den Bomber: seine Lage steht im eigenen Zustand (Feld "hc", siehe plane.js), die
+// Schüsse kommen als gewöhnliche Schüsse (Ereignis "f" mit der Waffe 'hubschrauber', siehe duel.js), Treffer auf
+// ihn wie beim Bomber in der Zone 'plane' (Flight.damage gibt sie hierher weiter).
+
+const DEG = Math.PI / 180;
+const GUN = KILLERS.hubschrauber;
+const S = HELI.speed;
+// Kufen: so weit unter dem Mittelpunkt (Meter); so dicht kommt der Rumpf an Wände
+const SKID = 1.36;
+const RADIUS = 2.4;
+// außerhalb der Arena fliegt er so viel höher übers Gelände (Häuser und Bäume dort sind nicht fest)
+const OUTSIDE = 9;
+// Kamera: Drehpunkt über der Nabe, dahinter und darüber; im Visier am MG-Turm unter der Nase
+const PIVOT = 1.9;
+const CAM_BACK = 13;
+const CAM_UP = 2.6;
+const SIGHT = new THREE.Vector3(0, -0.8, -4.8);
+const FOV = 72;
+const FOV_SIGHT = 28;
+// Trefferkästen [Mitte, halbe Größe], Nase nach -Z: Rumpf mit Kanzel, Heckausleger mit Leitwerk, Stummelflügel
+const BOXES = [
+  [[0, 0.55, -1.2], [0.8, 1.3, 4.4]],
+  [[0, 1.5, 5.85], [0.3, 1.1, 2.65]],
+  [[0, 0.15, -0.4], [2.45, 0.45, 0.8]],
+];
+// Rotoren: Umdrehungen pro Sekunde
+const SPIN = 4.6;
+const TAIL_SPIN = 21;
+// so lange fliegt er nach Ablauf der Zeit allein davon (Sekunden)
+const LEAVE = 6;
+// unter dieser Höhe wirbelt der Rotor Staub auf (Meter)
+const WASH = 14;
+// Leuchtspur des MG (bei den anderen ebenso, siehe duel.js _onFire)
+export const HELI_TRACER = { width: 1.3, speed: 600, streak: 6 };
+
+const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
+const _v = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _m = new THREE.Vector3();
+const _a = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const smooth = (t) => {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+};
+const dirOf = (out, pitch, yaw) => out.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+
+/** Strahl gegen einen Kampfhubschrauber (root: sein Modell): Entfernung des Treffers vor maxDist oder null */
+export function hitHeli(root, origin, dir, maxDist) {
+  return hitBoxes(root, origin, dir, maxDist, BOXES);
+}
+
+/** verwischte Rotorblätter: eine Scheibe mit blades dunkleren Streifen, innen und am Rand durchsichtig */
+function discTexture(blades) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.translate(64, 64);
+  const n = 72;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const k = 0.5 + 0.5 * Math.cos(a * blades);
+    const alpha = 0.06 + 0.32 * k ** 3;
+    const grad = g.createRadialGradient(0, 0, 3, 0, 0, 63);
+    grad.addColorStop(0, 'rgba(18, 19, 21, 0)');
+    grad.addColorStop(0.14, `rgba(18, 19, 21, ${alpha})`);
+    grad.addColorStop(0.95, `rgba(18, 19, 21, ${alpha * 0.8})`);
+    grad.addColorStop(1, 'rgba(18, 19, 21, 0)');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.arc(0, 0, 63, a, a + (Math.PI * 2) / n + 0.01);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Modell: Rumpf ein Zeichenaufruf, Turm und Rotoren beweglich; die Blätter drehen sich als Scheiben */
+function heliModel(src) {
+  const model = src.clone();
+  // bewegliche Teile vor dem Zusammenfassen abnehmen, danach wieder an ihre Gelenke hängen
+  const moving = [];
+  for (const n of ['Rotor', 'TailRotor', 'Turret']) {
+    const node = model.getObjectByName(n);
+    if (!node) continue;
+    const kids = [...node.children];
+    for (const k of kids) k.removeFromParent();
+    moving.push([n, kids]);
+  }
+  flattenParts(model, ['HeliLamp'], ['Rotor', 'TailRotor', 'Turret', 'Smoke']);
+  for (const [n, kids] of moving) {
+    const node = model.getObjectByName(n);
+    for (const k of kids) node?.add(k);
+  }
+  // im Flug sieht man statt der Blätter verwischte Scheiben (die Blätter selbst flimmerten nur)
+  for (const n of ['RotorBlades', 'TailBlades']) {
+    const b = model.getObjectByName(n);
+    if (b) b.visible = false;
+  }
+  const disc = (r, blades) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({
+    map: discTexture(blades), transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
+  }));
+  const main = disc(6.3, 4);
+  main.geometry.rotateX(-Math.PI / 2);
+  main.position.y = 0.02;
+  main.name = 'RotorDisc';
+  model.getObjectByName('Rotor')?.add(main);
+  const tail = disc(0.66, 4);
+  tail.geometry.rotateY(Math.PI / 2);
+  tail.position.x = 0.04;
+  tail.name = 'TailDisc';
+  model.getObjectByName('TailRotor')?.add(tail);
+  // ohne Nebel: vom Boden aus soll man ihn gut sehen (und abschießen können)
+  model.traverse((o) => {
+    if (o.isMesh) o.material.fog = false;
+  });
+  const root = new THREE.Group();
+  root.name = 'Kampfhubschrauber';
+  root.rotation.order = 'YXZ';
+  root.add(model);
+  return root;
+}
+
+/** bewegliche Teile eines Exemplars */
+function partsOf(root) {
+  const turret = root.getObjectByName('Turret');
+  if (turret) turret.rotation.order = 'YXZ';
+  return {
+    rotor: root.getObjectByName('Rotor'),
+    tail: root.getObjectByName('TailRotor'),
+    turret,
+    muzzle: root.getObjectByName('Muzzle'),
+    smoke: root.getObjectByName('Smoke'),
+    spin: Math.random() * Math.PI * 2,
+  };
+}
+
+export class Heli {
+  constructor(game) {
+    this.g = game;
+    this.template = heliModel(game.assets.models.heli);
+    // 'fly' = man fliegt ihn, null = am Boden
+    this.state = null;
+    this.root = null;
+    this.parts = null;
+    this.pos = new THREE.Vector3();
+    this.prev = new THREE.Vector3();
+    // Lage fürs Bild (zwischen zwei Simulationsschritten überblendet)
+    this.rpos = new THREE.Vector3();
+    this.vel = new THREE.Vector3();
+    this.yaw = this.pitch = this.roll = this.yawRate = 0;
+    this.aimYaw = this.aimPitch = 0;
+    this.hp = HELI.hp;
+    this.t = 0;
+    this.sight = 0;
+    this.hitT = 0;
+    this.fireT = 0;
+    this.heat = 0;
+    this.hot = false;
+    this.gunT = 0;
+    this.dryT = 0;
+    this.farWarn = false;
+    this.groundY = 0;
+    this.engine = null;
+    this.smokeT = 0;
+    this.washT = 0;
+    // Punkt unter dem Fadenkreuz
+    this.aim = new THREE.Vector3();
+    // die nach Ablauf der Zeit allein davonfliegen (eigene und fremde): { root, parts, vel, t, engine }
+    this.leavers = [];
+    // fremde Hubschrauber (Figur -> { root, parts, enemy, engine, hp, ... })
+    this.others = new Map();
+  }
+
+  /** man fliegt gerade den Hubschrauber */
+  get flying() {
+    return this.state === 'fly';
+  }
+
+  /** der eigene Körper ist nicht am Boden */
+  get busy() {
+    return this.state !== null;
+  }
+
+  /** so weit reichen Kugeln, solange ein feindlicher Hubschrauber in der Luft ist */
+  get reach() {
+    for (const o of this.others.values()) if (o.enemy) return HELI.gun.range;
+    return 0;
+  }
+
+  /** Lage fürs Netz (siehe plane.js) */
+  packed() {
+    return packHeli(this.pos, this.yaw, this.pitch, this.roll, this.hp, this.aimYaw, this.aimPitch);
+  }
+
+  // ---------- Anfang und Ende ----------
+  begin() {
+    const g = this.g;
+    const p = g.player;
+    this.reset();
+    this.state = 'fly';
+    g.landscape.build();
+    // über der Stelle, an der man ihn ruft, mit Blick in die eigene Richtung (etwas nach unten)
+    this.pos.set(p.feet.x, Math.max(p.feet.y, 0) + HELI.height, p.feet.z);
+    this.prev.copy(this.pos);
+    this.rpos.copy(this.pos);
+    this.vel.set(0, 0, 0);
+    this.yaw = this.aimYaw = p.yaw;
+    this.aimPitch = -0.3;
+    this.pitch = this.roll = this.yawRate = 0;
+    this.hp = HELI.hp;
+    this.t = this.sight = this.hitT = this.fireT = this.heat = this.gunT = this.dryT = 0;
+    this.hot = false;
+    this.farWarn = false;
+    this.root = this.template.clone();
+    this.parts = partsOf(this.root);
+    g.scene.add(this.root);
+    this.groundY = this._groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
+    this._place(this.pos);
+    // der eigene Körper ist so lange nicht am Boden
+    p.collider.setEnabled(false);
+    p.vel.set(0, 0, 0);
+    g.weapons.ads = 0;
+    g.weapons.adsToggled = false;
+    g.airstrikes.cancel();
+    if (g.buyMenu.open) g.closeBuyMenu();
+    this.engine = g.audio.loop('heli');
+    g.hud.message('Du fliegst den Kampfhubschrauber', g.input.touch ? 'Wischen zielt · Feuerknopf schießt' : 'Maus zielt · Linksklick schießt', 3);
+  }
+
+  /** alles weg, der Körper steht wieder am Boden (neue Runde, neue Partie) */
+  reset() {
+    const g = this.g;
+    if (this.state !== null) g.player.collider.setEnabled(true);
+    this.state = null;
+    if (this.root) {
+      g.scene.remove(this.root);
+      this.root = null;
+      this.parts = null;
+    }
+    this.engine?.stop();
+    this.engine = null;
+    g.hud?.heli(null);
+  }
+
+  /** neue Partie: auch die Hubschrauber der anderen weg */
+  clear() {
+    this.reset();
+    for (const l of this.leavers) this._drop1(l);
+    this.leavers = [];
+    for (const o of this.others.values()) this._drop1(o);
+    this.others.clear();
+  }
+
+  /** Runde vorher vorbei: zurück auf den Boden, der Hubschrauber fliegt allein davon */
+  abort() {
+    if (this.state !== 'fly') return;
+    this._leave();
+  }
+
+  // Zeit um oder Runde vorbei: Er fliegt allein davon (nur noch zu sehen), man steht wieder am Boden
+  _leave() {
+    const g = this.g;
+    if (this.root) {
+      this.engine?.stop();
+      this.leavers.push({
+        root: this.root, parts: this.parts, vel: this.vel.clone(), t: 0,
+        engine: g.audio.loop('heli', { position: this.pos, ref: 14 }),
+      });
+      this.root.visible = true;
+      this.root = null;
+      this.parts = null;
+      this.engine = null;
+    }
+    this.reset();
+  }
+
+  /** Treffer auf den eigenen Hubschrauber; liefert den Schaden, der ankam */
+  damage(amount, by, weapon) {
+    if (this.state !== 'fly' || this.hp <= 0) return 0;
+    // gepanzert: Kugeln richten nur den Anteil HELI.armor aus, Raketen den vollen Schaden
+    const def = WEAPONS[weapon];
+    const k = def && !def.rocket ? HELI.armor : 1;
+    const dealt = Math.min(this.hp, Math.max(1, Math.round(amount * k)));
+    this.hp -= dealt;
+    this.hitT = 0.35;
+    this.g.audio.play('planeHit');
+    this.g.hud.hurt(5);
+    if (this.hp <= 0) this._shotDown(by, weapon);
+    return dealt;
+  }
+
+  // abgeschossen: Er explodiert, man ist ausgeschaltet
+  _shotDown(by, weapon) {
+    const g = this.g;
+    this.burst(this.pos);
+    g.audio.play('explosion', { volume: 1.3 });
+    this.reset();
+    const p = g.player;
+    p.alive = false;
+    p.health = 0;
+    g.viewmodel.root.visible = false;
+    g.match.onLocalDeath?.({ by, w: weapon, head: false });
+    g.hud.message('Dein Hubschrauber wurde abgeschossen', by === g.myKey ? '' : `${g.match.name(by)} hat dich vom Himmel geholt`, 2.4);
+  }
+
+  /** Feuerball in der Luft */
+  burst(pos) {
+    const fx = this.g.effects;
+    for (let i = 0; i < 4; i++) {
+      _v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(5).add(pos);
+      fx.explosion(_v, null, 1.7);
+    }
+  }
+
+  /** Atombombe trifft: Der eigene Hubschrauber ist sofort hin */
+  destroy() {
+    if (this.state !== 'fly') return;
+    this.burst(this.pos);
+    this.g.audio.play('explosion', { volume: 1.3 });
+    this.reset();
+  }
+
+  /** Mündung des MG am Hubschrauber dieser Figur (für ihre Schüsse); false: sie hat keinen */
+  muzzleOf(r, out) {
+    const o = this.others.get(r);
+    if (!o?.parts?.muzzle) return false;
+    o.parts.muzzle.getWorldPosition(out);
+    return true;
+  }
+
+  // ---------- Steuern ----------
+  /** Maus (Zähler) und Wischen (Grad) verschieben die Zielrichtung; wie zu Fuß, im Visier entsprechend feiner */
+  steer(mouse, look) {
+    if (this.state !== 'fly') return;
+    const g = this.g;
+    const fov = FOV + (FOV_SIGHT - FOV) * smooth(this.sight);
+    const zoom = Math.tan((fov * DEG) / 2) / Math.tan(((g.settings.fov || 90) * DEG) / 2);
+    const k = g.settings.sensitivity * 0.022 * DEG * zoom;
+    this.aimYaw = wrap(this.aimYaw - mouse.x * k - look.x * DEG * zoom);
+    this.aimPitch = clamp(this.aimPitch - mouse.y * k - look.y * DEG * zoom, -1.35, 0.6);
+  }
+
+  /** pro Simulationsschritt */
+  tick(dt, input) {
+    const g = this.g;
+    this.prev.copy(this.pos);
+    // beim Warten auf jemanden ohne Verbindung steht auch der Hubschrauber still
+    if (this.state === null || g.match.waiting) return;
+    if (g.match.phase !== 'live') {
+      this.abort();
+      return;
+    }
+    this.t += dt;
+    this.hitT = Math.max(0, this.hitT - dt);
+    this.fireT = Math.max(0, this.fireT - dt);
+    let fwd = 0, side = 0, up = 0, fire = false;
+    // in der Pause (online läuft die Welt weiter) bleibt er in der Luft stehen
+    if (g.state === 'playing') {
+      if (input.isDown('forward')) fwd += 1;
+      if (input.isDown('back')) fwd -= 1;
+      if (input.isDown('right')) side += 1;
+      if (input.isDown('left')) side -= 1;
+      if (input.isDown('jump')) up += 1;
+      if (input.isDown('sprint')) up -= 1;
+      if (input.touch) {
+        fwd += input.moveY;
+        side += input.moveX;
+        // am Handy ist Ducken ein Schalter: so lange sinkt er
+        if (input.isDown('crouch')) up -= 1;
+      }
+      this.sight = clamp(this.sight + (input.alt ? dt : -dt) * 5, 0, 1);
+      fire = input.fire;
+    }
+    if (this.t > HELI.time) {
+      g.hud.message('Der Sprit ist alle', 'Der Hubschrauber fliegt allein zurück', 2);
+      this._leave();
+      return;
+    }
+    this._move(dt, clamp(fwd, -1, 1), clamp(side, -1, 1), clamp(up, -1, 1));
+    this._place(this.pos);
+    this._gun(dt, fire);
+  }
+
+  // Bewegung: Nase folgt der Zielrichtung, Schub vor, zur Seite, hoch und runter; Wände, Boden und Grenzen
+  _move(dt, fwd, side, up) {
+    const turn = clamp(wrap(this.aimYaw - this.yaw) * 4, -2.4, 2.4);
+    this.yawRate += (turn - this.yawRate) * Math.min(1, dt * 8);
+    this.yaw = wrap(this.yaw + this.yawRate * dt);
+    const f = fwd > 0 ? fwd * S.forward : fwd * S.back;
+    const s = side * S.side;
+    const sy = Math.sin(this.aimYaw), cy = Math.cos(this.aimYaw);
+    // ohne Eingabe bremst er etwas sanfter ab
+    const a = (fwd || side ? S.accel : S.accel * 0.75) * dt;
+    _v.set(-sy * f + cy * s - this.vel.x, 0, -cy * f - sy * s - this.vel.z);
+    const len = _v.length();
+    if (len > a) _v.multiplyScalar(a / len);
+    this.vel.x += _v.x;
+    this.vel.z += _v.z;
+    this.vel.y += clamp(up * S.climb - this.vel.y, -14 * dt, 14 * dt);
+    this._walls(dt);
+    this.pos.addScaledVector(this.vel, dt);
+    // Boden, Dächer, Wasser: Er setzt auf (aufschlagen kann er nicht)
+    this.groundY = this._groundAt(this.pos.x, this.pos.z, this.pos.y + 0.5);
+    const floor = this.groundY + SKID;
+    if (this.pos.y < floor) {
+      this.pos.y = Math.max(this.pos.y + (floor - this.pos.y) * Math.min(1, dt * 14), floor - 0.5);
+      if (this.vel.y < 0) this.vel.y = 0;
+    }
+    // nicht zu hoch: über der Karte HELI.ceiling, über Bergen etwas darüber
+    const ceil = Math.max(HELI.ceiling, this.groundY + 45);
+    if (this.pos.y > ceil) {
+      this.pos.y = Math.max(ceil, this.pos.y - 10 * dt);
+      if (this.vel.y > 0) this.vel.y = 0;
+    }
+    // nicht zu weit weg: an der Grenze geht es nach außen nicht weiter
+    const r = Math.hypot(this.pos.x, this.pos.z);
+    this.farWarn = r > HELI.warn;
+    if (r > HELI.far) {
+      const nx = this.pos.x / r, nz = this.pos.z / r;
+      this.pos.x = nx * HELI.far;
+      this.pos.z = nz * HELI.far;
+      const out = this.vel.x * nx + this.vel.z * nz;
+      if (out > 0) {
+        this.vel.x -= nx * out;
+        this.vel.z -= nz * out;
+      }
+    }
+    // Lage: Nase runter beim Vorwärtsfliegen, in die Kurve legen beim Seitwärtsfliegen und Drehen
+    const vf = -(this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw));
+    const vs = this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw);
+    const wantPitch = clamp((-vf / S.forward) * 0.2 - (f - vf) * 0.006, -0.32, 0.22);
+    const wantRoll = clamp((-vs / S.side) * 0.2 - (s - vs) * 0.01 + this.yawRate * 0.12 * clamp(vf / S.forward, 0, 1), -0.42, 0.42);
+    this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 3);
+    this.roll += (wantRoll - this.roll) * Math.min(1, dt * 3);
+  }
+
+  // in der Nähe der Arena: Wände und Dächer halten ihn auf (er gleitet an ihnen entlang), von unten auch Decken
+  _walls(dt) {
+    const g = this.g;
+    if (!this._nearArena(this.pos)) return;
+    for (let pass = 0; pass < 2; pass++) {
+      const vh = Math.hypot(this.vel.x, this.vel.z);
+      if (vh < 0.05) break;
+      _d.set(this.vel.x / vh, 0, this.vel.z / vh);
+      let hitAny = false;
+      for (const h of [0.6, -0.9]) {
+        _c.copy(this.pos);
+        _c.y += h;
+        const hit = g.physics.raycast(_c, _d, vh * dt + RADIUS);
+        if (!hit) continue;
+        _w.set(hit.normal.x, 0, hit.normal.z);
+        if (_w.lengthSq() < 1e-4) continue;
+        _w.normalize();
+        const into = this.vel.x * _w.x + this.vel.z * _w.z;
+        if (into < 0) {
+          this.vel.x -= _w.x * into;
+          this.vel.z -= _w.z * into;
+          hitAny = true;
+        }
+      }
+      if (!hitAny) break;
+    }
+    if (this.vel.y > 0) {
+      _c.copy(this.pos);
+      _c.y += 2.4;
+      if (g.physics.raycast(_c, UP, this.vel.y * dt + 0.3)) this.vel.y = 0;
+    }
+  }
+
+  _nearArena(p) {
+    const b = MAP.bounds;
+    return p.y < 70 && p.x > b.x0 - 20 && p.x < b.x1 + 20 && p.z > b.z0 - 20 && p.z < b.z1 + 20;
+  }
+
+  // Höhe dessen, worauf er unter sich (ab der Höhe top) landen würde: Dach oder Boden der Arena, Gelände,
+  // Wasser. Außerhalb der Arena etwas höher, Häuser und Bäume dort sind nicht fest.
+  _groundAt(x, z, top) {
+    const g = this.g;
+    let y = Math.max(g.landscape.meshY(x, z), MAP.water ?? -Infinity);
+    const b = MAP.bounds;
+    const out = Math.max(b.x0 - x, x - b.x1, b.z0 - z, z - b.z1, 0);
+    y += OUTSIDE * smooth((out - 6) / 24);
+    if (out < 40) {
+      _a.set(x, top, z);
+      const hit = g.physics.raycast(_a, DOWN, Math.max(1, top + 60));
+      if (hit) y = Math.max(y, top - hit.distance);
+    }
+    return y;
+  }
+
+  // ---------- MG ----------
+  _gun(dt, fire) {
+    const g = this.g;
+    const cfg = HELI.gun;
+    // kühlt immer ab, überhitzt etwas schneller; weiter geht es erst unter cfg.cool
+    this.heat = Math.max(0, this.heat - cfg.cooling * dt * (this.hot ? 1.6 : 1));
+    if (this.hot && this.heat < cfg.cool) this.hot = false;
+    this.dryT = Math.max(0, this.dryT - dt);
+    if (!fire || this.hot || g.match.fireBlocked) {
+      if (fire && this.hot && this.dryT <= 0) {
+        g.audio.play('dry');
+        this.dryT = 0.35;
+      }
+      this.gunT = Math.max(0, this.gunT - dt);
+      return;
+    }
+    this.gunT -= dt;
+    for (let n = 0; this.gunT <= 0 && n < 3; n++) {
+      this._shoot();
+      this.gunT += 60 / cfg.rpm;
+      this.heat += cfg.heat;
+      if (this.heat >= 1) {
+        this.heat = 1;
+        this.hot = true;
+        g.audio.play('dry');
+        this.dryT = 0.35;
+        break;
+      }
+    }
+  }
+
+  // ein Schuss: von der Mündung auf den Punkt unter dem Fadenkreuz, etwas gestreut
+  _shoot() {
+    const g = this.g;
+    g.match.onAttack?.();
+    this._aimPoint(this.aim);
+    if (this.parts?.muzzle) this.parts.muzzle.getWorldPosition(_m);
+    else _m.copy(this.pos);
+    _d.subVectors(this.aim, _m).normalize();
+    // Streuung in einem Kegel, mit der Hitze größer
+    _w.set(_d.z, 0, -_d.x);
+    if (_w.lengthSq() < 1e-6) _w.set(1, 0, 0);
+    _w.normalize();
+    _v.crossVectors(_w, _d);
+    const a = Math.random() * Math.PI * 2;
+    const r = (HELI.gun.spread + HELI.gun.bloom * this.heat) * DEG * Math.sqrt(Math.random());
+    _d.addScaledVector(_w, Math.cos(a) * r).addScaledVector(_v, Math.sin(a) * r).normalize();
+    const ends = [];
+    const end = g.weapons._trace(_m, _d, GUN, ends, HELI.gun.range);
+    g.effects.tracer(_m, end, HELI_TRACER);
+    g.effects.muzzleFlash(_m);
+    g.audio.shot('chopper');
+    g.match.shotFx?.(GUN, _m, ends, true);
+    g.match.onShot();
+    this.fireT = 0.06;
+  }
+
+  // Punkt unter dem Fadenkreuz: Strahl aus der Kamera bis zur ersten Wand, Figur, Klappziel, Drohne oder
+  // einem fremden Fluggerät; ohne Treffer weit voraus. Gesucht wird erst ab der Höhe des Hubschraubers (sonst
+  // träfe der Strahl eine Wand hinter ihm).
+  _aimPoint(out) {
+    const g = this.g;
+    const range = HELI.gun.range;
+    dirOf(_d, this.aimPitch, this.aimYaw);
+    this._camPos(_c, this.pos);
+    const t0 = Math.max(0, _a.subVectors(this.pos, _c).dot(_d));
+    _c.addScaledVector(_d, t0);
+    const world = g.physics.raycast(_c, _d, range);
+    let dist = world ? world.distance : range;
+    const hit = g.weapons._hitscan(_c, _d, dist);
+    if (hit) dist = hit.distance;
+    return out.copy(_c).addScaledVector(_d, dist);
+  }
+
+  // ---------- Bild für Bild ----------
+  _place(at) {
+    const r = this.root;
+    if (!r) return;
+    r.position.copy(at);
+    r.rotation.set(this.pitch, this.yaw, this.roll);
+    this._turret(r, this.parts, this.aimYaw, this.aimPitch);
+    r.updateMatrixWorld(true);
+  }
+
+  // MG-Turm in die Zielrichtung drehen (gegenüber dem Rumpf), so weit er kann
+  _turret(root, parts, aimYaw, aimPitch) {
+    if (!parts?.turret) return;
+    dirOf(_w, aimPitch, aimYaw);
+    _q.setFromEuler(_e.set(root.rotation.x, root.rotation.y, root.rotation.z, 'YXZ')).invert();
+    _w.applyQuaternion(_q);
+    const yaw = clamp(Math.atan2(-_w.x, -_w.z), -1.9, 1.9);
+    const pitch = clamp(Math.asin(clamp(_w.y, -1, 1)), -1.3, 0.25);
+    parts.turret.rotation.set(pitch, yaw, 0);
+  }
+
+  _rotors(parts, dt) {
+    if (!parts) return;
+    parts.spin = (parts.spin + dt * SPIN * Math.PI * 2) % (Math.PI * 2);
+    if (parts.rotor) parts.rotor.rotation.y = parts.spin;
+    if (parts.tail) parts.tail.rotation.x = (parts.spin * TAIL_SPIN) / SPIN;
+  }
+
+  /** eigener Hubschrauber, die der anderen, die davonfliegen, Anzeige */
+  update(dt) {
+    const g = this.g;
+    if (this.root) {
+      this._interp();
+      this._rotors(this.parts, dt);
+      const speed = this.vel.length();
+      this.engine?.set(0.62 + 0.3 * clamp(speed / S.forward, 0, 1) + 0.12 * clamp(Math.abs(this.vel.y) / S.climb, 0, 1));
+      this._smoke(dt, this, this.hp / HELI.hp);
+      this._wash(dt, this, this.rpos, this.rpos.y - SKID - this.groundY);
+      g.hud.heli(this);
+    }
+    this._leavers(dt);
+    this._others(dt);
+  }
+
+  // Lage fürs Bild: zwischen den letzten beiden Simulationsschritten überblendet (Kamera und Modell gleich)
+  _interp() {
+    const alpha = clamp((this.g.acc ?? TICK) / TICK, 0, 1);
+    this.rpos.lerpVectors(this.prev, this.pos, alpha);
+    this._place(this.rpos);
+  }
+
+  // Rauch hinter den Triebwerken, wenn er getroffen ist (o: eigener oder fremder Hubschrauber)
+  _smoke(dt, o, health) {
+    o.smokeT -= dt;
+    if (o.smokeT > 0 || health > 0.65) return;
+    o.smokeT = 0.05;
+    const fx = this.g.effects;
+    const node = (o.parts || o).smoke;
+    if (node) node.getWorldPosition(_v);
+    else _v.copy(o.root.position);
+    const k = 0.1 + Math.random() * 0.08;
+    fx.dust.spawn(_v, _w.set(0, 1.5, 0), { color: [k, k, k], life: 2.2, size0: 0.8, size1: 4, alpha: 0.65 * (1.1 - health), drag: 0.4 });
+    if (health < 0.35) fx.sparks.spawn(_v, _w.set(0, 0.6, 0), { color: [4, 1.8, 0.5], life: 0.4, size0: 1.2, size1: 0.3, drag: 0.5 });
+  }
+
+  // Abwind: dicht über dem Boden wirbelt der Rotor Staub auf
+  _wash(dt, o, pos, above) {
+    o.washT = (o.washT ?? 0) - dt;
+    if (o.washT > 0 || above > WASH) return;
+    o.washT = 0.05;
+    const k = 1 - Math.max(0, above) / WASH;
+    const fx = this.g.effects;
+    for (let i = 0; i < 2; i++) {
+      const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 4;
+      _v.set(pos.x + Math.cos(a) * r, pos.y - Math.max(0, above) - SKID + 0.3, pos.z + Math.sin(a) * r);
+      fx.dust.spawn(_v, _w.set(Math.cos(a) * 8, 0.8, Math.sin(a) * 8), {
+        color: [0.34, 0.31, 0.26], life: 1.3, size0: 1.2, size1: 5, alpha: 0.32 * k, drag: 1.2,
+      });
+    }
+  }
+
+  // nach Ablauf der Zeit: geradeaus, schneller und höher, dann weg
+  _leavers(dt) {
+    for (let i = this.leavers.length - 1; i >= 0; i--) {
+      const l = this.leavers[i];
+      l.t += dt;
+      const r = l.root;
+      _d.set(-Math.sin(r.rotation.y), 0, -Math.cos(r.rotation.y));
+      l.vel.addScaledVector(_d, 9 * dt);
+      l.vel.y += 4 * dt;
+      r.position.addScaledVector(l.vel, dt);
+      r.rotation.x += (-0.25 - r.rotation.x) * Math.min(1, dt * 2);
+      r.rotation.z += (0 - r.rotation.z) * Math.min(1, dt * 2);
+      r.updateMatrixWorld(true);
+      this._rotors(l.parts, dt);
+      l.engine?.move(r.position);
+      if (l.t > LEAVE) {
+        this._drop1(l);
+        this.leavers.splice(i, 1);
+      }
+    }
+  }
+
+  // Hubschrauber der anderen: zeigen, solange ihr Zustand einen meldet
+  _others(dt) {
+    const g = this.g;
+    const m = g.match;
+    for (const r of g.others) {
+      const hc = r.active && !r.hidden && r.shown ? r.state.hc : null;
+      let o = this.others.get(r);
+      if (!hc) {
+        if (!o) continue;
+        this.others.delete(r);
+        if (r.dead) {
+          // abgeschossen: Feuerball dort, wo er zuletzt war
+          this.burst(o.root.position);
+          g.audio.play('explosion', { position: o.root.position, volume: 1.3 });
+          this._drop1(o);
+        } else {
+          // Zeit um (oder Runde vorbei): Er fliegt allein davon
+          this.leavers.push({ root: o.root, parts: o.parts, vel: o.vel, t: 0, engine: o.engine });
+        }
+        continue;
+      }
+      if (!o) {
+        const team = m.teamMode ? r.team : null;
+        const enemy = team ? team !== m.myTeam : true;
+        o = {
+          root: this.template.clone(), enemy, smokeT: 0, washT: 0, hp: hc.hp, vel: new THREE.Vector3(),
+          engine: g.audio.loop('heli', { position: { x: hc.x, y: hc.y, z: hc.z }, ref: 14 }),
+        };
+        o.parts = partsOf(o.root);
+        o.root.position.set(hc.x, hc.y, hc.z);
+        g.scene.add(o.root);
+        this.others.set(r, o);
+        if (enemy && g.player.alive && !g.piloting) g.hud.message('Feindlicher Kampfhubschrauber!', 'Schieß ihn ab, bevor er dich erwischt', 2.2);
+      }
+      // Geschwindigkeit schätzen (fürs Davonfliegen)
+      _v.set(hc.x, hc.y, hc.z);
+      if (dt > 1e-4) o.vel.lerp(_w.subVectors(_v, o.root.position).divideScalar(dt), Math.min(1, dt * 6));
+      o.root.position.copy(_v);
+      o.root.rotation.set(hc.pitch, hc.yaw, hc.roll);
+      this._turret(o.root, o.parts, hc.aimYaw, hc.aimPitch);
+      o.hp = hc.hp;
+      o.root.updateMatrixWorld(true);
+      this._rotors(o.parts, dt);
+      o.engine?.move(o.root.position);
+      this._smoke(dt, o, hc.hp / HELI.hp);
+      o.washY = o.washY ?? 0;
+      o.groundT = (o.groundT ?? 0) - dt;
+      if (o.groundT <= 0) {
+        // Boden darunter nur ab und zu suchen
+        o.groundT = 0.25;
+        o.washY = this._groundAt(hc.x, hc.z, hc.y + 0.5);
+      }
+      this._wash(dt, o, o.root.position, hc.y - SKID - o.washY);
+    }
+    // Figuren, die es nicht mehr gibt (Partie vorbei)
+    for (const [r, o] of this.others) {
+      if (g.others.includes(r)) continue;
+      this._drop1(o);
+      this.others.delete(r);
+    }
+  }
+
+  // einen Hubschrauber (fremd oder davonfliegend) aus der Welt nehmen
+  _drop1(o) {
+    this.g.scene.remove(o.root);
+    o.engine?.stop();
+  }
+
+  /** Kamera: hinter dem Hubschrauber mit Blick in die Zielrichtung, im Visier am MG-Turm */
+  camera(dt) {
+    if (this.state !== 'fly') return false;
+    const g = this.g;
+    const cam = g.camera;
+    const s = smooth(this.sight);
+    this._interp();
+    this._camPos(cam.position, this.rpos);
+    const fl = g.freeLook;
+    if (fl.active) {
+      dirOf(_d, this.aimPitch, this.aimYaw);
+      _w.copy(cam.position).addScaledVector(_d, 40);
+      if (s > 0.5) fl.apply(cam, cam.position, _w);
+      else fl.apply(cam, _c.copy(this.rpos).setY(this.rpos.y + PIVOT), _w, 2);
+    } else {
+      const wob = this.hitT * 0.03 + this.fireT * 0.04;
+      cam.rotation.set(
+        this.aimPitch + (Math.random() - 0.5) * wob,
+        this.aimYaw + (Math.random() - 0.5) * wob,
+        -this.roll * 0.15 * (1 - s),
+      );
+    }
+    if (this.root) this.root.visible = s < 0.6;
+    g.setFov(FOV + (FOV_SIGHT - FOV) * s);
+    cam.updateMatrixWorld();
+    return true;
+  }
+
+  // Kamera hinter und über dem Hubschrauber (vor Wänden, über dem Boden); im Visier am MG-Turm (base: Lage)
+  _camPos(out, base) {
+    const g = this.g;
+    const s = smooth(this.sight);
+    dirOf(_d, this.aimPitch, this.aimYaw);
+    _c.copy(base);
+    _c.y += PIVOT;
+    _w.copy(_c).addScaledVector(_d, -CAM_BACK);
+    _w.y += CAM_UP;
+    _v.subVectors(_w, _c);
+    const len = _v.length();
+    _v.divideScalar(len);
+    const hit = g.physics.raycast(_c, _v, len);
+    if (hit) _w.copy(_c).addScaledVector(_v, Math.max(1.5, hit.distance - 0.4));
+    _w.y = Math.max(_w.y, Math.max(g.landscape.meshY(_w.x, _w.z), MAP.water ?? -Infinity) + 1);
+    if (s <= 0) return out.copy(_w);
+    _m.copy(SIGHT).applyAxisAngle(UP, this.yaw).add(base);
+    return out.lerpVectors(_w, _m, s);
+  }
+
+  /** Strahl gegen feindliche Hubschrauber: nächster Treffer vor maxDist */
+  raycast(origin, dir, maxDist) {
+    let best = null;
+    for (const [r, o] of this.others) {
+      if (!o.enemy) continue;
+      const t = hitHeli(o.root, origin, dir, best ? best.distance : maxDist);
+      if (t === null) continue;
+      best = { plane: true, who: r, zone: 'plane', distance: t, point: new THREE.Vector3().copy(origin).addScaledVector(dir, t), normal: new THREE.Vector3().copy(dir).negate() };
+    }
+    return best;
+  }
+
+  /** alle Hubschrauber in der Luft (für die KI): wem er gehört, wo er ist, sein Modell */
+  targets() {
+    const g = this.g;
+    const out = [];
+    if (this.flying && this.root) out.push({ key: g.myKey, pos: this.root.position, root: this.root, heli: true });
+    for (const [r, o] of this.others) if (r.key) out.push({ key: r.key, pos: o.root.position, root: o.root, heli: true });
+    return out;
+  }
+
+  /** für die Anzeige */
+  get speedKmh() {
+    return Math.hypot(this.vel.x, this.vel.z) * 3.6;
+  }
+
+  get altitude() {
+    return Math.max(0, this.rpos.y - SKID - this.groundY);
+  }
+}

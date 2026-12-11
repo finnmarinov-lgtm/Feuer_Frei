@@ -18,11 +18,13 @@ const PATHS = {
   launcher: 'M2 7h4l1 1h26V6.5h7l6 3.5-6 3.5h-7V12H7l-1 1H2zM14 12h4l-1 6h-4zM22 12h3v4h-3z',
   missile: 'M2 8h41l3 1v2l-3 1H2zM18 12h4l-1 6h-4zM27 3h7v5h-1.5V4.5h-4V8H27zM29 12h6v3h-6z',
   drone: 'M20 8h8l2 2h6v2h-6l-2 3h-8l-2-3h-6v-2h6zM6 5h14v2H6zM28 5h14v2H28zM12 7h2v3h-2zM34 7h2v3h-2zM22 15h4v3h-4z',
+  heli: 'M8 2h34v1.6H8zM24.2 3.6h1.6v2h-1.6zM16 5.6h14c4 0 7.4 2.4 8.4 6l.8 3H16zM3 7.4h13v2.4H3zM2 2.6h2.4v4.8H2zM19 14.6h1.6v2.6H19zM31 14.6h1.6v2.6H31zM15 17.2h22v1.6H15zM37 14.6h7v1.4h-7z',
   nuke: 'M24 8.2a2 2 0 1 1-.1 0zM22.4 6.4l-3-5.2a10 10 0 0 1 9.2 0l-3 5.2a4 4 0 0 0-3.2 0zM28 10h6a10 10 0 0 1-4.600 8l-3-5.200A4 4 0 0 0 28 10zM20 10h-6a10 10 0 0 0 4.600 8l3-5.200A4 4 0 0 1 20 10z',
 };
 
 // Symbole der Abschussserien (viewBox 24 x 24)
 const STREAK_PATHS = {
+  hubschrauber: 'M2 4.5h20v1.6H2zM11.2 6.1h1.6v2.2h-1.6zM7 8.3h8.4c2.4 0 4.4 1.6 4.9 3.9l.5 2.5H7zM1 9.6h6v1.8H1zM1 6.6h1.8v3H1zM9 14.7h1.3v3H9zM16 14.7h1.3v3H16zM6.5 17.7h14v1.4h-14zM18.6 14.7h3.4v1.1h-3.4z',
   drohne: 'M9.500 10h5l1.500 1.500-1.500 3h-5L8 11.500zM2 6h7v1.500H2zM15 6h7v1.500h-7zM4.800 7.500h1.400V10l2 1.500-.8 1.200-2.600-2zM19.200 7.500h-1.400V10l-2 1.500.8 1.200 2.600-2zM11 15h2v2.500h-2z',
   luftschlag: 'M12 2c.8 0 1.4.7 1.4 1.6V9l7.6 4.600v2.100l-7.600-2.200v4.900l2.200 1.600V22L12 21l-3.600 1v-2l2.200-1.600v-4.900L3 15.700v-2.100L10.600 9V3.600C10.600 2.700 11.200 2 12 2z',
   atombombe: 'M12 10.200a1.800 1.800 0 1 1-.1 0zM10.300 8.800 6.900 2.900a10.500 10.500 0 0 1 10.200 0l-3.400 5.900a3.700 3.700 0 0 0-3.400 0zM15.700 12h6.800a10.500 10.500 0 0 1-5.100 9l-3.400-5.900a3.700 3.700 0 0 0 1.700-3.100zM8.300 12H1.500a10.500 10.500 0 0 0 5.100 9l3.400-5.900A3.700 3.700 0 0 1 8.300 12z',
@@ -32,7 +34,7 @@ export const streakIcon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true"><
 // Waffe (Id) -> Symbol; Messer je nach Ausführung
 const WEAPON_ICON = {
   natter: 'pistol', kobra: 'heavy', falke: 'smg', keiler: 'shotgun', wolf: 'rifle', luchs: 'rifle',
-  adler: 'sniper', he: 'grenade', flash: 'grenade', smoke: 'grenade', luftschlag: 'plane', bombe: 'bomb', hornisse: 'hornet', brand: 'flame', drohne: 'drone', atombombe: 'nuke',
+  adler: 'sniper', he: 'grenade', flash: 'grenade', smoke: 'grenade', luftschlag: 'plane', bombe: 'bomb', hornisse: 'hornet', brand: 'flame', drohne: 'drone', atombombe: 'nuke', hubschrauber: 'heli',
   nashorn: 'launcher', habicht: 'missile',
   karambit: 'karambit', butterfly: 'butterfly',
 };
