@@ -59,6 +59,7 @@ export class Hud {
       money: $('hud-money'), moneyDelta: $('money-delta'), buyhint: $('buyhint'), buyhintTime: $('buyhint-time'),
       health: $('hud-health'), armor: $('hud-armor'), helmet: $('hud-helmet'), lives: $('hud-lives'), livesBox: $('lives-box'),
       ammo: $('ammo'), weapon: $('hud-weapon'), mag: $('hud-mag'), reserve: $('hud-reserve'),
+      ammoGain: $('ammo-gain'), pickup: $('pickup'),
       slots: $('slots'), killfeed: $('killfeed'), center: $('center-msg'), roundEnd: $('round-end'),
       stats: $('stats-panel'), fps: $('fps'), scope: $('scope'), optic: $('optic'), vignette: $('vignette'), flash: $('flash'),
       duelbar: $('duelbar'), duelMe: $('duel-me'), duelThem: $('duel-them'), duelScore: $('duel-score'),
@@ -650,6 +651,37 @@ export class Hud {
     d.classList.add('show');
     this.moneyT = 1.6;
     this.g.buyMenu?.refresh();
+  }
+
+  /** Munitionskiste aufgenommen: "+N" über dem Munitionszähler, der kurz grün aufleuchtet */
+  ammoGain(n) {
+    const el = this.el.ammoGain;
+    el.textContent = `+${n}`;
+    for (const e of [el, this.el.ammo]) {
+      e.classList.remove('gain');
+      void e.offsetWidth;
+      e.classList.add('gain');
+    }
+  }
+
+  /** Hinweis an einer Munitionskiste unter dem Fadenkreuz: 'ready', 'full', 'wait' (mit Sekunden) oder null */
+  pickup(kind, secs = 0) {
+    const el = this.el.pickup;
+    const key = kind ? `${kind}${secs}` : '';
+    if (el._key === key) return;
+    el._key = key;
+    el.hidden = !kind;
+    if (!kind) return;
+    el.className = kind;
+    el.replaceChildren();
+    if (kind === 'ready' && !this.g.input.touch) {
+      const k = document.createElement('kbd');
+      k.textContent = this.g.input.label('use');
+      el.append(k);
+    }
+    const s = document.createElement('span');
+    s.textContent = kind === 'ready' ? 'Munition aufnehmen' : kind === 'full' ? 'Munition ist voll' : `Neue Kiste in ${secs} s`;
+    el.append(s);
   }
 
   /** shield: Gegner hat Spawn-Schutz, der Treffer zählt nicht */

@@ -119,9 +119,21 @@ Oben links zeigt ein **Radar** die ganze Karte von oben, wie in CS: Boden hell, 
 - **Gegner** erscheinen nur, solange du oder ein Mitspieler sie sehen (Blickfeld, freie Sicht, Rauch versteckt sie). Danach verblasst der Punkt noch 2,5 Sekunden an der Stelle, an der der Gegner zuletzt zu sehen war.
 - Die **Startbereiche** sind in den Teamfarben getönt. Im **Bombenmodus** zeigt ein oranger Ring den Bombenplatz der Runde, eine gelegte Bombe blinkt rot.
 - Im **Training** stehen die Klappziele als orange Punkte darauf.
+- **Munitionskisten** sind olivgrüne Kästchen mit gelbem Rand, nur ein grauer Rahmen, solange die nächste noch nicht da ist.
 - Abschalten lässt es sich in den Einstellungen (*Radar anzeigen*). Auf dem Handy ist es kleiner, Geld und Leben stehen daneben.
 
 Gezeichnet wird es in `src/ui/radar.js` aus den Bauteilen der Karte (`arena.boxes`, `arena.props`), einmal pro Karte, darauf dann jedes Bild die Punkte. Welche Gegner zu sehen sind, prüft es zehnmal pro Sekunde mit denselben Sichtlinien wie die KI.
+
+## Munitionskisten
+
+Seit 11.12.2026 stehen auf jeder Karte vier **Munitionskisten** (Wunsch von Finn: „dass man sieht, dass man die aufheben kann“), je zwei pro Hälfte an gespiegelten Stellen, meist oben auf einer Holzkiste in Hüft- bis Brusthöhe:
+
+- **Erkennen:** olivgrüne Blechkiste mit gelber Aufschrift „MUNITION“, darüber schwebt ein Symbol mit drei Patronen, darunter leuchtet ein Ring. Auf dem Radar sind sie olivgrüne Kästchen mit gelbem Rand.
+- **Hingehen:** Ab 1,7 m klappt der Deckel auf, immer vom Spieler weg (von hinten klappt er um die Vorderkante), drinnen stehen Patronen, die beim Öffnen bis über den Rand hochkommen. Unter dem Fadenkreuz steht **E Munition aufnehmen** (die Taste aus den Einstellungen, am Handy der Knopf „Munition“). Fehlt nichts, steht dort „Munition ist voll“.
+- **Aufnehmen:** füllt Magazin und Vorrat aller Waffen (auch die Raketen der Raketenwerfer). Über dem Munitionszähler steht kurz grün „+N“, die Kiste hebt sich mit ein paar Messing-Funken und ist weg. Der Ring füllt sich wie eine Uhr, bis eine neue Kiste da ist: in einer Partie nach 30 Sekunden, im Training nach 10 (dort ist der Vorrat ohnehin endlos, die Kiste füllt das Magazin ohne Nachladen). Liegt die Bombe in der Nähe, geht Legen und Entschärfen auf E vor.
+- **Jeder hat seine eigenen Kisten:** Was einer nimmt, ist nur für ihn weg, übers Netz geht nichts. Nach jedem Neustart (neues Leben, neue Runde) sind alle wieder voll.
+
+Technik: `src/game/ammo.js` (Kisten, Deckel, Ring als kleiner Shader, Symbol als Sprite), Stellen in `MAP.ammo` (`src/world/map.js`, `src/world/hafen.js`), Werte in `AMMO` (`src/config.js`). Das Modell `ammo.glb` kommt aus Blender (`build_ammo` in `blender/build_models.py`): Körper, Deckel (Gelenk `AmmoLid`) und Patronen sind je ein Mesh mit Eckfarben statt mehrerer Materialien, also drei Draw Calls pro Kiste (zusammen rund 6.100 Dreiecke, die Patronen nur bei offenem Deckel). Klänge: Riegel und Deckel (`ammoLid`), Patronen klimpern (`ammoPickup`), neue Kiste setzt auf (`ammoBack`).
 
 ## Sprache
 

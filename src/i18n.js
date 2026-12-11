@@ -268,6 +268,9 @@ const EN = {
   'Deine Spähdrohne wurde abgeschossen': 'Your recon drone was shot down',
   'Spähdrohne abgeschossen': 'Recon drone shot down',
   'Zieldrohne abgeschossen': 'Target drone down',
+  'Munition aufnehmen': 'Pick up ammo',
+  'Munition ist voll': 'Ammo is full',
+  'Munition': 'Ammo',
   'Sie kommt gleich wieder': 'It will be back in a moment',
   'Eine Spähdrohne sieht dich': 'A recon drone can see you',
   'Einschlag in': 'Impact in',
@@ -961,6 +964,7 @@ const VORLAGEN = [
   ['{} hat den Jet gerufen', '{1} called the jet'],
   ['{} / Klick', '{1} / click'],
   ['Zurück in {n} s', 'Back in {1} s'],
+  ['Neue Kiste in {n} s', 'New crate in {1} s'],
   // Lobby
   ['Die Seiten wechseln jede Runde: Wer angreift, legt die Bombe auf dem Platz der anderen ({} halten), wer verteidigt, entschärft sie.',
     'Sides switch every round: attackers plant the bomb on the other side’s site (hold {1}), defenders defuse it.'],

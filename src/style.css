@@ -242,6 +242,14 @@ body.radar #tasks-hud { top: 328px; }
 #ammo .count span { font-size: 22px; color: var(--muted); margin-left: 6px; font-variant-numeric: tabular-nums; }
 #ammo.empty .count b { color: var(--danger); }
 #ammo.reloading .count b { opacity: 0.45; }
+/* Munitionskiste: "+N" am Munitionszähler, grünes Aufleuchten, Hinweis unter dem Fadenkreuz */
+#ammo-gain { position: absolute; right: 14px; top: -30px; font-size: 22px; font-weight: 700; color: #8dff7a; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); opacity: 0; pointer-events: none; }
+#ammo-gain.gain { animation: ammo-gain 1.5s ease-out forwards; }
+@keyframes ammo-gain { 0% { opacity: 0; transform: translateY(8px); } 12% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+#ammo.gain { animation: ammo-glow 0.9s ease-out; }
+@keyframes ammo-glow { 0% { box-shadow: 0 0 0 2px #8dff7a, 0 0 20px rgba(141, 255, 122, 0.55); } 100% { box-shadow: 0 0 0 2px transparent, 0 0 20px transparent; } }
+#pickup { position: absolute; left: 50%; top: calc(50% + 62px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: var(--panel); padding: 5px 12px; border-radius: 6px; font-size: 16px; font-weight: 600; color: #ffd27a; white-space: nowrap; pointer-events: none; }
+#pickup.full, #pickup.wait { color: var(--muted); font-weight: 500; }
 
 #slots { position: absolute; right: 22px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; align-items: flex-end; transition: opacity 0.4s; opacity: 0.35; }
 #slots.show { opacity: 1; transition: none; }

@@ -231,6 +231,7 @@ export class Radar {
     this._strikes(c, as);
     this._fires(c);
     this._drones(c);
+    this._ammo(c);
     if (m.duel) {
       this.spotT -= passed;
       if (this.spotT <= 0) {
@@ -365,6 +366,26 @@ export class Radar {
       c.lineWidth = 1.2;
       c.strokeStyle = '#fff';
       c.stroke();
+    }
+  }
+
+  // Munitionskisten: olivgrünes Kästchen mit gelbem Rand wie die Kiste selbst (voll) oder nur ein
+  // grauer Rahmen (die nächste kommt gleich)
+  _ammo(c) {
+    const w = 7 * this.u;
+    const h = 5 * this.u;
+    c.lineWidth = 1.5 * this.u;
+    for (const a of this.g.ammo.list) {
+      const x = this._sx(a.pos.x) - w / 2;
+      const y = this._sy(a.pos.z) - h / 2;
+      if (a.ready) {
+        c.fillStyle = '#56662c';
+        c.fillRect(x, y, w, h);
+        c.strokeStyle = '#ffd04d';
+      } else {
+        c.strokeStyle = 'rgba(190, 190, 190, 0.5)';
+      }
+      c.strokeRect(x, y, w, h);
     }
   }
 

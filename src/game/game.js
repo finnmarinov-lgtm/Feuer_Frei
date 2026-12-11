@@ -20,6 +20,7 @@ import { Flight } from './flight.js';
 import { Nuke } from './nuke.js';
 import { FreeLook } from './freelook.js';
 import { Banana } from './banana.js';
+import { AmmoCrates } from './ammo.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../weapons/viewmodel.js';
 import { WeaponSystem } from '../weapons/weapons.js';
@@ -127,6 +128,9 @@ export class Game {
     this.aerial = false;
     // goldene Banane: taucht selten mitten in einer Runde auf (gesteuert von duel.js)
     this.banana = new Banana(this.scene);
+    // Munitionskisten an festen Stellen jeder Karte, aufnehmen mit E (Finn 11.12.2026)
+    this.ammo = new AmmoCrates(this, assets.models.ammo);
+    this.ammo.build();
     // Training oder 1 gegen 1: match ist die gerade laufende Partie
     this.mode = 'training';
     this.training = new Training(this);
@@ -398,6 +402,7 @@ export class Game {
     this.effects.clearMarks();
     this.arena.clear();
     this.arena.build();
+    this.ammo.build();
     this.env.fitShadow(MAP.shadow);
     this.bombSites.show(null);
     this.bombSites.remove();
@@ -764,6 +769,7 @@ export class Game {
       this.nuke.tick(dt);
     }
     this.targets.tick(dt, this.time);
+    this.ammo.tick(dt);
     this.physics.step();
     // eigener Tod (egal wodurch) unterbricht die Abschussserie
     if (this.wasAlive && !this.player.alive) this.match.breakStreak();
@@ -952,6 +958,7 @@ export class Game {
       this.nuke.update(dt);
     }
     this.banana.update(dt);
+    this.ammo.update(dt);
     this.effects.update(dt);
 
     // Kill-Cam und Gegner-Sicht: seine Waffe in der Hand statt der eigenen

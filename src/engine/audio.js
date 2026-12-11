@@ -842,6 +842,35 @@ export class Audio {
         this._noise(o, t, { type: 'lowpass', freq: 500, q: 1, gain: 0.6, decay: 0.3 });
         break;
       }
+      // Munitionskiste: Riegel springt auf, Deckel klappt hoch
+      case 'ammoLid': {
+        const o = this._out(pos, 0.32 * vol, 0.12);
+        this._noise(o, t, { type: 'bandpass', freq: 2500, q: 5, gain: 0.8, decay: 0.03 });
+        this._tone(o, t, { freq: 1550, gain: 0.07, decay: 0.07 });
+        this._noise(o, t + 0.06, { type: 'bandpass', freq: 900, q: 1.5, gain: 0.45, decay: 0.09 });
+        break;
+      }
+      // Munition aus der Kiste: Patronen klimpern, dann rastet ein Magazin ein
+      case 'ammoPickup': {
+        const o = this._out(null, 0.42 * vol, 0.15);
+        for (let i = 0; i < 8; i++) {
+          const d = 0.015 + i * 0.032 + Math.random() * 0.018;
+          this._tone(o, t + d, { type: 'triangle', freq: 2400 + Math.random() * 2200, gain: 0.08, decay: 0.05 + Math.random() * 0.04 });
+          this._noise(o, t + d, { type: 'bandpass', freq: 3600 + Math.random() * 1800, q: 6, gain: 0.3, decay: 0.025 });
+        }
+        this._noise(o, t + 0.31, { type: 'bandpass', freq: 1800, q: 2, gain: 0.9, decay: 0.05 });
+        this._noise(o, t + 0.31, { type: 'lowpass', freq: 420, q: 1, gain: 0.7, decay: 0.06 });
+        this._tone(o, t + 0.31, { freq: 2200, gain: 0.08, decay: 0.08 });
+        break;
+      }
+      // neue Munitionskiste steht da (nur in der Nähe zu hören): dumpfes Aufsetzen
+      case 'ammoBack': {
+        const o = this._out(pos, 0.45 * vol, 0.2);
+        this._tone(o, t, { type: 'sine', freq: 150, freqEnd: 70, gain: 0.8, decay: 0.14 });
+        this._noise(o, t, { type: 'lowpass', freq: 900, q: 1, gain: 0.5, decay: 0.08 });
+        this._noise(o, t + 0.04, { type: 'bandpass', freq: 2600, q: 5, gain: 0.25, decay: 0.03 });
+        break;
+      }
       case 'buy': {
         const o = this._out(null, 0.25 * vol, 0);
         this._tone(o, t, { type: 'triangle', freq: 1320, gain: 0.8, decay: 0.08 });

@@ -92,6 +92,10 @@ export const BOMB = {
 // Goldene Banane (Wunsch aus den YouTube-Kommentaren): In jeder Runde würfelt der Host alle every
 // Sekunden mit der Chance chance, ob sie auftaucht (höchstens eine pro Runde, nicht mehr kurz vor
 // Schluss). Wer sie zuerst berührt (Abstand reach), bekommt den goldenen Spieler-Skin.
+// Munitionskisten (Finn 11.12.2026): reach = so nah (waagerecht, Meter) muss man an die Kiste, cooldown =
+// Sekunden bis zur nächsten Kiste in einer Partie (training: im Training); Stellen pro Karte in MAP.ammo
+export const AMMO = { reach: 1.7, cooldown: 30, training: 10 };
+
 export const BANANA = {
   chance: 1 / 350,
   every: 5,

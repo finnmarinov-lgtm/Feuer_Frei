@@ -75,6 +75,8 @@ export class Player {
   }
 
   spawn(pos, yaw) {
+    // zählt die Leben mit (z. B. Munitionskisten: nach jedem Neustart wieder alle voll)
+    this.spawns = (this.spawns || 0) + 1;
     this.feet.copy(pos);
     this.prevFeet.copy(pos);
     this.vel.set(0, 0, 0);

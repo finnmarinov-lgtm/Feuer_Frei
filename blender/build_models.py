@@ -986,6 +986,184 @@ def build_crates():
     return None
 
 
+# ---------- Munitionskiste (Finn 11.12.2026) ----------
+def vc_mat(name, metal, rough):
+    """Material, dessen Farbe aus den Eckfarben ('Col') kommt: Teile mit verschiedenen Farben
+    in einem Draw Call."""
+    from lib import _bsdf
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = mat(name, (1.0, 1.0, 1.0), metal, rough)
+    nt = m.node_tree
+    vc = nt.nodes.new('ShaderNodeVertexColor')
+    vc.layer_name = 'Col'
+    nt.links.new(vc.outputs['Color'], _bsdf(m).inputs['Base Color'])
+    return m
+
+
+def flatten_colors(obj, final):
+    """Farbe jedes Materials in die Ecken schreiben, danach nur noch ein Material (final)."""
+    me = obj.data
+    col = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
+    for poly in me.polygons:
+        c = me.materials[poly.material_index].diffuse_color
+        for li in poly.loop_indices:
+            col.data[li].color = c
+    me.materials.clear()
+    me.materials.append(final)
+    for poly in me.polygons:
+        poly.material_index = 0
+    me.color_attributes.active_color = col
+
+
+def build_ammo():
+    """Olivgrüne Munitionskiste aus Blech: Deckel an einem Scharnier hinten (Gelenk 'AmmoLid'),
+    darin aufrecht stehende Patronen ('AmmoRounds', im Spiel nur bei offenem Deckel sichtbar)."""
+    import bmesh, random
+    from lib import _finish
+    paint = mat('AmmoPaint', (0.085, 0.105, 0.052), 0.0, 0.6)
+    edge = mat('AmmoEdge', (0.06, 0.075, 0.038), 0.0, 0.6)
+    steel = mat('AmmoSteel', (0.03, 0.031, 0.033), 0.0, 0.5)
+    yellow = mat('AmmoYellow', (0.66, 0.47, 0.05), 0.0, 0.6)
+    inside = mat('AmmoInside', (0.028, 0.034, 0.018), 0.0, 0.8)
+    brass = mat('AmmoBrass', (0.82, 0.56, 0.21), 1.0, 0.3)
+    copper = mat('AmmoCopper', (0.72, 0.41, 0.2), 1.0, 0.3)
+    box_mat = vc_mat('AmmoBox', 0.2, 0.55)
+    round_mat = vc_mat('AmmoRound', 1.0, 0.3)
+
+    L, D, H = 0.56, 0.3, 0.24   # Körper: Länge (X), Tiefe (Y), Höhe bis zur Deckelkante
+    T = 0.012                    # Blechstärke
+    root = empty('AmmoBox')
+    body = []
+    body.append(box('AB_Bottom', (L, D, T), (0, 0, T / 2), paint, bevel=0.002, segs=1))
+    for sy in (-1, 1):
+        body.append(box(f'AB_Wall{sy}', (L, T, H), (0, sy * (D / 2 - T / 2), H / 2), paint, bevel=0.002, segs=1))
+    for sx in (-1, 1):
+        body.append(box(f'AB_End{sx}', (T, D - 2 * T, H), (sx * (L / 2 - T / 2), 0, H / 2), paint, bevel=0.002, segs=1))
+    # innen: dunkler Einsatz, auf dem die Patronen stehen (so hoch, dass die Spitzen über den Rand ragen:
+    # aus Augenhöhe sieht man sonst nicht hinein)
+    body.append(box('AB_Insert', (L - 2 * T, D - 2 * T, 0.09), (0, 0, T + 0.045), inside, bevel=0, segs=1))
+
+    def band(tag, z, h, out, material):
+        """Streifen rundum außen (Sockel, Sicken): vier Leisten, innen bleibt die Kiste hohl"""
+        for sy in (-1, 1):
+            body.append(box(f'AB_{tag}F{sy}', (L + 2 * out, out, h), (0, sy * (D / 2 + out / 2), z), material,
+                            bevel=0.0015, segs=1))
+        for sx in (-1, 1):
+            body.append(box(f'AB_{tag}E{sx}', (out, D, h), (sx * (L / 2 + out / 2), 0, z), material,
+                            bevel=0.0015, segs=1))
+
+    band('Skid', 0.012, 0.024, 0.007, edge)
+    band('RibLow', 0.062, 0.014, 0.004, paint)
+    band('RibTop', 0.212, 0.014, 0.004, paint)
+
+    # Beschriftung in Gelb auf beiden Längsseiten, darunter ein Strich und vorne das Kaliber
+    for sy, facing in ((-1, '-X'), (1, '+X')):
+        y = sy * (D / 2 + 0.0012)
+        t = text_mesh(f'AB_Text{sy}', 'MUNITION', 0.058, (0, y, 0.148), yellow, facing=facing)
+        t.rotation_euler = (0, 0, math.pi / 2)
+        body.append(t)
+        body.append(box(f'AB_Line{sy}', (0.33, 0.002, 0.009), (0, sy * (D / 2 + 0.001), 0.11), yellow, bevel=0, segs=1))
+    t = text_mesh('AB_Cal', 'KAL. 7,62 MM', 0.026, (0, -(D / 2 + 0.0012), 0.087), yellow, facing='-X')
+    t.rotation_euler = (0, 0, math.pi / 2)
+    body.append(t)
+
+    # Tragebügel an den Stirnseiten: zwei Laschen, Bügel hängt schräg nach unten
+    for sx in (-1, 1):
+        xo = sx * (L / 2 + 0.034)
+        for sy in (-1, 1):
+            body.append(box(f'AB_Clip{sx}{sy}', (0.012, 0.024, 0.03), (sx * (L / 2 + 0.006), sy * 0.065, 0.172), steel,
+                            bevel=0.002, segs=1))
+            body.append(cyl_between(f'AB_Arm{sx}{sy}', (sx * (L / 2 + 0.01), sy * 0.065, 0.17), (xo, sy * 0.065, 0.142),
+                                    0.0055, 0.0055, steel, segs=8, bevel=0))
+        body.append(cyl_between(f'AB_Bar{sx}', (xo, -0.071, 0.142), (xo, 0.071, 0.142), 0.0085, 0.0085, steel, segs=10,
+                                bevel=0))
+    # Verschluss vorne (Gegenstück am Körper) und Scharniere hinten
+    body.append(box('AB_Catch', (0.07, 0.01, 0.036), (0, -(D / 2 + 0.005), H - 0.028), steel, bevel=0.002, segs=1))
+    for sx in (-1, 1):
+        body.append(cyl(f'AB_Hinge{sx}', 0.008, 0.06, (sx * 0.17, D / 2 + 0.006, H - 0.002), steel, axis='X', segs=10,
+                        bevel=0))
+    bpy.context.view_layer.update()
+    obj = join_meshes(body, 'AmmoBody', parent=root)
+    flatten_colors(obj, box_mat)
+    print(f'PROP Munitionskiste Körper: {triangle_count(obj)} Dreiecke')
+
+    # Deckel: Gelenk an der hinteren Oberkante, im Spiel um X gedreht
+    hinge = empty('AmmoLid', (0, D / 2, H), parent=root)
+    lid = []
+    lid.append(box('AL_Top', (L + 0.016, D + 0.016, 0.014), (0, 0, H + 0.02), paint, bevel=0.003, segs=1))
+    for sy in (-1, 1):
+        lid.append(box(f'AL_Skirt{sy}', (L + 0.016, 0.006, 0.03), (0, sy * (D / 2 + 0.005), H + 0.006), paint,
+                       bevel=0.0015, segs=1))
+    for sx in (-1, 1):
+        lid.append(box(f'AL_SkirtE{sx}', (0.006, D + 0.016, 0.03), (sx * (L / 2 + 0.005), 0, H + 0.006), paint,
+                       bevel=0.0015, segs=1))
+    # Dichtung (sieht man nur bei offenem Deckel)
+    lid.append(box('AL_Seal', (L - 0.012, D - 0.012, 0.006), (0, 0, H + 0.011), inside, bevel=0, segs=1))
+    # Tragegriff oben
+    for sx in (-1, 1):
+        lid.append(box(f'AL_Foot{sx}', (0.022, 0.034, 0.012), (sx * 0.09, 0, H + 0.032), steel, bevel=0.002, segs=1))
+    lid.append(cyl_between('AL_Grip', (-0.09, 0, H + 0.043), (0.09, 0, H + 0.043), 0.0095, 0.0095, steel, segs=10,
+                           bevel=0))
+    # Hebel des Verschlusses vorne
+    lid.append(box('AL_Latch', (0.05, 0.01, 0.052), (0, -(D / 2 + 0.013), H - 0.004), steel, bevel=0.002, segs=1))
+    # zwei gelbe Querstreifen
+    for sx in (-1, 1):
+        lid.append(box(f'AL_Stripe{sx}', (0.024, D + 0.017, 0.002), (sx * 0.19, 0, H + 0.0272), yellow, bevel=0,
+                       segs=1))
+    obj = join_meshes(lid, 'AmmoLidMesh', parent=hinge)
+    flatten_colors(obj, box_mat)
+    print(f'PROP Munitionskiste Deckel: {triangle_count(obj)} Dreiecke')
+
+    # Patronen: aufrecht in Reihen, ein paar fehlen schon
+    rng = random.Random(11)
+    segs = 8
+    R, RN = 0.0165, 0.0095                 # Hülse, Hals
+    HC, HS, HB = 0.105, 0.012, 0.046       # Hülse, Schulter, Geschoss
+    step = 0.04
+    nx, ny = 13, 6
+    z0 = T + 0.09
+    case = bmesh.new()
+    tips = bmesh.new()
+
+    def ring(bm, cx, cy, z, r):
+        return [bm.verts.new((cx + r * math.cos(2 * math.pi * i / segs), cy + r * math.sin(2 * math.pi * i / segs), z))
+                for i in range(segs)]
+
+    def bridge(bm, a, b):
+        for i in range(segs):
+            j = (i + 1) % segs
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+
+    for ix in range(nx):
+        for iy in range(ny):
+            if rng.random() < 0.07:
+                continue
+            cx = (ix - (nx - 1) / 2) * step
+            cy = (iy - (ny - 1) / 2) * step
+            dz = rng.uniform(-0.005, 0.002)
+            r0 = ring(case, cx, cy, z0, R)
+            r1 = ring(case, cx, cy, z0 + HC + dz, R)
+            r2 = ring(case, cx, cy, z0 + HC + HS + dz, RN)
+            bridge(case, r0, r1)
+            bridge(case, r1, r2)
+            t0 = ring(tips, cx, cy, z0 + HC + HS + dz, RN)
+            t1 = ring(tips, cx, cy, z0 + HC + HS + HB * 0.55 + dz, RN * 0.78)
+            tip = tips.verts.new((cx, cy, z0 + HC + HS + HB + dz))
+            bridge(tips, t0, t1)
+            for i in range(segs):
+                tips.faces.new((t1[i], t1[(i + 1) % segs], tip))
+    parts = []
+    for name, bm, material in (('AR_Case', case, brass), ('AR_Tip', tips, copper)):
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        parts.append(_finish(name, bm, material, None, (0, 0, 0), 0, 0, 0, True))
+    obj = join_meshes(parts, 'AmmoRounds', parent=root)
+    flatten_colors(obj, round_mat)
+    print(f'PROP Munitionskiste Patronen: {triangle_count(obj)} Dreiecke')
+    return None
+
+
 # ---------- Requisiten von Poly Haven: vereinfachen und bündeln ----------
 PROP_SPECS = [
     # Name, Anteil der Dreiecke, der erhalten bleibt (Ziel: etwa 600 bis 1000 pro Requisit,
@@ -1196,6 +1374,7 @@ BUILDS = [
     ('nashorn', build_nashorn, (1.0, -0.2, 0.3)),
     ('habicht', build_habicht, (1.0, -0.2, 0.3)),
     ('crates', build_crates, (0.5, -1.0, 0.55)),
+    ('ammo', build_ammo, (0.8, -1.0, 0.75)),
     ('target', build_target, (0.6, -1.0, 0.3)),
     ('props', build_props, (0.5, -1.0, 0.5)),
     ('soldier', build_soldier, (0.7, 1.0, 0.25)),

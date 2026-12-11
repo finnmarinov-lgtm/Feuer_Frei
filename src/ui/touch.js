@@ -305,7 +305,9 @@ export class TouchControls {
     }
     const action = m.useAction ?? null;
     const busy = m.busy;
-    const useLabel = busy ? (m.plantT > 0 ? 'Legen …' : 'Entschärfen …') : action === 'plant' ? 'Bombe legen' : action === 'defuse' ? 'Entschärfen' : '';
+    // derselbe Knopf nimmt an einer vollen Munitionskiste die Munition (die Bombe geht vor)
+    const ammo = g.ammo.near?.ready && g.ammo.need > 0;
+    const useLabel = busy ? (m.plantT > 0 ? 'Legen …' : 'Entschärfen …') : action === 'plant' ? 'Bombe legen' : action === 'defuse' ? 'Entschärfen' : ammo ? 'Munition' : '';
     this._toggle(this.el.use, !!useLabel);
     if (useLabel && this.el.use._label !== useLabel) {
       this.el.use._label = useLabel;
