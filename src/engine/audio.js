@@ -1,22 +1,26 @@
-// Fast alle Geräusche werden per WebAudio erzeugt. Drei Aufnahmen kommen als Datei dazu (public/assets/sounds,
-// Herkunft in public/lizenzen/klaenge.txt): Alarm und Explosion der Atombombe und das Nachladen. Bis sie
-// geladen sind (oder wenn das Laden scheitert), klingt es wie vorher.
-const SAMPLES = ['atom-alarm', 'atom-knall', 'nachladen'];
-// Alarm der Atombombe (Sekunden in atom-alarm.mp3): Funkknistern, darunter dreht die Sirene bis 2,6 s hoch,
-// danach ein gleichmäßiger Heulton um 510 Hz. Der Abschnitt ALARM_LOOP wiederholt sich, bis die Bombe einschlägt.
-// ALARM_FADE: Überblendung am Ende der Schleife in den Klang kurz vor ihrem Anfang (kein Knacken).
-// ALARM_CLEAN: ab hier blendet der Heulton in eine Fassung ohne das tiefe Funkknistern über (Hochpass), sonst
-// käme jedes Knacken darin bei jeder Wiederholung wieder.
-const ALARM_LOOP = [4.2, 5.45];
-const ALARM_FADE = 0.12;
-const ALARM_CLEAN = [3.4, 4.0, 210];
+// Fast alle Geräusche werden per WebAudio erzeugt. Vier Aufnahmen kommen als Datei dazu (public/assets/sounds,
+// Herkunft in public/lizenzen/klaenge.txt): Sirene und Grollen für den Alarm der Atombombe, ihre Explosion und das
+// Nachladen. Bis sie geladen sind (oder wenn das Laden scheitert), klingt es wie vorher.
+const SAMPLES = ['atom-sirene', 'atom-grollen', 'atom-knall', 'nachladen'];
+// Alarm der Atombombe aus zwei Spuren (Sekunden in der jeweiligen Datei): atom-sirene.mp3 dreht bis etwa 2,9 s hoch
+// und heult dann gleichmäßig um 510 Hz, atom-grollen.mp3 ist das tiefe Grollen und Knistern darunter, ab 1,2 s
+// gleichmäßig laut. Beide sind so laut gespeichert, wie sie zusammengehören (Sirene +10,6 dB, wie in der alten
+// Mischung atom-alarm.mp3). Nur die Sirene geht auf und ab (WAIL), das Grollen läuft gleichmäßig weiter. Bis
+// 11.12.2026 lief die ganze Mischung schneller und langsamer, und das Grollen war in der Schleife weggefiltert: Nach
+// dem ersten Aufheulen klang der Alarm dann wie ein anderer, ein dünner Pfeifton (Finn). SIREN_LOOP und RUMBLE_LOOP
+// wiederholen sich, bis die Bombe einschlägt (von der Sirene nur ihr ruhigstes Stück); *_FADE: Überblendung am Ende
+// der Schleife in den Klang kurz vor ihrem Anfang (keine Naht).
+const SIREN_LOOP = [4.55, 5.35];
+const SIREN_FADE = 0.12;
+const RUMBLE_LOOP = [1.8, 17.2];
+const RUMBLE_FADE = 0.6;
 // Auf und ab wie eine Luftschutzsirene (Finn, 11.12.2026: nicht dauernd oben, sondern immer wieder
-// aufheulen und abfallen). Die Aufnahme läuft dafür schneller und langsamer, das hebt und senkt den Ton wie
+// aufheulen und abfallen). Die Sirene läuft dafür schneller und langsamer, das hebt und senkt den Ton wie
 // bei einem Sirenenmotor, der hochdreht und abbremst. start: In der Aufnahme dreht die Sirene bis hier von
 // selbst hoch (Sekunden), danach bleibt sie kurz oben, fällt ab und heult wieder auf; low: tiefster Ton
 // (Anteil vom höchsten); rise/top/fall/bottom: Hochdrehen, oben halten, Abbremsen, unten (Sekunden);
 // quiet: so laut ist es unten im Vergleich zu oben.
-const WAIL = { start: 2.6, low: 0.58, rise: 2.0, top: 0.35, fall: 2.1, bottom: 0.15, quiet: 0.6 };
+const WAIL = { start: 2.9, low: 0.58, rise: 2.0, top: 0.35, fall: 2.1, bottom: 0.15, quiet: 0.6 };
 
 /** Tonhöhe der Sirene t Sekunden nach dem ersten Aufheulen (1 = höchster Ton, WAIL.low = tiefster) */
 function wailAt(t) {
@@ -96,7 +100,7 @@ export class Audio {
     this._loadSamples();
   }
 
-  // Aufnahmen einmal laden (klein: zusammen etwa 380 KB)
+  // Aufnahmen einmal laden (klein: zusammen etwa 480 KB)
   _loadSamples() {
     this.samples ||= {};
     for (const name of SAMPLES) {
@@ -158,17 +162,22 @@ export class Audio {
     const { pitch, level } = this._wailCurves(max);
     swell.gain.setValueCurveAtTime(level, t, max);
     const nodes = [];
-    const loop = this._alarmBuffer();
-    if (loop) {
-      const src = ctx.createBufferSource();
-      src.buffer = loop.buf;
-      src.loop = true;
-      src.loopStart = loop.start;
-      src.loopEnd = loop.end;
-      src.playbackRate.setValueCurveAtTime(pitch, t, max);
-      src.connect(swell);
-      src.start(t);
-      nodes.push(src);
+    const loops = this._alarmLoops();
+    if (loops) {
+      const play = (l, to, rate) => {
+        const src = ctx.createBufferSource();
+        src.buffer = l.buf;
+        src.loop = true;
+        src.loopStart = l.start;
+        src.loopEnd = l.end;
+        if (rate) src.playbackRate.setValueCurveAtTime(rate, t, max);
+        src.connect(to);
+        src.start(t);
+        nodes.push(src);
+      };
+      play(loops.siren, swell, pitch);
+      // Grollen und Knistern: gleichmäßig weiter, unabhängig vom Auf und Ab der Sirene
+      play(loops.rumble, gain, null);
     } else {
       // Aufnahme (noch) nicht da: zwei Sägezahntöne folgen derselben Kurve
       const o = ctx.createGain();
@@ -211,76 +220,62 @@ export class Audio {
     return { pitch, level };
   }
 
-  // Alarm-Aufnahme einmal für die Schleife vorbereiten. Ab ALARM_CLEAN blendet der Klang in eine Fassung ohne
-  // das tiefe Funkknistern über (Hochpass vorwärts und rückwärts, das verschiebt die Phase nicht, so passt die
-  // Überblendung). Die letzten ALARM_FADE Sekunden vor dem Ende der Schleife blenden in den Klang kurz vor ihrem
-  // Anfang über, so geht es beim Zurückspringen nahtlos weiter. Das Ende rückt dafür um höchstens eine
-  // Schwingung so, dass der Heulton beim Überblenden in Phase ist (sonst würde er dort kurz leiser).
-  _alarmBuffer() {
-    const buf = this.samples?.['atom-alarm'];
-    if (!buf) return null;
-    if (this._alarmLoop?.from === buf) return this._alarmLoop;
-    const rate = buf.sampleRate;
-    const S = Math.round(ALARM_LOOP[0] * rate);
-    const X = Math.round(ALARM_FADE * rate);
-    const W = Math.round(0.025 * rate);
-    const R = Math.round(0.0025 * rate);
-    const C0 = Math.round(ALARM_CLEAN[0] * rate);
-    const C1 = Math.round(ALARM_CLEAN[1] * rate);
-    // Hochpass (2. Ordnung, Butterworth) für die Fassung ohne Knistern
-    const w0 = (2 * Math.PI * ALARM_CLEAN[2]) / rate;
-    const al = Math.sin(w0) / Math.SQRT2;
-    const a0 = 1 + al;
-    const b0 = (1 + Math.cos(w0)) / 2 / a0, b1 = -(1 + Math.cos(w0)) / a0, a1 = (-2 * Math.cos(w0)) / a0, a2 = (1 - al) / a0;
-    const pass = (x, from, to, step) => {
-      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-      for (let i = from; i !== to; i += step) {
-        const y = b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
-        x2 = x1; x1 = x[i]; y2 = y1; y1 = y;
-        x[i] = y;
-      }
+  // Schleifen für den Alarm einmal vorbereiten (siehe _loop)
+  _alarmLoops() {
+    const siren = this.samples?.['atom-sirene'];
+    const rumble = this.samples?.['atom-grollen'];
+    if (!siren || !rumble) return null;
+    const l = this._alarmLoop;
+    if (l?.siren0 === siren && l.rumble0 === rumble) return l;
+    this._alarmLoop = {
+      siren0: siren, rumble0: rumble,
+      siren: this._loop(siren, SIREN_LOOP, SIREN_FADE, true),
+      rumble: this._loop(rumble, RUMBLE_LOOP, RUMBLE_FADE, false),
     };
-    const pre = Math.round(0.4 * rate);
-    const clean = [];
-    for (let c = 0; c < buf.numberOfChannels; c++) {
-      const x = buf.getChannelData(c).slice(Math.max(0, C0 - pre));
-      pass(x, 0, x.length, 1);
-      pass(x, x.length - 1, -1, -1);
-      clean.push({ x, off: Math.max(0, C0 - pre) });
-    }
-    const at = (c, i) => clean[c].x[i - clean[c].off];
-    let E = Math.min(buf.length - R - 1, Math.round(ALARM_LOOP[1] * rate));
-    // Ende so verschieben, dass der Heulton beim Zurückspringen in Phase ist
-    const q0 = S - (X >> 1) - (W >> 1);
-    let best = -Infinity, shift = 0;
-    for (let k = -R; k <= R; k++) {
-      const p0 = E + k - (X >> 1) - (W >> 1);
-      let s = 0;
-      for (let i = 0; i < W; i++) s += at(0, q0 + i) * at(0, p0 + i);
-      if (s > best) {
-        best = s;
-        shift = k;
+    return this._alarmLoop;
+  }
+
+  // Aufnahme mit einer Schleife ohne Naht: Die letzten fade Sekunden vor dem Ende blenden in den Klang kurz vor dem
+  // Anfang über, so geht es beim Zurückspringen nahtlos weiter. tone: Heulton, das Ende rückt dafür um höchstens
+  // eine Schwingung so, dass er beim Überblenden in Phase ist (sonst würde er dort kurz leiser, gemessen über alle
+  // Kanäle); sonst Rauschen, überblendet mit gleicher Leistung.
+  _loop(buf, [from, to], fade, tone) {
+    const rate = buf.sampleRate;
+    const S = Math.round(from * rate);
+    const X = Math.round(fade * rate);
+    const R = tone ? Math.round(0.0025 * rate) : 0;
+    let E = Math.min(buf.length - R - 1, Math.round(to * rate));
+    if (tone) {
+      const W = Math.round(0.025 * rate);
+      const q0 = S - (X >> 1) - (W >> 1);
+      let best = -Infinity, shift = 0;
+      for (let k = -R; k <= R; k++) {
+        const p0 = E + k - (X >> 1) - (W >> 1);
+        let s = 0;
+        for (let c = 0; c < buf.numberOfChannels; c++) {
+          const x = buf.getChannelData(c);
+          for (let i = 0; i < W; i++) s += x[q0 + i] * x[p0 + i];
+        }
+        if (s > best) {
+          best = s;
+          shift = k;
+        }
       }
+      E += shift;
     }
-    E += shift;
     const out = this.ctx.createBuffer(buf.numberOfChannels, E, rate);
     for (let c = 0; c < buf.numberOfChannels; c++) {
       const src = buf.getChannelData(c);
       const dst = out.getChannelData(c);
-      for (let i = 0; i < E; i++) {
-        if (i < C0) dst[i] = src[i];
-        else if (i < C1) {
-          const w = (i - C0) / (C1 - C0);
-          dst[i] = src[i] * (1 - w) + at(c, i) * w;
-        } else dst[i] = at(c, i);
-      }
+      dst.set(src.subarray(0, E));
       for (let j = 0; j < X; j++) {
         const w = j / X;
-        dst[E - X + j] = at(c, E - X + j) * (1 - w) + at(c, S - X + j) * w;
+        const keep = tone ? 1 - w : Math.cos((w * Math.PI) / 2);
+        const take = tone ? w : Math.sin((w * Math.PI) / 2);
+        dst[E - X + j] = src[E - X + j] * keep + src[S - X + j] * take;
       }
     }
-    this._alarmLoop = { from: buf, buf: out, start: S / rate, end: E / rate };
-    return this._alarmLoop;
+    return { buf: out, start: S / rate, end: E / rate };
   }
 
   setVolume(v) {

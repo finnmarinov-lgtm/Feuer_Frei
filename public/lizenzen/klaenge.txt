@@ -4,9 +4,11 @@ Die drei Vorlagen hat Finn am 02.12.2026 ausgesucht. Dem Dateinamen nach (Nutzer
 von Pixabay und stehen damit unter der Pixabay-Inhaltslizenz: frei nutzbar, auch in Spielen, ohne Nennung.
 Genannt werden sie trotzdem.
 
-atom-alarm.mp3   Sirene aus "Siren and Nuke" (Pixabay-Nutzer shrek_30, Nr. 326461), die ersten 7 Sekunden,
-                 9 dB lauter gemischt mit dem Knistern aus "Nuke" (Pixabay-Nutzer singularitysmarauder,
-                 Nr. 542188), ebenfalls die ersten 7 Sekunden, am Ende ausgeblendet.
+atom-sirene.mp3  Sirene aus "Siren and Nuke" (Pixabay-Nutzer shrek_30, Nr. 326461), die ersten 5,6 Sekunden,
+                 10,6 dB lauter, unter 180 Hz herausgefiltert.
+atom-grollen.mp3 Grollen und Knistern aus "Nuke" (Pixabay-Nutzer singularitysmarauder, Nr. 542188), die ersten
+                 17,6 Sekunden, in Mono, unter 25 Hz herausgefiltert, ab 1,2 Sekunden gleichmäßig laut. Das Spiel spielt beide zusammen als
+                 Atomalarm ab. Bis zum 11.12.2026 waren sie fest gemischt in einer Datei (atom-alarm.mp3).
 atom-knall.mp3   Explosion aus "Siren and Nuke" (shrek_30, Nr. 326461) ab Sekunde 11,95 bis zum Ende,
                  am Ende ausgeblendet.
 nachladen.mp3    "Gun Reload 2" (Pixabay-Nutzer dragon-studio, Nr. 511308), in Mono. Im Spiel in drei
