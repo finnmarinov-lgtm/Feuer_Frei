@@ -463,6 +463,8 @@ export class Landscape {
 
   /** Höhe des Geländes (Meter) */
   height(x, z) {
+    // Insel: das eigene Gelände der Karte (flach, an der Küste unter Wasser)
+    if (MAP.land === 'meer') return MAP.groundY ? MAP.groundY(x, z) : 0;
     const K = KIND[this.kind] || KIND.wueste;
     let hill = this._hill(x, z, K);
     let mount = this._mount(x, z, K);
@@ -506,6 +508,11 @@ export class Landscape {
   }
 
   build() {
+    // Insel: ringsum nur Meer, das zeigt schon die große Wasserfläche der Arena
+    if (MAP.land === 'meer') {
+      this.clearAll();
+      return;
+    }
     const kind = MAP.land || 'wueste';
     // die Gegend hängt auch von der Karte ab (Zufahrt, Vorplatz, was drumherum steht)
     const key = `${kind}/${MAP.id}`;
@@ -621,7 +628,7 @@ export class Landscape {
 
   /** Höhe des Bodens, wie er gezeichnet ist (zwischen den Ecken des Netzes gerade) */
   meshY(x, z) {
-    if (!this.hs) return this.height(x, z);
+    if (!this.hs || MAP.land === 'meer') return this.height(x, z);
     const inv = (v) => ((Math.sign(v) * (Math.min(1, Math.abs(v) / (SIZE / 2)) ** (1 / 1.55)) + 1) / 2) * N;
     const i = Math.min(N - 1, Math.max(0, Math.floor(inv(x)))), j = Math.min(N - 1, Math.max(0, Math.floor(inv(z))));
     const x0 = this._at(i), x1 = this._at(i + 1), z0 = this._at(j), z1 = this._at(j + 1);
@@ -977,9 +984,25 @@ export class Landscape {
     add(new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.5, 0), rocks, 'Felsen');
   }
 
+  /** alles abbauen (Karte ohne Landschaft) */
+  clearAll() {
+    if (this.key === 'meer') return;
+    this.key = 'meer';
+    for (const o of [...this.group.children]) {
+      this.group.remove(o);
+      o.geometry.dispose();
+      o.dispose?.();
+    }
+    this.over?.dispose();
+    this.over = null;
+    this.plan = null;
+    this.vales = null;
+    this.hs = null;
+  }
+
   show(on) {
     if (on) this.build();
-    this.group.visible = on;
+    this.group.visible = on && MAP.land !== 'meer';
     if (!on) this.blast(0, 0, -1);
   }
 }

@@ -64,8 +64,10 @@ class Heap {
 }
 
 export class NavGrid {
-  constructor(physics, { x0 = -30, x1 = 30, z0 = -20, z1 = 20 } = {}) {
+  constructor(physics, { x0 = -30, x1 = 30, z0 = -20, z1 = 20, inside = null } = {}) {
     this.physics = physics;
+    // runde Karten (Insel): was außerhalb liegt, ist nie begehbar (sonst sucht A* dort vergeblich)
+    this.inside = inside;
     this.x0 = x0;
     this.z0 = z0;
     this.nx = Math.round((x1 - x0) / CELL);
@@ -92,6 +94,10 @@ export class NavGrid {
       for (let i = 0; i < this.nx; i++) {
         pos.x = this.x0 + (i + 0.5) * CELL;
         pos.z = this.z0 + (j + 0.5) * CELL;
+        if (this.inside && !this.inside(pos.x, pos.z)) {
+          this.walk[j * this.nx + i] = 0;
+          continue;
+        }
         this.walk[j * this.nx + i] = this.physics.overlaps(shape, pos, SOLID) ? 0 : 1;
       }
     }

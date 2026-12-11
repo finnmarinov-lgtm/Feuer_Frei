@@ -37,8 +37,15 @@ varying vec3 vSun;
 #ifdef SIMPLE_WATER
 varying vec3 vToEye;
 #endif
+#ifdef SIMPLE_BLEND
+attribute float blend;
+varying float vBlend;
+#endif
 void main() {
   vUvS = uv;
+  #ifdef SIMPLE_BLEND
+  vBlend = blend;
+  #endif
   #include <beginnormal_vertex>
   #include <defaultnormal_vertex>
   #include <begin_vertex>
@@ -69,6 +76,10 @@ const FRAG = /* glsl */ `
 #ifdef SIMPLE_MAP
 uniform sampler2D map;
 #endif
+#ifdef SIMPLE_BLEND
+uniform sampler2D map2;
+varying float vBlend;
+#endif
 varying vec2 vUvS;
 varying vec3 vAmb;
 varying vec3 vSun;
@@ -76,6 +87,22 @@ varying vec3 vSun;
 varying vec3 vToEye;
 #endif
 void main() {
+  #ifdef SIMPLE_MAP
+  vec4 tex = texture2D(map, vUvS);
+  #ifdef SIMPLE_ALPHA
+  // Laub: Blätter ausgestanzt wie im normalen Material
+  if (tex.a < 0.5) discard;
+  #endif
+  #ifdef SIMPLE_BLEND
+  // Gras mit Kies an Wegen und am Strand (wie das normale Material der Insel)
+  vec4 tex2 = texture2D(map2, vUvS * 0.9);
+  tex = mix(tex, tex2, smoothstep(0.0, 1.0, clamp(vBlend * 1.25 - 0.12 + (tex2.r - 0.45) * 0.6, 0.0, 1.0)));
+  #endif
+  #ifdef SIMPLE_LUMA
+  // Kalkputz: nur die Helligkeit der Textur, die Farbe kommt vom Eckpunkt
+  tex.rgb = vec3(mix(0.85, dot(tex.rgb, vec3(0.299, 0.587, 0.114)) * SIMPLE_LUMA, 0.6));
+  #endif
+  #endif
   float sh = 1.0;
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_PCF)
   vec3 c = vDirectionalShadowCoord[0].xyz;
@@ -85,7 +112,7 @@ void main() {
   #endif
   vec3 col = vAmb + vSun * sh;
   #ifdef SIMPLE_MAP
-  col *= texture2D(map, vUvS).rgb;
+  col *= tex.rgb;
   #endif
   #ifdef SIMPLE_WATER
   // flach gesehen spiegelt das Wasser den Himmel
@@ -107,8 +134,13 @@ export function simpleMaterial(full) {
   if (m) return m;
   const water = full.name === 'water';
   const defines = {};
+  // Zusätze einzelner Materialien (map.js): map2 = Kies unter dem Gras, luma = Kalkputz
+  const extra = full.userData.simple || {};
   if (full.map) defines.SIMPLE_MAP = '';
   if (water) defines.SIMPLE_WATER = '';
+  if (full.map && full.alphaTest > 0) defines.SIMPLE_ALPHA = '';
+  if (full.map && extra.map2) defines.SIMPLE_BLEND = '';
+  if (full.map && extra.luma) defines.SIMPLE_LUMA = extra.luma.toFixed(3);
   m = new THREE.ShaderMaterial({
     name: `Einfach ${full.name || ''}`,
     defines,
@@ -118,6 +150,7 @@ export function simpleMaterial(full) {
       ...LIGHT,
       uColor: { value: new THREE.Vector3(full.color.r, full.color.g, full.color.b) },
       map: { value: full.map },
+      map2: { value: extra.map2 || null },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,

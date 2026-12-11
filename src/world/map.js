@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GROUP } from '../engine/physics.js';
 import { T, forklift, spawns } from './parts.js';
 import { HAFEN } from './hafen.js';
+import { INSEL } from './insel.js';
 import { clockTowerLayout, buildClockTower } from './clocktower.js';
 import { dropSimple, simpleMaterial } from './simple.js';
 
@@ -12,13 +13,18 @@ import { dropSimple, simpleMaterial } from './simple.js';
 // - "Lagerhalle": Halle mit Hochregalen, Büro-Container in der Mitte, Laufsteg und Dach mit
 //   Lichtbändern, davor je ein Hof mit dem Startpunkt.
 // - "Hafen" (hafen.js): große, offene Mole mit Containerstapeln, Kran und Wasser zu beiden Seiten.
+// - "Insel" (insel.js): große Mittelmeerinsel fürs Battle Royale, nicht gespiegelt (noMirror).
 // Die ersten beiden sind 60 x 40 m groß; wer größer ist, gibt bounds (Wegenetz der KI), size (Boden)
 // und shadow (Radius, den die Schatten abdecken) an. water: Höhe des Wassers rund um die Karte.
 
 const MATS = {
   ground: { tex: 'sandy_gravel_02', tile: 3.0, surface: 'sand' },
+  // Gras der Insel, an Wegen und am Strand gemischt mit Kies (blend im Boden, siehe makeMaterial)
+  gras: { tex: 'gras', tile: 3.2, surface: 'sand' },
   sandstone: { tex: 'sandstone_blocks_08', tile: 2.6, surface: 'stone' },
   plaster: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
+  // Kalkputz (Insel): nur die Helligkeit des Putzes, die Farbe kommt aus tint (weiß, ocker, rosa ...)
+  kalk: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
   concrete: { tex: 'concrete_floor_worn_001', tile: 2.2, surface: 'stone' },
   metal: { tex: 'rusty_corrugated_iron', tile: 2.4, surface: 'metal' },
   // gestrichenes Trapezblech: nur das Relief der Wellblech-Textur, Farbe aus tint
@@ -333,7 +339,7 @@ const HALLE = {
   },
 };
 
-export const MAPS = { hof: HOF, halle: HALLE, hafen: HAFEN };
+export const MAPS = { hof: HOF, halle: HALLE, hafen: HAFEN, insel: INSEL };
 
 // Die aktuelle Karte. Die übrigen Werte sind "live": Module, die sie importieren, sehen nach
 // setMap() gleich die der neuen Karte.
@@ -423,6 +429,49 @@ function makeMaterial(assets, key) {
     // glatt: spiegelt den Himmel, in der Ferne verschwimmt es im Dunst
     return new THREE.MeshStandardMaterial({ name: 'water', color: 0x0f3440, roughness: 0.12, metalness: 0.1 });
   }
+  if (key === 'gras') {
+    // Gras, an Wegen, auf Plätzen und am Strand mit Kies gemischt: Anteil pro Eckpunkt (blend), der
+    // Übergang mit etwas Körnung aus der Kiestextur statt glatt überblendet
+    const t = assets.textures.gras;
+    const m = new THREE.MeshStandardMaterial({
+      name: 'gras', map: t.diff, normalMap: t.nor, roughnessMap: t.arm, aoMap: t.arm, roughness: 1, metalness: 0,
+      vertexColors: true, normalScale: new THREE.Vector2(0.75, 0.75),
+    });
+    const sand = assets.textures.sandy_gravel_02.diff;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.map2 = { value: sand };
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float blend;\nvarying float vBlend;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBlend = blend;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D map2;\nvarying float vBlend;')
+        .replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 grassTex = texture2D(map, vMapUv);
+  vec4 sandTex = texture2D(map2, vMapUv * 0.9);
+  float k = smoothstep(0.0, 1.0, clamp(vBlend * 1.25 - 0.12 + (sandTex.r - 0.45) * 0.6, 0.0, 1.0));
+  diffuseColor *= mix(grassTex, sandTex, k);
+#endif`);
+    };
+    m.customProgramCacheKey = () => 'gras-mix';
+    m.userData.simple = { map2: sand };
+    return m;
+  }
+  if (key === 'kalk') {
+    const t = assets.textures[MATS.kalk.tex];
+    const m = new THREE.MeshStandardMaterial({
+      name: 'kalk', map: t.diff, normalMap: t.nor, roughnessMap: t.arm, aoMap: t.arm, roughness: 1, metalness: 0,
+      vertexColors: true,
+    });
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+  float lum = dot(texture2D(map, vMapUv).rgb, vec3(0.299, 0.587, 0.114));
+  diffuseColor.rgb *= mix(0.85, lum * 2.8, 0.6);
+#endif`);
+    };
+    m.customProgramCacheKey = () => 'kalk';
+    m.userData.simple = { luma: 2.8 };
+    return m;
+  }
   if (key === 'sheet') {
     const t = assets.textures[MATS.sheet.tex];
     return new THREE.MeshStandardMaterial({ normalMap: t.nor, roughness: 0.5, metalness: 0.3, vertexColors: true });
@@ -447,6 +496,8 @@ export class Arena {
     this.targetSpots = [];
     this.colliders = [];
     this.materials = [];
+    // selbst gemalte Texturen der Karte (Laub, Rinde, Dachziegel der Insel), werden mit ihr entsorgt
+    this.textures = [];
     this.mapId = null;
     // Grundriss fürs Radar: alle Bauteile (wie in defineLayout) und die Requisiten
     // ({ x, z, hx, hz, yaw, top, round }: Mitte, halbe Größe, Drehung, Oberkante, rund = Fass)
@@ -498,9 +549,16 @@ export class Arena {
     }
     for (const m of this.materials) m.dispose();
     this.materials = [];
+    for (const t of this.textures) t.dispose();
+    this.textures = [];
     this.targetSpots = [];
     this.boxes = [];
     this.props = [];
+    // Pflanzen der Insel (Sichtprüfung durch Büsche, Radar)
+    this.bushes = null;
+    this.bushGrid = null;
+    this.floraSpec = null;
+    this.floraStats = null;
     this.mapId = null;
   }
 
@@ -562,7 +620,7 @@ export class Arena {
     const t = 0.3;
     const zAxis = new THREE.Vector3(0, 0, 1);
     for (const [xLow, xHigh, h, z0, z1] of this.map.ramps) {
-      for (const s of [1, -1]) {
+      for (const s of this.map.noMirror ? [1] : [1, -1]) {
         const x0 = xLow * s, x1 = xHigh * s;
         const len = Math.hypot(x1 - x0, h);
         const ux = (x1 - x0) / len, uy = h / len;
@@ -596,7 +654,7 @@ export class Arena {
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
     for (const [x0, y0, x1, y1, z] of rails) {
-      for (const s of [1, -1]) {
+      for (const s of this.map.noMirror ? [1] : [1, -1]) {
         a.set(x0 * s, y0, z * s);
         b.set(x1 * s, y1, z * s);
         const m = new THREE.Mesh(new THREE.BoxGeometry(a.distanceTo(b), 0.06, 0.06), mat);
@@ -613,7 +671,8 @@ export class Arena {
   // der Luftansicht (3.400 m), sonst sah man aus dem Bomber am Horizont einen Streifen Meeresboden.
   _buildWater() {
     if (this.map.water === undefined) return;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), this._material('water'));
+    const size = this.map.waterSize || 4000;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), this._material('water'));
     mesh.position.y = this.map.water;
     mesh.receiveShadow = true;
     mesh.name = 'Arena_water';
@@ -623,11 +682,16 @@ export class Arena {
   // Boden als feines Raster mit weichen Farbflecken, damit die Kachelung nicht auffällt
   _buildGround() {
     const [w, d] = this.map.size;
-    const nx = w, nz = d;
+    // Insel: gröberes Raster (1,5 m), Höhe (Küste fällt ins Meer ab) und Farbe samt Kiesanteil pro Eckpunkt
+    const step = this.map.groundStep || 1;
+    const nx = Math.round(w / step), nz = Math.round(d / step);
     const key = this.map.ground;
     const tile = MATS[key].tile;
     const shade = this.map.groundTint || (() => 1);
+    const height = this.map.groundY;
+    const paint = this.map.groundColor;
     const pos = [], uv = [], col = [], idx = [];
+    const mix = paint ? [] : null;
     const noise = (x, z) => 0.5
       + 0.22 * Math.sin(x * 0.19 + Math.sin(z * 0.11) * 2.3)
       + 0.18 * Math.sin(z * 0.23 + Math.cos(x * 0.09) * 2.1)
@@ -636,8 +700,14 @@ export class Arena {
       for (let i = 0; i <= nx; i++) {
         const x = -w / 2 + (w * i) / nx;
         const z = -d / 2 + (d * j) / nz;
-        pos.push(x, 0, z);
+        pos.push(x, height ? height(x, z) : 0, z);
         uv.push(x / tile, -z / tile);
+        if (paint) {
+          const c = paint(x, z);
+          col.push(c[0], c[1], c[2]);
+          mix.push(c[3]);
+          continue;
+        }
         const n = Math.min(1, Math.max(0, noise(x, z)));
         const k = (0.8 + 0.24 * n) * shade(x, z);
         col.push(k, k * (0.97 + 0.03 * n), k * (0.93 + 0.07 * n));
@@ -653,6 +723,7 @@ export class Arena {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    if (mix) g.setAttribute('blend', new THREE.Float32BufferAttribute(mix, 1));
     g.setIndex(idx);
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, this._material(key));
@@ -684,7 +755,9 @@ export class Arena {
   _placeProps() {
     const placements = {};
     for (const [name, x, z, yaw, y] of this.map.props) {
-      (placements[name] ||= []).push([x, z, yaw, y], [-x, -z, yaw + Math.PI, y]);
+      const list = (placements[name] ||= []);
+      list.push([x, z, yaw, y]);
+      if (!this.map.noMirror) list.push([-x, -z, yaw + Math.PI, y]);
     }
     const up = new THREE.Vector3(0, 1, 0);
     const one = new THREE.Vector3(1, 1, 1);

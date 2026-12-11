@@ -59,6 +59,7 @@ const EN = {
   'Hof': 'Yard',
   'Lagerhalle': 'Warehouse',
   'Hafen': 'Harbour',
+  'Insel': 'Island',
 
   // Beschreibungstext unter dem Menü
   'Feuer Frei – 3D-Shooter im Browser': 'Feuer Frei – a 3D shooter in your browser',
@@ -68,7 +69,7 @@ const EN = {
     'Create a lobby, send the link – two players make it 1v1, more turn it into a team match up to 4v4.',
   '1 gegen 1 gegen einen Computer-Gegner in vier Stärken.': '1v1 against a computer opponent in four difficulty levels.',
   'freies Üben an Klappzielen, ohne Zeitgrenze.': 'free practice on flip targets, no time limit.',
-  'Hof, Lagerhalle und Hafen.': 'Yard, Warehouse and Harbour.',
+  'Hof, Lagerhalle, Hafen und die große Insel.': 'Yard, Warehouse, Harbour and the big Island.',
   'alle Waffen, nur Pistolen oder Scharfschützen, dazu Messer und Granaten aus dem Kaufmenü.':
     'all weapons, pistols only or snipers, plus knife and grenades from the buy menu.',
   'Abschussserien:': 'Killstreaks:',
@@ -198,6 +199,8 @@ const EN = {
     'Warehouse with tall shelves, an office in the middle, a catwalk and roller doors. Tighter, more close combat.',
   'Groß und offen: Containerhafen auf einer Mole mit Wasser zu beiden Seiten, Kran in der Mitte. Für 3 gegen 3 und 4 gegen 4.':
     'Big and open: a container harbour on a pier with water on both sides and a crane in the middle. Made for 3v3 and 4v4.',
+  'Große Mittelmeerinsel fürs Battle Royale: Dorf mit Kirche, Hafen, Militärbasis, Burgruine, Leuchtturm und viele Büsche zum Verstecken.':
+    'A big Mediterranean island for battle royale: a village with a church, a harbour, a military base, castle ruins, a lighthouse and lots of bushes to hide in.',
 
   // KI-Stärken
   'Reagiert sehr langsam, trifft kaum, kauft keine Gewehre und fordert keine Luftschläge an. Zum Üben.':

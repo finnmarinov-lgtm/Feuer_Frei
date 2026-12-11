@@ -49,6 +49,12 @@ export class Physics {
     return this._add(this.R.ColliderDesc.cylinder(halfHeight, radius), surface, center);
   }
 
+  /** konvexe Hülle um Punkte in Weltkoordinaten [x, y, z, x, y, z, ...] (Felsen); null, wenn es keine gibt */
+  addHull(points, surface, member) {
+    const desc = this.R.ColliderDesc.convexHull(new Float32Array(points));
+    return desc ? this._add(desc, surface, { x: 0, y: 0, z: 0 }, null, member) : null;
+  }
+
   /** Strahl gegen die feste Welt. dir muss normiert sein. */
   raycast(origin, dir, maxDist) {
     const r = this._ray;

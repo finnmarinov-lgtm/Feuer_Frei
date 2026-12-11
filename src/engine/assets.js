@@ -8,7 +8,7 @@ const BASE = import.meta.env.BASE_URL + 'assets/';
 // Nur was die Arena wirklich nutzt (die Kisten bringen ihre Holztextur im Modell mit)
 export const TEXTURE_SETS = [
   'sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001',
-  'rusty_corrugated_iron',
+  'rusty_corrugated_iron', 'gras',
 ];
 export const MODELS = ['wolf', 'luchs', 'falke', 'keiler', 'adler', 'natter', 'kobra', 'karambit', 'butterfly', 'he', 'flash', 'smoke', 'crates', 'target', 'props', 'soldier', 'hornisse', 'brand', 'jet', 'bomber', 'atombombe', 'drohne', 'nashorn', 'habicht', 'ammo', 'heli'];
 

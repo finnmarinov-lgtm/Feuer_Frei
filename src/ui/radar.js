@@ -21,6 +21,9 @@ const FLOOR = 'rgba(190, 185, 172, 0.78)';
 const LOW = 'rgba(96, 98, 104, 0.92)';
 const STAIR = 'rgba(152, 148, 138, 0.92)';
 const WALL = 'rgba(24, 26, 31, 0.96)';
+const SEA = 'rgba(58, 96, 128, 0.82)';
+const BUSH = 'rgba(92, 128, 70, 0.75)';
+const TREE = 'rgba(48, 82, 40, 0.9)';
 const TEAM_COLOR = { rot: '#ff6d57', blau: '#6fa8ff', host: '#ff6d57', guest: '#6fa8ff' };
 const ZONE_COLOR = { rot: 'rgba(255, 109, 87, 0.2)', blau: 'rgba(111, 168, 255, 0.2)' };
 const ZONE_COLOR_DUEL = { host: ZONE_COLOR.rot, guest: ZONE_COLOR.blau };
@@ -77,13 +80,32 @@ export class Radar {
     this.seen.set(f, { t: this.time, x: f.root.position.x, z: f.root.position.z });
   }
 
-  // Weltkoordinaten -> Pixel: Norden (-z) ist oben, Westen links
+  // Weltkoordinaten -> Pixel: Norden (-z) ist oben, Westen links. Große Karten (Insel, MAP.radarSpan:
+  // so viele Meter breit ist der Ausschnitt) zeigt das kleine Radar nur um den Spieler herum: der
+  // Grundriss wird einmal ganz gemalt (bw x bh) und dann unter dem Ausschnitt verschoben (update).
   _layout() {
     const b = MAP.bounds;
     const x0 = b.x0 - PAD, x1 = b.x1 + PAD, z0 = b.z0 - PAD, z1 = b.z1 + PAD;
-    this.k = Math.min(this.w / (x1 - x0), this.h / (z1 - z0));
-    this.ox = (this.w - (x1 - x0) * this.k) / 2 - x0 * this.k;
-    this.oz = (this.h - (z1 - z0) * this.k) / 2 - z0 * this.k;
+    if (this._local()) {
+      this.k = this.w / MAP.radarSpan;
+      this.bw = (x1 - x0) * this.k;
+      this.bh = (z1 - z0) * this.k;
+      this.ox = -x0 * this.k;
+      this.oz = -z0 * this.k;
+    } else {
+      this.k = Math.min(this.w / (x1 - x0), this.h / (z1 - z0));
+      this.bw = this.w;
+      this.bh = this.h;
+      this.ox = (this.w - (x1 - x0) * this.k) / 2 - x0 * this.k;
+      this.oz = (this.h - (z1 - z0) * this.k) / 2 - z0 * this.k;
+    }
+    this.bgOx = this.ox;
+    this.bgOz = this.oz;
+  }
+
+  /** nur ein Ausschnitt um den Spieler (große Karte, kleines Radar)? */
+  _local() {
+    return !!MAP.radarSpan && !this.big;
   }
 
   /** Bildschirm-Punkt (z. B. Finger) -> Weltkoordinaten x, z; null außerhalb der Karte */
@@ -122,17 +144,51 @@ export class Radar {
   _paintMap() {
     const a = this.g.arena;
     const dpr = this.dpr;
-    this.bg.width = this.el.width = Math.round(this.w * dpr);
-    this.bg.height = this.el.height = Math.round(this.h * dpr);
+    this._layout();
+    this.el.width = Math.round(this.w * dpr);
+    this.el.height = Math.round(this.h * dpr);
+    this.bg.width = Math.round(this.bw * dpr);
+    this.bg.height = Math.round(this.bh * dpr);
     const c = this.bg.getContext('2d');
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.clearRect(0, 0, this.w, this.h);
-    this._layout();
+    c.clearRect(0, 0, this.bw, this.bh);
     const k = this.k;
     const rect = (x0, z0, x1, z1) => c.fillRect(this._sx(x0), this._sy(z0), (x1 - x0) * k, (z1 - z0) * k);
     const b = MAP.bounds;
-    c.fillStyle = FLOOR;
-    rect(b.x0, b.z0, b.x1, b.z1);
+    if (MAP.radarRound) {
+      // runde Insel: ringsum Meer
+      c.fillStyle = SEA;
+      rect(b.x0 - PAD, b.z0 - PAD, b.x1 + PAD, b.z1 + PAD);
+      c.beginPath();
+      c.arc(this._sx(0), this._sy(0), MAP.radarRound * k, 0, Math.PI * 2);
+      c.fillStyle = FLOOR;
+      c.fill();
+    } else {
+      c.fillStyle = FLOOR;
+      rect(b.x0, b.z0, b.x1, b.z1);
+    }
+    // Pflanzen und Felsen (Insel): Büsche als grüne Flecken, Bäume und Felsen als Punkte
+    const flora = a.floraSpec;
+    if (flora) {
+      c.fillStyle = BUSH;
+      for (const [x, z, s] of flora.bushes) {
+        c.beginPath();
+        c.arc(this._sx(x), this._sy(z), Math.max(1.2, 1.3 * s * k), 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = TREE;
+      for (const [x, z] of flora.trees) {
+        c.beginPath();
+        c.arc(this._sx(x), this._sy(z), Math.max(1.2, 1.1 * k), 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = LOW;
+      for (const [x, z, w, , d] of flora.rocks) {
+        c.beginPath();
+        c.arc(this._sx(x), this._sy(z), Math.max(1.2, 0.4 * (w + d) * k), 0, Math.PI * 2);
+        c.fill();
+      }
+    }
     const layers = { low: [], stair: [], wall: [] };
     for (const box of a.boxes) {
       // unsichtbare Wände nur für Spieler, Boden, Sockel und alles über Kopfhöhe (Dächer) zählen nicht
@@ -229,7 +285,13 @@ export class Radar {
     const c = this.ctx;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, this.w, this.h);
-    c.drawImage(this.bg, 0, 0, this.w, this.h);
+    if (this._local()) {
+      // Ausschnitt: man selbst (oder der Hubschrauber, den man fliegt) in der Mitte
+      const p = g.heli.flying ? g.heli.rpos : g.player.feet;
+      this.ox = this.w / 2 - p.x * this.k;
+      this.oz = this.h / 2 - p.z * this.k;
+    }
+    c.drawImage(this.bg, this.ox - this.bgOx, this.oz - this.bgOz, this.bw, this.bh);
     this._strikes(c, as);
     this._fires(c);
     this._drones(c);

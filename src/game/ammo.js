@@ -103,7 +103,10 @@ export class AmmoCrates {
     this.clear();
     if (!this.template) return;
     const spots = [];
-    for (const [x, z, yaw, y = 0] of MAP.ammo || []) spots.push([x, z, yaw, y], [-x, -z, yaw + Math.PI, y]);
+    for (const [x, z, yaw, y = 0] of MAP.ammo || []) {
+      spots.push([x, z, yaw, y]);
+      if (!MAP.noMirror) spots.push([-x, -z, yaw + Math.PI, y]);
+    }
     spots.forEach(([x, z, yaw, y], i) => {
       const root = new THREE.Group();
       root.position.set(x, y, z);

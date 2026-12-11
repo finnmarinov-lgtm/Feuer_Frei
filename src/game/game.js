@@ -367,6 +367,20 @@ export class Game {
     }
   }
 
+  // Große Karten (Insel): Schatten nur um die Kamera, sie wandern mit. Feste Schatten (niedrige Grafik)
+  // werden neu gezeichnet, sobald man sich 10 m vom letzten Mal entfernt hat.
+  _followShadow() {
+    if (!MAP.shadowFollow) return;
+    const p = this.camera.position;
+    if (this.renderer.quality?.staticShadows) {
+      if (this._shadowAt && this._shadowAt.distanceToSquared(p) < 100) return;
+      (this._shadowAt ||= new THREE.Vector3()).copy(p);
+      if (this.env.followShadow(p)) this.renderer.needsShadowBake = true;
+    } else {
+      this.env.followShadow(p);
+    }
+  }
+
   // Feste Schatten (niedrige Grafik): nur die Arena zählt, Bewegliches wird kurz ausgeblendet,
   // damit es nicht als Schatten an einer Stelle hängen bleibt
   _bakeShadows() {
@@ -407,6 +421,8 @@ export class Game {
     this.arena.build();
     this.ammo.build();
     this.env.fitShadow(MAP.shadow);
+    this._shadowAt = null;
+    this._groundFog();
     this.bombSites.show(null);
     this.bombSites.remove();
     if (this.renderer.quality?.staticShadows) this.renderer.needsShadowBake = true;
@@ -575,7 +591,7 @@ export class Game {
     document.body.classList.toggle('heli', heli);
     if (on === this.aerial) return;
     this.aerial = on;
-    const [near, far, fog0, fog1] = on ? VIEW_AIR : VIEW_GROUND;
+    const [near, far, fog0, fog1] = on ? VIEW_AIR : this._groundView();
     this.landscape.show(on);
     const cam = this.camera;
     cam.near = near;
@@ -587,6 +603,20 @@ export class Game {
     // Verdeckung (Hoch) bringt aus der Ferne nichts
     if (this.renderer.gtao) this.renderer.gtao.enabled = !on;
     if (!on) this.hud.cine(false);
+  }
+
+  /** Sicht am Boden: auf großen Karten (Insel) reicht der Nebel weiter (MAP.fog: von, bis) */
+  _groundView() {
+    const v = [...VIEW_GROUND];
+    if (MAP.fog) [v[2], v[3]] = MAP.fog;
+    return v;
+  }
+
+  _groundFog() {
+    if (this.aerial || !this.scene.fog) return;
+    const v = this._groundView();
+    this.scene.fog.near = v[2];
+    this.scene.fog.far = v[3];
   }
 
   // Figuren der Mitspieler zurück in den Vorrat (werden beim nächsten Team-Spiel wieder benutzt)
@@ -1014,6 +1044,7 @@ export class Game {
     // nach einem Kartenwechsel: erst zeichnen, wenn die Shader fertig sind (bis dahin bleibt das
     // letzte Bild stehen, meist liegt ohnehin "Klicken zum Spielen" darüber)
     if (this.compiling && performance.now() < this.compilingUntil) return;
+    this._followShadow();
     if (this.renderer.needsShadowBake) this._bakeShadows();
     this.renderer.render(showVm || showcase || optic);
   }

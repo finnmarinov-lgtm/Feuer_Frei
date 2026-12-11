@@ -133,13 +133,37 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
    * Schatten auf die Größe der Karte einstellen: radius = Abstand von der Mitte, bis zu dem alles
    * Schatten wirft und bekommt. Je größer, desto gröber die Schatten (gleiche Auflösung).
    */
+  let shadowR = 38;
   const fitShadow = (radius) => {
+    shadowR = radius;
+    sun.target.position.set(0, 0, 0);
+    sun.target.updateMatrixWorld();
     sun.position.copy(sunDir).multiplyScalar(Math.max(60, radius + 22));
     s.camera.left = s.camera.bottom = -radius;
     s.camera.right = s.camera.top = radius;
     s.camera.updateProjectionMatrix();
   };
   fitShadow(38);
+
+  // Große Karten (Insel): die Schatten decken nur die Umgebung von pos ab und wandern mit. Die Mitte
+  // springt dabei in ganzen Texeln der Schattenkarte (in ihrer eigenen Ebene gemessen), sonst flimmerten
+  // die Schattenkanten bei jedem Schritt. Liefert true, wenn sie sich bewegt hat.
+  const UP = new THREE.Vector3(0, 1, 0);
+  const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _t = new THREE.Vector3();
+  const followShadow = (pos) => {
+    _f.copy(sunDir).negate();
+    _r.crossVectors(_f, UP).normalize();
+    _u.crossVectors(_r, _f).normalize();
+    const texel = (2 * shadowR) / (s.mapSize.x || 2048);
+    const a = Math.round(pos.dot(_r) / texel) * texel;
+    const b = Math.round(pos.dot(_u) / texel) * texel;
+    _t.copy(_r).multiplyScalar(a).addScaledVector(_u, b).addScaledVector(_f, pos.dot(_f));
+    if (_t.distanceToSquared(sun.target.position) < 1e-8) return false;
+    sun.target.position.copy(_t);
+    sun.target.updateMatrixWorld();
+    sun.position.copy(_t).addScaledVector(sunDir, Math.max(60, shadowR + 22));
+    return true;
+  };
 
   // Der Himmel enthält keinen Boden, also fehlt das warme Streulicht vom sonnigen Sand.
   // Das Halbkugellicht ersetzt es, vor allem für die Schattenseiten der Wände.
@@ -173,5 +197,5 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
   };
   syncSimple();
 
-  return { sun, viewSun, sunDir, envMap, fitShadow, sky: skyBox, bounce, syncSimple };
+  return { sun, viewSun, sunDir, envMap, fitShadow, followShadow, sky: skyBox, bounce, syncSimple };
 }
