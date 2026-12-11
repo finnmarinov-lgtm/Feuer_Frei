@@ -7,6 +7,10 @@ import { scorchTexture, sparkTexture } from './textures.js';
 // so wirkt der Rauch dick und nicht wie ein Aufkleber. Seit Finns Wunsch vom 11.12.2026 sind es etwa sechsmal so
 // viele, dafür kleinere (PUFF): gleiche Fläche, also kaum mehr Arbeit für die Grafikkarte, nur das Sortieren
 // kostet kurz etwas mehr. Auf "Sehr niedrig" knapp ein Drittel davon, entsprechend größer.
+// Noch am selben Tag (Finn): Der Pilz soll mehr eins sein, nicht vier Wolken (Kopf, Stiel, weißer Kondensring,
+// Staubbank am Boden). Deshalb hängt jetzt alles zusammen: Der Staub am Boden steigt zum Stiel hin an und läuft
+// nach außen flach und durchsichtig aus, der Stiel wächst breit aus ihm heraus, wird schlank und weitet sich oben
+// in den Kopf hinein, dort mit dessen Farbe und Glut. Den Kondensring gibt es nicht mehr.
 
 const VERT = /* glsl */ `
 attribute vec3 iPos;
@@ -68,7 +72,7 @@ void main() {
   #include <fog_fragment>
 }`;
 
-const COUNT = { cap: 560, core: 170, stem: 320, base: 480, ring: 150 };
+const COUNT = { cap: 560, core: 170, stem: 470, base: 480 };
 const TOTAL = Object.values(COUNT).reduce((a, b) => a + b, 0);
 // Größe der Schwaden gegenüber dem alten Pilz aus wenigen großen
 const PUFF = 0.4;
@@ -76,11 +80,10 @@ const PUFF = 0.4;
 const SIMPLE_SHARE = 0.3;
 
 // Farben (linear): oben auf dem Kopf hell in der Sonne, darunter dunkel und glühend, der Stiel zieht
-// Staub hoch, der Kondensring ist weiß. Der Staub hat die Farbe der Gegend (world/landplan.js KIND).
+// Staub hoch. Der Staub hat die Farbe der Gegend (world/landplan.js KIND).
 const TOP = [0.6, 0.54, 0.47];
 const UNDER = [0.19, 0.155, 0.13];
 const STEM = [0.3, 0.25, 0.21];
-const CLOUD = [0.92, 0.92, 0.95];
 export const DUST = { wueste: [0.6, 0.5, 0.38], gruen: [0.42, 0.37, 0.31], kueste: [0.56, 0.52, 0.47] };
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -355,6 +358,10 @@ export class NukeEffect {
     const grow = smooth(0, 0.55, t);
     // erst nur Feuerball, dann Rauch: oben hell in der Sonne, unten dunkel
     const cool = smooth(1.2, 6, t);
+    // Staub am Boden: läuft weg, der Fuß des Stiels wird mit ihm breiter
+    const spread = 1 - Math.exp(-t / 2.9);
+    const foot = 20 + 50 * spread;
+    const reach = 50 + 260 * spread;
     // Richtung zur Sonne, waagerecht: die Sonnenseite des Pilzes ist heller
     const sl = Math.hypot(this.sun.x, this.sun.z) || 1;
     const sx = this.sun.x / sl, sz = this.sun.z / sl;
@@ -389,40 +396,38 @@ export class NukeEffect {
         tone = (0.75 + 0.25 * (1 - p.u)) * cool;
         sunny = (Math.cos(p.a) * sx + Math.sin(p.a) * sz) * Math.sqrt(p.u) * 0.6;
       } else if (p.kind === 'stem') {
-        // Stiel: unten breit, in der Mitte schlank, zieht Staub nach oben
+        // Stiel: wächst breit aus dem Staub am Boden, wird in der Mitte schlank und weitet sich oben in den Kopf
+        // hinein (bis an den Wulst); zieht dabei langsam nach oben
         const h = (p.u + t * 0.045) % 1;
-        const narrow = 26 + 40 * (1 - h) ** 2.6 + 22 * h * h;
-        const rr = narrow * (0.3 + 0.7 * Math.abs(p.off)) * (0.6 + 0.4 * grow);
-        x = Math.cos(p.a + t * 0.22) * rr;
-        z = Math.sin(p.a + t * 0.22) * rr;
-        y = 8 + h * Math.max(12, H - thick * 0.3);
-        s = (52 + 24 * grow) * p.size * (0.85 + 0.45 * (1 - h));
-        al = smooth(0.2, 1.1, t) * smooth(0, 0.06, h) * (1 - smooth(0.93, 1, h));
-        gl = heat * 1.5 + ember * 0.45 * h * h;
-        col = mix3(dust, STEM, smooth(0.05, 0.7, h));
+        const mid = 14 + 0.2 * R;
+        const out = h < 0.5 ? mix(foot, mid, smooth(0, 0.42, h)) : mix(mid, 0.5 * R, smooth(0.55, 1, h));
+        // fast alle Schwaden auf dem Mantel: so ist der Umriss geschlossen
+        const rr = out * (0.62 + 0.38 * Math.sqrt(Math.abs(p.off))) * (0.6 + 0.4 * grow);
+        const ang = p.a + t * 0.22;
+        x = Math.cos(ang) * rr;
+        z = Math.sin(ang) * rr;
+        y = 6 + h * Math.max(12, H - thick * 0.1 - 6);
+        s = (out * 0.9 + 32) * p.size;
+        al = smooth(0.2, 1.1, t) * smooth(0, 0.05, h) * (1 - smooth(0.96, 1, h));
+        // unten in der Farbe des Staubs, oben in Farbe und Glut der Unterseite des Kopfes
+        const up = smooth(0.68, 1, h);
+        gl = heat * mix(1.5, 2, up) + ember * mix(0.45 * h * h, 0.85, up);
+        col = mix3(mix3(dust, STEM, smooth(0.05, 0.6, h)), UNDER, up);
         shade *= 0.95;
-        sunny = Math.cos(p.a + t * 0.22) * sx + Math.sin(p.a + t * 0.22) * sz;
-      } else if (p.kind === 'base') {
-        // Staub, der am Boden nach allen Seiten wegläuft
-        const rr = (30 + 420 * (1 - Math.exp(-t / 2.9))) * (0.28 + 0.72 * Math.sqrt(p.u));
+        sunny = Math.cos(ang) * sx + Math.sin(ang) * sz;
+      } else {
+        // Staub am Boden: läuft nach allen Seiten weg, am Stiel steigt er an (dort geht er in den Stiel über),
+        // nach außen wird er flach und dünn und geht in den Boden über
+        const q = Math.sqrt(p.u);
+        const rr = foot * 0.6 + (reach - foot * 0.6) * q;
         x = Math.cos(p.a) * rr;
         z = Math.sin(p.a) * rr;
-        y = 10 + 15 * Math.abs(p.off) + 20 * smooth(0.5, 6, t) * (1 - p.u);
-        s = (52 + 78 * (1 - Math.exp(-t / 2.4))) * p.size;
-        al = smooth(0.08, 0.7, t) * 0.85 * (1 - 0.55 * smooth(5, 14, t)) * (1 - 0.35 * p.u);
-        gl = heat * 1.1 * (1 - p.u);
+        y = 6 + 8 * Math.abs(p.off) + 34 * smooth(0.3, 3, t) * (1 - q) ** 2;
+        s = (40 + 60 * spread) * p.size * (1.1 - 0.35 * q);
+        al = smooth(0.08, 0.7, t) * 0.85 * (1 - 0.55 * smooth(5, 14, t)) * (1 - 0.8 * q ** 1.6);
+        gl = heat * 1.1 * (1 - q);
         col = dust;
         shade *= 0.9;
-      } else {
-        // Kondensring: feuchte Luft kondensiert hinter der Druckwelle rund um den Stiel, kommt und vergeht
-        const rr = (R * 0.92 + 24) * (1 + 0.05 * p.off);
-        x = Math.cos(p.a) * rr;
-        z = Math.sin(p.a) * rr;
-        y = H * 0.52 + p.off * 4;
-        s = (30 + R * 0.32) * p.size;
-        al = 0.6 * smooth(1.3, 2.8, t) * (1 - smooth(5, 11, t));
-        col = CLOUD;
-        shade = 1;
       }
       p.x = P.x + x;
       p.y = P.y + y;
