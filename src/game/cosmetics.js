@@ -67,8 +67,9 @@ const LOCKER_BY_ID = Object.fromEntries(LOCKER.map((l) => [l.id, l]));
 export const TIERS = {
   selten: { name: 'Selten', chance: 0.5, refund: 50 },
   episch: { name: 'Episch', chance: 0.26, refund: 100 },
-  // Abschussserien zum einmaligen Einsetzen und die Waffe, die es nicht einfach so zu kaufen gibt
-  spezial: { name: 'Spezial', chance: 0.12, refund: 0 },
+  // Atombombe und die Waffe, die es nicht einfach so zu kaufen gibt (beide für immer); hat man beide schon,
+  // gibt es dafür Münzen
+  spezial: { name: 'Spezial', chance: 0.12, refund: 150 },
   legendaer: { name: 'Legendär', chance: 0.1, refund: 250 },
   jackpot: { name: 'Jackpot', chance: 0.02, refund: 0 },
 };
@@ -78,14 +79,12 @@ export const TIERS = {
  * jackpotAll = Münzen, wenn man schon alle Diamant-Skins hat
  */
 export const CASE = { price: 250, start: 250, account: 1000, jackpotCoins: 1000, jackpotAll: 2500 };
-// Spezial: weight = wie oft im Verhältnis zu den anderen. 'serie': ein Gutschein, mit dem man die Serie
-// einmal einsetzen darf, ohne die Abschüsse dafür zu schaffen. 'waffe': für immer freigeschaltet (hat man
-// sie schon, kommt stattdessen eine Serie).
+// Spezial: weight = wie oft im Verhältnis zu den anderen. 'serie': Abschussserie, 'waffe': Waffe, beide für immer
+// freigeschaltet (Finns Wunsch vom 11.12.2026; vorher gab es Serien als Gutschein zum einmaligen Einsetzen).
+// Was man schon hat, kommt nicht noch einmal; hat man alles, gibt es Münzen.
 const SPECIALS = [
-  { kind: 'serie', target: 'drohne', weight: 46 },
-  { kind: 'serie', target: 'luftschlag', weight: 32 },
-  { kind: 'waffe', target: 'hornisse', weight: 16 },
-  { kind: 'serie', target: 'atombombe', weight: 6 },
+  { kind: 'waffe', target: 'hornisse', weight: 60 },
+  { kind: 'serie', target: 'atombombe', weight: 40 },
 ];
 /** alles, was in der Kiste steckt: { kind ('skin', 'serie', 'waffe'), target, skin, tier, id } */
 export const CASE_ITEMS = [
@@ -283,7 +282,7 @@ export function unlocked(target, skin) {
   return t ? isDone(t) : state.done.includes(`k:${target}:${skin}`);
 }
 
-// ---------- Waffen freischalten, Gutscheine für Abschussserien ----------
+// ---------- Waffen und Abschussserien freischalten ----------
 
 /** Aufgabe, die eine Waffe freischaltet (null: gibt es ohne) */
 export const unlockTask = (weapon) => TASKS.find((t) => t.weapon === weapon) || null;
@@ -302,7 +301,7 @@ export function cleanLoadout(raw) {
   const ok = (id) => PISTOLS.includes(id) && weaponUnlocked(id);
   const pistols = [...new Set(Array.isArray(raw?.pistols) ? raw.pistols.filter(ok) : [])].slice(0, 2);
   for (const id of [...LOADOUT.pistols, ...PISTOLS]) if (pistols.length < 2 && ok(id) && !pistols.includes(id)) pistols.push(id);
-  const streak = typeof raw?.streak === 'string' && STREAKS[raw.streak] ? raw.streak : LOADOUT.streak;
+  const streak = typeof raw?.streak === 'string' && STREAKS[raw.streak] && streakUnlocked(raw.streak) ? raw.streak : LOADOUT.streak;
   return { pistols, streak };
 }
 
@@ -313,17 +312,14 @@ export function withPistol(raw, id) {
   return cleanLoadout({ ...l, pistols: l.pistols.map((p) => (p === 'natter' ? id : p)) });
 }
 
-// Gutscheine: gezogene und benutzte zählen getrennt und wachsen nur, damit das Konto sie wie alle
-// Zähler zusammenführen kann (der größere Wert gilt)
-/** so viele Gutscheine für diese Abschussserie hat man übrig */
-export const vouchers = (id) => Math.max(0, (state.stats[`g:${id}`] || 0) - (state.stats[`b:${id}`] || 0));
-
-/** einen Gutschein einlösen */
-export function useVoucher(id) {
-  if (vouchers(id) <= 0) return false;
-  state.stats[`b:${id}`] = (state.stats[`b:${id}`] || 0) + 1;
-  save();
-  return true;
+/**
+ * hat man diese Abschussserie? Spähdrohne und Luftschlag immer, die Atombombe erst aus einer Kiste. Wer vor
+ * dem 11.12.2026 einen Gutschein für die Atombombe aus einer Kiste gezogen hatte (Zähler g:atombombe), hat sie
+ * damit auch für immer.
+ */
+export function streakUnlocked(id) {
+  if (!STREAKS[id]?.unlock) return !!STREAKS[id];
+  return state.done.includes(`s:${id}`) || (state.stats[`g:${id}`] || 0) > 0;
 }
 
 // ---------- Münzen und Kisten ----------
@@ -363,7 +359,7 @@ export function takeCoinGain() {
 }
 
 export const casesOpened = () => state.stats[OPENED] || 0;
-export const ownsCaseItem = (item) => (item.kind === 'serie' ? vouchers(item.target) > 0 : state.done.includes(item.id));
+export const ownsCaseItem = (item) => (item.kind === 'serie' ? streakUnlocked(item.target) : state.done.includes(item.id));
 
 const pick = (list, rng) => list[Math.min(list.length - 1, Math.floor(rng() * list.length))];
 
@@ -405,15 +401,12 @@ export function openCase(rng = Math.random) {
   state.stats[MINUS] = (state.stats[MINUS] || 0) + CASE.price;
   state.stats[OPENED] = (state.stats[OPENED] || 0) + 1;
   const tier = rollTier(rng);
-  // eine Waffe, die man schon hat, kommt nicht noch einmal
-  const pool = CASE_ITEMS.filter((i) => i.tier === tier && (i.kind !== 'waffe' || !ownsCaseItem(i)));
+  // eine Waffe oder Serie, die man schon hat, kommt nicht noch einmal (hat man alle: Münzen statt dessen)
+  const all = CASE_ITEMS.filter((i) => i.tier === tier);
+  const special = all.filter((i) => i.kind === 'skin' || !ownsCaseItem(i));
+  const pool = special.length ? special : all;
   const open = pool.filter((i) => !ownsCaseItem(i));
   const item = pickFrom(tier === 'jackpot' && open.length ? open : pool, rng);
-  if (item.kind === 'serie') {
-    state.stats[`g:${item.target}`] = (state.stats[`g:${item.target}`] || 0) + 1;
-    save();
-    return { item, fresh: true, refund: 0, bonus: 0 };
-  }
   const fresh = !ownsCaseItem(item);
   if (fresh) state.done.push(item.id);
   const refund = fresh ? 0 : TIERS[tier].refund;

@@ -1,5 +1,5 @@
 import {
-  CASE, CASE_ITEMS, LOCKER, TIERS, casesOpened, cleanLooks, coins, openCase, ownsCaseItem, rollItem, skinOf, vouchers,
+  CASE, CASE_ITEMS, LOCKER, TIERS, casesOpened, cleanLooks, coins, openCase, ownsCaseItem, rollItem, skinOf,
 } from '../game/cosmetics.js';
 import { STREAKS, WEAPONS } from '../config.js';
 import { FINISHES } from '../weapons/finishes.js';
@@ -22,7 +22,7 @@ const name = (i) => (i.kind === 'serie' ? STREAKS[i.target].name : i.kind === 'w
 const swatchClass = (i) => `swatch sw-${i.kind === 'skin' ? i.skin : `${i.kind}-${i.target}`}`;
 const swatchIcon = (i) => (i.kind === 'serie' ? streakIcon(i.target) : i.kind === 'waffe' ? weaponIcon(i.target) : '');
 
-const card = (item, cls = '', n = 0) => `<div class="kcard tier-${item.tier} ${cls}" data-id="${item.id}"${n ? ` data-n="×${n}"` : ''}>`
+const card = (item, cls = '') => `<div class="kcard tier-${item.tier} ${cls}" data-id="${item.id}">`
   + `<i class="${swatchClass(item)}">${swatchIcon(item)}</i><span>${esc(head(item))}</span><b>${esc(name(item))}</b></div>`;
 
 // Kisten: links Münzen, die Kiste mit Preis, die Chancen und der ganze Inhalt; rechts im Bild
@@ -111,14 +111,10 @@ export class Kisten {
     $('kisten-konto-n').textContent = num(CASE.account);
     $('kisten-odds').innerHTML = Object.entries(TIERS).map(([id, t]) => (
       `<span class="odd tier-${id}"><b>${esc(t.name)}</b><em data-roh>${num(t.chance * 100)} %</em></span>`)).join('');
-    // Serien sind zum Verbrauchen da und zählen nicht zur Sammlung
-    const items = CASE_ITEMS.filter((i) => i.kind !== 'serie');
-    $('kisten-have').textContent = `${items.filter(ownsCaseItem).length} / ${items.length}`;
+    // die Atombombe zählt zur Sammlung wie die Hornisse (beide für immer)
+    $('kisten-have').textContent = `${CASE_ITEMS.filter(ownsCaseItem).length} / ${CASE_ITEMS.length}`;
     const sorted = [...CASE_ITEMS].sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier));
-    $('kisten-items').innerHTML = sorted.map((i) => {
-      const n = i.kind === 'serie' ? vouchers(i.target) : 0;
-      return card(i, `${ownsCaseItem(i) ? 'own' : ''} ${n ? 'ticket' : ''} ${i.id === this.picked ? 'picked' : ''}`, n);
-    }).join('');
+    $('kisten-items').innerHTML = sorted.map((i) => card(i, `${ownsCaseItem(i) ? 'own' : ''} ${i.id === this.picked ? 'picked' : ''}`)).join('');
     this._preview();
   }
 
@@ -227,10 +223,10 @@ export class Kisten {
     $('roll-name').textContent = name(item);
     const plus = (n) => `<b class="plus" data-roh>+${num(n)}</b> <span>Münzen</span>`;
     let note = fresh ? '<span>Neuer Skin!</span>' : '<span>Schon in deiner Sammlung</span>';
-    if (item.kind === 'serie') note = '<span>Einmal einsetzen, ganz ohne Abschüsse: in der Partie mit der Taste für Abschussserien</span>';
+    if (item.kind === 'serie') note = fresh ? '<span>Ab jetzt für immer: unter Charakter › Ausrüstung auswählen</span>' : '<span>Schon freigeschaltet</span>';
     else if (item.kind === 'waffe') {
-      note = '<span>Ab jetzt für immer in deiner Ausrüstung (Charakter)</span>';
-      this.onWeapon?.(item.target);
+      note = fresh ? '<span>Ab jetzt für immer in deiner Ausrüstung (Charakter)</span>' : '<span>Schon freigeschaltet</span>';
+      if (fresh) this.onWeapon?.(item.target);
     }
     if (refund) note += ` ${plus(refund)}`;
     if (bonus) note += ` ${plus(bonus)}`;

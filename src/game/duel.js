@@ -998,7 +998,7 @@ export class Duel extends Match {
       y: Math.round(p.yaw * 1000), a: Math.round(p.pitch * 1000), d: Math.round(p.duckAmount * 100),
       w: ws.active ? WEAPON_IDS.indexOf(ws.active.id) : -1, f, hp: Math.ceil(p.health),
     };
-    if (g.flight.busy) msg.pl = g.flight.packed();
+    if (g.flight.busy && g.flight.plane) msg.pl = g.flight.packed();
     // für die Kill-Cam: so hat einen der Gegner gesehen
     g.killcam.noteSelf(msg);
     if (this.queue.length) {

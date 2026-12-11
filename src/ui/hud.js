@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BOMB, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, WEAPONS } from '../config.js';
 import { HEADSHOT_ICON, streakIcon, weaponIcon } from './icons.js';
-import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS, vouchers } from '../game/cosmetics.js';
+import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
 import { TEAM_NAMES, otherTeam } from '../game/sides.js';
 import { Radar } from './radar.js';
@@ -343,13 +343,13 @@ export class Hud {
   _streakMenu() {
     const m = this.g.match;
     const opts = m.streakOptions();
-    const key = opts.map((o) => `${o.id}${o.ticket ? `+${vouchers(o.id)}` : ''}`).join();
+    const key = opts.map((o) => o.id).join();
     if (key === this.streaksKey) return;
     this.streaksKey = key;
     const touch = this.g.input.touch;
     this.el.streakMenu.innerHTML = '<div class="head">Abschussserie wählen</div>' + opts.map((o, i) => (
       `<div class="row" data-streak="${o.id}">${touch ? '' : `<kbd>${escapeHtml(this.g.input.label(`slot${i + 1}`))}</kbd>`}${streakIcon(o.id)}<b>${STREAKS[o.id].name}</b>`
-      + `${o.ticket ? `<em><span>aus Kiste</span> <i data-roh>×${vouchers(o.id)}</i></em>` : ''}<small>${STREAKS[o.id].info}</small></div>`)).join('');
+      + `<small>${STREAKS[o.id].info}</small></div>`)).join('');
   }
 
   /** Serie verdient */
@@ -532,11 +532,13 @@ export class Hud {
     this._set(el.flHp.style, 'width', `${Math.round(Math.max(0, f.hp / NUKE.hp) * 100)}%`);
     const left = Math.max(0, NUKE.flyTime - f.t);
     this._set(el.flTime.style, 'width', `${Math.round((left / NUKE.flyTime) * 100)}%`);
-    const state = f.inZone ? 'go' : f.farWarn ? 'far' : 'wait';
+    const state = f.lowWarn ? 'low' : f.inZone ? 'go' : f.farWarn ? 'far' : 'wait';
     if (el.flight._state !== state) {
       el.flight._state = state;
       el.flight.className = state;
-      this._text(el.flState, { go: 'Jetzt abwerfen!', far: 'Kehr um, das Ziel liegt hinter dir', wait: 'Flieg über das Ziel' }[state]);
+      this._text(el.flState, {
+        low: 'Zu tief! Zieh hoch', go: 'Jetzt abwerfen!', far: 'Kehr um, das Ziel liegt hinter dir', wait: 'Flieg über das Ziel',
+      }[state]);
     }
     // Steuerungshinweis nur am Anfang
     this._set(el.flHint.style, 'opacity', f.t < 9 ? '1' : '0');
@@ -907,31 +909,24 @@ export class Hud {
     this._show(el.waypoint, visible);
   }
 
-  // Abschussserien: Ring für die Serie aus der Ausrüstung (füllt sich mit den Abschüssen), leuchtet, wenn
-  // bereit; andere nur, wenn man sie hat (Gutschein aus einer Kiste, Zahl daneben). Dazu der Hinweis beim
+  // Abschussserien: Ring für jede Serie, die man gerade sammelt (in einer Partie die aus der Ausrüstung, im
+  // Training alle), füllt sich mit den Abschüssen und leuchtet, wenn sie bereit ist. Dazu der Hinweis beim
   // Zielen für den Luftschlag
   _special(m) {
     const el = this.el;
     let any = false;
-    const mine = m.myStreak;
+    const ids = m.streakIds();
     for (const e of this.streakEls) {
       const id = e.dataset.id;
       const ready = m.earned[id] > 0;
-      const tickets = m.ticketsFor(id);
-      this._show(e, m.streakAllowed(id) && (id === mine || ready || tickets > 0));
-      any ||= ready || tickets > 0;
-      const k = ready ? 1 : id === mine ? Math.min(1, m.streak / m.needFor(id)) : 0;
+      this._show(e, ids.includes(id));
+      any ||= ready;
+      const k = ready ? 1 : ids.includes(id) ? Math.min(1, m.streak / m.needFor(id)) : 0;
       this._setVar(e, '--k', `${Math.round(k * 360)}deg`);
       if (e._ready !== ready) {
         e._ready = ready;
         e.classList.toggle('ready', ready);
       }
-      const has = !ready && tickets > 0;
-      if (e._has !== has) {
-        e._has = has;
-        e.classList.toggle('has', has);
-      }
-      this._text(e.lastChild, tickets > 0 ? `×${tickets}` : '');
     }
     if (el.special._any !== any) {
       el.special._any = any;

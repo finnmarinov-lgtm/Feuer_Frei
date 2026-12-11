@@ -2,11 +2,35 @@
 // Herkunft in public/lizenzen/klaenge.txt): Alarm und Explosion der Atombombe und das Nachladen. Bis sie
 // geladen sind (oder wenn das Laden scheitert), klingt es wie vorher.
 const SAMPLES = ['atom-alarm', 'atom-knall', 'nachladen'];
-// Alarm der Atombombe in Schleife (Sekunden in atom-alarm.mp3): bis 3,6 s knistert der Funk und die Sirene
-// heult auf, danach wiederholt sich der gleichmäßige Heulton bis 5,55 s, bis die Bombe einschlägt.
-// ALARM_FADE: Überblendung am Ende der Schleife in den Klang kurz vor ihrem Anfang (kein Knacken)
-const ALARM_LOOP = [3.6, 5.55];
+// Alarm der Atombombe (Sekunden in atom-alarm.mp3): Funkknistern, darunter dreht die Sirene bis 2,6 s hoch,
+// danach ein gleichmäßiger Heulton um 510 Hz. Der Abschnitt ALARM_LOOP wiederholt sich, bis die Bombe einschlägt.
+// ALARM_FADE: Überblendung am Ende der Schleife in den Klang kurz vor ihrem Anfang (kein Knacken).
+// ALARM_CLEAN: ab hier blendet der Heulton in eine Fassung ohne das tiefe Funkknistern über (Hochpass), sonst
+// käme jedes Knacken darin bei jeder Wiederholung wieder.
+const ALARM_LOOP = [4.2, 5.45];
 const ALARM_FADE = 0.12;
+const ALARM_CLEAN = [3.4, 4.0, 210];
+// Auf und ab wie eine Luftschutzsirene (Finn, 11.12.2026: nicht dauernd oben, sondern immer wieder
+// aufheulen und abfallen). Die Aufnahme läuft dafür schneller und langsamer, das hebt und senkt den Ton wie
+// bei einem Sirenenmotor, der hochdreht und abbremst. start: In der Aufnahme dreht die Sirene bis hier von
+// selbst hoch (Sekunden), danach bleibt sie kurz oben, fällt ab und heult wieder auf; low: tiefster Ton
+// (Anteil vom höchsten); rise/top/fall/bottom: Hochdrehen, oben halten, Abbremsen, unten (Sekunden);
+// quiet: so laut ist es unten im Vergleich zu oben.
+const WAIL = { start: 2.6, low: 0.58, rise: 2.0, top: 0.35, fall: 2.1, bottom: 0.15, quiet: 0.6 };
+
+/** Tonhöhe der Sirene t Sekunden nach dem ersten Aufheulen (1 = höchster Ton, WAIL.low = tiefster) */
+function wailAt(t) {
+  const { low, rise, top, fall } = WAIL;
+  let s = t % (rise + top + fall + WAIL.bottom);
+  // hochdrehen: erst schnell, oben immer langsamer
+  if (s < rise) return low + (1 - low) * (1 - Math.exp((-3.2 * s) / rise)) / (1 - Math.exp(-3.2));
+  s -= rise;
+  if (s < top) return 1;
+  s -= top;
+  // abbremsen: Ton sinkt gleichmäßig
+  if (s < fall) return Math.exp((Math.log(low) * s) / fall);
+  return low;
+}
 
 // Glocke im Uhrturm: Jeder Treffer spielt den nächsten Ton von "Jingle Bells" (Refrain, frei von Rechten).
 // Den Rhythmus geben die Schüsse vor, die Tonhöhe kommt von selbst (Finns Wunsch vom 02.12.2026). Nach
@@ -110,8 +134,8 @@ export class Audio {
 
   /**
    * Alarm der Atombombe: heult vom Start des Bombers, bis alarm(false) kommt (Einschlag, Abschuss,
-   * Rundenende), spätestens nach max Sekunden. Erst Funkknistern und Aufheulen, dann wiederholt sich der
-   * Heulton, so lange der Bomber fliegt und die Bombe fällt (Finns Wunsch vom 04.12.2026)
+   * Rundenende), spätestens nach max Sekunden (Finns Wunsch vom 04.12.2026). Erst knistert der Funk, dann
+   * heult die Sirene immer wieder auf und fällt ab (WAIL, Finns Wunsch vom 11.12.2026).
    */
   alarm(on, max = 60) {
     if (!this.ctx) return;
@@ -128,6 +152,11 @@ export class Audio {
     if (this._alarm) return;
     const gain = ctx.createGain();
     gain.connect(this._out(null, 1.1, 0.25));
+    // auf und ab: Tonhöhe (Abspieltempo bzw. Frequenz) und Lautstärke als Kurve über die ganze Zeit
+    const swell = ctx.createGain();
+    swell.connect(gain);
+    const { pitch, level } = this._wailCurves(max);
+    swell.gain.setValueCurveAtTime(level, t, max);
     const nodes = [];
     const loop = this._alarmBuffer();
     if (loop) {
@@ -136,26 +165,23 @@ export class Audio {
       src.loop = true;
       src.loopStart = loop.start;
       src.loopEnd = loop.end;
-      src.connect(gain);
+      src.playbackRate.setValueCurveAtTime(pitch, t, max);
+      src.connect(swell);
       src.start(t);
       nodes.push(src);
     } else {
-      // Aufnahme (noch) nicht da: zwei Sägezahntöne, die auf- und abschwellen
+      // Aufnahme (noch) nicht da: zwei Sägezahntöne folgen derselben Kurve
       const o = ctx.createGain();
       o.gain.setValueAtTime(0.0001, t);
       o.gain.exponentialRampToValueAtTime(0.07, t + 0.5);
-      o.connect(gain);
+      o.connect(swell);
       for (const k of [1, 1.335]) {
         const osc = ctx.createOscillator();
         osc.type = 'sawtooth';
         const lp = ctx.createBiquadFilter();
         lp.type = 'lowpass';
         lp.frequency.value = 1700;
-        osc.frequency.setValueAtTime(180 * k, t);
-        for (let s = 0; s < max; s += 3) {
-          osc.frequency.linearRampToValueAtTime(460 * k, t + s + 1.3);
-          osc.frequency.linearRampToValueAtTime(330 * k, t + s + 3);
-        }
+        osc.frequency.setValueCurveAtTime(pitch.map((p) => 460 * k * p), t, max);
         osc.connect(lp).connect(o);
         osc.start(t);
         nodes.push(osc);
@@ -167,10 +193,29 @@ export class Audio {
     this._alarm = me;
   }
 
-  // Alarm-Aufnahme einmal für die Schleife vorbereiten: Die letzten ALARM_FADE Sekunden vor dem Ende blenden
-  // in den Klang kurz vor dem Anfang über, so geht es beim Zurückspringen nahtlos weiter. Das Ende rückt
-  // dafür um höchstens eine Schwingung so, dass der Heulton beim Überblenden in Phase ist (sonst würde er
-  // dort kurz leiser).
+  /**
+   * Kurven für alarm(): pitch = Tonhöhe (1 = höchster Ton), level = Lautstärke, je 50 Werte pro Sekunde über
+   * max Sekunden. Bis WAIL.start läuft die Aufnahme, wie sie ist (Funkknistern, die Sirene dreht hoch), dann
+   * geht es oben weiter: kurz halten, abfallen, wieder aufheulen.
+   */
+  _wailCurves(max) {
+    const n = Math.max(2, Math.ceil(max * 50) + 1);
+    const pitch = new Float32Array(n);
+    const level = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const s = (i / (n - 1)) * max;
+      const p = s < WAIL.start ? 1 : wailAt(s - WAIL.start + WAIL.rise);
+      pitch[i] = p;
+      level[i] = s < WAIL.start ? 1 : WAIL.quiet + (1 - WAIL.quiet) * ((p - WAIL.low) / (1 - WAIL.low));
+    }
+    return { pitch, level };
+  }
+
+  // Alarm-Aufnahme einmal für die Schleife vorbereiten. Ab ALARM_CLEAN blendet der Klang in eine Fassung ohne
+  // das tiefe Funkknistern über (Hochpass vorwärts und rückwärts, das verschiebt die Phase nicht, so passt die
+  // Überblendung). Die letzten ALARM_FADE Sekunden vor dem Ende der Schleife blenden in den Klang kurz vor ihrem
+  // Anfang über, so geht es beim Zurückspringen nahtlos weiter. Das Ende rückt dafür um höchstens eine
+  // Schwingung so, dass der Heulton beim Überblenden in Phase ist (sonst würde er dort kurz leiser).
   _alarmBuffer() {
     const buf = this.samples?.['atom-alarm'];
     if (!buf) return null;
@@ -180,15 +225,38 @@ export class Audio {
     const X = Math.round(ALARM_FADE * rate);
     const W = Math.round(0.025 * rate);
     const R = Math.round(0.0025 * rate);
+    const C0 = Math.round(ALARM_CLEAN[0] * rate);
+    const C1 = Math.round(ALARM_CLEAN[1] * rate);
+    // Hochpass (2. Ordnung, Butterworth) für die Fassung ohne Knistern
+    const w0 = (2 * Math.PI * ALARM_CLEAN[2]) / rate;
+    const al = Math.sin(w0) / Math.SQRT2;
+    const a0 = 1 + al;
+    const b0 = (1 + Math.cos(w0)) / 2 / a0, b1 = -(1 + Math.cos(w0)) / a0, a1 = (-2 * Math.cos(w0)) / a0, a2 = (1 - al) / a0;
+    const pass = (x, from, to, step) => {
+      let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+      for (let i = from; i !== to; i += step) {
+        const y = b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = x[i]; y2 = y1; y1 = y;
+        x[i] = y;
+      }
+    };
+    const pre = Math.round(0.4 * rate);
+    const clean = [];
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const x = buf.getChannelData(c).slice(Math.max(0, C0 - pre));
+      pass(x, 0, x.length, 1);
+      pass(x, x.length - 1, -1, -1);
+      clean.push({ x, off: Math.max(0, C0 - pre) });
+    }
+    const at = (c, i) => clean[c].x[i - clean[c].off];
     let E = Math.min(buf.length - R - 1, Math.round(ALARM_LOOP[1] * rate));
-    // Vergleich auf der Änderung von Wert zu Wert: betont den Heulton gegenüber dem tiefen Knistern
-    const ref = buf.getChannelData(0);
-    const a0 = S - (X >> 1) - (W >> 1);
+    // Ende so verschieben, dass der Heulton beim Zurückspringen in Phase ist
+    const q0 = S - (X >> 1) - (W >> 1);
     let best = -Infinity, shift = 0;
     for (let k = -R; k <= R; k++) {
-      const b0 = E + k - (X >> 1) - (W >> 1);
+      const p0 = E + k - (X >> 1) - (W >> 1);
       let s = 0;
-      for (let i = 1; i < W; i++) s += (ref[a0 + i] - ref[a0 + i - 1]) * (ref[b0 + i] - ref[b0 + i - 1]);
+      for (let i = 0; i < W; i++) s += at(0, q0 + i) * at(0, p0 + i);
       if (s > best) {
         best = s;
         shift = k;
@@ -199,10 +267,16 @@ export class Audio {
     for (let c = 0; c < buf.numberOfChannels; c++) {
       const src = buf.getChannelData(c);
       const dst = out.getChannelData(c);
-      dst.set(src.subarray(0, E));
+      for (let i = 0; i < E; i++) {
+        if (i < C0) dst[i] = src[i];
+        else if (i < C1) {
+          const w = (i - C0) / (C1 - C0);
+          dst[i] = src[i] * (1 - w) + at(c, i) * w;
+        } else dst[i] = at(c, i);
+      }
       for (let j = 0; j < X; j++) {
         const w = j / X;
-        dst[E - X + j] = src[E - X + j] * (1 - w) + src[S - X + j] * w;
+        dst[E - X + j] = at(c, E - X + j) * (1 - w) + at(c, S - X + j) * w;
       }
     }
     this._alarmLoop = { from: buf, buf: out, start: S / rate, end: E / rate };

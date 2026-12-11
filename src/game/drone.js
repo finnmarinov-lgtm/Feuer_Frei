@@ -10,6 +10,28 @@ import { MAP } from '../world/map.js';
 
 const PERIOD = 15;
 const LEAVE = 1.6;
+// Zieldrohnen im freien Training (Finns Wunsch vom 11.12.2026): drei feindliche Drohnen auf festen Bahnen,
+// zum Üben mit den Raketenwerfern (der Habicht schaltet auf sie auf) und mit Gewehren. Abgeschossen kommt jede
+// nach TARGET_BACK Sekunden wieder. Sie suchen nicht nach einem und zählen wie Klappziele für die Serien.
+const TARGET_BACK = 4;
+const TARGET_PATHS = [
+  // über der Karte auf der Bahn der Spähdrohne, aber andersherum
+  (t, o) => {
+    const m = MAP.drone;
+    const a = (-t * Math.PI * 2) / 16;
+    return o.set(Math.cos(a) * m.rx, m.y + 1.5 + Math.sin(t * 1.3) * 0.5, Math.sin(a) * m.rz);
+  },
+  // eine liegende Acht über die Karte hinweg
+  (t, o) => {
+    const a = (t * Math.PI * 2) / 28;
+    return o.set(Math.sin(a) * 58, 18 + Math.sin(a * 2) * 3, Math.sin(a * 2) * 26);
+  },
+  // weit draußen im großen Kreis
+  (t, o) => {
+    const a = (t * Math.PI * 2) / 50 + 1;
+    return o.set(Math.cos(a) * 120, 30 + Math.sin(t * 0.4) * 4, Math.sin(a) * 120);
+  },
+];
 const _p = new THREE.Vector3();
 const _q = new THREE.Vector3();
 const _v = new THREE.Vector3();
@@ -19,6 +41,21 @@ const smooth = (t) => {
   const x = Math.min(1, Math.max(0, t));
   return x * x * (3 - 2 * x);
 };
+
+/** rotes Blinklicht der Zieldrohnen: weicher Punkt, auch von weitem gut zu sehen */
+function beaconTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.18, 'rgba(255,190,170,0.95)');
+  grad.addColorStop(0.45, 'rgba(255,60,30,0.45)');
+  grad.addColorStop(1, 'rgba(255,40,20,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
 
 /** Rotorscheibe: verwischte Blätter, dreht sich */
 function bladeTexture() {
@@ -58,6 +95,48 @@ export class Drones {
     this.template = src;
     this.ringGeo = new THREE.RingGeometry(0.955, 1, 72).rotateX(-Math.PI / 2);
     this.coneGeo = new THREE.ConeGeometry(0.42, 1, 20, 1, true).translate(0, -0.5, 0);
+    // Zieldrohnen (Training): wann welche Bahn wieder eine Drohne bekommt
+    this.back = [];
+    this.serial = 0;
+  }
+
+  /** Zieldrohnen fürs freie Training losschicken (eine auf jeder Bahn) */
+  targets() {
+    for (let slot = 0; slot < TARGET_PATHS.length; slot++) this._target(slot, Math.random() * 20);
+  }
+
+  _target(slot, t0 = 0) {
+    const g = this.g;
+    const root = this.template.clone();
+    const color = new THREE.Color(COLOR.rot);
+    root.traverse((o) => {
+      if (o.isMesh && o.material.name === 'DroneLed') {
+        o.material = o.material.clone();
+        o.material.color.copy(color);
+        o.material.emissive.copy(color);
+      }
+    });
+    // Blinklicht: immer etwa gleich groß im Bild und ohne Nebel, damit man auch die weite Drohne findet
+    this.beaconMat ||= new THREE.SpriteMaterial({
+      map: beaconTexture(), color: 0xff4a30, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, sizeAttenuation: false,
+    });
+    const beacon = new THREE.Sprite(this.beaconMat.clone());
+    beacon.scale.setScalar(0.011);
+    beacon.position.y = 0.32;
+    root.add(beacon);
+    g.scene.add(root);
+    const d = {
+      root, ring: null, cone: null, color, owner: 'ziel', ours: false, mine: false, seed: ++this.serial, team: 'rot',
+      target: true, slot, path: TARGET_PATHS[slot], beacon,
+      from: new THREE.Vector3(), pos: new THREE.Vector3(), angle: 0, dir: 1,
+      t: t0, hp: DRONE.hp, scanT: Infinity, pulse: -1, down: false,
+      rotors: ['RotorRF', 'RotorRB', 'RotorLF', 'RotorLB'].map((n) => root.getObjectByName(n)).filter(Boolean),
+      hum: null,
+    };
+    this._place(d);
+    d.hum = g.audio.loop('drone', { position: d.pos, ref: 5 });
+    this.list.push(d);
+    return d;
   }
 
   /** Drohne losschicken: from = wo sie aufsteigt, owner = wem sie gehört */
@@ -106,17 +185,23 @@ export class Drones {
   clear() {
     for (const d of this.list) this._remove(d);
     this.list = [];
+    this.back = [];
   }
 
   _remove(d) {
-    this.g.scene.remove(d.root, d.ring, d.cone);
-    d.ring.material.dispose();
-    d.cone.material.dispose();
+    this.g.scene.remove(d.root);
+    if (d.ring) {
+      this.g.scene.remove(d.ring, d.cone);
+      d.ring.material.dispose();
+      d.cone.material.dispose();
+    }
+    d.beacon?.material.dispose();
     d.hum?.stop();
   }
 
   /** Ort zur Zeit t (Sekunden seit dem Start) */
   _at(d, t, out) {
+    if (d.path) return d.path(t, out);
     const o = MAP.drone;
     const a = d.angle + d.dir * Math.max(0, t - DRONE.rise) * ((Math.PI * 2) / PERIOD);
     out.set(Math.cos(a) * o.rx, o.y + Math.sin(t * 1.7) * 0.3, Math.sin(a) * o.rz);
@@ -185,6 +270,11 @@ export class Drones {
     const i = this.list.indexOf(d);
     if (i >= 0) this.list.splice(i, 1);
     this._remove(d);
+    if (d.target) {
+      this.back.push({ slot: d.slot, at: TARGET_BACK });
+      if (by === g.myKey) m.onTargetDrone?.();
+      return;
+    }
     if (by === g.myKey) m.onDroneKill?.();
     else if (by != null) g.hud.notice(`${m.name?.(by) ?? ''} hat die Spähdrohne abgeschossen`);
     if (d.mine) g.hud.message('Deine Spähdrohne wurde abgeschossen', '', 1.8);
@@ -192,10 +282,18 @@ export class Drones {
 
   /** pro Simulationsschritt: Flug und Suche */
   tick(dt) {
+    for (let i = this.back.length - 1; i >= 0; i--) {
+      const b = this.back[i];
+      b.at -= dt;
+      if (b.at > 0) continue;
+      this.back.splice(i, 1);
+      this._target(b.slot, Math.random() * 20);
+    }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const d = this.list[i];
       d.t += dt;
       this._place(d);
+      if (d.target) continue;
       if (d.t >= DRONE.time + LEAVE) {
         this._remove(d);
         this.list.splice(i, 1);
@@ -235,6 +333,12 @@ export class Drones {
   update(dt) {
     for (const d of this.list) {
       for (const [k, r] of d.rotors.entries()) r.rotation.y += dt * (k % 2 ? 31 : -31);
+      if (d.target) {
+        // Zieldrohne: nur Blinklicht und Summen
+        d.beacon.material.opacity = Math.sin(d.t * 7.5) > -0.2 ? 1 : 0.4;
+        d.hum?.move(d.pos);
+        continue;
+      }
       const ground = MAP.water !== undefined && MAP.water > 0 ? MAP.water : 0;
       d.cone.position.copy(d.pos);
       const h = Math.max(1, d.pos.y - ground);

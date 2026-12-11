@@ -100,15 +100,17 @@ export const BANANA = {
 };
 
 // Abschussserien: so viele Abschüsse hintereinander, ohne selbst zu sterben (auch Klappziele im
-// Training). Man nimmt eine davon mit (Ausrüstung beim Charakter, siehe LOADOUT). Verdient bleibt sie über
-// den Tod und die Runden, bis man sie einsetzt (X). Einsetzen kostet die ganze Serie: Wer 4 Abschüsse hat
-// und den Luftschlag für 3 nimmt, fängt wieder bei 0 an (Finns Wunsch vom 02.12.2026). Bei der Atombombe
-// hängt die Zahl davon ab, wie viele Gegner es gibt.
+// Training). In einer Partie nimmt man eine davon mit (Ausrüstung beim Charakter, siehe LOADOUT), X setzt sie
+// sofort ein. Im Training verdient man alle nebeneinander und wählt mit X aus (Finns Wunsch vom 11.12.2026).
+// Verdient bleibt sie über den Tod und die Runden, bis man sie einsetzt. Einsetzen kostet die ganze Serie:
+// Wer 4 Abschüsse hat und den Luftschlag für 3 nimmt, fängt wieder bei 0 an (Finns Wunsch vom 02.12.2026).
+// Bei der Atombombe hängt die Zahl davon ab, wie viele Gegner es gibt. unlock: gibt es erst aus einer Kiste,
+// danach für immer (Finn, 11.12.2026; vorher gab es Serien in Kisten als Gutschein zum einmaligen Einsetzen).
 export const STREAKS = {
   drohne: { id: 'drohne', name: 'Spähdrohne', kills: 2, info: 'Zeigt deinem Team 20 Sekunden lang alle Gegner auf der Karte' },
   luftschlag: { id: 'luftschlag', name: 'Luftschlag', kills: 3, info: 'Ein Jet feuert mit der Bordkanone in den Kreis' },
   atombombe: {
-    id: 'atombombe', name: 'Atombombe', kills: { training: 5, duel: 5, team: 7 },
+    id: 'atombombe', name: 'Atombombe', kills: { training: 5, duel: 5, team: 7 }, unlock: true,
     info: 'Du fliegst den Bomber selbst. Wer getroffen wird, verliert die Runde',
   },
 };

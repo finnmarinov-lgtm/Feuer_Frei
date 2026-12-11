@@ -83,7 +83,6 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; border: 1px so
 .sk svg { position: relative; width: 20px; height: 20px; fill: #8d9298; }
 .sk em { position: absolute; right: -4px; bottom: -4px; font: 700 11px var(--font); font-style: normal; color: #1a1407; background: #7fd4ff; border-radius: 6px; padding: 0 3px; text-shadow: none; }
 .sk em:empty { display: none; }
-.sk.has svg { fill: #7fd4ff; }
 .sk.ready svg { fill: #1a1407; }
 .sk.ready::before { background: #f2b33d; }
 .sk.ready { box-shadow: 0 0 12px rgba(242, 179, 61, 0.7); }
@@ -129,6 +128,9 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; border: 1px so
 #flight-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; }
 #flight-hud.go { --fc: #58ff7a; }
 #flight-hud.far { --fc: #ff7a5a; }
+#flight-hud.low { --fc: #ff4a3a; }
+#flight-hud.low .fl-top { box-shadow: inset 0 0 0 2px #ff4a3a, 0 0 22px rgba(255, 74, 58, 0.5); animation: fl-low 0.4s steps(2) infinite; }
+@keyframes fl-low { 50% { box-shadow: inset 0 0 0 2px rgba(255, 74, 58, 0.3), 0 0 6px rgba(255, 74, 58, 0.2); } }
 .fl-dot { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
 #fl-aim::before { content: ''; position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 4px rgba(0, 0, 0, 0.7), inset 0 0 4px rgba(0, 0, 0, 0.5); }
 #fl-aim::after { content: ''; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
@@ -963,7 +965,6 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 .kisten-items .kcard:not(.own) { opacity: 0.55; }
 .kisten-items .kcard:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
 .kisten-items .kcard.own::after { content: '✓'; position: absolute; right: 6px; top: 3px; font-size: 12px; color: var(--money); }
-.kisten-items .kcard.ticket.own::after { content: attr(data-n); color: #7fd4ff; font-weight: 700; font-size: 14px; }
 .kisten-items .kcard.picked { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
 #kisten-label small { color: var(--tier); text-transform: uppercase; letter-spacing: 2px; font-weight: 700; }
 #kisten-label small.info { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 600; display: block; max-width: 420px; }

@@ -30,6 +30,11 @@ const FAR_WARN = 1500;
 const FAR_TURN = 1750;
 // Bombenklappen gehen so weit vor dem Ziel auf
 const DOORS = 620;
+// Absturz (Finns Wunsch vom 11.12.2026): Man kann in Berge, auf den Boden, ins Wasser oder in ein Haus fliegen.
+// Unter LOW_WARN Metern im Sinkflug (oder ganz knapp über dem Boden) warnt die Anzeige, so lange schaut die
+// Kamera nach dem Aufprall noch auf die Stelle (Sekunden)
+const LOW_WARN = 110;
+const CRASH_CAM = 1.8;
 // Trefferkästen am Bomber: [Mitte, halbe Größe], Nase zeigt nach -Z
 const BOXES = [
   [[0, 0, 0], [3.4, 1.5, 5.6]],
@@ -194,8 +199,13 @@ export class Flight {
   constructor(game) {
     this.g = game;
     this.template = bomberModel(game.assets.models.bomber);
-    // 'fly' = man steuert, 'away' = Bombe ist abgeworfen, der Bomber fliegt allein weiter; null = am Boden
+    // 'fly' = man steuert, 'away' = Bombe ist abgeworfen, der Bomber fliegt allein weiter, 'crash' = gerade
+    // abgestürzt (die Kamera schaut noch kurz hin); null = am Boden
     this.state = null;
+    this.wreck = new THREE.Vector3();
+    this.crashT = 0;
+    this.lowWarn = false;
+    this.warnT = 0;
     this.plane = null;
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
@@ -279,6 +289,8 @@ export class Flight {
     this.auto = false;
     this.doors = 0;
     this.sight = 0;
+    this.lowWarn = false;
+    this.warnT = 0;
     this.dropped = false;
     this.plane = this.template.clone();
     g.scene.add(this.plane);
@@ -359,6 +371,66 @@ export class Flight {
     g.hud.message('Dein Bomber wurde abgeschossen', by === g.myKey ? '' : `${g.match.name(by)} hat dich vom Himmel geholt`, 2.4);
   }
 
+  // abgestürzt: Feuerball und Staub an der Stelle, man ist ausgeschaltet (wie abgeschossen, nur selbst schuld).
+  // Die Kamera bleibt noch CRASH_CAM Sekunden stehen und schaut auf die Stelle (Zustand 'crash').
+  _crash(at) {
+    const g = this.g;
+    this.wreck.copy(at);
+    this.burst(this.wreck);
+    const fx = g.effects;
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 22;
+      _v.set(this.wreck.x + Math.cos(a) * r, this.wreck.y + 1, this.wreck.z + Math.sin(a) * r);
+      const k = 0.16 + Math.random() * 0.12;
+      fx.dust.spawn(_v, _w.set(Math.cos(a) * 6, 3 + Math.random() * 5, Math.sin(a) * 6), {
+        color: [k * 1.15, k, k * 0.85], life: 3.5, size0: 6, size1: 26, alpha: 0.75, drag: 0.6,
+      });
+    }
+    g.audio.play('bombExplode', { position: this.wreck });
+    g.audio.alarm(false);
+    this.engine?.stop();
+    this.engine = null;
+    if (this.plane) {
+      g.scene.remove(this.plane);
+      this.plane = null;
+    }
+    for (const t of this.trails ?? []) t.dispose();
+    this.trails = null;
+    this.zone.visible = this.zoneIn.visible = this.mark.visible = false;
+    g.hud.flight(null);
+    this.state = 'crash';
+    this.crashT = CRASH_CAM;
+    const p = g.player;
+    p.alive = false;
+    p.health = 0;
+    g.viewmodel.root.visible = false;
+    g.match.onLocalDeath?.({ by: g.myKey, w: 'atombombe', head: false });
+    g.hud.message('Abgestürzt', 'Dein Bomber ist zerschellt, die Bombe mit ihm', 2.6);
+  }
+
+  // Rumpf oder eine Flügelspitze im Berg, am Boden oder im Wasser, oder ein Haus der Karte genau voraus:
+  // liefert die Stelle des Aufpralls (sonst null)
+  _impactPoint(dt) {
+    const g = this.g;
+    const floor = (x, z) => Math.max(g.landscape.meshY(x, z), 0);
+    this._place();
+    const f0 = floor(this.pos.x, this.pos.z);
+    if (this.pos.y - 2 < f0) return _v.set(this.pos.x, f0, this.pos.z);
+    for (const tip of TIPS) {
+      _w.copy(tip).applyMatrix4(this.plane.matrixWorld);
+      const f = floor(_w.x, _w.z);
+      if (_w.y < f) return _w.setY(f);
+    }
+    // Häuser und Mauern gibt es nur auf der Karte, weit unten
+    const v = this.vel.length();
+    if (v > 1 && this.pos.y < 60) {
+      _d.copy(this.vel).divideScalar(v);
+      const hit = g.physics.raycast(this.pos, _d, v * dt + 9);
+      if (hit) return _w.copy(this.pos).addScaledVector(_d, hit.distance);
+    }
+    return null;
+  }
+
   /** großer Feuerball am Himmel */
   burst(pos) {
     const fx = this.g.effects;
@@ -384,6 +456,11 @@ export class Flight {
     const g = this.g;
     // beim Warten auf jemanden ohne Verbindung steht auch der Bomber still
     if (this.state === null || g.match.waiting) return;
+    if (this.state === 'crash') {
+      this.crashT -= dt;
+      if (this.crashT <= 0) this.reset();
+      return;
+    }
     this.t += dt;
     this.hitT = Math.max(0, this.hitT - dt);
     if (this.state === 'away') {
@@ -432,6 +509,12 @@ export class Flight {
     }
     this._limits(dt);
     this._fly(dt, turn);
+    const hit = this._impactPoint(dt);
+    if (hit) {
+      this._crash(hit);
+      return;
+    }
+    this._warnLow(dt);
     this._predict();
     const near = Math.hypot(this.pos.x, this.pos.z) < DOORS;
     this.doors = clamp(this.doors + (near ? dt : -dt) * 0.9, 0, 1);
@@ -444,15 +527,30 @@ export class Flight {
     this.aimYaw = wrap(this.aimYaw + clamp(wrap(want - this.aimYaw), -rate * dt, rate * dt));
   }
 
-  // nicht zu tief, nicht zu hoch, nicht zu weit weg
+  // nicht zu hoch und nicht zu weit weg. Zu tief darf man selbst fliegen (dann stürzt man ab); nur der Autopilot
+  // und die Pause (online fliegt der Bomber dann weiter) ziehen von selbst hoch.
   _limits(dt) {
     const ground = Math.max(this.g.landscape.height(this.pos.x, this.pos.z), 0);
     const above = this.pos.y - ground;
-    if (above < LOW + 40) this.aimPitch = Math.max(this.aimPitch, (LOW + 40 - above) * 0.006);
+    const guard = this.auto || this.g.state !== 'playing';
+    if (guard && above < LOW + 40) this.aimPitch = Math.max(this.aimPitch, (LOW + 40 - above) * 0.006);
     if (this.pos.y > HIGH - 60) this.aimPitch = Math.min(this.aimPitch, (HIGH - this.pos.y) * 0.004);
     const r = Math.hypot(this.pos.x, this.pos.z);
     this.farWarn = r > FAR_WARN;
     if (r > FAR_TURN) this._steerTo(-this.pos.x, -this.pos.z, dt, 1.8);
+  }
+
+  // Bodenwarnung: Anzeige rot, dazu schnelles Piepen
+  _warnLow(dt) {
+    const g = this.g;
+    const ground = Math.max(g.landscape.meshY(this.pos.x, this.pos.z), 0);
+    const above = this.pos.y - ground;
+    this.lowWarn = (above < LOW_WARN && this.vel.y < -2) || above < 45;
+    this.warnT -= dt;
+    if (this.lowWarn && this.warnT <= 0) {
+      this.warnT = above < 60 ? 0.22 : 0.4;
+      g.audio.play('beep', { freq: 1320 });
+    }
   }
 
   // Bewegung: in die Kurve legen, drehen, nicken, vorwärts
@@ -471,8 +569,11 @@ export class Flight {
     const cp = Math.cos(this.pitch);
     this.vel.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp).multiplyScalar(v);
     this.pos.addScaledVector(this.vel, dt);
-    const ground = Math.max(this.g.landscape.height(this.pos.x, this.pos.z), 0);
-    this.pos.y = Math.max(ground + LOW * 0.5, this.pos.y);
+    // allein nach dem Abwurf nie zu tief (selbst gesteuert schon, siehe _impactPoint)
+    if (this.state !== 'fly') {
+      const ground = Math.max(this.g.landscape.height(this.pos.x, this.pos.z), 0);
+      this.pos.y = Math.max(ground + LOW * 0.5, this.pos.y);
+    }
   }
 
   // wo die Bombe einschlüge, würde sie jetzt fallen
@@ -605,6 +706,14 @@ export class Flight {
 
   /** Kamera: hinter dem Bomber mit Blick in Zielrichtung, oder das Bombenvisier */
   camera(dt) {
+    if (this.state === 'crash') {
+      // stehen bleiben und auf die Absturzstelle schauen
+      const cam = this.g.camera;
+      _w.subVectors(this.wreck, cam.position);
+      cam.rotation.set(Math.atan2(_w.y, Math.hypot(_w.x, _w.z)), Math.atan2(-_w.x, -_w.z), 0, 'YXZ');
+      cam.updateMatrixWorld();
+      return true;
+    }
     if (this.state !== 'fly') return false;
     const g = this.g;
     const cam = g.camera;

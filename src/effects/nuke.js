@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { scorchTexture, sparkTexture } from './textures.js';
 
 // Explosion der Atombombe, von weitem gesehen: Blitz, Feuerball, Druckwelle und Staub am Boden, daraus
-// wächst der Pilz. Der Pilz besteht aus weichen Schwaden, die der Prozessor bewegt und von hinten nach
-// vorne sortiert: ein einziger Zeichenaufruf, auf "Sehr niedrig" nur halb so viele Schwaden. Jede Schwade
-// trägt eine Textur mit Wölbung (Normale), so wirkt der Rauch dick und nicht wie ein Aufkleber.
+// wächst der Pilz. Der Pilz besteht aus vielen kleinen weichen Schwaden, die der Prozessor bewegt und von
+// hinten nach vorne sortiert: ein einziger Zeichenaufruf. Jede Schwade trägt eine Textur mit Wölbung (Normale),
+// so wirkt der Rauch dick und nicht wie ein Aufkleber. Seit Finns Wunsch vom 11.12.2026 sind es etwa sechsmal so
+// viele, dafür kleinere (PUFF): gleiche Fläche, also kaum mehr Arbeit für die Grafikkarte, nur das Sortieren
+// kostet kurz etwas mehr. Auf "Sehr niedrig" knapp ein Drittel davon, entsprechend größer.
 
 const VERT = /* glsl */ `
 attribute vec3 iPos;
@@ -66,8 +68,12 @@ void main() {
   #include <fog_fragment>
 }`;
 
-const COUNT = { cap: 96, core: 30, stem: 48, base: 84, ring: 26 };
+const COUNT = { cap: 560, core: 170, stem: 320, base: 480, ring: 150 };
 const TOTAL = Object.values(COUNT).reduce((a, b) => a + b, 0);
+// Größe der Schwaden gegenüber dem alten Pilz aus wenigen großen
+const PUFF = 0.4;
+// "Sehr niedrig": Anteil der Schwaden (und um die Wurzel davon größer, damit der Pilz gleich dicht bleibt)
+const SIMPLE_SHARE = 0.3;
 
 // Farben (linear): oben auf dem Kopf hell in der Sonne, darunter dunkel und glühend, der Stiel zieht
 // Staub hoch, der Kondensring ist weiß. Der Staub hat die Farbe der Gegend (world/landplan.js KIND).
@@ -285,15 +291,19 @@ export class NukeEffect {
     this.pos.copy(pos);
     this.group.visible = true;
     this.list = [];
-    const share = this.simple ? 0.5 : 1;
+    const share = this.simple ? SIMPLE_SHARE : 1;
     const rnd = (a, b) => a + Math.random() * (b - a);
     const golden = Math.PI * (3 - Math.sqrt(5));
     for (const [kind, n] of Object.entries(COUNT)) {
       const m = Math.max(6, Math.round(n * share));
       for (let i = 0; i < m; i++) {
+        const u = (i + rnd(0.1, 0.9)) / m;
         this.list.push({
-          kind, i, n: m, a: i * golden + rnd(-0.2, 0.2), u: (i + rnd(0.1, 0.9)) / m, w: rnd(0, Math.PI * 2),
-          size: rnd(0.8, 1.25) * (this.simple ? 1.2 : 1), rot: rnd(0, 6.28), spin: rnd(-0.12, 0.12), shade: rnd(0.8, 1.12), off: rnd(-1, 1),
+          // Wulst: Winkel um die Achse (Goldener Winkel) und um den Wulst (gleichmäßig) bilden ein Fibonacci-Gitter,
+          // so verteilen sich die vielen kleinen Schwaden ohne Lücken und Klumpen
+          kind, i, n: m, a: i * golden + rnd(-0.08, 0.08), u, w: kind === 'cap' ? u * Math.PI * 2 : rnd(0, Math.PI * 2),
+          size: rnd(0.65, 1.3) * (this.simple ? 1 / Math.sqrt(SIMPLE_SHARE) : 1), rot: rnd(0, 6.28), spin: rnd(-0.12, 0.12),
+          shade: rnd(0.8, 1.12), off: rnd(-1, 1), j: rnd(-1, 1),
           x: 0, y: 0, z: 0, s: 1, al: 0, gl: 0, r: 1, g: 1, b: 1, depth: 0, rotNow: 0,
         });
       }
@@ -355,10 +365,12 @@ export class NukeEffect {
         // Wulst, der sich nach innen einrollt; breiter als hoch
         const w = p.w + roll * 1.5;
         const sw = Math.sin(w);
-        const rr = R + Math.cos(w) * thick * 0.85;
+        // etwas vor und hinter der Oberfläche: so wirkt der Wulst dick
+        const dep = 1 + p.j * 0.16;
+        const rr = R + Math.cos(w) * thick * 0.85 * dep;
         x = Math.cos(p.a) * rr;
         z = Math.sin(p.a) * rr;
-        y = H + sw * thick * 0.6 + p.off * 6;
+        y = H + sw * thick * 0.6 * dep + p.off * 4;
         s = (30 + R * 0.62) * p.size;
         al = grow;
         // unten glüht es am längsten
@@ -415,7 +427,7 @@ export class NukeEffect {
       p.x = P.x + x;
       p.y = P.y + y;
       p.z = P.z + z;
-      p.s = s;
+      p.s = s * PUFF;
       p.al = al;
       p.gl = gl;
       p.rotNow = p.rot + p.spin * t;

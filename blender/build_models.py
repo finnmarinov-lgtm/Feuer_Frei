@@ -429,36 +429,130 @@ def build_natter():
 
 
 # ---------- Schwere Pistole "Kobra" ----------
+def prism(name, section, y0, y1, material, front=None, bevel=0.002, segs=2, parent=None, angle=35):
+    """Querschnitt (x, z) entlang Y von y0 bis y1 ziehen. front(z): Verschiebung der vorderen Kante je nach
+    Höhe (für eine schräge Stirnfläche)."""
+    import bmesh
+    from lib import _finish
+    bm = bmesh.new()
+    a = [bm.verts.new((x, y0, z)) for x, z in section]
+    b = [bm.verts.new((x, y1 + (front(z) if front else 0), z)) for x, z in section]
+    bm.faces.new(a)
+    bm.faces.new(list(reversed(b)))
+    n = len(section)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    cx = sum(x for x, _ in section) / n
+    cz = sum(z for _, z in section) / n
+    return _finish(name, bm, material, parent, (cx, (y0 + y1) / 2, cz), bevel, segs, angle, False)
+
+
+# Nach dem Vorbild der großen Gasdruck-Pistolen für .50er-Patronen (Finns Wunsch vom 11.12.2026: "wie eine
+# Desert Eagle"), ohne Logos und Markenschrift: langer feststehender Lauf mit dreieckigem Querschnitt und
+# Schiene obendrauf, dahinter der kürzere Schlitten mit schräger Stirn, schrägen Griffrillen und Sicherungshebeln
+# beidseitig, Ringhahn, eckiger Abzugsbügel mit Haken vorne, Rahmen bis fast zur Mündung, Gummi-Griffschalen.
+# Edelstahl (Steel) und die schwarzen Bedienteile (GunDark) bekommen die Skins, Visier, Gummi und Lauföffnung nicht.
 def build_kobra():
     m = M()
+    steel, dark, rubber = m['steel'], m['gun_dark'], m['rubber']
+    sight = mat('SightBlack', (0.018, 0.018, 0.02), 0.6, 0.5)
+    dot = pbr_mat('SightDot', (0.9, 0.92, 0.86), rough=0.45, emission=0.35)
+    engrave = mat('Engrave', (0.07, 0.072, 0.078), 0.8, 0.45)
     root = empty('Kobra')
-    slide = empty('Slide', (0, 0.09, 0.057))
-    box('SlideBody', (0.03, 0.26, 0.045), (0, 0.09, 0.057), m['steel'], bevel=0.003, parent=slide)
-    box('TopRib', (0.012, 0.25, 0.007), (0, 0.09, 0.083), m['steel'], bevel=0.002, parent=slide)
-    for sx in (-1, 1):
-        box(f'RearSight{sx}', (0.0065, 0.01, 0.008), (0.0058 * sx, -0.032, 0.089), m['gun_dark'], bevel=0.001, parent=slide)
-    box('FrontSight', (0.005, 0.008, 0.008), (0, 0.21, 0.089), m['gun_dark'], bevel=0.001, parent=slide)
-    box('EjectPort', (0.004, 0.04, 0.014), (0.0142, 0.07, 0.064), m['bore'], bevel=0.0008, parent=slide)
-    for i in range(6):
+    TOP = 0.031          # Oberkante Rahmen = Unterkante von Schlitten und Lauf
+    SW = 0.0159          # halbe Breite des Schlittens
+    SIGHT = 0.0875       # Oberkante von Kimme und Korn
+
+    # --- Lauf (steht fest): unten breit, nach oben spitz zulaufend, oben die Schiene ---
+    barrel = [(-0.0148, TOP), (0.0148, TOP), (0.0148, 0.05), (0.0088, 0.0735), (0.0078, 0.075),
+              (-0.0078, 0.075), (-0.0088, 0.0735), (-0.0148, 0.05)]
+    prism('Barrel', barrel, 0.02, 0.236, steel, bevel=0.0016)
+    box('RailBase', (0.0105, 0.122, 0.0026), (0, 0.152, 0.0762), steel, bevel=0.0006, segs=1)
+    for i in range(12):
+        box(f'RailLug{i}', (0.0148, 0.0052, 0.0032), (0, 0.0965 + i * 0.01, 0.0784), steel, bevel=0.0006, segs=1)
+    # Mündung: große Bohrung tief im Lauf
+    cyl('Bore', 0.0064, 0.003, (0, 0.2352, 0.044), m['bore'], segs=22, bevel=0)
+    # Korn vorne auf dem Lauf, mit weißem Punkt zum Auge
+    box('FrontSight', (0.0034, 0.008, 0.0125), (0, 0.224, 0.075 + 0.00625), sight, bevel=0.0007)
+    sphere('FrontDot', 0.00115, (0, 0.2198, 0.0852), dot, segs=10)
+    # Gravur links auf dem Lauf (eigener Name, keine Marke) und rechts das Kaliber
+    text_mesh('Engraving', 'KOBRA', 0.0078, (-0.0148 - 0.00016, 0.165, 0.0405), engrave)
+    text_mesh('Caliber', '.50', 0.0068, (0.0148 + 0.00016, 0.19, 0.0405), engrave, facing='+X')
+
+    # --- Schlitten (bewegt sich beim Schuss): Stirn schräg nach hinten, Kanten oben abgeschrägt ---
+    slide = empty('Slide', (0, 0.02, 0.055))
+    section = [(-SW, TOP), (SW, TOP), (SW, 0.066), (0.0128, 0.0765), (0.0112, 0.078),
+               (-0.0112, 0.078), (-0.0128, 0.0765), (-SW, 0.066)]
+    prism('SlideBody', section, -0.047, 0.088, steel, front=lambda z: -(z - TOP) / 0.047 * 0.018,
+          bevel=0.0018, parent=slide)
+    # schräge Griffrillen hinten, parallel zur Stirn
+    for i in range(8):
         for sx in (-1, 1):
-            box(f'Serr{i}{sx}', (0.002, 0.0025, 0.03), (0.0145 * sx, -0.033 + i * 0.005, 0.057),
-                m['gun_dark'], bevel=0, parent=slide)
-    cyl('Bore', 0.0065, 0.002, (0, 0.2205, 0.06), m['bore'], bevel=0, parent=slide)
-    box('Frame', (0.028, 0.23, 0.035), (0, 0.085, 0.017), m['steel'], bevel=0.003)
-    box('Hammer', (0.008, 0.012, 0.018), (0, -0.046, 0.066), m['gun_dark'], bevel=0.002, rot=(-0.4, 0, 0))
-    profile('Grip', [(-0.036, 0.002), (0.03, 0.002), (0.026, -0.02), (0.012, -0.115), (-0.036, -0.118),
-                     (-0.046, -0.106), (-0.036, -0.03)], 0.033, m['rubber'], bevel=0.007, segs=3)
-    trigger_group(m, 0.026, 0.1, -0.035, 0.035, material=m['steel'], width=0.009)
-    mag = empty('Mag', (0, -0.01, -0.035))
-    box('MagBody', (0.024, 0.04, 0.08), (0, -0.008, -0.075), m['gun_dark'], bevel=0.002, parent=mag)
-    box('MagPlate', (0.034, 0.05, 0.01), (0, -0.012, -0.12), m['gun_dark'], bevel=0.003, parent=mag)
+            box(f'Serr{i}{"R" if sx > 0 else "L"}', (0.0013, 0.0021, 0.025), (sx * (SW + 0.0005), -0.0405 + i * 0.0039, 0.0485),
+                steel, bevel=0.0004, segs=1, rot=(0.366, 0, 0), parent=slide)
+    # Auswurffenster rechts, darin der dunkle Verschluss
+    box('EjectPort', (0.0012, 0.036, 0.0155), (SW + 0.0002, 0.04, 0.0598), m['bore'], bevel=0.0005, segs=1, parent=slide)
+    box('BoltFace', (0.0008, 0.012, 0.0085), (SW + 0.0007, 0.029, 0.0598), dark, bevel=0.0003, segs=1, parent=slide)
+    # Kimme mit zwei Punkten
+    box('RearSightBase', (0.021, 0.009, 0.0042), (0, -0.038, 0.0798), sight, bevel=0.0008, parent=slide)
+    for sx in (-1, 1):
+        box(f'RearSight{sx}', (0.0068, 0.009, 0.0058), (0.0062 * sx, -0.038, SIGHT - 0.0029), sight, bevel=0.0006, parent=slide)
+        sphere(f'RearDot{sx}', 0.00105, (0.0062 * sx, -0.0427, 0.0855), dot, segs=10, parent=slide)
+    # Sicherungshebel auf beiden Seiten hinten am Schlitten
+    for sx in (-1, 1):
+        tag = 'R' if sx > 0 else 'L'
+        cyl(f'SafetyPivot{tag}', 0.0056, 0.003, (sx * (SW + 0.0015), -0.0355, 0.062), dark, axis='X', segs=20,
+            bevel=0.0006, parent=slide)
+        box(f'SafetyTab{tag}', (0.0028, 0.0145, 0.0056), (sx * (SW + 0.0019), -0.0412, 0.0632), dark, bevel=0.0009,
+            rot=(-0.18, 0, 0), parent=slide)
+    # Ringhahn hinter dem Schlitten (wird vom Schlitten mit zurückgeschoben)
+    box('HammerBody', (0.0075, 0.008, 0.014), (0, -0.0495, 0.0605), dark, bevel=0.002, rot=(-0.35, 0, 0), parent=slide)
+    cyl('HammerHead', 0.0078, 0.0072, (0, -0.0535, 0.0705), dark, axis='X', segs=24, bevel=0.0012, parent=slide)
+    cyl('HammerHole', 0.0032, 0.0076, (0, -0.0535, 0.0705), m['bore'], axis='X', segs=16, bevel=0, parent=slide)
+
+    # --- Rahmen: läuft unter dem Lauf bis fast zur Mündung ---
+    profile('Frame', [(-0.04, TOP), (0.226, TOP), (0.226, 0.026), (0.214, 0.012), (0.096, 0.012), (0.09, 0.006),
+                      (0.084, 0.001), (-0.034, 0.001), (-0.04, 0.008)], 0.0285, steel, bevel=0.0016)
+    # Handballenauflage hinten unter dem Schlitten
+    profile('Tang', [(-0.036, 0.004), (-0.046, 0.012), (-0.0555, 0.022), (-0.057, 0.0285), (-0.052, TOP),
+                     (-0.04, TOP)], 0.024, steel, bevel=0.0016)
+    # eckiger Abzugsbügel mit Haken vorne unten (für den Finger der zweiten Hand)
+    profile('TriggerGuard', [(0.018, -0.027), (0.072, -0.0325), (0.084, -0.035), (0.0935, -0.0385), (0.0975, -0.0355),
+                             (0.0965, -0.0295), (0.093, -0.025), (0.0925, 0.009), (0.0825, 0.004), (0.0825, -0.018),
+                             (0.078, -0.0235), (0.03, -0.0235), (0.022, -0.018), (0.02, -0.01)], 0.011, steel, bevel=0.0014)
+    profile('Trigger', [(0.054, 0.002), (0.06, 0.0), (0.062, -0.008), (0.06, -0.016), (0.0545, -0.021),
+                        (0.051, -0.019), (0.0545, -0.0135), (0.0555, -0.006), (0.0515, 0.001)],
+            0.0062, dark, bevel=0.0009, segs=2)
+    # Bedienteile links: Schlittenfang, Magazinhalter, Laufriegel; Stifte quer durch
+    box('SlideStop', (0.0016, 0.022, 0.004), (-0.0151, 0.06, 0.0245), dark, bevel=0.0005)
+    box('SlideStopPad', (0.0028, 0.007, 0.006), (-0.0155, 0.0505, 0.0245), dark, bevel=0.0009)
+    box('MagRelease', (0.0026, 0.009, 0.009), (-0.0153, 0.022, -0.006), dark, bevel=0.0009)
+    cyl('BarrelLatch', 0.0042, 0.0026, (-0.0148, 0.118, 0.019), dark, axis='X', segs=18, bevel=0.0006)
+    cyl('PinFront', 0.0016, 0.0295, (0, 0.035, 0.019), steel, axis='X', segs=12, bevel=0)
+    cyl('PinRear', 0.0016, 0.0295, (0, -0.026, 0.02), steel, axis='X', segs=12, bevel=0)
+
+    # --- Griff: Kern aus Stahl, darauf Gummischalen (vorne und hinten bleibt der Stahl sichtbar) ---
+    profile('GripCore', [(0.03, 0.002), (0.027, -0.018), (0.014, -0.112), (0.011, -0.117), (-0.037, -0.12),
+                         (-0.044, -0.112), (-0.04, -0.04), (-0.036, -0.004), (-0.034, 0.002)], 0.028, steel,
+            bevel=0.0035, segs=3)
+    profile('Grip', [(0.024, -0.006), (0.021, -0.02), (0.0105, -0.104), (-0.033, -0.107), (-0.039, -0.098),
+                     (-0.035, -0.04), (-0.032, -0.006)], 0.0318, rubber, bevel=0.004, segs=3)
+
+    # --- Magazin (fällt beim Nachladen heraus), unten die breite Bodenplatte ---
+    mag = empty('Mag', (0, -0.012, -0.04))
+    box('MagBody', (0.022, 0.04, 0.08), (0, -0.01, -0.078), dark, bevel=0.002, parent=mag)
+    box('MagPlate', (0.0305, 0.052, 0.009), (0, -0.0125, -0.1245), dark, bevel=0.0028, parent=mag)
+
     arm(1, (-0.004, -0.008, -0.06), (0.07, 0.085, 0.1), (0.14, -0.4, -0.3), m, hand_rot=(-0.15, 0, 0))
     left_arm((-0.04, 0.0, -0.068), (0.048, 0.08, 0.09), (-0.2, -0.38, -0.3), m,
              wrist=(-0.05, -0.035, -0.09))
-    empty('Muzzle', (0, 0.225, 0.06))
-    empty('Eject', (0.016, 0.08, 0.07))
-    empty('SightRear', (0, -0.032, 0.093))
-    empty('SightFront', (0, 0.21, 0.093))
+    empty('Muzzle', (0, 0.238, 0.044))
+    empty('Eject', (0.017, 0.04, 0.066))
+    # Visierlinie: Oberkante der Kimme -> Oberkante des Korns
+    empty('SightRear', (0, -0.038, SIGHT))
+    empty('SightFront', (0, 0.224, SIGHT))
     parent_all(root)
     return root
 

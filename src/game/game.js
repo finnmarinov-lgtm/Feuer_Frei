@@ -770,8 +770,8 @@ export class Game {
     this.wasAlive = this.player.alive;
   }
 
-  // Abschussserien (Taste X): Mit nur einer verdienten Serie geht es gleich los, sonst öffnet sich eine
-  // Liste (Zahlentasten, am Handy antippen). Beim Luftschlag schiebt die Maus das Zielkreuz auf der großen
+  // Abschussserien (Taste X): In einer Partie hat man nur die Serie aus der Ausrüstung, X setzt sie sofort
+  // ein. Im Training sammelt man alle; hat man mehrere, öffnet sich eine Liste (Zahlentasten, am Handy antippen). Beim Luftschlag schiebt die Maus das Zielkreuz auf der großen
   // Karte, Linksklick bestätigt, Rechtsklick oder nochmal X bricht ab.
   _special(input) {
     const as = this.airstrikes;
@@ -815,16 +815,15 @@ export class Game {
     if (m.spectator) return;
     const opts = m.streakOptions();
     if (!opts.length) {
-      // die Serie aus der Ausrüstung
-      const next = m.myStreak;
+      // die nächste Serie: in einer Partie die aus der Ausrüstung, im Training die mit den wenigsten Abschüssen
+      const next = m.streakIds().reduce((a, b) => (m.needFor(b) < m.needFor(a) ? b : a));
       const left = Math.max(1, m.needFor(next) - m.streak);
       this.hud.message('Noch keine Abschussserie', `Noch ${left} ${left === 1 ? 'Abschuss' : 'Abschüsse'} ohne zu sterben bis zur nächsten: ${STREAKS[next].name}`, 1.8);
     } else if (!m.canUseSpecial) {
       this.hud.message('Gerade nicht möglich', m.phase === 'live' ? '' : 'Erst wenn die Runde läuft', 1.4);
-    } else if (opts.length === 1 && !opts[0].ticket) {
+    } else if (opts.length === 1) {
       this.useStreak(opts[0].id);
     } else {
-      // Gutscheine nie aus Versehen einlösen: immer erst die Liste
       this.hud.toggleStreaks(true);
     }
   }

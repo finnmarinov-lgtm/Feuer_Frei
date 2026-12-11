@@ -219,8 +219,9 @@ export class WeaponSystem {
     const interval = def.rpm ? 60 / def.rpm : 0.4;
     // Rückstoß baut sich ab, sobald man nicht mehr im Takt schießt. Beim Scharfschützengewehr schon
     // während des Repetierens: sonst blieb er fast 2 s stehen und zog den Blick erst nach unten, als
-    // man längst wieder im Zielfernrohr war
-    const settle = def.scope ? 0.35 : interval * 1.3;
+    // man längst wieder im Zielfernrohr war. Bei den Raketenwerfern genauso schon während des Nachladens
+    // (vorher fast 4 s: Nach dem Nachladen im Anschlag rutschte die Optik nach unten, Finn 11.12.2026)
+    const settle = def.scope || def.rocket ? 0.35 : interval * 1.3;
     if (this.time - this.lastShot > settle) {
       const k = Math.exp(-dt * 9);
       this.recoil.pitch *= k;

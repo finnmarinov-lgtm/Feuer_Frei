@@ -1,6 +1,6 @@
 import { DRONE, DUEL, ECONOMY, TRAINING, WEAPONS, ARMOR, KILLERS, LOADOUT, STREAKS, STREAK_IDS } from '../config.js';
 import { MAP, SPAWN } from '../world/map.js';
-import { count, stat, unlockTask, useVoucher, vouchers, weaponUnlocked } from './cosmetics.js';
+import { count, stat, unlockTask, weaponUnlocked } from './cosmetics.js';
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -51,11 +51,9 @@ export class Match {
     this.purchases = [];
     this.lastBeep = 0;
     // Abschussserien: Abschüsse in Folge und welche Serien verdient, aber noch nicht eingesetzt sind.
-    // Beides bleibt über die Runden. ticket: Gutscheine aus Kisten, die in dieser Partie schon benutzt sind.
+    // Beides bleibt über die Runden.
     this.streak = 0;
     this.earned = { drohne: 0, luftschlag: 0, atombombe: 0 };
-    this.ticket = {};
-    this.ticketRound = -1;
   }
 
   // ---------- Abschussserien ----------
@@ -76,21 +74,17 @@ export class Match {
     return this.streakAllowed(id) ? id : 'drohne';
   }
 
-  /** was man jetzt einsetzen könnte: verdient oder als Gutschein aus einer Kiste */
-  streakOptions() {
-    const out = [];
-    for (const id of STREAK_IDS) {
-      if (!this.streakAllowed(id)) continue;
-      if (this.earned[id] > 0) out.push({ id, ticket: false });
-      else if (this.ticketsFor(id) > 0) out.push({ id, ticket: true });
-    }
-    return out;
+  /**
+   * Serien, die man gerade sammelt: im Training alle nebeneinander (Auswahl mit X), in einer Partie nur die
+   * aus der Ausrüstung (Finns Wunsch vom 11.12.2026)
+   */
+  streakIds() {
+    return this.free ? STREAK_IDS.filter((id) => this.streakAllowed(id)) : [this.myStreak];
   }
 
-  /** Gutscheine dieser Serie, die man jetzt noch einlösen darf: jede Art einmal pro Partie, einer pro Runde */
-  ticketsFor(id) {
-    if (this.free || this.spectator || this.ticket[id] || this.ticketRound === this.round) return 0;
-    return vouchers(id);
+  /** was man jetzt einsetzen könnte: was man verdient hat */
+  streakOptions() {
+    return this.streakIds().filter((id) => this.earned[id] > 0).map((id) => ({ id }));
   }
 
   get canUseSpecial() {
@@ -98,14 +92,15 @@ export class Match {
     return this.phase === 'live' && p.alive && !this.fireBlocked && !this.busy && !this.g.flight.busy && !this.g.nuke.cur;
   }
 
-  /** eigener Abschuss (nicht mit Luftschlag oder Atombombe): zählt für die Serie aus der Ausrüstung */
+  /** eigener Abschuss (nicht mit Luftschlag oder Atombombe): zählt für die Serie aus der Ausrüstung (im Training für alle) */
   addStreak() {
     this.streak++;
-    const id = this.myStreak;
-    if (this.streak < this.needFor(id) || this.earned[id]) return;
-    this.earned[id] = 1;
-    this.g.audio.play(id === 'atombombe' ? 'nukeReady' : 'specialReady');
-    this.g.hud.streakReady(id);
+    for (const id of this.streakIds()) {
+      if (this.streak < this.needFor(id) || this.earned[id]) continue;
+      this.earned[id] = 1;
+      this.g.audio.play(id === 'atombombe' ? 'nukeReady' : 'specialReady');
+      this.g.hud.streakReady(id);
+    }
   }
 
   /** selbst gestorben: die Zählung fängt von vorne an (schon verdiente Serien bleiben) */
@@ -113,22 +108,18 @@ export class Match {
     this.streak = 0;
   }
 
-  /** Serie verbrauchen (verdient, sonst ein Gutschein); false: hat man nicht */
+  /** verdiente Serie verbrauchen; false: hat man nicht */
   takeStreak(id) {
-    if (this.earned[id] > 0) {
-      this.earned[id]--;
-      // eingesetzt: die ganze Serie ist weg, auch Abschüsse über die nötige Zahl hinaus
-      this.streak = 0;
-      return true;
-    }
-    if (this.ticketsFor(id) > 0) {
-      this.ticket[id] = true;
-      this.ticketRound = this.round;
-      useVoucher(id);
-      return true;
-    }
-    return false;
+    if (!(this.earned[id] > 0)) return false;
+    this.earned[id]--;
+    // eingesetzt: die Zählung ist weg, auch Abschüsse über die nötige Zahl hinaus (schon verdiente andere
+    // Serien im Training bleiben)
+    this.streak = 0;
+    return true;
   }
+
+  /** Zieldrohne im Training abgeschossen (siehe Training) */
+  onTargetDrone() {}
 
   /** Spähdrohne losschicken */
   callDrone() {
@@ -165,7 +156,7 @@ export class Match {
 
   /** Stand der Abschussserien zum Merken (Wiedereinstieg nach dem Neuladen) */
   streakState() {
-    return { n: this.streak, e: { ...this.earned }, t: { ...this.ticket } };
+    return { n: this.streak, e: { ...this.earned } };
   }
 
   loadStreaks(s) {
@@ -173,7 +164,6 @@ export class Match {
     this.streak = Math.max(0, Math.floor(s.n) || 0);
     for (const id of STREAK_IDS) {
       this.earned[id] = s.e?.[id] > 0 ? 1 : 0;
-      if (s.t?.[id]) this.ticket[id] = true;
     }
   }
 
@@ -397,6 +387,8 @@ export class Training extends Match {
     // Standorte, an denen ein Ziel nicht passt, lässt setup aus und nimmt den nächsten
     const spots = shuffle([...g.arena.targetSpots]);
     g.targets.setup(spots, TRAINING.targets, TRAINING.moving, g.player.feet, TRAINING.targetRespawn);
+    // Zieldrohnen zum Üben mit den Raketenwerfern (Finns Wunsch vom 11.12.2026)
+    g.drones.targets();
     g.audio.play('roundStart');
     g.hud.message('Freies Training', `Keine Zeitgrenze · ${g.hint('buy')}, alles gratis · Ziele klappen wieder hoch`, 3.5);
     g.hud.onWeaponChange();
@@ -451,6 +443,15 @@ export class Training extends Match {
     if (!KILLERS[def.id]) this.addStreak();
     // Aufgabe: Klappziele im Training
     count('targets');
+  }
+
+  /** Zieldrohne abgeschossen: zählt wie ein Klappziel für die Abschussserien */
+  onTargetDrone() {
+    this.stats.kills++;
+    if (this.roundStats) this.roundStats.kills++;
+    this.g.audio.play('kill');
+    this.g.hud.message('Zieldrohne abgeschossen', 'Sie kommt gleich wieder', 1.3);
+    this.addStreak();
   }
 
   // alle Ziele umgelegt, kurz danach geht es am Startpunkt weiter (afterNuke)

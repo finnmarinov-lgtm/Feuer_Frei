@@ -1,4 +1,4 @@
-import { LOCKER, TASKS, TIERS, cleanLoadout, cleanLooks, isDone, skinOf, stat, taskFor, unlockTask, unlocked, weaponUnlocked } from '../game/cosmetics.js';
+import { LOCKER, TASKS, TIERS, cleanLoadout, cleanLooks, isDone, skinOf, stat, streakUnlocked, taskFor, unlockTask, unlocked, weaponUnlocked } from '../game/cosmetics.js';
 import { PISTOLS, STREAKS, STREAK_IDS, WEAPONS } from '../config.js';
 import { FINISHES } from '../weapons/finishes.js';
 import { streakIcon, weaponIcon } from './icons.js';
@@ -80,7 +80,7 @@ export class Locker {
       this.picked = this.hover = null;
       this.focus = id;
       if (kind === 'pistole') this._takePistol(id);
-      else if (kind === 'serie') this._setLoadout({ ...this._loadout(), streak: id });
+      else if (kind === 'serie' && streakUnlocked(id)) this._setLoadout({ ...this._loadout(), streak: id });
       this.render();
     });
     // eine Aufgabe in der Übersicht anklicken: zu ihrem Skin springen
@@ -193,7 +193,12 @@ export class Locker {
       const skin = skinOf(looks, id);
       return card(`pistole:${id}`, l.pistols.includes(id), `<i class="swatch sw-${skin}">${weaponIcon(id)}</i>`, WEAPONS[id].name, sub, open ? '' : 'locked');
     }).join('');
-    $('lo-streak').innerHTML = STREAK_IDS.map((id) => card(`serie:${id}`, l.streak === id, `<i class="swatch sw-serie-${id}">${streakIcon(id)}</i>`, STREAKS[id].name, esc(killsText(id)))).join('');
+    // die Atombombe gibt es erst aus einer Kiste (danach für immer)
+    $('lo-streak').innerHTML = STREAK_IDS.map((id) => {
+      const open = streakUnlocked(id);
+      const sub = open ? esc(killsText(id)) : '<span>Gesperrt: nur aus Kisten</span>';
+      return card(`serie:${id}`, l.streak === id, `<i class="swatch sw-serie-${id}">${streakIcon(id)}</i>`, STREAKS[id].name, sub, open ? '' : 'locked');
+    }).join('');
     $('lo-looks').innerHTML = ['spieler', 'messer'].map((id) => {
       const skin = skinOf(looks, id);
       const name = id === 'spieler' ? 'Figur' : 'Messer';
