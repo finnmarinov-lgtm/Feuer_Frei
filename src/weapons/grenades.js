@@ -192,7 +192,7 @@ export class Grenades {
   throw(type, pos, vel, { ghost = false, id = null, owner = null } = {}) {
     const { R, world } = this.g.physics;
     // eigene Granaten prallen am Gegner ab, seine an einem selbst
-    const hits = GROUP.WORLD | GROUP.STAIR | (ghost ? GROUP.PLAYER : GROUP.OTHER);
+    const hits = GROUP.WORLD | GROUP.STAIR | GROUP.TANK | (ghost ? GROUP.PLAYER : GROUP.OTHER);
     const body = world.createRigidBody(
       R.RigidBodyDesc.dynamic()
         .setTranslation(pos.x, pos.y, pos.z)
@@ -456,7 +456,7 @@ export class Grenades {
       }
       // KI-Spieler: gleicher Schaden im ganzen Umkreis (Exponent 0)
       _a.copy(f.center).y += 0.7;
-      g.onBlast?.(_a, r, cfg.damage, 1, 0, f.owner, 'brand', true);
+      g.blast(_a, r, cfg.damage, 1, 0, f.owner, 'brand', true);
     }
   }
 
@@ -518,7 +518,7 @@ export class Grenades {
       if (dmg >= 1) g.damagePlayer(dmg, { armorPen: cfg.armorPen, from: pos, by: owner, weapon: 'he' });
     }
     // KI-Spieler: ihr Spiel läuft im selben Browser mit
-    g.onBlast?.(_a, cfg.radius, cfg.damage, cfg.armorPen, 1.5, owner, 'he', true);
+    g.blast(_a, cfg.radius, cfg.damage, cfg.armorPen, 1.5, owner, 'he', true);
     g.shake(Math.max(0, 1 - d / 22));
   }
 

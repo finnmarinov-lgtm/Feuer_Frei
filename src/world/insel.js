@@ -360,7 +360,8 @@ function inselLayout({ B }) {
   drywall(B, 20, 44, 28, 28.5, 1.1);
   drywall(B, 52, 52.5, 30, 50, 1.0);
   drywall(B, -64, -48, -18, -17.5, 1.0);
-  drywall(B, 8, 30, -48, -47.5, 1.0);
+  // endet 10 m vor dem Westtor der Militärbasis: dort muss der Panzer hinaus (game/tank.js)
+  drywall(B, 8, 22, -48, -47.5, 1.0);
   drywall(B, -6, -5.5, 30, 44, 1.0);
   drywall(B, 60, 74, 40, 40.5, 1.0);
   drywall(B, -84, -83.5, -40, -22, 1.0);
@@ -728,9 +729,9 @@ export const INSEL = {
     ['Crate_S', -12.6, 9, 0.2, 0], ['metal_jerrycan', 12.8, 9.4, 0.8, 0], ['wooden_crate_02', 25, 9, 0.5, 0],
     // Militärbasis
     ['old_military_crate', 40, -54.5, 0.2, 0], ['old_military_crate', 41.5, -54.6, -0.1, 0], ['old_military_crate', 40.7, -54.5, 0.15, 0.56],
-    ['Crate_L', 57, -48, 0.05, 0], ['Crate_S', 57, -48, 0.3, 1.3], ['Barrel_01', 70.8, -33, 0.4, 0], ['barrel_03', 70, -32.3, 1.2, 0],
-    ['metal_jerrycan', 68.9, -60.8, 0.2, 0], ['metal_jerrycan', 68.4, -60.9, 1.4, 0], ['concrete_road_barrier', 52, -25, 0, 0],
-    ['concrete_road_barrier', 29.5, -49, Math.PI / 2, 0], ['Crate_L', 34, -67.6, 0.1, 0], ['Crate_S', 35.4, -67.8, 0.3, 0],
+    ['Crate_L', 68.6, -42.6, 0.05, 0], ['Crate_S', 68.6, -42.6, 0.3, 1.3], ['Barrel_01', 70.8, -33, 0.4, 0], ['barrel_03', 70, -32.3, 1.2, 0],
+    ['metal_jerrycan', 68.9, -60.8, 0.2, 0], ['metal_jerrycan', 68.4, -60.9, 1.4, 0], ['concrete_road_barrier', 59, -24, 0.2, 0],
+    ['concrete_road_barrier', 29.5, -56, Math.PI / 2, 0], ['Crate_L', 34, -67.6, 0.1, 0], ['Crate_S', 35.4, -67.8, 0.3, 0],
     // Funkstation
     ['old_military_crate', 74.5, 15.5, 0.6, 0], ['Barrel_01', 86.8, 16, 0.2, 0], ['barrel_03', 87.5, 16.5, 1.1, 0],
     // Hafen
@@ -745,11 +746,12 @@ export const INSEL = {
   ],
   // Munitionskisten (nicht gespiegelt)
   ammo: [
-    [-11.2, -12.5, 0.3, 0.8], [40.7, -54.5, 0.2, 1.12], [57, -48, 0.4, 1.3], [74.5, 15.5, 0.3, 0.56], [-2, 80, 0.3, 2.3],
+    [-11.2, -12.5, 0.3, 0.8], [40.7, -54.5, 0.2, 1.12], [68.6, -42.6, 0.4, 1.3], [74.5, 15.5, 0.3, 0.56], [-2, 80, 0.3, 2.3],
     [-54.5, 58.8, 0.2, 0.56], [-65, 24.5, 0.3, 0.8], [-36, -79, 0.5, 0.8], [25, 9, 0.2, 0.8], [-20, 92, 0.3, 0.8],
   ],
-  // Panzer (später: fahrbar): [x, z, Blickrichtung]
-  tanks: [[64, -51, -Math.PI / 2], [-48, 57, Math.PI * 0.75]],
+  // fahrbare Panzer (game/tank.js): [x, z, Blickrichtung]; in der Halle zum offenen Tor im Westen, am
+  // Kontrollposten die Straße entlang zur Inselmitte
+  tanks: [[64, -51, Math.PI / 2], [-46, 56, -1.4]],
   loot: LOOT,
   drone: { rx: 62, rz: 58, y: 30 },
   // ringsum Meer: die Luftansicht braucht keine eigene Landschaft (world/landscape.js)

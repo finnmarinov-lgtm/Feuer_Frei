@@ -223,7 +223,7 @@ export class Radar {
   _spot() {
     const g = this.g;
     const eyes = [];
-    if (g.player.alive && !g.piloting) eyes.push([g.player.eyePosition(new THREE.Vector3()), g.player.yaw]);
+    if (g.player.alive && !g.airborne) eyes.push([g.player.eyePosition(new THREE.Vector3()), g.player.yaw]);
     // aus dem Kampfhubschrauber sieht man von oben
     if (g.heli.flying) eyes.push([g.heli.pos.clone(), g.heli.aimYaw]);
     for (const r of g.others) {
@@ -297,6 +297,7 @@ export class Radar {
     this._drones(c);
     this._ammo(c);
     this._loot(c);
+    this._tanks(c);
     if (m.duel) {
       this.spotT -= passed;
       if (this.spotT <= 0) {
@@ -313,7 +314,7 @@ export class Radar {
       c.fillStyle = '#ff9a3d';
       for (const t of g.targets.standing()) c.fillRect(this._sx(t.root.position.x) - 2, this._sy(t.root.position.z) - 2, 4, 4);
     }
-    if (g.player.alive && !g.piloting) this._arrow(c, g.player.feet.x, g.player.feet.z, g.player.yaw, ME, 6.5 * this.u);
+    if (g.player.alive && !g.airborne) this._arrow(c, g.player.feet.x, g.player.feet.z, g.player.yaw, ME, 6.5 * this.u);
     if (g.heli.flying) this._heli(c, g.heli.rpos, g.heli.aimYaw);
     if (big) this._cursor(c, as);
   }
@@ -467,6 +468,30 @@ export class Radar {
   }
 
   // Beutekisten (Battle Royale): goldenes Kästchen, solange sie zu ist
+  // Panzer (game/tank.js): olivgrünes Rechteck in Fahrtrichtung mit Strich zum Rohr, Wracks dunkel
+  _tanks(c) {
+    const list = this.g.tanks.list;
+    if (!list.length) return;
+    const u = this.u;
+    const w = Math.max(4.5 * u, 3.6 * this.k), l = Math.max(7.5 * u, 7.3 * this.k);
+    c.lineWidth = 1.2 * u;
+    c.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+    for (const t of list) {
+      c.save();
+      c.translate(this._sx(t.root.position.x), this._sy(t.root.position.z));
+      c.rotate(-t.yaw);
+      c.fillStyle = t.wreck ? '#2e2c27' : '#6f7d4a';
+      c.fillRect(-w / 2, -l / 2, w, l);
+      c.strokeRect(-w / 2, -l / 2, w, l);
+      if (!t.wreck) {
+        c.rotate(-t.turret);
+        c.fillStyle = '#d7e3a8';
+        c.fillRect(-0.8 * u, -l * 0.95, 1.6 * u, l * 0.95);
+      }
+      c.restore();
+    }
+  }
+
   _loot(c) {
     const list = this.g.loot.list;
     if (!list.length) return;

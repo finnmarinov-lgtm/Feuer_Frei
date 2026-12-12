@@ -8,6 +8,7 @@ import { hitPlane } from '../game/flight.js';
 import { hitHeli } from '../game/heli.js';
 import { flashAmount } from '../weapons/grenades.js';
 import { throughBush } from '../world/flora.js';
+import { STATIC } from '../engine/physics.js';
 
 // KI-Spieler. Er spielt wie ein Mensch: eigener Körper mit derselben Bewegung, Kaufen in der
 // Kaufzeit, Sehen (Blickfeld, Wände, Rauch) und Hören (Schritte, Schüsse), Zielen mit Reaktionszeit
@@ -740,8 +741,10 @@ export class Bot {
 
   _canSee(p) {
     const eye = this._eye(_e);
+    // Gegner im Panzer (game/tank.js): man sieht den Panzer, Oberkante des Turms und Mitte der Wanne
+    const tank = p.vehicle || null;
     const head = _t.copy(p.feet);
-    head.y += p.eyeHeight + 0.05;
+    head.y += tank ? 2.2 : p.eyeHeight + 0.05;
     const dx = head.x - eye.x, dz = head.z - eye.z;
     const dist = Math.hypot(dx, dz);
     if (dist > 85) return false;
@@ -749,11 +752,13 @@ export class Bot {
     const fresh = this.time - this.alertAt < 1.2;
     if (dist > 3.5 && !fresh && Math.abs(wrap(yawTo(dx, dz) - this.body.yaw)) > (this.L.fov * DEG) / 2) return false;
     const chest = _c.copy(p.feet);
-    chest.y += p.eyeHeight * 0.72;
+    chest.y += tank ? 1.0 : p.eyeHeight * 0.72;
     const physics = this.g.physics;
+    // der Panzer selbst ist dabei keine Wand
+    const filter = tank ? STATIC : undefined;
     let target = null;
-    if (physics.lineOfSight(eye, head)) target = head;
-    else if (physics.lineOfSight(eye, chest)) target = chest;
+    if (physics.lineOfSight(eye, head, filter)) target = head;
+    else if (physics.lineOfSight(eye, chest, filter)) target = chest;
     if (!target) return false;
     // Büsche (Insel): wer darin hockt oder dahinter steht, ist nicht zu sehen; ganz nah und gleich nach
     // einem Treffer merkt man ihn trotzdem
@@ -1640,6 +1645,13 @@ export class Bot {
       } else {
         _end.copy(eye).addScaledVector(dir, wd);
         ends.push(shotEnd(_end, world?.surface, world?.normal));
+        // Kugel auf einen Panzer, in dem ein Gegner sitzt: geht an den Fahrer (game/tank.js schluckt das meiste)
+        const tk = world?.tank;
+        if (tk?.driver && foes.some((f) => f.key === tk.driver && f.alive)) {
+          let z = hits.get(tk.driver);
+          if (!z) hits.set(tk.driver, (z = { head: 0, body: 0, legs: 0, tank: 0 }));
+          z.tank = (z.tank || 0) + def.damage * Math.pow(def.rangeMod, wd / 10);
+        }
       }
     }
     this.inacc += def.spread.fire;
@@ -1657,7 +1669,7 @@ export class Bot {
       this._event({ t: 'hit', to: sky.plane.key, id: ++this.hitId, d: Math.round(skyDamage), z: 'plane', w: def.id, p: def.armorPen ?? 0.5 });
     }
     for (const [to, zones] of hits) {
-      for (const zone of ['head', 'body', 'legs']) {
+      for (const zone of ['head', 'body', 'legs', 'tank']) {
         if (zones[zone] > 0) this._event({ t: 'hit', to, id: ++this.hitId, d: Math.round(zones[zone]), z: zone, w: def.id, p: def.armorPen ?? 0.5 });
       }
     }

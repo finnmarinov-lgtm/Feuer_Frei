@@ -731,6 +731,12 @@ export class TeamMatch extends Duel {
       this._queue({ t: 'ack', to: from, id: ev.id, n: dealt, z: ev.z, k: p.alive ? 0 : 1 }, true);
       return;
     }
+    // im Panzer (game/tank.js): Kugeln treffen die Hülle, die Panzerung schluckt das meiste
+    if (ev.z === 'tank' || g.tanks.driving) {
+      dealt = this.phase === 'live' && !friendly ? g.tanks.hurtMine(ev.d, from, ev.w) : 0;
+      this._queue({ t: 'ack', to: from, id: ev.id, n: dealt, z: ev.z, k: p.alive ? 0 : 1 }, true);
+      return;
+    }
     if (p.alive && !this.immune && !friendly) {
       dealt = p.applyDamage(ev.d, { armorPen: ev.p, head: ev.z === 'head', legs: ev.z === 'legs' });
       if (dealt > 0) {

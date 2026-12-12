@@ -15,6 +15,7 @@ from lib import (reset, mat, textured_mat, box, cyl, cyl_between, sphere, dome, 
                  parent_all, export, loft, shell, render_preview, join_meshes, triangle_count, ROOT,
                  pbr_mat, tex_brushed, tex_grain, tex_stipple, text_mesh, AUTO_UV, weapon_surfaces)
 from fluggeraet import FLUGGERAETE
+from fahrzeuge import FAHRZEUGE
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 PREVIEW = '--preview' in ARGS
@@ -1379,6 +1380,7 @@ BUILDS = [
     ('props', build_props, (0.5, -1.0, 0.5)),
     ('soldier', build_soldier, (0.7, 1.0, 0.25)),
     *FLUGGERAETE,
+    *FAHRZEUGE,
 ]
 
 for name, fn, view in BUILDS:
@@ -1393,7 +1395,7 @@ for name, fn, view in BUILDS:
     fn()
     export(f'{name}.glb', jpeg=name in ('props', 'crates', 'natter', 'karambit', 'butterfly'))
     if PREVIEW:
-        flug = name in [f[0] for f in FLUGGERAETE]
+        flug = name in [f[0] for f in FLUGGERAETE + FAHRZEUGE]
         render_preview(name, direction=view, **(dict(res=(1280, 720)) if flug else {}))
         if flug:
             # dazu von hinten oben und von unten

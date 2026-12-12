@@ -17,9 +17,12 @@ function playerActor(game, match) {
   return {
     key: match.me,
     team: match.team,
-    // im Bomber und im Hubschrauber ist der Körper nicht am Boden
+    // im Bomber und im Hubschrauber ist der Körper nicht am Boden (im Panzer schon: dann zielt die KI auf ihn)
     get alive() {
-      return game.player.alive && match.phase !== 'idle' && !game.piloting;
+      return game.player.alive && match.phase !== 'idle' && !game.airborne;
+    },
+    get vehicle() {
+      return game.tanks?.mine || null;
     },
     get feet() {
       return game.player.feet;

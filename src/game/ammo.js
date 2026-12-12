@@ -316,6 +316,9 @@ export class AmmoCrates {
     if (g.state === 'playing' && g.loot?.prompt) {
       // Battle Royale: eine Beutekiste geht vor (loot.js)
       kind = 'loot';
+    } else if (g.state === 'playing' && g.tanks?.prompt) {
+      // Panzer (game/tank.js), vor der Munitionskiste
+      kind = 'tank';
     } else if (g.state === 'playing' && c && !g.match.useAction) {
       if (!c.ready) {
         kind = 'wait';

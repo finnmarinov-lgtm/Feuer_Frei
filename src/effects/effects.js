@@ -264,9 +264,10 @@ export class Effects {
     _n.set(normal.x, normal.y, normal.z);
     // die Glocke schwingt, ein Einschussloch bliebe in der Luft stehen
     if (surface === 'bell') ringBell();
-    else if (decal) this._decal(point, _n, surface === 'metal' ? 0.05 : 0.07);
+    // am Panzer kein Einschussloch: es bliebe in der Luft stehen, wenn er weiterfährt
+    else if (decal && surface !== 'tank') this._decal(point, _n, surface === 'metal' ? 0.05 : 0.07);
     const dust = SURFACE_DUST[surface] || SURFACE_DUST.stone;
-    const metal = surface === 'metal' || surface === 'bell';
+    const metal = surface === 'metal' || surface === 'bell' || surface === 'tank';
     const puffs = surface === 'sand' ? 6 : metal ? 2 : 4;
     for (let i = 0; i < puffs; i++) {
       randomDir(_v, _n, 0.9).multiplyScalar(0.8 + Math.random() * 1.8);

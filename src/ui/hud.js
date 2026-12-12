@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOMB, HELI, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, WEAPONS } from '../config.js';
+import { BOMB, HELI, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, TANK, WEAPONS } from '../config.js';
 import { HEADSHOT_ICON, streakIcon, weaponIcon } from './icons.js';
 import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
@@ -9,6 +9,7 @@ import { opticSvg } from './optik.js';
 import { geld, t } from '../i18n.js';
 
 const TARGET_NAME = Object.fromEntries(LOCKER.map((l) => [l.id, l.name]));
+const _tk = new THREE.Vector3();
 const skinName = (t) => (t.weapon ? `Neue Waffe · ${WEAPONS[t.weapon].name}` : `${TARGET_NAME[t.reward[0]]} · ${FINISHES[t.reward[1]].name}`);
 
 const $ = (id) => document.getElementById(id);
@@ -73,6 +74,8 @@ export class Hud {
       flState: $('fl-state'), flSpeed: $('fl-speed'), flAlt: $('fl-alt'), flHp: $('fl-hp'), flTime: $('fl-time'), flHint: $('fl-hint'), flSight: $('fl-sight'),
       heli: $('heli-hud'), hcCross: $('hc-cross'), hcState: $('hc-state'), hcSpeed: $('hc-speed'), hcAlt: $('hc-alt'),
       hcHp: $('hc-hp'), hcTime: $('hc-time'), hcHint: $('hc-hint'), hcSight: $('hc-sight'),
+      tank: $('tank-hud'), tkCross: $('tk-cross'), tkGun: $('tk-gun'), tkState: $('tk-state'), tkSpeed: $('tk-speed'),
+      tkLoad: $('tk-load'), tkHp: $('tk-hp'), tkHint: $('tk-hint'), tkSight: $('tk-sight'),
       spectate: $('spectate'), specTag: $('spec-tag'), specWho: $('spec-who'), specHint: $('spec-hint'),
       specLeft: $('spec-left'), specInfo: $('spec-info'), killbars: $('killbars'),
       tasks: $('tasks-hud'), toast: $('task-toast'), tags: $('name-tags'), pings: $('pings'),
@@ -601,6 +604,47 @@ export class Hud {
     }
   }
 
+  /** Anzeige im Panzer (game/tank.js); null blendet sie aus */
+  tank(tk) {
+    const el = this.el;
+    const v = tk?.mine;
+    this._show(el.tank, !!v);
+    if (!v) return;
+    const g = this.g;
+    this._show(el.tkSight, tk.sight > 0.5);
+    // Fadenkreuz: der Ring füllt sich beim Nachladen
+    const ready = v.reload > 0 ? 1 - v.reload / TANK.reload : 1;
+    this._setVar(el.tkCross, '--h', ready.toFixed(2));
+    // kleiner Kreis: dorthin zeigt das Rohr gerade (Turm und Kanone drehen sich langsamer als der Blick)
+    _tk.copy(tk.gunAim).project(g.camera);
+    const vis = _tk.z < 1 && Math.abs(_tk.x) < 1.1 && Math.abs(_tk.y) < 1.1;
+    this._show(el.tkGun, vis);
+    if (vis) {
+      this._set(el.tkGun.style, 'left', `${((_tk.x + 1) * 50).toFixed(2)}%`);
+      this._set(el.tkGun.style, 'top', `${((1 - _tk.y) * 50).toFixed(2)}%`);
+    }
+    this._text(el.tkSpeed, `${Math.round(Math.abs(v.speed) * 3.6)} km/h`);
+    this._text(el.tkLoad, v.reload > 0 ? `${v.reload.toFixed(1)} s` : t('bereit'));
+    this._set(el.tkHp.style, 'width', `${Math.round(Math.max(0, v.hp / TANK.hp) * 100)}%`);
+    const state = v.hp < TANK.hp * 0.3 ? 'low' : v.reload > 0 ? 'load' : 'ok';
+    if (el.tank._state !== state) {
+      el.tank._state = state;
+      el.tank.className = state;
+      this._text(el.tkState, state === 'low' ? 'Panzer schwer beschädigt' : '');
+    }
+    // Steuerungshinweis nur am Anfang
+    this._set(el.tkHint.style, 'opacity', tk.t < 9 ? '1' : '0');
+    const touch = g.input.touch;
+    const key = touch ? 'touch' : ['forward', 'back', 'left', 'right', 'use'].map((a) => g.input.label(a)).join('') + g.input.label('crouch', 'KeyC');
+    if (el.tkHint._key !== key) {
+      el.tkHint._key = key;
+      const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
+      el.tkHint.innerHTML = touch
+        ? '<span>Stick fährt</span> · <span>Wischen zielt</span> · <span>Feuerknopf schießt</span> · <span>Knopf „Aussteigen“</span>'
+        : `${k('forward')}${k('back')} <span>fahren</span> · ${k('left')}${k('right')} <span>lenken</span> · <span>Maus zielt</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('use')} <span>aussteigen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+    }
+  }
+
   /** Explosion von weitem: alles außer Meldungen ausblenden, Kinobalken oben und unten */
   cine(on) {
     if (this.cineOn === on) return;
@@ -721,13 +765,13 @@ export class Hud {
     if (!kind) return;
     el.className = kind;
     el.replaceChildren();
-    if ((kind === 'ready' || kind === 'loot') && !this.g.input.touch) {
+    if ((kind === 'ready' || kind === 'loot' || kind === 'tank') && !this.g.input.touch) {
       const k = document.createElement('kbd');
       k.textContent = this.g.input.label('use');
       el.append(k);
     }
     const s = document.createElement('span');
-    s.textContent = kind === 'loot' ? 'Beutekiste öffnen' : kind === 'ready' ? 'Munition aufnehmen' : kind === 'full' ? 'Munition ist voll' : `Neue Kiste in ${secs} s`;
+    s.textContent = kind === 'tank' ? 'Panzer fahren' : kind === 'loot' ? 'Beutekiste öffnen' : kind === 'ready' ? 'Munition aufnehmen' : kind === 'full' ? 'Munition ist voll' : `Neue Kiste in ${secs} s`;
     el.append(s);
   }
 

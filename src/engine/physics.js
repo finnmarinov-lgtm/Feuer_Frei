@@ -4,10 +4,13 @@ import { TICK } from '../config.js';
 // STAIR: sichtbare Treppenstufen, nur für Kugeln und Granaten
 // CLIP: unsichtbare Rampen über den Treppen, nur für den Spieler
 // OTHER: Körper des Gegners im 1 gegen 1 (Kugeln treffen ihn über eigene Trefferzonen)
-export const GROUP = { WORLD: 0x0001, PLAYER: 0x0002, GRENADE: 0x0004, STAIR: 0x0008, CLIP: 0x0010, OTHER: 0x0020 };
+// TANK: Hülle der Panzer (game/tank.js); sie fährt herum, das Wegenetz der KI kennt sie deshalb nicht
+export const GROUP = { WORLD: 0x0001, PLAYER: 0x0002, GRENADE: 0x0004, STAIR: 0x0008, CLIP: 0x0010, OTHER: 0x0020, TANK: 0x0040 };
 export const groups = (member, filter) => ((member & 0xffff) << 16) | (filter & 0xffff);
 
-const WORLD_ONLY = groups(0xffff, GROUP.WORLD | GROUP.STAIR);
+const WORLD_ONLY = groups(0xffff, GROUP.WORLD | GROUP.STAIR | GROUP.TANK);
+/** nur die feste Welt ohne Panzer (Boden unter dem Panzer, wo er hinpasst, Sicht auf den Panzer selbst) */
+export const STATIC = groups(0xffff, GROUP.WORLD | GROUP.STAIR);
 const NO_ROT = { x: 0, y: 0, z: 0, w: 1 };
 /** alles Feste inklusive der unsichtbaren Rampen (für das Wegenetz der KI) */
 export const SOLID = groups(0xffff, GROUP.WORLD | GROUP.STAIR | GROUP.CLIP);
@@ -28,6 +31,8 @@ export class Physics {
     this.world.timestep = TICK;
     this.fixed = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     this.surfaces = new Map();
+    // Collider der Panzer -> Panzer (game/tank.js)
+    this.vehicles = new Map();
     this._ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
   }
 
@@ -55,26 +60,27 @@ export class Physics {
     return desc ? this._add(desc, surface, { x: 0, y: 0, z: 0 }, null, member) : null;
   }
 
-  /** Strahl gegen die feste Welt. dir muss normiert sein. */
-  raycast(origin, dir, maxDist) {
+  /** Strahl gegen die feste Welt samt Panzern. dir muss normiert sein. tank: getroffener Panzer oder null. */
+  raycast(origin, dir, maxDist, filter = WORLD_ONLY) {
     const r = this._ray;
     r.origin = { x: origin.x, y: origin.y, z: origin.z };
     r.dir = { x: dir.x, y: dir.y, z: dir.z };
-    const hit = this.world.castRayAndGetNormal(r, maxDist, true, undefined, WORLD_ONLY);
+    const hit = this.world.castRayAndGetNormal(r, maxDist, true, undefined, filter);
     if (!hit) return null;
     return {
       distance: hit.timeOfImpact,
       normal: hit.normal,
       surface: this.surfaces.get(hit.collider.handle) || 'stone',
+      tank: this.vehicles.get(hit.collider.handle) || null,
     };
   }
 
   /** true, wenn zwischen a und b nichts Festes liegt */
-  lineOfSight(a, b) {
+  lineOfSight(a, b, filter) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     const len = Math.hypot(dx, dy, dz);
     if (len < 1e-4) return true;
-    const hit = this.raycast(a, { x: dx / len, y: dy / len, z: dz / len }, len);
+    const hit = this.raycast(a, { x: dx / len, y: dy / len, z: dz / len }, len, filter);
     return !hit || hit.distance >= len - 0.05;
   }
 

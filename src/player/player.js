@@ -5,10 +5,10 @@ import { GROUP, groups } from '../engine/physics.js';
 const JUMP_VEL = Math.sqrt(2 * MOVE.gravity * MOVE.jumpHeight);
 const DUCK_DELTA = MOVE.standHeight - MOVE.crouchHeight;
 // Bewegung stößt an Welt, Rampen und den Gegner; Granaten des Gegners prallen vom Körper ab
-const PLAYER_GROUPS = groups(GROUP.PLAYER, GROUP.WORLD | GROUP.CLIP | GROUP.OTHER);
+const PLAYER_GROUPS = groups(GROUP.PLAYER, GROUP.WORLD | GROUP.CLIP | GROUP.OTHER | GROUP.TANK);
 const BODY_GROUPS = groups(GROUP.PLAYER, GROUP.WORLD | GROUP.CLIP | GROUP.OTHER | GROUP.GRENADE);
 // KI-Gegner: gehört zur Gruppe des Gegners, stößt an Welt und Spieler (nicht an die eigene Figur)
-const BOT_MOVE_GROUPS = groups(GROUP.OTHER, GROUP.WORLD | GROUP.CLIP | GROUP.PLAYER);
+const BOT_MOVE_GROUPS = groups(GROUP.OTHER, GROUP.WORLD | GROUP.CLIP | GROUP.PLAYER | GROUP.TANK);
 const BOT_BODY_GROUPS = groups(GROUP.OTHER, GROUP.WORLD | GROUP.CLIP | GROUP.PLAYER | GROUP.GRENADE);
 const DOWN = { x: 0, y: -1, z: 0 };
 

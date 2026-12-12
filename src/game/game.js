@@ -24,6 +24,7 @@ import { FreeLook } from './freelook.js';
 import { Banana } from './banana.js';
 import { AmmoCrates } from './ammo.js';
 import { LootCrates } from './loot.js';
+import { Tanks } from './tank.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../weapons/viewmodel.js';
 import { WeaponSystem } from '../weapons/weapons.js';
@@ -138,6 +139,7 @@ export class Game {
     this.ammo.build();
     // Beutekisten im Battle Royale (stellt royale.js auf)
     this.loot = new LootCrates(this);
+    this.tanks = new Tanks(this);
     // Training oder 1 gegen 1: match ist die gerade laufende Partie
     this.mode = 'training';
     this.training = new Training(this);
@@ -425,6 +427,7 @@ export class Game {
     this.arena.build();
     this.ammo.build();
     this.loot.clear();
+    this.tanks.build();
     this.env.fitShadow(MAP.shadow);
     this._shadowAt = null;
     this._groundFog();
@@ -571,8 +574,13 @@ export class Game {
   }
 
   /** der eigene Körper ist nicht am Boden: man fliegt den Bomber oder den Kampfhubschrauber */
-  get piloting() {
+  get airborne() {
     return this.flight.busy || this.heli.busy;
+  }
+
+  /** man steuert etwas (Bomber, Kampfhubschrauber oder Panzer): keine eigene Waffe, kein Kaufen, keine Kisten */
+  get piloting() {
+    return this.airborne || this.tanks.driving;
   }
 
   // alles von den Abschussserien weg (neue Partie, andere Karte, zurück ins Menü)
@@ -582,6 +590,7 @@ export class Game {
     this.flight.clear();
     this.heli.clear();
     this.nuke.clear();
+    this.tanks.reset();
     this._updateAerial();
   }
 
@@ -758,6 +767,15 @@ export class Game {
     return dealt;
   }
 
+  /**
+   * Explosion (Rakete, Granate, Feuer, Luftschlag, Bombe): Panzer in der Nähe nehmen Schaden, die KI rechnet über
+   * onBlast mit (squad.js, botnet.js)
+   */
+  blast(center, radius, damage, armorPen, falloff, owner, weapon, kind) {
+    this.tanks.blast(center, radius, damage, armorPen, falloff, owner, weapon);
+    this.onBlast?.(center, radius, damage, armorPen, falloff, owner, weapon, kind);
+  }
+
   shake(amount) {
     this.shakeAmt = Math.max(this.shakeAmt, amount);
   }
@@ -808,7 +826,9 @@ export class Game {
     // der Körper, solange man im Bomber oder im Hubschrauber sitzt
     const away = this.piloting || this.nuke.cine;
     this.player.busy = this.match.busy || away;
-    this.player.tick(dt, this.input);
+    // im Panzer setzt der Panzer die Füße (sonst schöbe die Bewegung den Körper aus seiner Hülle)
+    if (this.tanks.driving) this.player.prevFeet.copy(this.player.feet);
+    else this.player.tick(dt, this.input);
     if (away) this.input.takeWheel();
     else this.weapons.tick(dt, this.input);
     this.grenades.tick(dt);
@@ -821,6 +841,7 @@ export class Game {
     this.targets.tick(dt, this.time);
     // Beutekiste vor Munitionskiste (beide auf der Taste E)
     this.loot.tick(dt);
+    this.tanks.tick(dt, this.input);
     this.ammo.tick(dt);
     this.physics.step();
     // eigener Tod (egal wodurch) unterbricht die Abschussserie
@@ -943,6 +964,7 @@ export class Game {
         fl.held = !input.touch && input.isDown('crouch');
         if (fl.held) fl.turn(mouse, look, this.settings.sensitivity);
         else if (this.heli.busy) this.heli.steer(mouse, look);
+        else if (this.tanks.driving) this.tanks.steer(mouse, look);
         else this.flight.steer(mouse, look);
         mouse = { x: 0, y: 0 };
       } else if (this.airstrikes.targeting) {
@@ -1016,13 +1038,14 @@ export class Game {
     this.banana.update(dt);
     this.loot.update(dt);
     this.ammo.update(dt);
+    this.tanks.update(dt);
     this.effects.update(dt);
 
     // Kill-Cam und Gegner-Sicht: seine Waffe in der Hand statt der eigenen
     const kc = this.killcam;
     const spectate = duel && kc.firstPerson && !this.aerial;
     const scoped = spectate ? kc.scoped : this.weapons.scoped && simulate;
-    const showVm = simulate && !scoped && !this.aerial && (spectate || this.player.alive);
+    const showVm = simulate && !scoped && !this.aerial && !this.tanks.driving && (spectate || this.player.alive);
     // Raketenwerfer voll im Anschlag: Blick durch die Optik. Die Waffe ist dann nicht zu sehen, aus ihrer
     // Szene kommt nur die orange Tönung.
     const optic = scoped && !this.aerial && !!(spectate ? kc.optic : this.weapons.active?.def.optic);
@@ -1075,7 +1098,7 @@ export class Game {
     this.hud.cine(this.nuke.cine && this.state !== 'results');
     if (this.piloting || this.nuke.cine) this.freeLook.relax(dt);
     else this.freeLook.reset();
-    if (this.state !== 'results' && (this.nuke.camera(dt) || this.flight.camera(dt) || this.heli.camera(dt))) return;
+    if (this.state !== 'results' && (this.nuke.camera(dt) || this.flight.camera(dt) || this.heli.camera(dt) || this.tanks.camera())) return;
     const p = this.player;
     const ws = this.weapons;
     p.eyePosition(_eye, alpha);

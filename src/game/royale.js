@@ -448,7 +448,7 @@ export class RoyaleMatch extends TeamMatch {
     const g = this.g;
     const p = g.player;
     const z = this.zone;
-    this.zoneOut = p.alive && !g.piloting && z.outside(p.feet);
+    this.zoneOut = p.alive && !g.airborne && z.outside(p.feet);
     this.burnT -= dt;
     if (this.burnT > 0) return;
     this.burnT = 1;

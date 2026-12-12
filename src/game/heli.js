@@ -723,7 +723,7 @@ export class Heli {
         o.root.position.set(hc.x, hc.y, hc.z);
         g.scene.add(o.root);
         this.others.set(r, o);
-        if (enemy && g.player.alive && !g.piloting) g.hud.message('Feindlicher Kampfhubschrauber!', 'Schieß ihn ab, bevor er dich erwischt', 2.2);
+        if (enemy && g.player.alive && !g.airborne) g.hud.message('Feindlicher Kampfhubschrauber!', 'Schieß ihn ab, bevor er dich erwischt', 2.2);
       }
       // Geschwindigkeit schätzen (fürs Davonfliegen)
       _v.set(hc.x, hc.y, hc.z);

@@ -5,6 +5,8 @@ const PATHS = {
   pistol: 'M12 4h26v5H26l-1 2h-4l-2 8h-6l2-8h-2l-1-2h-2z',
   // Zone (Battle Royale): Ring mit Punkt
   zone: 'M24 1a9 9 0 1 1-.1 0zm0 3a6 6 0 1 0 .1 0zM24 7.5a2.5 2.5 0 1 1-.1 0z',
+  // Panzer: Turm mit Rohr nach rechts, darunter die Wanne
+  tank: 'M12 6h14l1.5 2H45v2H28.8L30 12H10zM4 12h33l4 3.5-2.5 2.5H8.5z',
   heavy: 'M8 3h33v6H27l-1 3h-5l-2 8h-7l2-8h-2l-1-3H8z',
   smg: 'M5 6h31l5 1v4H30l-2 2h-3l-1 6h-4l1-6h-3l-2 3h-6l2-5H5zM26 13h4v6h-4z',
   rifle: 'M2 8h9l2-2h24V5h3v1h6v4H34l-2 2h-6l-2 7h-4l2-7h-3l-3 5H9l3-5H2z',
@@ -37,7 +39,7 @@ export const streakIcon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true"><
 const WEAPON_ICON = {
   natter: 'pistol', kobra: 'heavy', falke: 'smg', keiler: 'shotgun', wolf: 'rifle', luchs: 'rifle',
   adler: 'sniper', he: 'grenade', flash: 'grenade', smoke: 'grenade', luftschlag: 'plane', bombe: 'bomb', hornisse: 'hornet', brand: 'flame', drohne: 'drone', atombombe: 'nuke', hubschrauber: 'heli',
-  nashorn: 'launcher', habicht: 'missile', zone: 'zone',
+  nashorn: 'launcher', habicht: 'missile', zone: 'zone', panzer: 'tank',
   karambit: 'karambit', butterfly: 'butterfly',
 };
 

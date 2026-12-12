@@ -185,6 +185,15 @@ body.aerial #spectate, body.aerial #dmgdir, body.aerial #scope, body.aerial #opt
 body.heli #crosshair, body.heli #vitals, body.heli #ammo, body.heli #slots, body.heli #special, body.heli #money,
 body.heli #buyhint, body.heli #tasks-hud, body.heli #waypoint, body.heli #useprompt, body.heli #usebar,
 body.heli #protect, body.heli #scanned, body.heli #dmgdir, body.heli #scope, body.heli #optic, body.heli #spectate { display: none !important; }
+/* Panzer (game/tank.js): eigene Anzeige wie im Hubschrauber, Leben, Radar und Wegmarke der Zone bleiben */
+#tank-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; pointer-events: none; }
+#tank-hud.load { --fc: #ffd27a; }
+#tank-hud.low { --fc: #ff6a3a; }
+/* Leiste des Panzers unten rechts (links stehen die eigenen Leben) */
+#tank-hud .fl-low { justify-content: flex-end; }
+.tk-gun { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid var(--fc); border-radius: 50%; box-shadow: 0 0 2px #000, inset 0 0 2px #000; }
+body.tank #crosshair, body.tank #ammo, body.tank #slots, body.tank #special, body.tank #money, body.tank #buyhint,
+body.tank #tasks-hud, body.tank #useprompt, body.tank #usebar, body.tank #scope, body.tank #optic, body.tank #pickup { display: none !important; }
 body.cine #center-msg { top: 78%; }
 body.cine #round-end { top: auto; bottom: 11vh; }
 @keyframes glow { from { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.6); } to { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 1), 0 0 14px rgba(242, 179, 61, 0.55); } }
@@ -637,6 +646,7 @@ body.touch .fl-low { left: 14px; right: auto; top: 10px; bottom: auto; flex-dire
 body.cine .t-fire, body.cine .t-aim, body.cine #t-move { display: none !important; }
 body.touch .fl-hint { bottom: 8px; transform: translateX(-50%) scale(0.78); transform-origin: bottom center; }
 body.heli .t-reload, body.heli .t-special, body.heli .t-use, body.heli .t-buy, body.heli .t-chat, body.heli .t-ping, body.heli #t-slots { display: none !important; }
+body.tank .t-reload, body.tank .t-special, body.tank .t-buy, body.tank .t-ping, body.tank #t-slots, body.tank .t-jump, body.tank .t-crouch { display: none !important; }
 /* am Handy unter dem Radar (unten links und rechts liegen Stick und Knöpfe, oben in der Mitte der Spielstand) */
 body.touch .hc-low { top: 98px; transform: scale(0.6); }
 body.touch .hc-cross { transform: scale(0.85); }

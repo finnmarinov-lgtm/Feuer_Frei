@@ -485,7 +485,7 @@ export class Duel extends Match {
     }
     g.audio.play('bombExplode', { position: pos });
     // KI-Gegner (läuft im selben Browser): Schaden ohne Deckung, wie beim Menschen
-    g.onBlast?.(pos, BOMB.blastRadius, BOMB.blastDamage, 0.85, 2, this.attacker, 'bombe', false);
+    g.blast(pos, BOMB.blastRadius, BOMB.blastDamage, 0.85, 2, this.attacker, 'bombe', false);
     const p = g.player;
     _p.copy(p.feet).y += 1;
     const d = _p.distanceTo(pos);
@@ -856,7 +856,7 @@ export class Duel extends Match {
       this.roundStats.reward += def.reward;
     }
     this.addMoney(def.reward);
-    if (!KILLERS[def.id]) this.addStreak();
+    if (!KILLERS[def.id] || def.streak) this.addStreak();
     // Aufgaben: Abschüsse und Kopfschüsse je Waffe
     const rate = this.coinRate(victim);
     count(`kill:${def.id}`, 1, rate);

@@ -237,7 +237,7 @@ export class Match {
       this.roundStats.reward += def.reward;
     }
     this.addMoney(def.reward);
-    if (!KILLERS[def.id]) this.addStreak();
+    if (!KILLERS[def.id] || def.streak) this.addStreak();
   }
 
   onGrenade() {
@@ -447,7 +447,7 @@ export class Training extends Match {
     this.g.hud.killfeed({
       weapon: knife ? this.g.viewmodel.knifeSkin : def.id, label: def.slot ? this.g.weaponName(def) : def.name, head,
     });
-    if (!KILLERS[def.id]) this.addStreak();
+    if (!KILLERS[def.id] || def.streak) this.addStreak();
     // Aufgabe: Klappziele im Training
     count('targets');
   }

@@ -477,7 +477,7 @@ export class Audio {
   }
 
   /**
-   * Dauergeräusch: 'bomber' (Triebwerke), 'heli' (Kampfhubschrauber), 'drone' (Rotoren), 'rocket' (Raketenmotor), 'fire' (Flammen). position = Ort in der Welt
+   * Dauergeräusch: 'bomber' (Triebwerke), 'heli' (Kampfhubschrauber), 'drone' (Rotoren), 'rocket' (Raketenmotor), 'tank' (Panzer), 'fire' (Flammen). position = Ort in der Welt
    * (sonst überall gleich laut), ref = Abstand, ab dem es leiser wird. Liefert { move, set, stop }.
    */
   loop(name, { position = null, ref = 5 } = {}) {
@@ -530,6 +530,8 @@ export class Audio {
     };
     let vol = 1;
     const tuned = [];
+    // eigene Anpassung an die Drehzahl (Panzer: Ketten nur beim Fahren)
+    let extra = null;
     if (name === 'bomber') {
       vol = position ? 1.5 : 0.5;
       noise('lowpass', 210, 0.7, 1.1);
@@ -562,6 +564,46 @@ export class Audio {
       tuned.push([tone('sine', 46, 0.1), 46], [tone('sawtooth', 92, 0.025), 92]);
       tuned.push([tone('triangle', 2350, 0.012), 2350], [tone('triangle', 2380, 0.012), 2380]);
       noise('highpass', 3200, 0.6, 0.05);
+    } else if (name === 'tank') {
+      // Panzer: tiefer Diesel (die Zündungen pochen gut 30-mal pro Sekunde), darunter Grollen; beim Fahren
+      // rasseln die Ketten in Stößen dazu (lauter mit dem Tempo, im Stand still)
+      vol = position ? 1.6 : 0.7;
+      const knock = noise('lowpass', 150, 0.9, 1.1);
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sawtooth';
+      lfo.frequency.value = 31;
+      const d1 = ctx.createGain();
+      d1.gain.value = -0.45;
+      lfo.connect(d1).connect(knock.g.gain);
+      lfo.start(t);
+      nodes.push(lfo);
+      tuned.push([lfo, 31]);
+      tuned.push([tone('sawtooth', 31, 0.07), 31], [tone('sine', 62, 0.08), 62], [tone('triangle', 93, 0.03), 93]);
+      noise('bandpass', 420, 0.9, 0.12);
+      const src = ctx.createBufferSource();
+      src.buffer = this.noise;
+      src.loop = true;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1250;
+      f.Q.value = 1.4;
+      const pulse = ctx.createGain();
+      pulse.gain.value = 0.5;
+      const amt = ctx.createGain();
+      amt.gain.value = 0;
+      src.connect(f).connect(pulse).connect(amt).connect(out);
+      src.start(t, Math.random());
+      nodes.push(src);
+      const clank = ctx.createOscillator();
+      clank.type = 'square';
+      clank.frequency.value = 9;
+      const d2 = ctx.createGain();
+      d2.gain.value = 0.5;
+      clank.connect(d2).connect(pulse.gain);
+      clank.start(t);
+      nodes.push(clank);
+      tuned.push([clank, 9]);
+      extra = (k, now) => amt.gain.setTargetAtTime(0.55 * Math.max(0, (k - 0.6) / 0.4), now, 0.15);
     } else if (name === 'drone') {
       vol = 0.5;
       tuned.push([tone('sawtooth', 182, 0.12), 182], [tone('sawtooth', 187, 0.12), 187], [tone('triangle', 366, 0.12), 366]);
@@ -596,6 +638,7 @@ export class Audio {
         if (stopped) return;
         for (const [o, f] of tuned) o.frequency.setTargetAtTime(f * (0.72 + 0.4 * k), ctx.currentTime, 0.2);
         out.gain.setTargetAtTime(vol * (0.7 + 0.4 * k), ctx.currentTime, 0.2);
+        extra?.(k, ctx.currentTime);
       },
       stop: () => {
         if (stopped) return;
@@ -703,7 +746,7 @@ export class Audio {
       case 'step': {
         const s = opt.surface || 'sand';
         const o = this._out(pos, 0.34 * vol, 0.12);
-        if (s === 'metal') {
+        if (s === 'metal' || s === 'tank') {
           this._noise(o, t, { type: 'bandpass', freq: 1100, q: 7, gain: 0.8, decay: 0.16 });
           this._noise(o, t, { type: 'bandpass', freq: 2900, q: 9, gain: 0.4, decay: 0.12 });
         } else if (s === 'wood') {
@@ -1084,6 +1127,31 @@ export class Audio {
         this._noise(o, t, { type: 'bandpass', freq: 1500 + Math.random() * 400, q: 0.7, gain: 1, decay: 0.07 });
         this._noise(o, t, { type: 'lowpass', freq: 650, freqEnd: 120, q: 0.8, gain: 1, decay: 0.28 });
         this._tone(o, t, { freq: 95, freqEnd: 40, gain: 0.7, decay: 0.18 });
+        break;
+      }
+      // ---------- Panzer ----------
+      // Kanone: harter Knall mit tiefem Wumms und langem Nachhall
+      case 'tankFire': {
+        const o = this._out(pos, 2.2 * vol, 1.2, 40);
+        this._noise(o, t, { type: 'bandpass', freq: 900, q: 0.6, gain: 1, decay: 0.09 });
+        this._noise(o, t, { type: 'lowpass', freq: 520, freqEnd: 90, q: 0.8, gain: 1.3, decay: 0.55 });
+        this._tone(o, t, { type: 'sine', freq: 70, freqEnd: 28, gain: 1.2, decay: 0.45 });
+        this._noise(o, t + 0.05, { type: 'lowpass', freq: 600, freqEnd: 140, q: 0.5, gain: 0.5, attack: 0.03, decay: 1.6 });
+        break;
+      }
+      // Kugel prallt an der Panzerung ab: helles Klingen
+      case 'tankHit': {
+        const o = this._out(pos, 0.55 * vol, 0.25, 6);
+        this._tone(o, t, { type: 'triangle', freq: 1900 + Math.random() * 500, freqEnd: 1300, gain: 0.5, decay: 0.12 });
+        this._noise(o, t, { type: 'bandpass', freq: 3800, q: 2.5, gain: 0.6, decay: 0.04 });
+        break;
+      }
+      // Luke: schweres Metall schlägt zu
+      case 'tankHatch': {
+        const o = this._out(pos, 0.6 * vol, 0.3, 4);
+        this._noise(o, t, { type: 'bandpass', freq: 700, q: 3, gain: 0.9, decay: 0.12 });
+        this._tone(o, t, { type: 'triangle', freq: 210, freqEnd: 160, gain: 0.4, decay: 0.22 });
+        this._noise(o, t, { type: 'bandpass', freq: 2300, q: 6, gain: 0.35, decay: 0.08 });
         break;
       }
       // ---------- Spähdrohne ----------

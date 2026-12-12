@@ -323,8 +323,10 @@ export class TouchControls {
     const ammo = g.ammo.near?.ready && g.ammo.need > 0;
     // Battle Royale: Beutekiste öffnen (geht vor der Munition)
     const loot = !!g.loot?.near;
+    // Panzer: einsteigen bzw. drinnen aussteigen (game/tank.js)
+    const tank = g.tanks?.driving ? 'Aussteigen' : g.tanks?.prompt ? 'Panzer' : '';
     const useLabel = busy ? (m.plantT > 0 ? 'Legen …' : 'Entschärfen …') : action === 'plant' ? 'Bombe legen' : action === 'defuse' ? 'Entschärfen'
-      : loot ? 'Kiste' : ammo ? 'Munition' : '';
+      : tank || (loot ? 'Kiste' : ammo ? 'Munition' : '');
     this._toggle(this.el.use, !!useLabel);
     if (useLabel && this.el.use._label !== useLabel) {
       this.el.use._label = useLabel;

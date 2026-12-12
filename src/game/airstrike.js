@@ -360,7 +360,7 @@ export class Airstrikes {
       const dmg = SPECIAL.damage * Math.pow(1 - d / r, 1.2);
       if (dmg >= 1) g.damagePlayer(dmg, { armorPen: SPECIAL.armorPen, from: _a, by: s.owner, weapon: 'luftschlag' });
     }
-    g.onBlast?.(_a, r, SPECIAL.damage, SPECIAL.armorPen, 1.2, s.owner, 'luftschlag', true);
+    g.blast(_a, r, SPECIAL.damage, SPECIAL.armorPen, 1.2, s.owner, 'luftschlag', true);
     g.shake(Math.max(0, 0.45 - d / 40));
   }
 

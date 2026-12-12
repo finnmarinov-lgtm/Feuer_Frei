@@ -243,6 +243,14 @@ export const ARMS = {
 };
 
 // Was außer Waffen noch jemanden ausschalten kann (für Abschussliste und Prämie)
+// Panzer auf der Insel (game/tank.js): Tempo in m/s, Drehen in rad/s, Kanone in Grad, Zeiten in Sekunden.
+// bullet: Anteil, den Kugeln ausrichten (Explosionen voll); eject: Schaden beim Herausschleudern; crush: ab
+// diesem Tempo überrollt er; respawn: neuer Panzer im Training
+export const TANK = {
+  hp: 900, speed: 10, reverse: 4.5, accel: 4.5, brake: 12, turn: 0.85, turretSpeed: 1.4, gunSpeed: 0.5,
+  gunMin: -8, gunMax: 18, reload: 3.2, bullet: 0.3, eject: 40, crush: 1.5, respawn: 25,
+};
+
 export const KILLERS = {
   luftschlag: { id: 'luftschlag', name: 'Luftschlag', reward: 300 },
   // MG des Kampfhubschraubers: Schaden je Kugel wie ein Gewehr
@@ -251,6 +259,8 @@ export const KILLERS = {
   atombombe: { id: 'atombombe', name: 'Atombombe', reward: 0 },
   // Battle Royale: außerhalb der Zone erwischt
   zone: { id: 'zone', name: 'Zone', reward: 0 },
+  // Kanone des Panzers (game/tank.js); zählt für die Abschussserien wie eine Waffe (streak), er ist keine Serie
+  panzer: { id: 'panzer', name: 'Panzer', reward: 150, armorPen: 0.9, streak: true },
 };
 
 // Schnellnachrichten im 1 gegen 1 (T, dann 1 bis 6). Übertragen wird nur die Nummer.
@@ -320,6 +330,8 @@ export const ROCKETS = {
     start: 30, speed: 175, accel: 260, gravity: 0, life: 7, radius: 3.2, damage: 70, armorPen: 0.6, plane: 230, drone: 200, size: 0.8,
     turn: 2.8, near: { plane: 9, drone: 2.2 }, lockTime: 1.1, lockCone: 6, lockRange: 1100,
   },
+  // Granate der Panzerkanone (game/tank.js): fliegt schnell und fast gerade, kein Raketenmotor
+  panzer: { start: 190, speed: 190, accel: 0, gravity: 3, life: 3.5, radius: 5.5, damage: 165, armorPen: 0.9, plane: 260, drone: 200, size: 0.7 },
 };
 
 export const WEAPONS = {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MOVE, ROCKETS, WEAPONS } from '../config.js';
+import { KILLERS, MOVE, ROCKETS, WEAPONS } from '../config.js';
 import { sparkTexture } from '../effects/textures.js';
 import { MAP } from '../world/map.js';
 
@@ -8,7 +8,7 @@ import { MAP } from '../world/map.js';
 // Kopie mitfliegen und lassen sie explodieren, wenn seine Meldung kommt (remoteBoom). Den Schaden am
 // eigenen Spieler rechnet dann jedes Spiel selbst aus (wie bei der Splittergranate).
 
-const WEAPON = { gerade: 'nashorn', lenk: 'habicht' };
+const WEAPON = { gerade: 'nashorn', lenk: 'habicht', panzer: 'panzer' };
 const FORWARD = new THREE.Vector3(0, 0, -1);
 const DOWN = { x: 0, y: -1, z: 0 };
 // so weit draußen gibt es nichts mehr zu treffen (Meter von der Kartenmitte)
@@ -23,8 +23,28 @@ const _tp = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 
+/** Granate der Panzerkanone: kurzer Körper mit Spitze entlang -Z, hinten eine helle Leuchtspur */
+function shellMesh() {
+  const root = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0x8a7a4a, roughness: 0.4, metalness: 0.6 });
+  root.add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.42, 10).rotateX(Math.PI / 2), metal));
+  root.add(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 10).rotateX(-Math.PI / 2).translate(0, 0, -0.3), metal));
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: sparkTexture(), color: 0xffc070, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  glow.name = 'Glow';
+  glow.position.z = 0.25;
+  glow.scale.setScalar(0.9);
+  root.add(glow);
+  root.traverse((o) => {
+    if (o.isMesh) o.castShadow = false;
+  });
+  return root;
+}
+
 /** Rakete im Flug: Körper, Spitze und Leitwerk entlang -Z (Spitze vorne), hinten ein Leuchten */
 function rocketMesh(type) {
+  if (type === 'panzer') return shellMesh();
   const s = ROCKETS[type].size;
   const lenk = type === 'lenk';
   const root = new THREE.Group();
@@ -66,7 +86,7 @@ export class Rockets {
     this.g = game;
     this.list = [];
     this.nextId = 0;
-    this.templates = { gerade: rocketMesh('gerade'), lenk: rocketMesh('lenk') };
+    this.templates = { gerade: rocketMesh('gerade'), lenk: rocketMesh('lenk'), panzer: rocketMesh('panzer') };
   }
 
   /**
@@ -87,7 +107,8 @@ export class Rockets {
       pos: pos.clone(), vel: _d.clone().multiplyScalar(cfg.start), t: 0, mesh, puffT: 0, stopped: false, stopT: 0,
       // Ziel: zuletzt gesehener Ort und geschätzte Geschwindigkeit (für den Vorhalt)
       tpos: null, tvel: new THREE.Vector3(), tposT: 0,
-      hiss: g.audio.loop('rocket', { position: pos, ref: 7 }),
+      // die Granate des Panzers hat keinen Motor, der faucht
+      hiss: type === 'panzer' ? null : g.audio.loop('rocket', { position: pos, ref: 7 }),
     };
     this.list.push(r);
     // Rakete auf den eigenen Bomber: Warnung (die eigene Drohne fliegt von allein, da nützt sie nichts)
@@ -296,7 +317,7 @@ export class Rockets {
   /** eigene Rakete schlägt ein: Treffer an Drohne oder Bomber melden, dann die Explosion */
   _detonate(r, hit) {
     const g = this.g;
-    const def = WEAPONS[WEAPON[r.type]];
+    const def = WEAPONS[WEAPON[r.type]] || KILLERS[WEAPON[r.type]];
     const cfg = r.cfg;
     if (hit.prox && r.target) {
       // Abstandszünder: das aufgeschaltete Ziel bekommt den vollen Treffer
@@ -338,12 +359,12 @@ export class Rockets {
     const g = this.g;
     const cfg = ROCKETS[type];
     const weapon = WEAPON[type];
-    const def = WEAPONS[weapon];
+    const def = WEAPONS[weapon] || KILLERS[weapon];
     const remote = owner !== g.myKey;
     const hit = g.physics.raycast(pos, DOWN, 1.4);
     const ground = hit ? pos.y - hit.distance : null;
-    g.effects.explosion(pos, ground, type === 'gerade' ? 1.25 : 0.85);
-    g.audio.play('explosion', { position: pos, volume: type === 'gerade' ? 1.2 : 1 });
+    g.effects.explosion(pos, ground, type === 'lenk' ? 0.85 : type === 'panzer' ? 1.4 : 1.25);
+    g.audio.play('explosion', { position: pos, volume: type === 'lenk' ? 1 : 1.25 });
     _a.copy(pos);
     // ein Stück vor der Wand, damit die Sichtprüfung nicht in ihr anfängt
     if (hit && pos.y - (ground ?? 0) < 0.15) _a.y += 0.15;
@@ -367,8 +388,8 @@ export class Rockets {
       const dmg = cfg.damage * reach * Math.pow(1 - d / cfg.radius, 1.5);
       if (dmg >= 1) g.damagePlayer(dmg, { armorPen: cfg.armorPen, from: pos, by: owner, weapon });
     }
-    g.onBlast?.(_a, cfg.radius, cfg.damage, cfg.armorPen, 1.5, owner, weapon, 'splash');
-    g.shake(Math.max(0, 1 - d / (type === 'gerade' ? 28 : 18)));
+    g.blast(_a, cfg.radius, cfg.damage, cfg.armorPen, 1.5, owner, weapon, 'splash');
+    g.shake(Math.max(0, 1 - d / (type === 'lenk' ? 18 : 28)));
   }
 
   /** pro Bild: Modelle nachführen, Rauchfahne und Flamme */
@@ -385,6 +406,11 @@ export class Rockets {
       if (r.puffT > 0) continue;
       r.puffT = 0.018;
       _a.copy(r.pos).addScaledVector(_d, -0.45 * s);
+      // Panzergranate: kein Rauch, nur eine kurze helle Leuchtspur
+      if (r.type === 'panzer') {
+        g.effects.sparks.spawn(_a, _v.copy(_d).multiplyScalar(-30), { color: [4, 2.6, 1.2], life: 0.05, size0: 0.32, size1: 0.08 });
+        continue;
+      }
       const k = 0.72 + Math.random() * 0.12;
       _v.set(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(0.6);
       // Habicht: dünnere, längere Spur (sieht man am Himmel bis zum Bomber)

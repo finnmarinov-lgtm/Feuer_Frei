@@ -106,6 +106,20 @@
       <div class="fl-hint" id="hc-hint"></div>
     </div>
 
+    <!-- Anzeige im Panzer (game/tank.js, ui/hud.js tank) -->
+    <div id="tank-hud" hidden>
+      <div class="hc-sight" id="tk-sight" hidden></div>
+      <div class="hc-cross" id="tk-cross"><i></i></div>
+      <div class="tk-gun" id="tk-gun" hidden></div>
+      <div class="hc-state" id="tk-state"></div>
+      <div class="fl-box left"><small>Tempo</small><b id="tk-speed" data-roh></b></div>
+      <div class="fl-box right"><small>Kanone</small><b id="tk-load" data-roh></b></div>
+      <div class="fl-low hc-low">
+        <div class="fl-bar"><small>Panzer</small><div><i id="tk-hp"></i></div></div>
+      </div>
+      <div class="fl-hint" id="tk-hint"></div>
+    </div>
+
     <!-- Radar: Karte von oben mit Mitspielern und entdeckten Gegnern (ui/radar.js) -->
     <canvas id="radar" hidden></canvas>
     <div id="money">
