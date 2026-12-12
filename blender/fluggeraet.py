@@ -331,119 +331,228 @@ def build_drohne():
     return root
 
 
-# ---------- Kampfhubschrauber (Abschussserie, Finns Wunsch vom 11.12.2026) ----------
-# Schmaler Rumpf mit zwei Sitzen hintereinander, Stummelflügel mit Raketenbehältern, MG-Turm unter der Nase,
-# Kufen. Beweglich bleiben Hauptrotor ('Rotor'), Heckrotor ('TailRotor') und der Turm ('Turret' mit der
-# Mündung 'Muzzle'): je ein Mesh mit einem Material, im Spiel drehen sie sich (game/heli.js).
+# ---------- Kampfhubschrauber (Abschussserie, Finns Wunsch vom 11.12.2026, seit 12.12.2026 im Stil des Apache) ----------
+# Kantiger, schmaler Rumpf mit zwei Sitzen hintereinander, Sensorkopf in der Nase, Seitenkästen, Räder, Radarkuppel
+# über dem Rotor, Stummelflügel mit Raketenbehältern und Lenkflugkörpern. Beweglich bleiben Hauptrotor ('Rotor'),
+# Heckrotor ('TailRotor') und der MG-Turm ('Turret' mit der Mündung 'Muzzle'); 'RocketL'/'RocketR' vor den
+# Behältern sind die Startpunkte der Raketen (game/heli.js).
+def hull(name, rings, material, parent=None):
+    """Kantiger Rumpf (flach schattiert) aus Querschnitten quer zu Y: rings = Liste (y, Punkte); die Punkte
+    sind die rechte Hälfte (x, z) von oben in der Mitte (x = 0) bis unten in der Mitte, die linke wird gespiegelt."""
+    bm = bmesh.new()
+    loops = []
+    for y, half in rings:
+        pts = list(half) + [(-x, z) for x, z in reversed(half[1:-1])]
+        loops.append([bm.verts.new((x, y, z)) for x, z in pts])
+    n = len(loops[0])
+    for a, b in zip(loops, loops[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(loops[0])
+    bm.faces.new(list(reversed(loops[-1])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    zs = [z for _, half in rings for _, z in half]
+    center = (0, sum(y for y, _ in rings) / len(rings), sum(zs) / len(zs))
+    return _finish(name, bm, material, parent, center, 0, 0, 0, False)
+
+
+def flat(o):
+    """Flächen hart schattieren (kantige Teile aus loft)"""
+    o.data.polygons.foreach_set('use_smooth', [False] * len(o.data.polygons))
+    return o
+
+
+def rods(name, pts, r, material):
+    """dünne Stangen entlang eines Linienzugs (Rahmen der Kanzel)"""
+    return [cyl_between(f'{name}{k}', a, b, r, r, material, segs=6, bevel=0) for k, (a, b) in enumerate(zip(pts, pts[1:]))]
+
+
+def ring(zt, wt, wm, zm, wb, zb, zk):
+    """Querschnitt (rechte Hälfte): oben Mitte, Oberkante, breiteste Stelle, Bauchkante, Kiel"""
+    return [(0, zt), (wt, zt), (wm, zm), (wb, zb), (0, zk)]
+
+
+# Kanzel: (y, Breite und Höhe unten, Breite und Höhe oben); vorne der Schütze, dahinter höher der Pilot
+CANOPY = [
+    (4.84, 0.35, 0.25, 0.12, 0.33),
+    (4.3, 0.44, 0.31, 0.25, 0.88),
+    (3.15, 0.5, 0.43, 0.27, 0.98),
+    (2.95, 0.51, 0.45, 0.28, 1.3),
+    (2.7, 0.52, 0.48, 0.3, 1.36),
+    (1.15, 0.52, 0.6, 0.3, 1.36),
+    (0.8, 0.44, 0.62, 0.2, 1.16),
+]
+
+
+def canopy_at(y):
+    """Querschnitt der Kanzel an der Stelle y (zwischen zwei Ringen überblendet)"""
+    for (y0, *a), (y1, *b) in zip(CANOPY, CANOPY[1:]):
+        if y1 <= y <= y0:
+            f = (y0 - y) / (y0 - y1)
+            return [p + (q - p) * f for p, q in zip(a, b)]
+    return CANOPY[0][1:]
+
+
 def build_heli():
-    body = mat('HeliBody', (0.115, 0.14, 0.085), 0.25, 0.55)
-    belly = mat('HeliBelly', (0.085, 0.1, 0.07), 0.25, 0.6)
+    body = mat('HeliBody', (0.082, 0.1, 0.062), 0.25, 0.55)
+    belly = mat('HeliBelly', (0.062, 0.075, 0.05), 0.25, 0.6)
     dark = mat('HeliDark', (0.016, 0.017, 0.018), 0.3, 0.65)
     metal = mat('HeliMetal', (0.13, 0.13, 0.125), 0.85, 0.4)
-    glass = mat('HeliGlass', (0.045, 0.065, 0.06), 0.9, 0.06)
-    missile = mat('HeliMissile', (0.42, 0.43, 0.4), 0.2, 0.5)
-    mark = mat('HeliMark', (0.62, 0.5, 0.08), 0.0, 0.55)
+    glass = mat('HeliGlass', (0.035, 0.055, 0.06), 0.9, 0.05)
+    missile = mat('HeliMissile', (0.24, 0.26, 0.2), 0.2, 0.5)
+    seeker = mat('HeliSeeker', (0.02, 0.025, 0.03), 0.9, 0.12)
     blade = mat('HeliBlade', (0.03, 0.032, 0.035), 0.2, 0.6)
     gun = mat('HeliGun', (0.045, 0.045, 0.047), 0.8, 0.45)
     lamp = pbr_mat('HeliLamp', (1.0, 0.08, 0.04), rough=0.4, emission=2.5)
     root = empty('Heli')
 
-    # Rumpf: Spitze vorne, unter der Kanzel am breitesten, nach hinten zum Heckausleger schmaler
-    loft('Fuselage', [
-        ((0, 5.6, -0.08), 0, 0), ((0, 5.3, -0.05), 0.26, 0.3, 2.2), ((0, 4.7, 0.02), 0.48, 0.58, 2.4),
-        ((0, 3.7, 0.12), 0.6, 0.78, 2.6), ((0, 2.3, 0.22), 0.68, 0.92, 2.8), ((0, 0.7, 0.28), 0.74, 0.98, 2.8),
-        ((0, -0.9, 0.34), 0.72, 0.92, 2.8), ((0, -2.2, 0.5), 0.54, 0.7, 2.5), ((0, -3.3, 0.66), 0.4, 0.46, 2.3),
-    ], body, segs=20)
-    # Kanzel: vorne der Schütze (tiefer), dahinter der Pilot (höher), dazwischen ein Rahmen
-    loft('CanopyFront', [
-        ((0, 4.78, 0.42), 0, 0), ((0, 4.45, 0.55), 0.36, 0.26, 2.2), ((0, 3.8, 0.72), 0.5, 0.36, 2.4),
-        ((0, 3.0, 0.8), 0.52, 0.38, 2.4), ((0, 2.65, 0.8), 0.45, 0.3, 2.4),
-    ], glass, segs=20)
-    loft('CanopyBack', [
-        ((0, 2.95, 0.95), 0, 0), ((0, 2.75, 1.05), 0.4, 0.3, 2.2), ((0, 2.2, 1.18), 0.52, 0.42, 2.4),
-        ((0, 1.4, 1.22), 0.52, 0.42, 2.4), ((0, 0.95, 1.18), 0.4, 0.3, 2.4), ((0, 0.75, 1.1), 0, 0),
-    ], glass, segs=20)
-    loft('CanopyFrame', [((0, 2.98, 0.9), 0.54, 0.4, 2.4), ((0, 2.74, 0.95), 0.54, 0.42, 2.4)], body, segs=20)
-    # Triebwerksverkleidung oben und zwei Triebwerke links und rechts davon
-    loft('Doghouse', [
-        ((0, 1.0, 1.15), 0, 0), ((0, 0.75, 1.25), 0.5, 0.25, 2.6), ((0, -0.2, 1.33), 0.62, 0.32, 3),
-        ((0, -1.6, 1.3), 0.6, 0.3, 3), ((0, -2.6, 1.12), 0.38, 0.22, 2.6), ((0, -3.0, 1.0), 0, 0),
-    ], body, segs=18)
+    # Rumpf: schmal und hoch, aus flachen Flächen; hinter der Kanzel steigt er zum Triebwerksdeck an
+    hull('Fuselage', [
+        (5.62, ring(0.05, 0.1, 0.16, -0.08, 0.14, -0.22, -0.24)),
+        (5.2, ring(0.18, 0.26, 0.36, -0.05, 0.32, -0.42, -0.46)),
+        (4.75, ring(0.26, 0.38, 0.46, -0.05, 0.4, -0.6, -0.64)),
+        (4.0, ring(0.34, 0.46, 0.5, -0.05, 0.44, -0.72, -0.76)),
+        (3.0, ring(0.44, 0.5, 0.54, 0.0, 0.46, -0.8, -0.84)),
+        (1.8, ring(0.56, 0.52, 0.56, 0.05, 0.48, -0.82, -0.86)),
+        (0.95, ring(0.62, 0.52, 0.56, 0.08, 0.48, -0.8, -0.84)),
+        (0.75, ring(1.18, 0.36, 0.56, 0.1, 0.48, -0.8, -0.84)),
+        (-0.9, ring(1.28, 0.4, 0.55, 0.15, 0.46, -0.72, -0.75)),
+        (-2.2, ring(1.1, 0.34, 0.46, 0.25, 0.38, -0.42, -0.44)),
+        (-3.1, ring(0.82, 0.26, 0.32, 0.4, 0.26, -0.05, -0.06)),
+    ], body)
+    # Heckausleger, ebenso kantig
+    hull('Boom', [
+        (-3.0, ring(0.8, 0.2, 0.29, 0.4, 0.23, -0.02, -0.04)),
+        (-5.2, ring(0.66, 0.14, 0.2, 0.42, 0.16, 0.1, 0.08)),
+        (-7.4, ring(0.58, 0.1, 0.14, 0.42, 0.11, 0.2, 0.19)),
+        (-8.3, ring(0.56, 0.08, 0.1, 0.42, 0.08, 0.26, 0.25)),
+    ], body)
 
+    # Kanzel aus flachen Scheiben, mit Rahmen
+    hull('Canopy', [(y, [(0, zt), (xt, zt), (xb, zb), (0, zb - 0.12)]) for y, xb, zb, xt, zt in CANOPY], glass)
+    frame = []
+    for y in (4.84, 4.3, 3.7, 3.15, 2.95, 2.0, 1.15):
+        xb, zb, xt, zt = canopy_at(y)
+        frame += rods(f'Frame{y}', [(xb, y, zb), (xt, y, zt), (-xt, y, zt), (-xb, y, zb)], 0.024, body)
+    for s in (1, -1):
+        frame += rods(f'FrameTop{s}', [(xt * s, y, zt) for y, xb, zb, xt, zt in CANOPY], 0.024, body)
+        frame += rods(f'FrameSill{s}', [(xb * s, y, zb) for y, xb, zb, xt, zt in CANOPY], 0.03, body)
+    join_meshes(frame, 'CanopyFrame')
+
+    # Seitenkästen unter der Kanzel (Elektronik), vorne abgeschrägt
+    for s, tag in ((1, 'R'), (-1, 'L')):
+        profile('Cheek' + tag, [(3.95, -0.02), (3.55, 0.22), (1.0, 0.25), (0.55, 0.1), (0.55, -0.45), (1.0, -0.62), (3.6, -0.62)],
+                0.3, body, axis='X', offset=0.62 * s, bevel=0.02, angle=30)
+
+    # Sensorkopf in der Nase: Trommel mit zwei Seitenteilen und Fenstern, darüber die Nachtsichtkugel
+    cyl('TadsBody', 0.27, 0.42, (0, 5.62, -0.42), body, axis='Z', segs=16, bevel=0.01)
+    for s, tag in ((1, 'R'), (-1, 'L')):
+        cyl('TadsEar' + tag, 0.2, 0.16, (0.33 * s, 5.66, -0.44), body, axis='X', segs=16, bevel=0.01)
+    box('TadsGlassR', (0.13, 0.03, 0.15), (0.33, 5.86, -0.44), glass, bevel=0)
+    box('TadsGlassL1', (0.07, 0.03, 0.07), (-0.36, 5.86, -0.4), glass, bevel=0)
+    box('TadsGlassL2', (0.07, 0.03, 0.07), (-0.28, 5.86, -0.5), glass, bevel=0)
+    box('TadsGlassC', (0.2, 0.03, 0.1), (0, 5.89, -0.42), glass, bevel=0)
+    sphere('Pnvs', 0.14, (0, 5.5, 0.12), body, scale=(1, 1, 0.9), segs=14)
+    box('PnvsGlass', (0.1, 0.03, 0.08), (0, 5.63, 0.12), glass, bevel=0)
+
+    # Triebwerke links und rechts am Rumpf, hinten die abgewinkelten Abgasrohre
     def nacelle(name, s):
         x = 0.82 * s
-        loft(name, [((x, 1.0, 1.0), 0.2, 0.2), ((x, 0.75, 1.02), 0.33, 0.33), ((x, -0.2, 1.05), 0.36, 0.36),
-                    ((x, -1.7, 1.05), 0.34, 0.34), ((x, -2.25, 1.03), 0.27, 0.27)], body, segs=16)
-        loft(name + 'Intake', [((x, 1.01, 1.0), 0.19, 0.19), ((x, 0.9, 1.0), 0.17, 0.17)], dark, segs=14)
-        cyl_between(name + 'Exhaust', (x, -2.15, 1.03), (x * 1.22, -2.75, 1.13), 0.22, 0.2, dark, segs=14, bevel=0)
+        flat(loft(name, [((x, 0.98, 0.92), 0.22, 0.24, 2.6), ((x, 0.82, 0.92), 0.34, 0.36, 2.6), ((x, -0.6, 0.94), 0.36, 0.38, 2.6),
+                         ((x, -1.6, 0.94), 0.32, 0.34, 2.6), ((x, -1.9, 0.94), 0.26, 0.28, 2.6)], body, segs=8, start=math.pi / 8))
+        loft(name + 'Intake', [((x, 1.0, 0.92), 0.2, 0.22), ((x, 0.9, 0.92), 0.18, 0.2)], dark, segs=14)
+        sphere(name + 'Spinner', 0.09, (x, 0.99, 0.92), metal, segs=10)
+        a = 0.45 * s
+        c = (x + 0.25 * s, -1.95, 1.0)
+        box(name + 'Exhaust', (0.36, 0.7, 0.32), c, body, bevel=0.02, rot=(0, 0, a))
+        d = (math.sin(a) * 0.36, -math.cos(a) * 0.36)
+        box(name + 'Outlet', (0.3, 0.04, 0.26), (c[0] + d[0], c[1] + d[1], c[2]), dark, bevel=0, rot=(0, 0, a))
     both(nacelle, 'Nacelle')
-    cyl('Mast', 0.13, 0.6, (0, -0.35, 1.85), metal, axis='Z', segs=12, bevel=0)
 
-    # Hauptrotor: Nabe und vier Blätter (6 m lang, leicht angestellt)
+    # Mast mit Verkleidung, darüber die Radarkuppel (dreht sich nicht mit)
+    box('Pylon', (0.6, 1.0, 0.3), (0, -0.35, 1.42), body, bevel=0.06, segs=2)
+    cyl('Mast', 0.13, 0.85, (0, -0.35, 1.8), metal, axis='Z', segs=12, bevel=0)
+    cyl('RadarMast', 0.07, 0.32, (0, -0.35, 2.52), metal, axis='Z', segs=10, bevel=0)
+    sphere('Radar', 0.52, (0, -0.35, 2.86), belly, scale=(1, 1, 0.46), segs=20)
+
+    # Hauptrotor: Kopf mit vier Blattanschlüssen (dreht sich mit), Blätter 6 m lang
     rotor = empty('Rotor', (0, -0.35, 2.28))
-    parts = [cyl('Hub', 0.3, 0.22, (0, -0.35, 2.28), blade, axis='Z', segs=16, bevel=0),
-             cyl('HubCap', 0.16, 0.18, (0, -0.35, 2.47), blade, axis='Z', r2=0.08, segs=12, bevel=0)]
+    head = [cyl('Hub', 0.3, 0.2, (0, -0.35, 2.28), blade, axis='Z', segs=16, bevel=0)]
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        head.append(box(f'Grip{k}', (0.85, 0.17, 0.1), (math.cos(a) * 0.62, -0.35 + math.sin(a) * 0.62, 2.28), blade, bevel=0, rot=(0, 0, a)))
+    join_meshes(head, 'RotorHead', parent=rotor)
+    parts = []
     for k in range(4):
         a = k * math.pi / 2 + math.pi / 4
         parts.append(box(f'Blade{k}', (6.0, 0.46, 0.05), (math.cos(a) * 3.3, -0.35 + math.sin(a) * 3.3, 2.3), blade, bevel=0, rot=(0.06, 0, a)))
     join_meshes(parts, 'RotorBlades', parent=rotor)
 
-    # Heckausleger mit gelbem Band, Seitenleitwerk, Höhenflossen
-    loft('Boom', [((0, -3.0, 0.62), 0.42, 0.46, 2.4), ((0, -4.8, 0.8), 0.3, 0.33, 2.2), ((0, -7.0, 0.95), 0.2, 0.22, 2.2),
-                  ((0, -8.1, 1.0), 0.16, 0.19, 2.2), ((0, -8.4, 1.0), 0, 0)], body, segs=16)
-    loft('TailBand', [((0, -5.5, 0.86), 0.272, 0.302, 2.2), ((0, -5.85, 0.88), 0.262, 0.29, 2.2)], mark, segs=16, caps=False)
-    wing('Fin', [((0, -7.25, 0.95), (0, -8.35, 0.95), 0.16), ((0, -7.95, 2.55), (0, -8.55, 2.5), 0.08)], body, flat=True)
+    # Leitwerk: Seitenflosse mit Stück nach unten, tief angesetzte Höhenflosse
+    wing('Fin', [((0, -7.15, 0.5), (0, -8.3, 0.5), 0.15), ((0, -7.95, 2.25), (0, -8.6, 2.2), 0.08)], body, flat=True)
+    wing('Ventral', [((0, -7.0, 0.25), (0, -7.65, 0.25), 0.12), ((0, -7.3, -0.22), (0, -7.62, -0.22), 0.1)], body, flat=True)
 
     def stab(name, s):
-        wing(name, [((0.15 * s, -6.5, 0.88), (0.15 * s, -7.3, 0.88), 0.09), ((1.35 * s, -6.75, 0.9), (1.35 * s, -7.25, 0.9), 0.05)], body)
+        wing(name, [((0.07 * s, -7.6, 0.4), (0.07 * s, -8.4, 0.4), 0.08), ((1.35 * s, -7.8, 0.4), (1.35 * s, -8.35, 0.4), 0.05)], body)
     both(stab, 'Stab')
-    sphere('TailGear', 0.13, (0.1, -8.2, 2.05), metal, segs=10)
-    # Heckrotor rechts am Seitenleitwerk, dreht um die Querachse
-    tail = empty('TailRotor', (0.2, -8.2, 2.05))
-    tparts = [cyl('TailHub', 0.09, 0.16, (0.2, -8.2, 2.05), blade, axis='X', segs=10, bevel=0)]
-    for k in range(4):
-        a = k * math.pi / 2
-        tparts.append(box(f'TailBlade{k}', (0.04, 0.15, 1.1), (0.24, -8.2 - math.sin(a) * 0.58, 2.05 + math.cos(a) * 0.58), blade, bevel=0, rot=(a, 0, 0)))
+    box('TailBox', (0.2, 0.32, 0.3), (-0.12, -8.0, 1.75), body, bevel=0.03)
+    # Heckrotor links an der Flosse, vier Blätter wie eine Schere (dreht um die Querachse)
+    tail = empty('TailRotor', (-0.3, -8.0, 1.75))
+    tparts = [cyl('TailHub', 0.1, 0.18, (-0.3, -8.0, 1.75), blade, axis='X', segs=10, bevel=0)]
+    for k, a in enumerate((0.0, 0.96, math.pi, math.pi + 0.96)):
+        tparts.append(box(f'TailBlade{k}', (0.04, 0.2, 1.1), (-0.33, -8.0 - math.sin(a) * 0.6, 1.75 + math.cos(a) * 0.6), blade, bevel=0, rot=(a, 0, 0)))
     join_meshes(tparts, 'TailBlades', parent=tail)
 
-    # Stummelflügel: Raketenbehälter (vorne die Rohre) und zwei Lenkraketen an der Spitze
+    # Stummelflügel: innen ein Raketenbehälter, außen vier Lenkflugkörper
     def stub(name, s):
-        wing(name, [((0.62 * s, 0.95, 0.42), (0.62 * s, -0.45, 0.42), 0.18), ((2.35 * s, 0.75, 0.34), (2.35 * s, -0.25, 0.34), 0.1)], body)
-        box(name + 'Pylon', (0.08, 0.7, 0.3), (1.45 * s, 0.25, 0.2), body, bevel=0)
-        cyl(name + 'Pod', 0.25, 1.7, (1.45 * s, 0.3, -0.07), belly, axis='Y', segs=16, bevel=0.01)
-        cyl(name + 'PodFront', 0.22, 0.03, (1.45 * s, 1.16, -0.07), dark, axis='Y', segs=16, bevel=0)
-        for k in range(6):
+        wing(name, [((0.5 * s, 0.95, 0.28), (0.5 * s, -0.1, 0.28), 0.16), ((2.4 * s, 0.85, 0.18), (2.4 * s, 0.05, 0.18), 0.1)], body)
+        box(name + 'PylonI', (0.1, 0.62, 0.26), (1.2 * s, 0.45, 0.1), body, bevel=0)
+        box(name + 'PylonO', (0.1, 0.62, 0.22), (2.0 * s, 0.45, 0.06), body, bevel=0)
+        x = 1.2 * s
+        loft(name + 'Pod', [((x, 1.18, -0.3), 0.22, 0.22), ((x, 1.08, -0.3), 0.27, 0.27), ((x, -0.35, -0.3), 0.27, 0.27),
+                            ((x, -0.45, -0.3), 0.23, 0.23)], belly, segs=16)
+        cyl(name + 'PodFace', 0.215, 0.02, (x, 1.185, -0.3), dark, axis='Y', segs=16, bevel=0)
+        for k in range(7):
             a = k * math.pi / 3
-            cyl(name + f'Tube{k}', 0.05, 0.03, (1.45 * s + math.cos(a) * 0.13, 1.18, -0.07 + math.sin(a) * 0.13), blade, axis='Y', segs=8, bevel=0)
-        box(name + 'Rail', (0.42, 1.1, 0.06), (2.2 * s, 0.35, 0.24), body, bevel=0)
-        for k, dx in enumerate((-0.15, 0.15)):
-            x = (2.2 + dx) * s
-            cyl(name + f'Missile{k}', 0.085, 1.4, (x, 0.35, 0.12), missile, axis='Y', segs=10, bevel=0)
-            cyl(name + f'Seeker{k}', 0.085, 0.22, (x, 1.16, 0.12), dark, axis='Y', r2=0.02, segs=10, bevel=0)
+            rr = 0 if k == 6 else 0.13
+            cyl(name + f'Tube{k}', 0.045, 0.04, (x + math.cos(a) * rr, 1.2, -0.3 + math.sin(a) * rr), metal, axis='Y', segs=8, bevel=0)
+        empty('Rocket' + ('R' if s > 0 else 'L'), (x, 1.3, -0.3))
+        x = 2.0 * s
+        box(name + 'Launcher', (0.08, 1.3, 0.4), (x, 0.4, -0.25), body, bevel=0)
+        for k, (dx, z) in enumerate(((-0.14, -0.17), (0.14, -0.17), (-0.14, -0.43), (0.14, -0.43))):
+            mx = x + dx
+            cyl(name + f'Hellfire{k}', 0.085, 1.5, (mx, 0.4, z), missile, axis='Y', segs=10, bevel=0)
+            sphere(name + f'Seeker{k}', 0.085, (mx, 1.15, z), seeker, scale=(1, 1.4, 1), segs=10)
+            for f in range(2):
+                box(name + f'Fin{k}{f}', (0.3, 0.1, 0.012), (mx, -0.28, z), dark, bevel=0, rot=(0, math.pi / 4 + f * math.pi / 2, 0))
     both(stub, 'Stub')
 
-    # MG-Turm unter der Nase: Kugel, Gehäuse, Lauf mit Mündungsbremse; davor der Sensor in der Nase
-    turret = empty('Turret', (0, 4.25, -0.62))
-    gparts = [sphere('TurretBall', 0.28, (0, 4.25, -0.62), gun, segs=16),
-              box('GunBody', (0.2, 0.55, 0.18), (0, 4.6, -0.64), gun, bevel=0.02, segs=1),
-              cyl('Barrel', 0.045, 1.25, (0, 5.45, -0.64), gun, axis='Y', segs=10, bevel=0),
-              cyl('Brake', 0.07, 0.2, (0, 6.05, -0.64), gun, axis='Y', segs=10, bevel=0)]
+    # MG unter dem Bug (der Turm dreht sich zum Ziel)
+    turret = empty('Turret', (0, 3.25, -0.95))
+    gparts = [cyl('TurretBase', 0.22, 0.16, (0, 3.25, -0.95), gun, axis='Z', segs=14, bevel=0),
+              box('GunBody', (0.22, 0.75, 0.22), (0, 3.5, -1.03), gun, bevel=0.02, segs=1),
+              cyl('Barrel', 0.042, 1.55, (0, 4.62, -1.03), gun, axis='Y', segs=10, bevel=0),
+              cyl('Brake', 0.065, 0.2, (0, 5.4, -1.03), gun, axis='Y', segs=10, bevel=0),
+              box('AmmoChute', (0.1, 0.3, 0.1), (0.15, 3.2, -0.95), gun, bevel=0)]
     join_meshes(gparts, 'TurretMesh', parent=turret)
-    empty('Muzzle', (0, 6.2, -0.64), parent=turret)
-    sphere('Sensor', 0.2, (0, 5.25, -0.12), glass, segs=14)
+    empty('Muzzle', (0, 5.52, -1.03), parent=turret)
 
-    # Kufen mit Streben
-    def skid(name, s):
-        x = 1.05 * s
-        cyl_between(name, (x, 2.5, -1.3), (x, -2.1, -1.3), 0.055, 0.055, metal, segs=8, bevel=0)
-        cyl_between(name + 'Toe', (x, 2.5, -1.3), (x, 2.9, -1.12), 0.055, 0.05, metal, segs=8, bevel=0)
-        cyl_between(name + 'StrutF', (0.5 * s, 1.7, -0.6), (x, 1.8, -1.3), 0.05, 0.05, metal, segs=8, bevel=0)
-        cyl_between(name + 'StrutB', (0.5 * s, -1.0, -0.55), (x, -1.1, -1.3), 0.05, 0.05, metal, segs=8, bevel=0)
-    both(skid, 'Skid')
-    # rote Blinklichter oben am Leitwerk und unter dem Bauch, Stelle für Rauch hinter den Triebwerken
-    sphere('BeaconTop', 0.07, (0, -8.4, 2.56), lamp, segs=10)
-    sphere('BeaconBottom', 0.08, (0, -0.6, -0.68), lamp, segs=10)
-    empty('Smoke', (0, -2.6, 1.2))
+    # Fahrwerk: zwei Räder an Schwingen unter der Kanzel, Spornrad unter dem Heck
+    def gear(name, s):
+        cyl(name + 'Tire', 0.3, 0.2, (0.98 * s, 2.55, -1.06), dark, axis='X', segs=18, bevel=0.02)
+        cyl(name + 'Hub', 0.13, 0.22, (0.98 * s, 2.55, -1.06), metal, axis='X', segs=12, bevel=0)
+        cyl_between(name + 'Arm', (0.62 * s, 3.1, -0.62), (0.9 * s, 2.55, -1.06), 0.065, 0.055, metal, segs=8, bevel=0)
+        cyl_between(name + 'Shock', (0.6 * s, 2.2, -0.45), (0.88 * s, 2.58, -1.0), 0.07, 0.05, metal, segs=8, bevel=0)
+    both(gear, 'Gear')
+    cyl_between('TailStrut', (0, -7.42, -0.18), (0, -7.62, -1.12), 0.05, 0.045, metal, segs=8, bevel=0)
+    box('TailFork', (0.16, 0.12, 0.2), (0, -7.64, -1.12), metal, bevel=0)
+    cyl('TailWheel', 0.18, 0.1, (0, -7.68, -1.18), dark, axis='X', segs=14, bevel=0)
+
+    # rote Blinklichter oben an der Flosse und unter dem Bauch, Stelle für Rauch hinter den Triebwerken
+    sphere('BeaconTop', 0.07, (0, -8.6, 2.27), lamp, segs=10)
+    sphere('BeaconBottom', 0.08, (0, -0.6, -0.82), lamp, segs=10)
+    empty('Smoke', (0, -2.2, 1.05))
     parent_all(root)
     return root
 

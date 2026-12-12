@@ -182,6 +182,11 @@ body.aerial #spectate, body.aerial #dmgdir, body.aerial #scope, body.aerial #opt
 .hc-state { position: absolute; left: 50%; top: calc(50% + 44px); transform: translateX(-50%); font-size: 18px; color: var(--fc); background: var(--panel); padding: 2px 12px 3px; border-radius: 6px; white-space: nowrap; }
 .hc-state:empty { display: none; }
 .hc-sight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 30vh, rgba(0, 0, 0, 0.8) 30.3vh); }
+/* übrige Raketen unter der Höhe */
+.fl-box.rk { top: calc(50% + 66px); }
+body.touch .fl-box.rk { top: calc(50% + 50px); }
+/* beim Anflug (game/heli.js) nur der Film: Kinobalken, keine Anzeige */
+body.cine.heli #radar, body.cine.heli #topbar, body.cine.heli #net-status, body.cine.heli #pings, body.cine.heli #name-tags { display: none !important; }
 body.heli #crosshair, body.heli #vitals, body.heli #ammo, body.heli #slots, body.heli #special, body.heli #money,
 body.heli #buyhint, body.heli #tasks-hud, body.heli #waypoint, body.heli #useprompt, body.heli #usebar,
 body.heli #protect, body.heli #scanned, body.heli #dmgdir, body.heli #scope, body.heli #optic, body.heli #spectate { display: none !important; }
@@ -630,6 +635,10 @@ body.touch { touch-action: none; -webkit-touch-callout: none; -webkit-user-selec
 .t-jump { right: 136px; bottom: 30px; width: 62px; height: 62px; }
 .t-crouch { right: 210px; bottom: 16px; width: 52px; height: 52px; }
 .t-reload { right: 210px; bottom: 84px; width: 52px; height: 52px; }
+/* Raketen im Kampfhubschrauber: an der Stelle des Nachladeknopfs */
+.t-rocket { display: none; right: 210px; bottom: 84px; width: 52px; height: 52px; }
+body.heli .t-rocket { display: grid; }
+body.cine .t-rocket { display: none !important; }
 body.touch #streak-menu { right: 110px; bottom: 160px; width: 300px; transform: scale(0.86); transform-origin: bottom right; pointer-events: auto; z-index: 6; }
 body.touch #streak-menu .row { grid-template-columns: 24px 1fr auto; padding: 9px 4px; }
 body.touch #streak-menu svg { grid-column: 1; }

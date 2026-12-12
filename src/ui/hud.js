@@ -73,7 +73,7 @@ export class Hud {
       flight: $('flight-hud'), flNose: $('fl-nose'), flAim: $('fl-aim'), flGoal: $('fl-goal'), flGoalText: $('fl-goal-text'),
       flState: $('fl-state'), flSpeed: $('fl-speed'), flAlt: $('fl-alt'), flHp: $('fl-hp'), flTime: $('fl-time'), flHint: $('fl-hint'), flSight: $('fl-sight'),
       heli: $('heli-hud'), hcCross: $('hc-cross'), hcState: $('hc-state'), hcSpeed: $('hc-speed'), hcAlt: $('hc-alt'),
-      hcHp: $('hc-hp'), hcTime: $('hc-time'), hcHint: $('hc-hint'), hcSight: $('hc-sight'),
+      hcHp: $('hc-hp'), hcTime: $('hc-time'), hcHint: $('hc-hint'), hcSight: $('hc-sight'), hcRk: $('hc-rk'),
       tank: $('tank-hud'), tkCross: $('tk-cross'), tkGun: $('tk-gun'), tkState: $('tk-state'), tkSpeed: $('tk-speed'),
       tkLoad: $('tk-load'), tkHp: $('tk-hp'), tkHint: $('tk-hint'), tkSight: $('tk-sight'),
       spectate: $('spectate'), specTag: $('spec-tag'), specWho: $('spec-who'), specHint: $('spec-hint'),
@@ -581,6 +581,8 @@ export class Hud {
     this._setVar(el.hcCross, '--h', h.heat.toFixed(2));
     this._text(el.hcSpeed, `${Math.round(h.speedKmh / 5) * 5} km/h`);
     this._text(el.hcAlt, `${Math.round(h.altitude)} m`);
+    this._text(el.hcRk, String(h.rockets));
+    this._set(el.hcRk.parentElement.style, 'opacity', h.rockets > 0 ? '1' : '0.45');
     this._set(el.hcHp.style, 'width', `${Math.round(Math.max(0, h.hp / HELI.hp) * 100)}%`);
     const left = Math.max(0, HELI.time - h.t);
     this._set(el.hcTime.style, 'width', `${Math.round((left / HELI.time) * 100)}%`);
@@ -594,13 +596,13 @@ export class Hud {
     this._set(el.hcHint.style, 'opacity', h.t < 9 ? '1' : '0');
     const touch = g.input.touch;
     const keys = ['forward', 'left', 'back', 'right', 'jump', 'sprint'];
-    const key = touch ? 'touch' : keys.map((a) => g.input.label(a)).join('') + g.input.label('crouch', 'KeyC');
+    const key = touch ? 'touch' : keys.map((a) => g.input.label(a)).join('') + g.input.label('crouch', 'KeyC') + g.input.label('reload');
     if (el.hcHint._key !== key) {
       el.hcHint._key = key;
       const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
       el.hcHint.innerHTML = touch
-        ? '<span>Wischen zielt</span> · <span>Stick fliegt</span> · <span>Pfeile: hoch und runter</span> · <span>Feuerknopf schießt</span>'
-        : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+        ? '<span>Wischen zielt</span> · <span>Stick fliegt</span> · <span>Pfeile: hoch und runter</span> · <span>Feuerknopf schießt</span> · <span>Raketen-Knopf feuert Raketen</span>'
+        : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · ${k('reload')} <span>Raketen</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
     }
   }
 

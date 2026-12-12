@@ -3,12 +3,13 @@ import { KILLERS, MOVE, ROCKETS, WEAPONS } from '../config.js';
 import { sparkTexture } from '../effects/textures.js';
 import { MAP } from '../world/map.js';
 
-// Raketen der Werfer Nashorn (fliegt geradeaus) und Habicht (Lenkrakete gegen Bomber und Spähdrohnen).
+// Raketen der Werfer Nashorn (fliegt geradeaus) und Habicht (Lenkrakete gegen Bomber und Spähdrohnen), dazu die
+// Granate des Panzers (game/tank.js) und die Raketen des Kampfhubschraubers (game/heli.js, Typ 'hydra').
 // Wie bei den Granaten rechnet nur das Spiel des Schützen Flug und Aufschlag aus; die anderen sehen eine
 // Kopie mitfliegen und lassen sie explodieren, wenn seine Meldung kommt (remoteBoom). Den Schaden am
 // eigenen Spieler rechnet dann jedes Spiel selbst aus (wie bei der Splittergranate).
 
-const WEAPON = { gerade: 'nashorn', lenk: 'habicht', panzer: 'panzer' };
+const WEAPON = { gerade: 'nashorn', lenk: 'habicht', panzer: 'panzer', hydra: 'hubschrauber' };
 const FORWARD = new THREE.Vector3(0, 0, -1);
 const DOWN = { x: 0, y: -1, z: 0 };
 // so weit draußen gibt es nichts mehr zu treffen (Meter von der Kartenmitte)
@@ -47,12 +48,14 @@ function rocketMesh(type) {
   if (type === 'panzer') return shellMesh();
   const s = ROCKETS[type].size;
   const lenk = type === 'lenk';
+  // Rakete des Kampfhubschraubers: schlank, hellgrau
+  const hydra = type === 'hydra';
   const root = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: lenk ? 0x59604f : 0x4b5733, roughness: 0.55, metalness: 0.25 });
+  const body = new THREE.MeshStandardMaterial({ color: lenk ? 0x59604f : hydra ? 0x8d918a : 0x4b5733, roughness: 0.55, metalness: 0.25 });
   const tip = new THREE.MeshStandardMaterial({ color: lenk ? 0x15181c : 0x5d6a3c, roughness: 0.4, metalness: 0.4 });
   const fin = new THREE.MeshStandardMaterial({ color: 0x2a2d30, roughness: 0.6, metalness: 0.5 });
-  const r = (lenk ? 0.035 : 0.042) * s;
-  const len = (lenk ? 0.95 : 0.6) * s;
+  const r = (lenk || hydra ? 0.035 : 0.042) * s;
+  const len = (lenk ? 0.95 : hydra ? 1.0 : 0.6) * s;
   root.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 12).rotateX(Math.PI / 2), body));
   // Spitze: beim Nashorn ein dicker Gefechtskopf, beim Habicht ein Suchkopf
   const head = lenk
@@ -86,7 +89,7 @@ export class Rockets {
     this.g = game;
     this.list = [];
     this.nextId = 0;
-    this.templates = { gerade: rocketMesh('gerade'), lenk: rocketMesh('lenk'), panzer: rocketMesh('panzer') };
+    this.templates = { gerade: rocketMesh('gerade'), lenk: rocketMesh('lenk'), panzer: rocketMesh('panzer'), hydra: rocketMesh('hydra') };
   }
 
   /**

@@ -9,7 +9,10 @@ import { packHeli } from './plane.js';
 // langsam und auch im Schwebeflug, damit man mit dem MG unter der Nase richtig zielen kann (ein Jet wäre für die
 // kleinen Ziele zu schnell). Die Maus zielt, der Hubschrauber dreht sich mit. W A S D fliegen vor, zur Seite und
 // zurück, Leertaste steigt, Shift sinkt (am Handy: Stick, Springen und Ducken). Linksklick schießt, das MG wird
-// dabei heiß; Rechtsklick holt das Ziel heran (Sicht aus dem Turm). Auf Dächern und am Boden kann man landen, an
+// dabei heiß; Rechtsklick holt das Ziel heran (Sicht aus dem Turm). R feuert (seit 12.12.2026) Raketen aus den
+// Behältern an den Stummelflügeln, abwechselnd links und rechts, gehalten eine nach der anderen (am Handy der
+// Raketenknopf). Zu Beginn fliegt er einige Sekunden von allein heran (Anflug, HELI.intro): Man sieht ihn von der
+// Seite, kann noch nichts tun und ist so lange auch nicht zu treffen. Auf Dächern und am Boden kann man landen, an
 // Wänden gleitet er entlang. Der eigene Körper ist so lange weg vom Boden (unsichtbar, nicht zu treffen), der
 // Hubschrauber selbst lässt sich abschießen, auch von der KI und mit Lenkraketen. Nach HELI.time Sekunden ist
 // der Sprit alle: Er fliegt allein davon, und man steht wieder dort, wo man ihn gerufen hat.
@@ -33,12 +36,18 @@ const CAM_UP = 2.6;
 const SIGHT = new THREE.Vector3(0, -0.8, -4.8);
 const FOV = 72;
 const FOV_SIGHT = 28;
-// Trefferkästen [Mitte, halbe Größe], Nase nach -Z: Rumpf mit Kanzel, Heckausleger mit Leitwerk, Stummelflügel
+// Trefferkästen [Mitte, halbe Größe], Nase nach -Z: Rumpf mit Kanzel und Seitenkästen, Triebwerke, Heckausleger,
+// Seitenflosse, Stummelflügel mit Raketenbehältern und Lenkflugkörpern (Modell: blender/fluggeraet.py)
 const BOXES = [
-  [[0, 0.55, -1.2], [0.8, 1.3, 4.4]],
-  [[0, 1.5, 5.85], [0.3, 1.1, 2.65]],
-  [[0, 0.15, -0.4], [2.45, 0.45, 0.8]],
+  [[0, 0.25, -1.4], [0.78, 1.11, 4.5]],
+  [[0, 0.93, 0.7], [1.3, 0.39, 1.7]],
+  [[0, 0.38, 5.65], [0.3, 0.42, 2.65]],
+  [[0, 1.02, 7.8], [0.4, 1.25, 0.8]],
+  [[0, -0.1, -0.41], [2.45, 0.47, 0.86]],
 ];
+// Halbmesser der Rotorscheiben (Meter)
+const MAIN_R = 6.3;
+const TAIL_R = 1.15;
 // Rotoren: Umdrehungen pro Sekunde
 const SPIN = 4.6;
 const TAIL_SPIN = 21;
@@ -59,6 +68,13 @@ const _m = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+// nur für die Kamera beim Anflug (_camPos braucht die anderen)
+const _ia = new THREE.Vector3();
+const _ib = new THREE.Vector3();
+const _ic = new THREE.Vector3();
+const _iq = new THREE.Quaternion();
+const _iq2 = new THREE.Quaternion();
+const _im = new THREE.Matrix4();
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -112,7 +128,7 @@ function heliModel(src) {
     for (const k of kids) k.removeFromParent();
     moving.push([n, kids]);
   }
-  flattenParts(model, ['HeliLamp'], ['Rotor', 'TailRotor', 'Turret', 'Smoke']);
+  flattenParts(model, ['HeliLamp'], ['Rotor', 'TailRotor', 'Turret', 'Smoke', 'RocketL', 'RocketR']);
   for (const [n, kids] of moving) {
     const node = model.getObjectByName(n);
     for (const k of kids) node?.add(k);
@@ -125,14 +141,15 @@ function heliModel(src) {
   const disc = (r, blades) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({
     map: discTexture(blades), transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
   }));
-  const main = disc(6.3, 4);
+  const main = disc(MAIN_R, 4);
   main.geometry.rotateX(-Math.PI / 2);
   main.position.y = 0.02;
   main.name = 'RotorDisc';
   model.getObjectByName('Rotor')?.add(main);
-  const tail = disc(0.66, 4);
+  const tail = disc(TAIL_R, 4);
   tail.geometry.rotateY(Math.PI / 2);
-  tail.position.x = 0.04;
+  // außen neben den Blättern (der Heckrotor sitzt links an der Flosse)
+  tail.position.x = Math.sign(model.getObjectByName('TailRotor')?.position.x || 1) * 0.04;
   tail.name = 'TailDisc';
   model.getObjectByName('TailRotor')?.add(tail);
   // ohne Nebel: vom Boden aus soll man ihn gut sehen (und abschießen können)
@@ -156,6 +173,8 @@ function partsOf(root) {
     turret,
     muzzle: root.getObjectByName('Muzzle'),
     smoke: root.getObjectByName('Smoke'),
+    // Startpunkte der Raketen vor den Behältern: links, rechts
+    pods: [root.getObjectByName('RocketL'), root.getObjectByName('RocketR')],
     spin: Math.random() * Math.PI * 2,
   };
 }
@@ -191,6 +210,16 @@ export class Heli {
     this.washT = 0;
     // Punkt unter dem Fadenkreuz
     this.aim = new THREE.Vector3();
+    // Raketen: übrig, Wartezeit bis zur nächsten, so viele sollen noch hinaus, Behälter der nächsten (0 links)
+    this.rockets = HELI.rockets.count;
+    this.rkT = 0;
+    this.rkQueue = 0;
+    this.rkSide = 0;
+    // Anflug: verbleibende Zeit, Start, Ziel, Richtung des Ausschwingens (siehe _planIntro)
+    this.intro = 0;
+    this.from = new THREE.Vector3();
+    this.to = new THREE.Vector3();
+    this.side = new THREE.Vector3();
     // die nach Ablauf der Zeit allein davonfliegen (eigene und fremde): { root, parts, vel, t, engine }
     this.leavers = [];
     // fremde Hubschrauber (Figur -> { root, parts, enemy, engine, hp, ... })
@@ -225,18 +254,23 @@ export class Heli {
     this.reset();
     this.state = 'fly';
     g.landscape.build();
-    // über der Stelle, an der man ihn ruft, mit Blick in die eigene Richtung (etwas nach unten)
-    this.pos.set(p.feet.x, Math.max(p.feet.y, 0) + HELI.height, p.feet.z);
+    // Ziel des Anflugs: über der Stelle, an der man ihn ruft, mit Blick in die eigene Richtung (etwas nach unten)
+    this.to.set(p.feet.x, Math.max(p.feet.y, 0) + HELI.height, p.feet.z);
+    this._planIntro(p.yaw);
+    this.intro = HELI.intro.time;
+    this.pos.copy(this.from);
     this.prev.copy(this.pos);
     this.rpos.copy(this.pos);
     this.vel.set(0, 0, 0);
-    this.yaw = this.aimYaw = p.yaw;
-    this.aimPitch = -0.3;
+    this.yaw = this.aimYaw = this._introYaw(0);
+    this.aimPitch = -0.08;
     this.pitch = this.roll = this.yawRate = 0;
     this.hp = HELI.hp;
     this.t = this.sight = this.hitT = this.fireT = this.heat = this.gunT = this.dryT = 0;
     this.hot = false;
     this.farWarn = false;
+    this.rockets = HELI.rockets.count;
+    this.rkT = this.rkQueue = this.rkSide = 0;
     this.root = this.template.clone();
     this.parts = partsOf(this.root);
     g.scene.add(this.root);
@@ -250,7 +284,45 @@ export class Heli {
     g.airstrikes.cancel();
     if (g.buyMenu.open) g.closeBuyMenu();
     this.engine = g.audio.loop('heli');
-    g.hud.message('Du fliegst den Kampfhubschrauber', g.input.touch ? 'Wischen zielt · Feuerknopf schießt' : 'Maus zielt · Linksklick schießt', 3);
+    g.hud.message('Kampfhubschrauber im Anflug', 'Gleich übernimmst du das Steuer', HELI.intro.time - 0.4);
+  }
+
+  // Anflug planen: Start HELI.intro.dist hinter dem Ziel (er fliegt dorthin, wohin man schaut, und man übernimmt
+  // mit Blick nach vorn); liegt auf dem Weg ein Berg, eine andere Richtung
+  _planIntro(yaw) {
+    const cfg = HELI.intro;
+    let best = null;
+    for (const da of [0, 0.7, -0.7, 1.4, -1.4, Math.PI]) {
+      const a = yaw + da;
+      const sx = this.to.x + Math.sin(a) * cfg.dist, sz = this.to.z + Math.cos(a) * cfg.dist;
+      // knappster Abstand zum Boden unter dem Weg
+      let free = Infinity;
+      for (let i = 0; i <= 12; i++) {
+        const k = i / 12;
+        const x = sx + (this.to.x - sx) * k, z = sz + (this.to.z - sz) * k;
+        const y = this.to.y + cfg.climb * (1 - k * k);
+        free = Math.min(free, y - this._groundAt(x, z, y + 0.5));
+      }
+      if (!best || free > best.free) best = { a, sx, sz, free };
+      if (free > 12) break;
+    }
+    this.from.set(best.sx, this.to.y + cfg.climb, best.sz);
+    // zur Seite ausschwingen (zufällig links oder rechts); von dort schaut am Anfang die Kamera
+    const sgn = Math.random() < 0.5 ? -1 : 1;
+    this.side.set(Math.cos(best.a) * sgn, 0, -Math.sin(best.a) * sgn);
+  }
+
+  /** Ort auf dem Anflug bei Fortschritt s (0 Start, 1 Ziel): erst hoch und zur Seite ausgeschwungen, dann tiefer */
+  _introAt(s, out) {
+    out.lerpVectors(this.from, this.to, s);
+    out.y = this.to.y + (this.from.y - this.to.y) * (1 - s * s);
+    return out.addScaledVector(this.side, HELI.intro.swing * Math.sin(Math.PI * s) ** 2);
+  }
+
+  /** Flugrichtung auf dem Anflug bei Fortschritt s */
+  _introYaw(s) {
+    const k = HELI.intro.swing * Math.PI * Math.sin(2 * Math.PI * s);
+    return Math.atan2(-(this.to.x - this.from.x + this.side.x * k), -(this.to.z - this.from.z + this.side.z * k));
   }
 
   /** alles weg, der Körper steht wieder am Boden (neue Runde, neue Partie) */
@@ -258,6 +330,7 @@ export class Heli {
     const g = this.g;
     if (this.state !== null) g.player.collider.setEnabled(true);
     this.state = null;
+    this.intro = 0;
     if (this.root) {
       g.scene.remove(this.root);
       this.root = null;
@@ -302,7 +375,8 @@ export class Heli {
 
   /** Treffer auf den eigenen Hubschrauber; liefert den Schaden, der ankam */
   damage(amount, by, weapon) {
-    if (this.state !== 'fly' || this.hp <= 0) return 0;
+    // beim Anflug ist er nicht zu treffen (man kann ja noch nichts tun)
+    if (this.state !== 'fly' || this.hp <= 0 || this.intro > 0) return 0;
     // gepanzert: Kugeln richten nur den Anteil HELI.armor aus, Raketen den vollen Schaden
     const def = WEAPONS[weapon];
     const k = def && !def.rocket ? HELI.armor : 1;
@@ -357,7 +431,7 @@ export class Heli {
   // ---------- Steuern ----------
   /** Maus (Zähler) und Wischen (Grad) verschieben die Zielrichtung; wie zu Fuß, im Visier entsprechend feiner */
   steer(mouse, look) {
-    if (this.state !== 'fly') return;
+    if (this.state !== 'fly' || this.intro > 0) return;
     const g = this.g;
     const fov = FOV + (FOV_SIGHT - FOV) * smooth(this.sight);
     const zoom = Math.tan((fov * DEG) / 2) / Math.tan(((g.settings.fov || 90) * DEG) / 2);
@@ -376,9 +450,15 @@ export class Heli {
       this.abort();
       return;
     }
-    this.t += dt;
     this.hitT = Math.max(0, this.hitT - dt);
     this.fireT = Math.max(0, this.fireT - dt);
+    // Anflug: Er fliegt von allein (Tasten zählen nicht, auch nicht für danach)
+    if (this.intro > 0) {
+      input.consume('reload');
+      this._intro(dt);
+      return;
+    }
+    this.t += dt;
     let fwd = 0, side = 0, up = 0, fire = false;
     // in der Pause (online läuft die Welt weiter) bleibt er in der Luft stehen
     if (g.state === 'playing') {
@@ -396,6 +476,9 @@ export class Heli {
       }
       this.sight = clamp(this.sight + (input.alt ? dt : -dt) * 5, 0, 1);
       fire = input.fire;
+      // R: ein Druck zwei Raketen (links und rechts), gehalten eine nach der anderen
+      if (input.consume('reload')) this.rkQueue = Math.max(this.rkQueue, 2);
+      else if (input.isDown('reload') && this.rkQueue < 1) this.rkQueue = 1;
     }
     if (this.t > HELI.time) {
       g.hud.message('Der Sprit ist alle', 'Der Hubschrauber fliegt allein zurück', 2);
@@ -405,6 +488,40 @@ export class Heli {
     this._move(dt, clamp(fwd, -1, 1), clamp(side, -1, 1), clamp(up, -1, 1));
     this._place(this.pos);
     this._gun(dt, fire);
+    this._salvo(dt);
+  }
+
+  // Anflug: Er fliegt von allein heran, legt sich in die Kurve und bremst am Ende mit hochgezogener Nase ab. Das
+  // Tempo bleibt in der ersten Hälfte gleich, in der zweiten nimmt es gleichmäßig bis zum Schweben ab.
+  _intro(dt) {
+    const t = 1 - (this.intro = Math.max(0, this.intro - dt)) / HELI.intro.time;
+    const s = t < 0.5 ? (4 / 3) * t : (4 / 3) * (0.75 - (1 - t) ** 2);
+    this._introAt(s, _v);
+    // nie in den Boden oder auf ein Dach
+    this.groundY = this._groundAt(_v.x, _v.z, _v.y + 0.5);
+    _v.y = Math.max(_v.y, this.groundY + SKID + 3);
+    this.vel.subVectors(_v, this.pos).divideScalar(Math.max(dt, 1e-4));
+    this.pos.copy(_v);
+    const yaw = this._introYaw(Math.min(s, 0.999));
+    this.yawRate = wrap(yaw - this.yaw) / Math.max(dt, 1e-4);
+    this.yaw = this.aimYaw = yaw;
+    this.aimPitch = -0.08 - 0.22 * smooth(t);
+    // Nase: im schnellen Flug unten, beim Abbremsen oben, am Ende waagerecht; in der Kurve schräg
+    const wantPitch = t < 0.45 ? -0.2 : t < 0.85 ? 0.2 : 0.2 * (1 - (t - 0.85) / 0.15);
+    const speed = Math.hypot(this.vel.x, this.vel.z);
+    const wantRoll = clamp(this.yawRate * 0.6 * clamp(speed / 30, 0, 1), -0.4, 0.4);
+    this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 3);
+    this.roll += (wantRoll - this.roll) * Math.min(1, dt * 3);
+    this._place(this.pos);
+    if (this.intro <= 0) this._takeOver();
+  }
+
+  // Ende des Anflugs: Jetzt steuert man selbst
+  _takeOver() {
+    const g = this.g;
+    this.vel.set(0, 0, 0);
+    this.yawRate = 0;
+    g.hud.message('Du fliegst den Kampfhubschrauber', g.input.touch ? 'Wischen zielt · Feuerknopf schießt' : 'Maus zielt · Linksklick schießt', 3);
   }
 
   // Bewegung: Nase folgt der Zielrichtung, Schub vor, zur Seite, hoch und runter; Wände, Boden und Grenzen
@@ -571,6 +688,51 @@ export class Heli {
     this.fireT = 0.06;
   }
 
+  // ---------- Raketen ----------
+  _salvo(dt) {
+    const g = this.g;
+    this.rkT = Math.max(0, this.rkT - dt);
+    if (this.rkQueue <= 0 || this.rkT > 0) return;
+    if (this.rockets <= 0) {
+      this.rkQueue = 0;
+      g.audio.play('dry');
+      g.hud.message('Keine Raketen mehr', '', 1.2);
+      return;
+    }
+    if (g.match.fireBlocked) {
+      this.rkQueue = 0;
+      return;
+    }
+    this._rocket();
+    this.rkQueue--;
+    this.rkT = HELI.rockets.interval;
+  }
+
+  // eine Rakete: aus dem Behälter (abwechselnd links und rechts) auf den Punkt unter dem Fadenkreuz, etwas gestreut.
+  // Flug, Treffer und Explosion wie beim Raketenwerfer (weapons/rockets.js, Typ 'hydra'), die anderen sehen sie mit.
+  _rocket() {
+    const g = this.g;
+    g.match.onAttack?.();
+    this._aimPoint(this.aim);
+    const pod = this.parts?.pods[this.rkSide];
+    this.rkSide = 1 - this.rkSide;
+    if (pod) pod.getWorldPosition(_m);
+    else _m.copy(this.pos);
+    _d.subVectors(this.aim, _m).normalize();
+    const r = HELI.rockets.spread * DEG;
+    _d.x += (Math.random() * 2 - 1) * r;
+    _d.y += (Math.random() * 2 - 1) * r;
+    _d.z += (Math.random() * 2 - 1) * r;
+    _d.normalize();
+    const id = g.rockets.fire('hydra', _m, _d, { owner: g.myKey });
+    g.match.rocketFx?.(id, 'hydra', _m, _d, null);
+    this.rockets--;
+    g.audio.play('rocketLaunch');
+    g.effects.muzzleFlash(_m);
+    g.rockets.backblast(_c.copy(_m).addScaledVector(_d, 0.9), _d);
+    this.fireT = 0.1;
+  }
+
   // Punkt unter dem Fadenkreuz: Strahl aus der Kamera bis zur ersten Wand, Figur, Klappziel, Drohne oder
   // einem fremden Fluggerät; ohne Treffer weit voraus. Gesucht wird erst ab der Höhe des Hubschraubers (sonst
   // träfe der Strahl eine Wand hinter ihm).
@@ -626,7 +788,7 @@ export class Heli {
       this.engine?.set(0.62 + 0.3 * clamp(speed / S.forward, 0, 1) + 0.12 * clamp(Math.abs(this.vel.y) / S.climb, 0, 1));
       this._smoke(dt, this, this.hp / HELI.hp);
       this._wash(dt, this, this.rpos, this.rpos.y - SKID - this.groundY);
-      g.hud.heli(this);
+      g.hud.heli(this.intro > 0 ? null : this);
     }
     this._leavers(dt);
     this._others(dt);
@@ -762,6 +924,7 @@ export class Heli {
   /** Kamera: hinter dem Hubschrauber mit Blick in die Zielrichtung, im Visier am MG-Turm */
   camera(dt) {
     if (this.state !== 'fly') return false;
+    if (this.intro > 0) return this._introCam();
     const g = this.g;
     const cam = g.camera;
     const s = smooth(this.sight);
@@ -783,6 +946,33 @@ export class Heli {
     }
     if (this.root) this.root.visible = s < 0.6;
     g.setFov(FOV + (FOV_SIGHT - FOV) * s);
+    cam.updateMatrixWorld();
+    return true;
+  }
+
+  // Kamera beim Anflug: erst von der Seite (außen neben der Kurve, Blick auf ihn), dann gleitet sie auf einem Bogen
+  // um ihn herum (nicht quer durchs Heck) hinter den Hubschrauber, genau dorthin, wo sie danach beim Fliegen sitzt
+  _introCam() {
+    const g = this.g;
+    const cam = g.camera;
+    this._interp();
+    const t = 1 - this.intro / HELI.intro.time;
+    const k = smooth((t - 0.3) / 0.65);
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    // beide Stellen gemessen vom Hubschrauber aus: seitlich, und dahinter wie beim Fliegen
+    _ia.set(this.side.x * 14 - fx * 3, 2.5, this.side.z * 14 - fz * 3);
+    this._camPos(_ic, this.rpos).sub(this.rpos);
+    const a0 = Math.atan2(_ia.x, _ia.z), r0 = Math.hypot(_ia.x, _ia.z);
+    const a = a0 + wrap(Math.atan2(_ic.x, _ic.z) - a0) * k, r = r0 + (Math.hypot(_ic.x, _ic.z) - r0) * k;
+    const p = cam.position.set(this.rpos.x + Math.sin(a) * r, this.rpos.y + _ia.y + (_ic.y - _ia.y) * k, this.rpos.z + Math.cos(a) * r);
+    if (k < 1) p.y = Math.max(p.y, Math.max(g.landscape.meshY(p.x, p.z), MAP.water ?? -Infinity) + 1.5);
+    _ib.set(this.rpos.x + fx * 1.5, this.rpos.y + 0.4, this.rpos.z + fz * 1.5);
+    _im.lookAt(p, _ib, UP);
+    _iq.setFromRotationMatrix(_im);
+    _iq2.setFromEuler(_e.set(this.aimPitch, this.aimYaw, -this.roll * 0.15, 'YXZ'));
+    cam.quaternion.slerpQuaternions(_iq, _iq2, k);
+    if (this.root) this.root.visible = true;
+    g.setFov(FOV);
     cam.updateMatrixWorld();
     return true;
   }
@@ -823,7 +1013,8 @@ export class Heli {
   targets() {
     const g = this.g;
     const out = [];
-    if (this.flying && this.root) out.push({ key: g.myKey, pos: this.root.position, root: this.root, heli: true });
+    // beim Anflug noch nicht (dann ist er nicht zu treffen)
+    if (this.flying && this.root && this.intro <= 0) out.push({ key: g.myKey, pos: this.root.position, root: this.root, heli: true });
     for (const [r, o] of this.others) if (r.key) out.push({ key: r.key, pos: o.root.position, root: o.root, heli: true });
     return out;
   }

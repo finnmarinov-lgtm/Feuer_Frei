@@ -1094,8 +1094,8 @@ export class Game {
       cam.updateProjectionMatrix();
       return;
     }
-    // Atombombe von weitem bzw. Sicht aus dem Bomber
-    this.hud.cine(this.nuke.cine && this.state !== 'results');
+    // Atombombe von weitem bzw. Sicht aus dem Bomber, Anflug des Kampfhubschraubers
+    this.hud.cine((this.nuke.cine || this.heli.intro > 0) && this.state !== 'results');
     if (this.piloting || this.nuke.cine) this.freeLook.relax(dt);
     else this.freeLook.reset();
     if (this.state !== 'results' && (this.nuke.camera(dt) || this.flight.camera(dt) || this.heli.camera(dt) || this.tanks.camera())) return;

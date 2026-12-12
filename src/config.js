@@ -142,7 +142,7 @@ export const STREAKS = {
   luftschlag: { id: 'luftschlag', name: 'Luftschlag', kills: 3, info: 'Ein Jet feuert mit der Bordkanone in den Kreis' },
   hubschrauber: {
     id: 'hubschrauber', name: 'Kampfhubschrauber', kills: 4,
-    info: 'Du fliegst ihn selbst und schießt mit dem MG genau dorthin, wohin du zielst',
+    info: 'Du fliegst ihn selbst und schießt mit MG und Raketen genau dorthin, wohin du zielst',
   },
   atombombe: {
     id: 'atombombe', name: 'Atombombe', kills: { training: 5, duel: 5, team: 7 }, unlock: true,
@@ -178,6 +178,11 @@ export const HELI = {
   // treffen genau, Dauerfeuer streut), Hitze pro Schuss, Abkühlen pro Sekunde (bei 1 überhitzt, weiter geht es
   // erst unter cool), so weit reichen die Kugeln (Meter)
   gun: { rpm: 700, spread: 0.25, bloom: 0.45, heat: 0.04, cooling: 0.2, cool: 0.3, range: 420 },
+  // Anflug (game/heli.js): so lange fliegt er von allein heran (Sekunden), aus dieser Entfernung (Meter), so viel
+  // höher startet er und so weit schwingt er unterwegs zur Seite aus (Meter)
+  intro: { time: 5, dist: 150, climb: 22, swing: 18 },
+  // Raketen (Taste R): so viele, Abstand zwischen zwei (Sekunden), Streuung (Grad); Flug und Wirkung: ROCKETS.hydra
+  rockets: { count: 16, interval: 0.22, spread: 0.5 },
 };
 
 // Atombombe: Anflug im Bomber (siehe game/flight.js). Wirkung: Das gegnerische Team ist ausgelöscht,
@@ -332,6 +337,8 @@ export const ROCKETS = {
   },
   // Granate der Panzerkanone (game/tank.js): fliegt schnell und fast gerade, kein Raketenmotor
   panzer: { start: 190, speed: 190, accel: 0, gravity: 3, life: 3.5, radius: 5.5, damage: 165, armorPen: 0.9, plane: 260, drone: 200, size: 0.7 },
+  // Raketen des Kampfhubschraubers (Taste R, game/heli.js): ungelenkt, schnell, je Behälter acht
+  hydra: { start: 80, speed: 230, accel: 450, gravity: 1.5, life: 4, radius: 5, damage: 140, armorPen: 0.8, plane: 180, drone: 200, size: 1 },
 };
 
 export const WEAPONS = {
