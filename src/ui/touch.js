@@ -321,7 +321,10 @@ export class TouchControls {
     const busy = m.busy;
     // derselbe Knopf nimmt an einer vollen Munitionskiste die Munition (die Bombe geht vor)
     const ammo = g.ammo.near?.ready && g.ammo.need > 0;
-    const useLabel = busy ? (m.plantT > 0 ? 'Legen …' : 'Entschärfen …') : action === 'plant' ? 'Bombe legen' : action === 'defuse' ? 'Entschärfen' : ammo ? 'Munition' : '';
+    // Battle Royale: Beutekiste öffnen (geht vor der Munition)
+    const loot = !!g.loot?.near;
+    const useLabel = busy ? (m.plantT > 0 ? 'Legen …' : 'Entschärfen …') : action === 'plant' ? 'Bombe legen' : action === 'defuse' ? 'Entschärfen'
+      : loot ? 'Kiste' : ammo ? 'Munition' : '';
     this._toggle(this.el.use, !!useLabel);
     if (useLabel && this.el.use._label !== useLabel) {
       this.el.use._label = useLabel;

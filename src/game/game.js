@@ -12,6 +12,7 @@ import { Targets } from './targets.js';
 import { Training } from './match.js';
 import { Duel } from './duel.js';
 import { TeamMatch } from './teams.js';
+import { RoyaleMatch } from './royale.js';
 import { RemotePlayer } from './remote.js';
 import { KillCam } from './killcam.js';
 import { Airstrikes } from './airstrike.js';
@@ -22,6 +23,7 @@ import { Nuke } from './nuke.js';
 import { FreeLook } from './freelook.js';
 import { Banana } from './banana.js';
 import { AmmoCrates } from './ammo.js';
+import { LootCrates } from './loot.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../weapons/viewmodel.js';
 import { WeaponSystem } from '../weapons/weapons.js';
@@ -134,6 +136,8 @@ export class Game {
     // Munitionskisten an festen Stellen jeder Karte, aufnehmen mit E (Finn 11.12.2026)
     this.ammo = new AmmoCrates(this, assets.models.ammo);
     this.ammo.build();
+    // Beutekisten im Battle Royale (stellt royale.js auf)
+    this.loot = new LootCrates(this);
     // Training oder 1 gegen 1: match ist die gerade laufende Partie
     this.mode = 'training';
     this.training = new Training(this);
@@ -420,6 +424,7 @@ export class Game {
     this.arena.clear();
     this.arena.build();
     this.ammo.build();
+    this.loot.clear();
     this.env.fitShadow(MAP.shadow);
     this._shadowAt = null;
     this._groundFog();
@@ -549,7 +554,8 @@ export class Game {
     this.hud.setSpectator(!!opts.spectate);
     this.viewmodel.knifeSkin = TEAM_KNIFE[me.team];
     this.viewmodel.looks = this.looks;
-    this.match = new TeamMatch(this, net, opts);
+    // Battle Royale: ein Team-Spiel, in dem jeder gegen jeden spielt (nur mit der KI, siehe royale.js)
+    this.match = opts.royale ? new RoyaleMatch(this, net, opts) : new TeamMatch(this, net, opts);
     this.grenades.clear();
     this.rockets.clear();
     this._clearStreaks();
@@ -693,6 +699,7 @@ export class Game {
     const touch = this.input.touch;
     if (what === 'buy') return touch ? 'tippe auf „Kaufen“' : `mit ${this.input.label('buy')} öffnest du das Kaufmenü`;
     if (what === 'use') return touch ? 'Bomben-Knopf halten' : `${this.input.label('use')} halten`;
+    if (what === 'loot') return touch ? 'dem Knopf „Kiste“' : this.input.label('use');
     return '';
   }
 
@@ -812,6 +819,8 @@ export class Game {
       this.nuke.tick(dt);
     }
     this.targets.tick(dt, this.time);
+    // Beutekiste vor Munitionskiste (beide auf der Taste E)
+    this.loot.tick(dt);
     this.ammo.tick(dt);
     this.physics.step();
     // eigener Tod (egal wodurch) unterbricht die Abschussserie
@@ -1005,6 +1014,7 @@ export class Game {
       this.nuke.update(dt);
     }
     this.banana.update(dt);
+    this.loot.update(dt);
     this.ammo.update(dt);
     this.effects.update(dt);
 

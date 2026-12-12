@@ -296,6 +296,7 @@ export class Radar {
     this._fires(c);
     this._drones(c);
     this._ammo(c);
+    this._loot(c);
     if (m.duel) {
       this.spotT -= passed;
       if (this.spotT <= 0) {
@@ -397,6 +398,10 @@ export class Radar {
 
   // Startbereiche: der eigene in der eigenen Teamfarbe, der andere in der des Gegners
   _zones(c, m) {
+    if (m.royale) {
+      this._royale(c, m);
+      return;
+    }
     const colors = m.teamMode ? ZONE_COLOR : ZONE_COLOR_DUEL;
     const theirs = m.teamMode ? otherTeam(m.myTeam) : m.them;
     const sides = [[m.side, colors[m.myTeam]], [m.side === 'west' ? 'east' : 'west', colors[theirs]]];
@@ -431,6 +436,50 @@ export class Radar {
       c.lineWidth = 1.2;
       c.strokeStyle = '#fff';
       c.stroke();
+    }
+  }
+
+  // Battle Royale: außerhalb der Zone bläulich abgedunkelt, der Kreis blau, der nächste Kreis weiß gestrichelt
+  _royale(c, m) {
+    const z = m.zone;
+    if (!z) return;
+    const cx = this._sx(z.cur.x), cz = this._sy(z.cur.z), r = Math.max(0, z.cur.r * this.k);
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, this.w, this.h);
+    c.arc(cx, cz, r, 0, Math.PI * 2, true);
+    c.fillStyle = 'rgba(40, 80, 200, 0.28)';
+    c.fill('evenodd');
+    c.beginPath();
+    c.arc(cx, cz, r, 0, Math.PI * 2);
+    c.lineWidth = 2 * this.u;
+    c.strokeStyle = 'rgba(110, 170, 255, 0.95)';
+    c.stroke();
+    if (z.state !== 'done') {
+      c.beginPath();
+      c.arc(this._sx(z.next.x), this._sy(z.next.z), Math.max(1.5, z.next.r * this.k), 0, Math.PI * 2);
+      c.setLineDash([5 * this.u, 4 * this.u]);
+      c.lineWidth = 1.5 * this.u;
+      c.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // Beutekisten (Battle Royale): goldenes Kästchen, solange sie zu ist
+  _loot(c) {
+    const list = this.g.loot.list;
+    if (!list.length) return;
+    const s = 5 * this.u;
+    c.lineWidth = 1.2 * this.u;
+    c.fillStyle = '#c99a2e';
+    c.strokeStyle = '#ffe28a';
+    for (const l of list) {
+      if (l.looted) continue;
+      const x = this._sx(l.pos.x) - s / 2;
+      const y = this._sy(l.pos.z) - s / 2;
+      c.fillRect(x, y, s, s);
+      c.strokeRect(x, y, s, s);
     }
   }
 

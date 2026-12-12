@@ -243,7 +243,8 @@ export class KillCam {
     // eigene Figur mit den eigenen Zuständen
     this.ghost ||= new RemotePlayer(g, { ghost: true });
     const gh = this.ghost;
-    gh.setActive(true, g.match.myTeam);
+    // im Battle Royale ist jeder sein eigenes Team: die eigene Figur trägt dort Rot
+    gh.setActive(true, g.match.royale ? g.match.team : g.match.myTeam);
     gh.setLooks(g.looks);
     gh.snaps = this.self.slice();
     gh.clockOff = 0;
@@ -570,7 +571,8 @@ export class KillCam {
     }
     let left = '';
     const lives = m.lives[m.me] ?? 0;
-    if (m.phase === 'live' && m.respawnT > 0 && lives > 0) left = `Zurück in ${Math.ceil(m.respawnT)} s`;
+    if (m.royale) left = m.phase === 'live' && m.outT > 0 ? `Platz ${m.place} · Auswertung in ${Math.ceil(m.outT)} s` : '';
+    else if (m.phase === 'live' && m.respawnT > 0 && lives > 0) left = `Zurück in ${Math.ceil(m.respawnT)} s`;
     else if (m.phase === 'live' && lives <= 0) left = 'Keine Leben mehr in dieser Runde';
     g.hud.spectate({ view, tag, who, hint, left, info });
   }

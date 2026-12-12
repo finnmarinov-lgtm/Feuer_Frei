@@ -96,6 +96,33 @@ export const BOMB = {
 // Sekunden bis zur nächsten Kiste in einer Partie (training: im Training); Stellen pro Karte in MAP.ammo
 export const AMMO = { reach: 1.7, cooldown: 30, training: 10 };
 
+// Battle Royale auf der Insel (Finns Wunsch vom 11.12.2026): jeder gegen jeden mit der KI, ein Leben, Beute aus
+// Kisten statt Kaufen und eine Zone, die immer kleiner wird. bots: wählbare Zahl der Gegner. freeze: Sekunden
+// bis zum Start. start: Radius (m) des ersten Kreises, er umfasst die ganze Insel. Je Phase: so lange (s) steht
+// der Kreis, dann zieht er sich in shrink Sekunden auf den Radius r zusammen (Mitte zufällig, immer im alten
+// Kreis); wer draußen steht, verliert dps Lebenspunkte pro Sekunde (Weste und Helm helfen nicht).
+// outTime: so lange schaut man nach dem eigenen Aus noch zu, dann kommt die Auswertung.
+export const ROYALE = {
+  bots: [5, 9, 14],
+  freeze: 6,
+  start: 112,
+  outTime: 7,
+  phases: [
+    { wait: 50, shrink: 40, r: 70, dps: 2 },
+    { wait: 40, shrink: 35, r: 45, dps: 4 },
+    { wait: 35, shrink: 30, r: 26, dps: 6 },
+    { wait: 30, shrink: 25, r: 13, dps: 9 },
+    { wait: 25, shrink: 25, r: 0, dps: 14 },
+  ],
+  // Beutekisten: so nah (waagerecht, m) muss man heran; was drin sein kann, mit Gewicht (je höher, desto öfter)
+  reach: 1.7,
+  weapons: [['falke', 5], ['keiler', 4], ['wolf', 5], ['luchs', 3], ['adler', 2], ['nashorn', 1], ['habicht', 1]],
+  pistols: [['kobra', 1], ['hornisse', 1]],
+  grenades: [['he', 3], ['flash', 2], ['smoke', 2], ['brand', 2]],
+  // Wahrscheinlichkeiten: Pistole, Weste, Helm (zur Weste), Granate
+  chance: { pistol: 0.35, vest: 0.6, helmet: 0.35, grenade: 0.6 },
+};
+
 export const BANANA = {
   chance: 1 / 350,
   every: 5,
@@ -222,6 +249,8 @@ export const KILLERS = {
   hubschrauber: { id: 'hubschrauber', name: 'Kampfhubschrauber', reward: 150, damage: 24, headMul: 1.6, armorPen: 0.8, rangeMod: 0.985 },
   bombe: { id: 'bombe', name: 'Bombe', reward: 0 },
   atombombe: { id: 'atombombe', name: 'Atombombe', reward: 0 },
+  // Battle Royale: außerhalb der Zone erwischt
+  zone: { id: 'zone', name: 'Zone', reward: 0 },
 };
 
 // Schnellnachrichten im 1 gegen 1 (T, dann 1 bis 6). Übertragen wird nur die Nummer.

@@ -79,7 +79,12 @@ export class TeamMatch extends Duel {
     net.onMessage = (msg, from) => this._recvNet(msg, from);
     // die KI-Spieler rechnet nur der Host
     const bots = [...this.roster.values()].filter((e) => e.bot && !e.left);
-    this.squad = this.isHost && bots.length ? new Squad(game, this, bots) : null;
+    this.squad = this.isHost && bots.length ? new Squad(game, this, bots, this._squadOpts()) : null;
+  }
+
+  /** Einstellungen für die KI-Spieler (Battle Royale: jeder gegen jeden, siehe royale.js) */
+  _squadOpts() {
+    return {};
   }
 
   reset() {

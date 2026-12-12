@@ -345,6 +345,13 @@ body.radar #tasks-hud { top: 328px; }
 #scope .scope-lines::after { top: 0; bottom: 0; left: 50%; width: 1px; }
 
 #vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(190, 20, 10, 0.55) 100%); }
+/* Battle Royale: außerhalb der Zone ein bläulicher Rand, der pulsiert, und die Warnung oben */
+body.zone-out #hud::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, rgba(50, 100, 255, 0.5) 100%); animation: zonepulse 1.1s ease-in-out infinite alternate; }
+@keyframes zonepulse { from { opacity: 0.55; } to { opacity: 1; } }
+#zone-warn { position: absolute; left: 50%; top: 148px; transform: translateX(-50%); padding: 4px 16px; border-radius: 6px; font-size: 19px; font-weight: 700; color: #e2ecff; background: rgba(30, 64, 170, 0.85); box-shadow: 0 0 22px rgba(70, 120, 255, 0.5); white-space: nowrap; }
+/* Battle Royale: kein Geld und kein Kaufmenü */
+body.royale #money, body.royale #buyhint { display: none !important; }
+.royale-board td.n:first-child, .royale-board th.n:first-child { width: 3.2em; text-align: center; }
 #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
 
 /* ---------- Kaufmenü ---------- */
@@ -945,6 +952,8 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
   background: radial-gradient(circle at 35% 30%, #fff3b0, #f2b33d 45%, #a86e0c); box-shadow: inset 0 0 0 0.09em #8a5a08; }
 /* Knopf im Hauptmenü mit Münzstand; leuchtet, wenn es für eine Kiste reicht */
 .buttons button.kisten-btn { display: flex; justify-content: space-between; align-items: center; }
+/* Battle Royale im Hauptmenü: goldener Rand wie eine Beutekiste */
+.buttons button.royale-btn { border-color: rgba(255, 212, 81, 0.55); }
 .kisten-btn em { font-style: normal; font-size: 0.85em; display: flex; align-items: center; gap: 6px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .buttons button.kisten-btn.ready { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px rgba(242, 179, 61, 0.22); }
 /* Auswertung: Münzen aus der Partie */

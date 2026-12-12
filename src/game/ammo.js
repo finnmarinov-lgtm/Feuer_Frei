@@ -11,7 +11,7 @@ import { MAP } from '../world/map.js';
 // Waffen; danach ist die Kiste weg, der Ring füllt sich, bis eine neue da ist (Partie 30 s, Training 10 s).
 // Jeder hat seine eigenen Kisten, übers Netz geht dabei nichts: Wer neu startet, findet alle voll.
 
-const RING_VS = /* glsl */ `
+export const RING_VS = /* glsl */ `
 varying vec2 vUv;
 void main() {
   vUv = uv;
@@ -19,7 +19,7 @@ void main() {
 }`;
 
 // Ring am Boden: voll leuchtend (bereit) oder als Kreisbogen, der sich bis zur nächsten Kiste füllt
-const RING_FS = /* glsl */ `
+export const RING_FS = /* glsl */ `
 uniform vec3 color;
 uniform vec3 dim;
 uniform float progress;
@@ -313,7 +313,10 @@ export class AmmoCrates {
     let kind = null;
     let secs = 0;
     const c = this.near;
-    if (g.state === 'playing' && c && !g.match.useAction) {
+    if (g.state === 'playing' && g.loot?.prompt) {
+      // Battle Royale: eine Beutekiste geht vor (loot.js)
+      kind = 'loot';
+    } else if (g.state === 'playing' && c && !g.match.useAction) {
       if (!c.ready) {
         kind = 'wait';
         secs = Math.max(1, Math.ceil(c.t));

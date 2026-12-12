@@ -7,6 +7,7 @@ import { shotEnd } from '../game/duel.js';
 import { hitPlane } from '../game/flight.js';
 import { hitHeli } from '../game/heli.js';
 import { flashAmount } from '../weapons/grenades.js';
+import { throughBush } from '../world/flora.js';
 
 // KI-Spieler. Er spielt wie ein Mensch: eigener Körper mit derselben Bewegung, Kaufen in der
 // Kaufzeit, Sehen (Blickfeld, Wände, Rauch) und Hören (Schritte, Schüsse), Zielen mit Reaktionszeit
@@ -15,7 +16,9 @@ import { flashAmount } from '../weapons/grenades.js';
 //
 // Wer Gegner und Mitspieler sind, sagt ihm seine "Welt" (world): im 1 gegen 1 gegen die KI nur der
 // Mensch (botnet.js), im Team-Spiel alle anderen (squad.js). Gegner sind "Figuren" mit key, team,
-// alive, feet, eyeHeight, running (rennt hörbar) und protected (Spawn-Schutz).
+// alive, feet, eyeHeight, running (rennt hörbar) und protected (Spawn-Schutz). Im Battle Royale
+// (world.royale) ist jeder gegen jeden: Sie bleibt in der Zone, plündert Kisten statt zu kaufen und
+// versteckt sich manchmal in einem Busch (Büsche versperren ihr auch die Sicht).
 
 // weak: kauft keine Gewehre und läuft etwas langsamer (Anfänger)
 // sky: so wahrscheinlich kümmert sie sich um eine Drohne oder einen Bomber, notice: so spät (Sekunden)
@@ -409,8 +412,11 @@ export class Bot {
     }
     this.cur = this.inv.primary ? 'primary' : 'secondary';
     this._resetCombat();
-    this.bought = false;
+    this.bought = !!this.world.royale;
     this.buyT = rand(0.6, 2.5);
+    this.style = Math.random() < 0.35 ? 'camp' : 'hunt';
+    this.jitter = Math.random();
+    this.crates = 0;
     this.respawnT = 0;
     this.protectT = 0;
     this.plan = null;
@@ -419,6 +425,8 @@ export class Bot {
   _goLive() {
     this.protectT = DUEL.spawnProtect;
     this._newPlan();
+    // Battle Royale: nicht alle 14 im selben Moment losplanen (lange Wege über die Insel kosten Rechenzeit)
+    this.wakeT = this.world.royale ? rand(0, 1.2) : 0;
   }
 
   _roundEnd(msg) {
@@ -452,7 +460,7 @@ export class Bot {
         if (foe && this.foe?.key === from) this.seeing = false;
         // der letzte Gegner ist ausgeschaltet: nicht an seinem Startpunkt warten (kein
         // Spawn-Campen), sondern ein paar Sekunden zurück in Richtung Mitte
-        if (foe && !this.world.foes(this).some((a) => a.alive && a.key !== from)) {
+        if (foe && !this.world.royale && !this.world.foes(this).some((a) => a.alive && a.key !== from)) {
           this.seeing = false;
           this.retreatUntil = this.time + rand(6, 9);
           const [x, z] = this._mine(rand(0, 8), rand(-6, 6));
@@ -490,7 +498,10 @@ export class Bot {
     let dealt = 0;
     const friendly = from !== this.key && this.world.teamOf(from) === this.team;
     if (b.alive && !this.immune && !friendly) {
-      dealt = b.applyDamage(ev.d, { armorPen: ev.p, head: ev.z === 'head', legs: ev.z === 'legs' });
+      // Battle Royale: Kugeln von KI zu KI richten weniger aus (die Kämpfe dauern länger, nicht schon nach den
+      // ersten Sekunden ist die halbe Insel leer; auf den Menschen wirkt jede Kugel wie immer)
+      const d = this.world.royale && from !== this.g.match?.me && ev.z !== 'tank' ? ev.d * 0.6 : ev.d;
+      dealt = b.applyDamage(d, { armorPen: ev.p, head: ev.z === 'head', legs: ev.z === 'legs' });
       const shooter = this.world.actor(from);
       if (dealt > 0) {
         b.vel.x *= 0.55;
@@ -499,6 +510,7 @@ export class Bot {
         if (shooter) {
           this.alertPos.copy(shooter.feet);
           this.alertAt = this.time;
+          this.alertBy = from;
           this._hear(shooter.feet, 999);
         }
       }
@@ -743,6 +755,9 @@ export class Bot {
     if (physics.lineOfSight(eye, head)) target = head;
     else if (physics.lineOfSight(eye, chest)) target = chest;
     if (!target) return false;
+    // Büsche (Insel): wer darin hockt oder dahinter steht, ist nicht zu sehen; ganz nah und gleich nach
+    // einem Treffer merkt man ihn trotzdem
+    if (dist > 6 && !fresh && this.g.arena.bushGrid && throughBush(this.g.arena, eye, target)) return false;
     // Rauch versperrt die Sicht
     for (const c of this.g.grenades.clouds) {
       if (c.t < 0.8 || c.t > GRENADES.smoke.duration + 1) continue;
@@ -762,7 +777,7 @@ export class Bot {
     this._maybeDrone();
     this._maybeAirstrike();
     const flee = this._danger();
-    const fight = this.seeing && !!this.foe?.alive;
+    const fight = this.seeing && !!this.foe?.alive && this._engage(this.foe);
     // Legen oder Entschärfen kurz vor dem Ende wird durchgezogen, sonst geht der Kampf vor
     const finishing = (this.plantT > BOMB.plantTime - 0.6) || (this.defuseT > BOMB.defuseTime - 1.2);
     let wish = null, look = null, sprint = false, crouch = false;
@@ -784,6 +799,7 @@ export class Bot {
       wish = o.wish;
       look = o.look;
       sprint = o.sprint;
+      crouch = !!o.crouch;
       this._idleWeapon();
     }
     if ((!fight || finishing) && !sky) {
@@ -802,6 +818,29 @@ export class Bot {
       if (yaw !== null) this._turn(dt, yaw, pitch, this.L.turn * (alerted ? 1.4 : 0.8));
     }
     this._applyMove(wish, sprint && !fight, crouch, dt);
+  }
+
+  /**
+   * Battle Royale: nicht jeder, den sie sieht, ist gleich ein Kampf. Ohne Hauptwaffe wehrt sie sich nur ganz in
+   * der Nähe (12 m), Verstecker warten, bis jemand auf 25 m heran ist, Jäger schießen ab 35 m, mit Zielfernrohr
+   * ab 55 m. In der ersten Wartezeit plündern die KI-Spieler, untereinander kämpfen sie da nur unter 8 m (auf
+   * den Menschen reagieren sie wie immer). Wer auf sie schießt, bekommt immer eine Antwort. (Auf der Insel
+   * stehen 15 Spieler im Schnitt nur gut 40 m auseinander: Als jede KI auf alles bis 85 m schoss, war nach
+   * 50 Sekunden nur noch eine übrig, getestet 12.12.2026.)
+   */
+  _engage(p) {
+    if (!this.world.royale) return true;
+    // Gegenwehr gegen den, der geschossen hat (nicht gegen jeden, den man gerade sieht)
+    if (this.time - this.alertAt < 5 && p.key === this.alertBy) return true;
+    const d = this._dist(p.feet);
+    const human = p.key === this.g.match?.me;
+    if (!human && this.world.royale.zone()?.first) return d < 8;
+    const w = this.inv.primary;
+    if (!w) return d < 12;
+    // untereinander erst auf kürzere Entfernung
+    const k = human ? 1 : 0.7;
+    if (w.def.scope) return d < 55 * k;
+    return d < (this.style === 'camp' ? 25 : 35) * k;
   }
 
   _turn(dt, yaw, pitch, rateDeg) {
@@ -894,7 +933,7 @@ export class Bot {
         plan.lane = null;
         plan.hold = this._holdSpot(BOMB_SITES[this.homeSide], 7);
       }
-    } else if (Math.random() < 0.2) {
+    } else if (Math.random() < 0.2 || this.world.royale) {
       plan.lane = null;
     }
     this.plan = plan;
@@ -977,17 +1016,37 @@ export class Bot {
         return { wish: w, look: w ? null : plan.watch, sprint: false };
       }
     }
+    // Battle Royale: raus aus dem Gas (bzw. rechtzeitig in den nächsten Kreis) geht vor
+    const royale = this.world.royale;
+    if (royale && this.wakeT > 0) {
+      this.wakeT -= dt;
+      return { wish: null, sprint: false };
+    }
+    if (royale) {
+      const r = this._royaleZone(royale);
+      if (r) return r;
+      // ohne Hauptwaffe geht die nächste Kiste vor (nicht erst dorthin, wo zuletzt jemand war)
+      if (!this.inv.primary) {
+        const g = this._royaleGoal(royale, dt);
+        if (g) return g;
+      }
+    }
     // Kampf: nach einem Abschuss erst zurückziehen
     if (now < this.retreatUntil && this.retreat) {
       const w = this._follow(this.retreat.x, this.retreat.z);
       return { wish: w, look: w ? null : SPAWNS[this.foeSide].pos, sprint: false };
     }
+    // Battle Royale: nur nachsehen, wenn es nah ist oder man selbst beschossen wurde, und nur als Jäger mit
+    // Gewehr (sonst lief jede KI jedem Schuss und jedem Gesehenen bis 85 m hinterher: Nach 50 Sekunden war
+    // nur noch eine übrig, getestet 12.12.2026)
+    const chase = (p) => !royale || now - this.alertAt < 5
+      || (this.style === 'hunt' && !!this.inv.primary && !royale.zone()?.first && this._dist(p) < 30);
     // erst zur letzten bekannten Stelle, sonst den Menschen suchen
-    if (now - this.seenAt < 6) {
+    if (now - this.seenAt < 6 && chase(this.lastSeen)) {
       const w = this._follow(this.lastSeen.x, this.lastSeen.z);
       if (w) return { wish: w, sprint: false };
     }
-    if (now - this.heardAt < 5) {
+    if (now - this.heardAt < 5 && chase(this.heard)) {
       const w = this._follow(this.heard.x, this.heard.z);
       if (w) return { wish: w, look: w ? null : this.heard, sprint: false };
     }
@@ -995,6 +1054,10 @@ export class Bot {
       return { wish: this._follow(plan.lane[0], plan.lane[1]), sprint: quiet };
     }
     plan.lane = null;
+    if (royale) {
+      const r = this._royaleGoal(royale, dt);
+      if (r) return r;
+    }
     // die KI ahnt ungefähr, wo der nächste Gegner steckt (je schwerer, desto genauer), sonst würde
     // man ewig suchen
     plan.huntT -= dt;
@@ -1021,6 +1084,169 @@ export class Bot {
     const w = this._follow(plan.hunt.x, plan.hunt.z);
     if (!w) plan.huntT = Math.min(plan.huntT, 1.2);
     return { wish: w, look: w ? null : plan.guess, sprint: quiet && !!w && w.d > 10 };
+  }
+
+  // ---------- Battle Royale ----------
+  /** außerhalb des Kreises (oder bald außerhalb des nächsten): auf dem schnellsten Weg hinein */
+  _royaleZone(R) {
+    const z = R.zone();
+    if (!z) return null;
+    const f = this.body.feet;
+    const plan = this.plan;
+    const out = Math.hypot(f.x - z.x, f.z - z.z) > z.r - 2;
+    // jede KI zu einer etwas anderen Zeit (sonst planen alle im selben Augenblick ihren Weg)
+    const late = z.t < 16 + this.jitter * 10 && Math.hypot(f.x - z.sx, f.z - z.sz) > z.sr - 2;
+    if (!out && !late) {
+      plan.safe = null;
+      return null;
+    }
+    if (!plan.safe || Math.hypot(plan.safe.x - z.sx, plan.safe.z - z.sz) > z.sr - 3) {
+      // in den Kreis, aber auf der eigenen Seite (liefen alle zur Mitte, war die Insel beim ersten Schrumpfen in
+      // 20 Sekunden fast leer, getestet 12.12.2026)
+      const a = Math.atan2(f.z - z.sz, f.x - z.sx) + (Math.random() - 0.5) * 0.6;
+      const r = z.sr * (0.4 + 0.35 * this.jitter);
+      const p = this.nav.randomNear(z.sx + Math.cos(a) * r, z.sz + Math.sin(a) * r, Math.max(1.5, z.sr * 0.15));
+      plan.safe = p && Math.hypot(p.x - z.sx, p.z - z.sz) < z.sr - 3 ? p
+        : this.nav.randomNear(z.sx, z.sz, Math.max(1.5, z.sr * 0.5)) || { x: z.sx, z: z.sz };
+    }
+    const w = this._follow(plan.safe.x, plan.safe.z);
+    if (!w) {
+      plan.safe = null;
+      return null;
+    }
+    return { wish: w, sprint: true };
+  }
+
+  /** nichts Dringendes: Kiste plündern, im Busch hocken (Verstecker) oder zur Mitte des Kreises */
+  _royaleGoal(R, dt) {
+    const z = R.zone();
+    const b = this.body;
+    const f = b.feet;
+    const plan = this.plan;
+    const safe = (x, zz, pad = 0) => !z || Math.hypot(x - z.sx, zz - z.sz) < z.sr - pad;
+    // Kisten: solange die Zone noch eine Weile steht, überall im jetzigen Kreis, sonst nur im nächsten
+    const lootable = (x, zz) => (!z || (Math.hypot(x - z.x, zz - z.z) < z.r - 3 && (z.t > 25 || safe(x, zz, 2))))
+      && this.nav.reachable(f.x, f.z, x, zz);
+    // ohne Gewehr oder Weste (höchstens fünf Kisten) zur nächsten vollen Kiste; Jäger holen sich auch mit
+    // allem noch eine dritte Kiste in der Nähe, bevor sie losziehen
+    const crates = R.crates;
+    const want = !this.inv.primary || b.armor <= 0 || (this.style === 'hunt' && this.crates < 3);
+    if (crates?.active && this.crates < 5 && want) {
+      if (!plan.crate || plan.crate.looted || plan.crateT < this.time) {
+        // jede KI merkt sich ihre Kiste; Kisten, die eine andere vorhat (und alles bis 12 m drumherum), lässt sie
+        // ihr, sonst treffen sich alle in den ersten Sekunden an denselben Häusern
+        const now = this.g.time;
+        const taken = (c) => c.claim && c.claim !== this.key && c.claimT > now && !c.looted;
+        const free = (c) => !taken(c) && !crates.list.some((o) => o !== c && taken(o) && Math.hypot(o.pos.x - c.pos.x, o.pos.z - c.pos.z) < 12);
+        plan.crate = crates.nearest(f, this.inv.primary ? 45 : 120, (c) => lootable(c.pos.x, c.pos.z) && free(c));
+        if (plan.crate) {
+          plan.crate.claim = this.key;
+          plan.crate.claimT = now + 25;
+        }
+        // kommt sie nicht hin, versucht sie es nach einer Weile mit einer anderen
+        plan.crateT = this.time + 25;
+      }
+      const c = plan.crate;
+      if (c) {
+        const d = this._dist(c.pos);
+        if (d < 1.25 && Math.abs(c.pos.y - f.y) < 1.2) {
+          this._loot(crates.openBy(c));
+          plan.crate = null;
+          return { wish: null, look: null };
+        }
+        const w = this._follow(c.pos.x, c.pos.z);
+        if (w) return { wish: w, sprint: d > 6 };
+        plan.crate = null;
+      }
+    }
+    // solange die Zone noch steht, bleibt man in seiner Gegend (sonst laufen alle zur Mitte des nächsten
+    // Kreises und treffen dort gleich aufeinander), danach in den nächsten Kreis
+    const early = !!z && z.t > 25;
+    const area = !z ? null : early ? { x: z.x, z: z.z, r: z.r - 4 } : { x: z.sx, z: z.sz, r: z.sr - 3 };
+    const inArea = (x, zz) => !area || Math.hypot(x - area.x, zz - area.z) < area.r;
+    // Verstecker: in einem Busch ducken und umschauen, bis jemand kommt
+    if (this.style === 'camp') {
+      if (!plan.bush || !inArea(plan.bush.x, plan.bush.z)) plan.bush = this._bushSpot(area);
+      if (plan.bush) {
+        const w = this._follow(plan.bush.x, plan.bush.z);
+        if (w) return { wish: w, sprint: w.d > 12 };
+        plan.watchT = (plan.watchT ?? 0) - dt;
+        if (plan.watchT <= 0 || !plan.watch) {
+          plan.watchT = rand(2, 4);
+          const a = Math.random() * Math.PI * 2;
+          plan.watch = { x: f.x + Math.cos(a) * 12, y: f.y + 1.2, z: f.z + Math.sin(a) * 12 };
+        }
+        return { wish: null, look: plan.watch, crouch: true };
+      }
+    }
+    // Jäger: wer unter 30 m nahe ist, den sucht sie gezielt (normale Jagd), sonst streift sie umher: am
+    // Anfang in der Nähe, später durch den nächsten Kreis
+    const near = this._nearestFoe();
+    if (near && !z?.first && this._dist(near.feet) < 30 && inArea(near.feet.x, near.feet.z)) return null;
+    if (plan.roam && !inArea(plan.roam.x, plan.roam.z)) plan.roam = null;
+    if (!plan.roam && (plan.roamT ?? 0) <= this.time) {
+      // in der eigenen Gegend; liegt der Punkt nicht im Kreis, ein Stück auf seine Mitte zu
+      let p = this.nav.randomNear(f.x, f.z, 30);
+      if (area && (!p || !inArea(p.x, p.z))) {
+        p = this.nav.randomNear(f.x + (area.x - f.x) * 0.5, f.z + (area.z - f.z) * 0.5, Math.max(2, area.r * 0.3));
+      }
+      plan.roam = p && inArea(p.x, p.z) ? p : null;
+    }
+    const w = plan.roam && this._follow(plan.roam.x, plan.roam.z);
+    if (w) return { wish: w, sprint: w.d > 15 };
+    // angekommen: kurz stehen bleiben und umschauen, dann weiter
+    if (plan.roam) {
+      plan.roam = null;
+      plan.roamT = this.time + rand(1, 3);
+      const a = Math.random() * Math.PI * 2;
+      plan.watch = { x: f.x + Math.cos(a) * 12, y: f.y + 1.2, z: f.z + Math.sin(a) * 12 };
+    }
+    return { wish: null, look: plan.watch, sprint: false };
+  }
+
+  /** Busch im Gebiet area ({x, z, r} oder null), möglichst in der Nähe (Insel: arena.bushes) */
+  _bushSpot(area) {
+    const bushes = this.g.arena.bushes;
+    if (!bushes?.length) return null;
+    const f = this.body.feet;
+    let best = null, bestD = Infinity;
+    for (let k = 0; k < 30; k++) {
+      const bu = bushes[Math.floor(Math.random() * bushes.length)];
+      if (area && Math.hypot(bu.x - area.x, bu.z - area.z) > area.r) continue;
+      const d = Math.hypot(bu.x - f.x, bu.z - f.z);
+      if (d < bestD && this.nav.walkableAt(bu.x, bu.z)) {
+        bestD = d;
+        best = { x: bu.x, z: bu.z };
+      }
+    }
+    return best;
+  }
+
+  /** Inhalt einer Kiste nehmen: Waffe, wenn besser (Anfänger kein Scharfschützengewehr), Pistole, Weste */
+  _loot(items) {
+    if (!items) return;
+    this.crates++;
+    const b = this.body;
+    const w = WEAPONS[items.weapon];
+    const cur = this.inv.primary;
+    if (w && !(this.L.weak && w.scope) && (!cur || (cur.id !== w.id && w.price > cur.def.price))) {
+      this.inv.primary = this._weapon(w.id);
+      this._switch('primary');
+    }
+    if (WEAPONS[items.pistol] && this.inv.secondary.id === 'natter') {
+      this.inv.secondary = this._weapon(items.pistol);
+      if (!this.inv.primary) this._switch('secondary');
+    }
+    if (items.armor) {
+      b.armor = ARMOR.points;
+      if (items.armor === 'helmet') b.helmet = true;
+      this.roundArmor = { armor: b.armor, helmet: b.helmet };
+    }
+    for (const x of [this.inv.primary, this.inv.secondary]) {
+      if (!x) continue;
+      x.mag = x.def.mag;
+      x.reserve = x.def.reserve;
+    }
   }
 
   _plant() {

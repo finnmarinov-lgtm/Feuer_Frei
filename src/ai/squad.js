@@ -86,8 +86,11 @@ function botActor(bot) {
 }
 
 export class Squad {
-  /** entries: KI-Spieler aus der Aufstellung (key, name, team, slot) */
-  constructor(game, match, entries) {
+  /**
+   * entries: KI-Spieler aus der Aufstellung (key, name, team, slot). opts.ffa: jeder gegen jeden (Battle Royale,
+   * jede KI ist ihr eigenes Team), opts.spawn(bot): eigener Startpunkt, opts.royale: Zone und Kisten (bot.js)
+   */
+  constructor(game, match, entries, opts = {}) {
     this.g = game;
     this.m = match;
     game.navs ||= {};
@@ -98,25 +101,33 @@ export class Squad {
       const r = game.teamRemotes.get(e.key);
       if (!e.bot && r) this.actors.set(e.key, remoteActor(r));
     }
+    const ffa = !!opts.ffa;
     const world = {
       duel: false,
-      foes: (bot) => this.foes[bot.team === 'rot' ? 'blau' : 'rot'],
+      foes: ffa ? (bot) => this.ffaFoes.get(bot.key) || [] : (bot) => this.foes[bot.team === 'rot' ? 'blau' : 'rot'],
       actor: (k) => this.actors.get(k) || null,
       teamOf: (k) => match.teamOf(k),
       attackerOf: teamAttacker,
       livesOf: (msg, key) => (msg.lv && !Array.isArray(msg.lv) ? msg.lv[key] ?? 0 : 0),
-      homeSide: (team) => SIDE[team],
-      spawn: (bot) => slotSpawn(SPAWNS[SIDE[bot.team]], bot.slot),
+      homeSide: (team) => SIDE[team] || 'west',
+      spawn: opts.spawn || ((bot) => slotSpawn(SPAWNS[SIDE[bot.team]], bot.slot)),
+      royale: opts.royale || null,
     };
     this.bots = new Map();
     for (const e of entries) {
-      const bot = new Bot(game, nav, match.cfg.level, e.name, { key: e.key, team: e.team, slot: e.slot, world });
+      const bot = new Bot(game, nav, match.cfg.level, e.name, { key: e.key, team: ffa ? e.key : e.team, slot: e.slot, world });
       this.bots.set(e.key, bot);
       this.actors.set(e.key, botActor(bot));
     }
-    // Gegner je Team (fest für die ganze Partie)
-    this.foes = { rot: [], blau: [] };
-    for (const a of this.actors.values()) this.foes[a.team].push(a);
+    if (ffa) {
+      // jeder gegen jeden: Gegner sind alle anderen
+      const all = [...this.actors.values()];
+      this.ffaFoes = new Map(all.map((a) => [a.key, all.filter((x) => x !== a)]));
+    } else {
+      // Gegner je Team (fest für die ganze Partie)
+      this.foes = { rot: [], blau: [] };
+      for (const a of this.actors.values()) this.foes[a.team].push(a);
+    }
     // die KI rechnet 60-mal pro Sekunde (jeder zweite Simulationsschritt, abwechselnd die eine und die
     // andere Hälfte der Spieler): reicht für Bewegung und Zielen und spart schwachen Prozessoren viel
     this.beat = 0;

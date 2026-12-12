@@ -64,7 +64,7 @@ export class Hud {
       stats: $('stats-panel'), fps: $('fps'), scope: $('scope'), optic: $('optic'), vignette: $('vignette'), flash: $('flash'),
       duelbar: $('duelbar'), duelMe: $('duel-me'), duelThem: $('duel-them'), duelScore: $('duel-score'),
       livesMe: $('lives-me'), livesThem: $('lives-them'), net: $('net-status'), dmgdir: $('dmgdir'),
-      protect: $('protect'), chatMenu: $('chat-menu'), chatLog: $('chat-log'),
+      protect: $('protect'), chatMenu: $('chat-menu'), chatLog: $('chat-log'), zoneWarn: $('zone-warn'),
       usebar: $('usebar'), usebarLabel: $('usebar-label'), usebarFill: $('usebar-fill'), useprompt: $('useprompt'),
       waypoint: $('waypoint'), waypointText: $('waypoint-text'), bombBadge: $('bomb-badge'),
       special: $('special'), specialList: $('special-list'), specialHint: $('special-hint'),
@@ -721,13 +721,13 @@ export class Hud {
     if (!kind) return;
     el.className = kind;
     el.replaceChildren();
-    if (kind === 'ready' && !this.g.input.touch) {
+    if ((kind === 'ready' || kind === 'loot') && !this.g.input.touch) {
       const k = document.createElement('kbd');
       k.textContent = this.g.input.label('use');
       el.append(k);
     }
     const s = document.createElement('span');
-    s.textContent = kind === 'ready' ? 'Munition aufnehmen' : kind === 'full' ? 'Munition ist voll' : `Neue Kiste in ${secs} s`;
+    s.textContent = kind === 'loot' ? 'Beutekiste öffnen' : kind === 'ready' ? 'Munition aufnehmen' : kind === 'full' ? 'Munition ist voll' : `Neue Kiste in ${secs} s`;
     el.append(s);
   }
 
@@ -788,6 +788,18 @@ export class Hud {
     this.el.center.classList.remove('show');
   }
 
+  /** Ende im Battle Royale: Sieg oder Platz statt Runde gewonnen/verloren, ohne Prämie */
+  royaleEnd(won, title, sub, wait = 0) {
+    const r = this.el.roundEnd;
+    r.className = won ? 'win' : 'loss';
+    r.querySelector('.title').textContent = title;
+    r.querySelector('.sub').textContent = `${sub} · Gleich kommt die Auswertung`;
+    r.querySelector('.bonus').textContent = '';
+    this.roundEndT = wait;
+    r.hidden = wait > 0;
+    this.el.center.classList.remove('show');
+  }
+
   flashbang(duration, amount) {
     // zweite Granate während der ersten: nichts wird schwächer oder kürzer
     this.flashAmt = Math.max(this.flashT > 0 ? this.flashAmt : 0, Math.min(1, amount * 1.6));
@@ -809,7 +821,7 @@ export class Hud {
     const s = m.stats;
     const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
     const hs = s.kills ? Math.round((s.heads / s.kills) * 100) : 0;
-    const html = m.teamMode ? this._board(m, acc, hs) : m.duel
+    const html = m.royale ? this._royaleBoard(m, acc, hs) : m.teamMode ? this._board(m, acc, hs) : m.duel
       ? `<h3>1 gegen 1 · ${escapeHtml(m.names[m.them])} · Runde ${m.round}</h3>
       <div class="row"><span>Rundensiege</span><b>${m.wins[m.me]} : ${m.wins[m.them]}</b></div>
       <div class="row"><span>Ausgeschaltet / Tode</span><b>${s.kills} / ${s.deaths}</b></div>
@@ -829,6 +841,34 @@ export class Hud {
       el.innerHTML = html;
     }
     if (el.hidden) el.hidden = false;
+  }
+
+  /** Tabelle im Battle Royale (Tab): wer noch lebt, dann die anderen nach Platz */
+  _royaleBoard(m, acc, hs) {
+    const rows = m.boardRows();
+    const alive = rows.filter((r) => !r.out).length;
+    const body = rows.map((r) => `<tr class="${r.me ? 'me' : ''}${r.out ? ' dead' : ''}"><td class="n">${r.out ? r.place : '·'}</td>`
+      + `<td>${escapeHtml(r.me ? `${r.name} (Du)` : r.name)}</td><td class="n">${r.kills}</td></tr>`).join('');
+    return `<h3>Battle Royale · noch ${alive} von ${rows.length}</h3>
+      <table class="board royale-board"><tbody><tr><th class="n">Platz</th><th>Spieler</th><th class="n">Abschüsse</th></tr>${body}</tbody></table>
+      <div class="row"><span>Treffergenauigkeit · Kopfschüsse</span><b>${acc} % · ${hs} %</b></div>
+      <div class="row"><span>Kisten geöffnet</span><b>${m.stats.crates || 0}</b></div>`;
+  }
+
+  /** Battle Royale oben: wie viele noch übrig sind, eigene Abschüsse */
+  _royaleBar(m) {
+    const el = this.el;
+    this._text(el.duelMe, 'Übrig');
+    this._text(el.duelScore, String(m.aliveKeys().length));
+    this._text(el.duelThem, `${m.stats.kills} Abschüsse`);
+    this._text(el.livesMe, '');
+    this._text(el.livesThem, '');
+    for (const side of [el.duelMe.parentElement, el.duelThem.parentElement]) {
+      if (side._team) {
+        side._team = null;
+        side.classList.remove('t-rot', 't-blau');
+      }
+    }
   }
 
   /** Tabelle im Team-Spiel (Tab): beide Teams mit Abschüssen, Toden und Ping */
@@ -904,7 +944,8 @@ export class Hud {
   // Punktestand, Leben (Punkte unter den Namen) und Verbindung
   _duel(m) {
     const el = this.el;
-    if (m.teamMode) this._team(m);
+    if (m.royale) this._royaleBar(m);
+    else if (m.teamMode) this._team(m);
     else {
       this._text(el.duelMe, m.names[m.me]);
       this._text(el.duelThem, m.names[m.them]);
@@ -968,6 +1009,14 @@ export class Hud {
       } else if (!m.bomb) {
         target = m.site;
         label = m.attacking ? 'Bombenplatz' : 'Dein Platz';
+      }
+    }
+    // Battle Royale: außerhalb des sicheren Kreises zeigt sie zu ihm
+    if (!target && m.royale) {
+      const wp = m.waypoint;
+      if (wp) {
+        target = wp.pos;
+        label = wp.label;
       }
     }
     let visible = false;
@@ -1043,14 +1092,23 @@ export class Hud {
     let phase = '', time = m.timer;
     // liegt die Bombe, zeigt die Uhr ihre Restzeit
     const ticking = m.phase === 'live' && m.bomb && !m.bomb.done;
-    if (m.phase === 'freeze') phase = 'Kaufzeit';
+    // Battle Royale: was die Zone tut und wie lange noch (in der letzten Zone keine Uhr)
+    const royale = m.royale && (m.phase === 'freeze' || m.phase === 'live');
+    if (royale) {
+      phase = m.zoneText;
+      time = m.phase === 'live' && m.zone.state === 'done' ? NaN : m.zoneTime;
+    } else if (m.phase === 'freeze') phase = 'Kaufzeit';
     else if (ticking) {
       phase = 'Bombe tickt';
       time = m.bomb.t;
     } else if (m.phase === 'live') phase = m.free ? 'Keine Zeitgrenze' : m.bombMode ? (m.attacking ? 'Angriff' : 'Verteidigung') : 'Runde läuft';
     else if (m.phase === 'end') phase = 'Rundenende';
     this._text(el.phase, phase);
-    this._text(el.timer, Number.isFinite(time) ? fmtTime(time) : '∞');
+    this._text(el.timer, Number.isFinite(time) ? fmtTime(time) : royale ? '' : '∞');
+    // außerhalb der Zone: Warnung und bläulicher Rand
+    const out = !!m.royale && m.zoneOut;
+    this._show(el.zoneWarn, out);
+    if (document.body.classList.contains('zone-out') !== out) document.body.classList.toggle('zone-out', out);
     el.timer.classList.toggle('low', ticking || (m.phase === 'live' && time <= 10));
     this._text(el.targets, m.free ? `Umgelegt: ${m.stats.kills}` : m.phase === 'live' || m.phase === 'end'
       ? `Ziele: ${g.targets.total - g.targets.remaining} / ${g.targets.total}` : '');

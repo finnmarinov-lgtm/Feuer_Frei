@@ -113,6 +113,58 @@ export class NavGrid {
         this.extra[j * this.nx + i] = near * 0.35;
       }
     }
+    this._regions();
+  }
+
+  /**
+   * Zusammenhängende Gebiete (Nachbarn wie bei A*): Zwischen zwei Gebieten gibt es keinen Weg, die Suche
+   * bricht dann sofort ab. Vorher durchsuchte A* auf der Insel bis zu 40.000 Felder, bevor er aufgab (43 ms
+   * am Stück, gemessen 12.12.2026). main = das größte Gebiet, dorthin gehen Zufallsziele.
+   */
+  _regions() {
+    const { nx, walk } = this;
+    const n = walk.length;
+    const region = (this.region = new Int32Array(n));
+    const queue = new Int32Array(n);
+    let label = 0, biggest = 0;
+    this.main = 0;
+    for (let s = 0; s < n; s++) {
+      if (!walk[s] || region[s]) continue;
+      label++;
+      let head = 0, tail = 0;
+      queue[tail++] = s;
+      region[s] = label;
+      while (head < tail) {
+        const cur = queue[head++];
+        const ci = cur % nx, cj = (cur - ci) / nx;
+        for (const [di, dj] of DIRS) {
+          const ni = ci + di, nj = cj + dj;
+          if (!this.isWalk(ni, nj)) continue;
+          if (di && dj && (!walk[cj * nx + ni] || !walk[nj * nx + ci])) continue;
+          const idx = nj * nx + ni;
+          if (region[idx]) continue;
+          region[idx] = label;
+          queue[tail++] = idx;
+        }
+      }
+      if (tail > biggest) {
+        biggest = tail;
+        this.main = label;
+      }
+    }
+  }
+
+  /** Gebiet an der Stelle (0 = nicht begehbar) */
+  regionAt(x, z) {
+    const i = this.cellX(x), j = this.cellZ(z);
+    return this.isWalk(i, j) ? this.region[j * this.nx + i] : 0;
+  }
+
+  /** kommt man von a überhaupt nach b (gleiches Gebiet, jeweils vom nächsten begehbaren Feld aus)? */
+  reachable(ax, az, bx, bz) {
+    const s = this.nearest(this.cellX(ax), this.cellZ(az));
+    const e = this.nearest(this.cellX(bx), this.cellZ(bz));
+    return !!s && !!e && this.region[s[1] * this.nx + s[0]] === this.region[e[1] * this.nx + e[0]];
   }
 
   isWalk(i, j) {
@@ -175,7 +227,8 @@ export class NavGrid {
       const a = Math.random() * Math.PI * 2;
       const d = Math.sqrt(Math.random()) * r;
       const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
-      if (this.walkableAt(px, pz)) return { x: px, z: pz };
+      // nur im großen zusammenhängenden Gebiet (nicht in einem abgeschlossenen Hof oder Raum)
+      if (this.regionAt(px, pz) === this.main) return { x: px, z: pz };
     }
     return this.snap(x, z);
   }
@@ -188,6 +241,8 @@ export class NavGrid {
     const nx = this.nx;
     const start = s[1] * nx + s[0];
     const goal = e[1] * nx + e[0];
+    // in ein anderes Gebiet führt kein Weg
+    if (this.region[start] !== this.region[goal]) return null;
     const run = ++this.run;
     const { g, from, stamp, closed, walk, extra } = this;
     const heap = new Heap();
@@ -238,13 +293,14 @@ export class NavGrid {
       const i = c % nx, j = (c - i) / nx;
       return { x: this.x0 + (i + 0.5) * CELL, z: this.z0 + (j + 0.5) * CELL };
     });
-    // Glätten: vom aktuellen Punkt aus so weit geradeaus wie möglich
+    // Glätten: vom aktuellen Punkt aus so weit geradeaus wie möglich (höchstens 30 m auf einmal, sonst
+    // prüft ein Weg quer über die Insel über tausend Sichtlinien: bis 7,5 ms statt etwa 1 ms)
     const out = [];
     let px = ax, pz = az;
     let k = 0;
     while (k < pts.length) {
       let far = k;
-      for (let m = pts.length - 1; m > k; m--) {
+      for (let m = Math.min(pts.length - 1, k + 60); m > k; m--) {
         if (this.clear(px, pz, pts[m].x, pts[m].z)) {
           far = m;
           break;

@@ -311,7 +311,7 @@ export class RemotePlayer {
       if (w.def.slot !== 'knife') applyFinish(w.model, PAINT[id] || [], skinOf(this.looks, id));
     }
     for (const [skin, k] of Object.entries(this.knives)) applyFinish(k.model, PAINT[skin] || [], skinOf(this.looks, 'messer'), 40);
-    const t = TEAMS[this.team];
+    const t = TEAMS[this.team] || TEAMS.rot;
     const player = skinOf(this.looks, 'spieler');
     this.uniform?.color.set(t.uniform);
     this.helmet?.color.set(player === 'standard' ? t.helmet : t.mark);

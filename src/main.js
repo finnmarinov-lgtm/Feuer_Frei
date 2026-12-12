@@ -8,6 +8,7 @@ import { Game } from './game/game.js';
 import { Lobby } from './ui/lobby.js';
 import { TouchControls, wantsTouch } from './ui/touch.js';
 import { BotNet } from './ai/botnet.js';
+import { OfflineNet, royaleRoster } from './game/royale.js';
 import { parseCode } from './net/net.js';
 import { maskUrl, session, setUrlLobby } from './net/session.js';
 import { loadSettings, saveSettings, QUALITY, SENSITIVITY } from './settings.js';
@@ -20,7 +21,7 @@ import { rude } from './names.js';
 import { FINISHES } from './weapons/finishes.js';
 import { Locker } from './ui/locker.js';
 import { Kisten } from './ui/kisten.js';
-import { ARMS } from './config.js';
+import { ARMS, ROYALE } from './config.js';
 import { MAP, MAPS, setMap } from './world/map.js';
 import { TEAM_NAMES, otherTeam } from './game/sides.js';
 import { zaehleAufruf } from './net/zaehler.js';
@@ -34,7 +35,7 @@ starteFehleranzeige();
 zaehleAufruf();
 
 const $ = (id) => document.getElementById(id);
-const SCREENS = ['loading', 'menu', 'lobby', 'bots', 'locker', 'kisten', 'konto', 'bewerten', 'pause', 'settings', 'results', 'click-resume'];
+const SCREENS = ['loading', 'menu', 'lobby', 'bots', 'royale', 'locker', 'kisten', 'konto', 'bewerten', 'pause', 'settings', 'results', 'click-resume'];
 const BOT_KEY = 'feuer-frei-ki';
 const MAP_KEY = 'feuer-frei-karte';
 const BOT_INFO = {
@@ -268,6 +269,12 @@ function setupMenus(game, input, audio) {
       show('click-resume');
       return;
     }
+    if (m.royale) {
+      $('click-title').textContent = `${tap} zum Spielen`;
+      $('click-hint').textContent = `Battle Royale auf der Insel · ${m.roster.size} Spieler · Kisten öffnen mit ${game.hint('loot')} · bleib in der Zone`;
+      show('click-resume');
+      return;
+    }
     $('click-title').textContent = opts.resume ? `Zurück im Spiel – ${tap} zum Weiterspielen` : `${tap} zum Spielen`;
     const place = `${MAPS[m.cfg.map].name}${m.arms.allow ? ` · ${m.arms.name}` : ''}`;
     const size = `${m.members(m.team).length} gegen ${m.members(otherTeam(m.team)).length}`;
@@ -497,6 +504,58 @@ function setupMenus(game, input, audio) {
     });
   });
 
+  // ---------- Battle Royale: jeder gegen jeden mit der KI auf der Insel (game/royale.js) ----------
+  const ROYALE_KEY = 'feuer-frei-royale';
+  let royaleOpts = { level: null, bots: 9 };
+  try {
+    royaleOpts = { ...royaleOpts, ...JSON.parse(localStorage.getItem(ROYALE_KEY) || '{}') };
+  } catch {
+    // ohne Speicher gelten die Standardwerte
+  }
+  if (!ROYALE.bots.includes(royaleOpts.bots)) royaleOpts.bots = 9;
+  function renderRoyaleOpts() {
+    for (const seg of document.querySelectorAll('#royale-opts .seg')) {
+      for (const b of seg.children) b.classList.toggle('on', b.dataset.v === String(royaleOpts[seg.dataset.opt]));
+    }
+    $('royale-coins-kill').textContent = coinsFor('kill:', COIN_RATE[royaleOpts.level]);
+    $('royale-coins-win').textContent = coinsFor('wins', COIN_RATE[royaleOpts.level]);
+    const n = royaleOpts.bots + 1;
+    $('royale-bots-info').textContent = n > 10 ? `${n} Spieler auf der Insel · braucht einen schnellen Rechner` : `${n} Spieler auf der Insel`;
+  }
+  for (const seg of document.querySelectorAll('#royale-opts .seg')) {
+    seg.addEventListener('click', (e) => {
+      const raw = e.target.dataset?.v;
+      if (!raw) return;
+      const key = seg.dataset.opt;
+      royaleOpts = { ...royaleOpts, [key]: key === 'bots' ? Number(raw) : raw };
+      try {
+        localStorage.setItem(ROYALE_KEY, JSON.stringify(royaleOpts));
+      } catch {
+        // egal
+      }
+      renderRoyaleOpts();
+    });
+  }
+  $('btn-royale').addEventListener('click', () => {
+    royaleOpts.level ||= input.touch ? 'anfaenger' : 'leicht';
+    renderRoyaleOpts();
+    show('royale');
+  });
+  $('btn-royale-back').addEventListener('click', () => show('menu'));
+  function startRoyale() {
+    // startTeam lädt die Insel, danach baut die KI ihr Wegenetz darauf
+    const net = new OfflineNet(royaleOpts.level);
+    enterFullscreen();
+    startTeam(net, {
+      key: 'ich', isHost: true, hostKey: 'ich', hostPeer: net.id, royale: true,
+      cfg: { lives: 1, wins: 1, mode: 'kampf', map: 'insel', arms: 'alle', level: net.level },
+      roster: royaleRoster(royaleOpts.bots, lobby.name, game.looks), myName: lobby.name, resume: null, saved: null,
+    });
+  }
+  $('btn-royale-start').addEventListener('click', startRoyale);
+  // Nochmal in der Auswertung
+  game.onRoyaleAgain = startRoyale;
+
   // Handy: Stick und Knöpfe; Pause über den Knopf oder wenn die App in den Hintergrund geht
   const touch = new TouchControls(game, { onPause: () => pause() });
   touch.setEnabled(wantsTouch(settings));
@@ -571,7 +630,7 @@ function setupMenus(game, input, audio) {
   // Knopf, der dort zurückführt (Pause: Weiter, Auswertung: Hauptmenü)
   const ESC_BACK = {
     pause: 'btn-resume', settings: 'btn-settings-back', lobby: 'btn-lobby-back',
-    bots: 'btn-bot-back', locker: 'btn-locker-back', kisten: 'btn-kisten-back', konto: 'btn-konto-back', results: 'btn-menu',
+    bots: 'btn-bot-back', royale: 'btn-royale-back', locker: 'btn-locker-back', kisten: 'btn-kisten-back', konto: 'btn-konto-back', results: 'btn-menu',
   };
   input.onEscape = () => {
     if (notesOpen) return;
@@ -940,6 +999,11 @@ function setupMenus(game, input, audio) {
       $('btn-again').disabled = hostGone;
       return;
     }
+    if (m.royale) {
+      $('res-status').textContent = '';
+      $('btn-again').disabled = false;
+      return;
+    }
     if (m.teamMode) {
       const host = m.name(m.hostKey);
       let text;
@@ -1058,6 +1122,39 @@ function setupMenus(game, input, audio) {
     show('results');
   }
 
+  // Battle Royale: Platz, eigene Werte und alle Spieler nach Platz
+  function royaleResults(r) {
+    const m = game.match;
+    m.onAgainChange = updateRematch;
+    const acc = Math.round(r.accuracy * 100);
+    const hs = Math.round(r.headshots * 100);
+    $('res-title').textContent = r.won ? 'Sieg! Du bist der Letzte auf der Insel' : `Platz ${r.place} von ${r.players}`;
+    $('res-score').hidden = false;
+    $('res-score').textContent = `#${r.place}`;
+    const mins = Math.floor(r.time / 60);
+    const secs = String(Math.floor(r.time % 60)).padStart(2, '0');
+    const tiles = [
+      [String(r.kills), 'Ausgeschaltet'],
+      [`#${r.place}`, 'Platz'],
+      [`${acc} %`, 'Treffergenauigkeit'],
+      [`${hs} %`, 'Kopfschüsse'],
+      [String(r.damage), 'Schaden'],
+      [String(r.crates), 'Kisten geöffnet'],
+      [`${mins}:${secs}`, 'Überlebt'],
+      [String(r.grenades), 'Granaten'],
+    ];
+    $('res-grid').innerHTML = tiles.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+    const rows = r.board.map((x) => `<tr class="${x.me ? 'me' : ''}"><td class="n">${x.place ?? '–'}</td><td>${escapeHtml(x.me ? `${x.name} (Du)` : x.name)}</td>`
+      + `<td class="n">${x.kills}</td></tr>`).join('');
+    $('res-board').innerHTML = `<table class="board royale-board"><tbody><tr><th class="n">Platz</th><th>Spieler</th><th class="n">Abschüsse</th></tr>${rows}</tbody></table>`;
+    $('res-board').hidden = false;
+    $('res-rounds').hidden = true;
+    $('btn-again').textContent = 'Nochmal';
+    updateRematch();
+    showNewSkins();
+    show('results');
+  }
+
   // Auswertung
   game.onMatchOverCb = (r) => {
     input.unlock();
@@ -1069,6 +1166,10 @@ function setupMenus(game, input, audio) {
     $('res-board').hidden = true;
     $('res-grid').hidden = false;
     $('res-rounds').hidden = false;
+    if (r.royale) {
+      royaleResults(r);
+      return;
+    }
     if (r.team) {
       teamResults(r);
       return;

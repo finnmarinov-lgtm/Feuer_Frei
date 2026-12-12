@@ -73,6 +73,8 @@
     <!-- Abschussserien: Liste zum Auswählen (mehrere bereit), Warnung, wenn einen eine Spähdrohne erfasst -->
     <div id="streak-menu" hidden></div>
     <div id="scanned" hidden>Eine Spähdrohne sieht dich</div>
+    <!-- Battle Royale: man steht außerhalb der Zone -->
+    <div id="zone-warn" hidden>Außerhalb der Zone – zurück in den Kreis!</div>
     <div id="nuke-warn" hidden><span>Einschlag in</span> <b data-roh></b></div>
     <!-- Anzeige im Bomber (Atombombe, game/flight.js) -->
     <div id="flight-hud" hidden>
@@ -208,7 +210,7 @@
          #menu-figur, siehe game.setShowcase), zu ihren Füßen die Spieler online -->
     <div class="menu-head">
       <div class="logo">FEUER <span>FREI</span></div>
-      <div class="tagline">Mit Freunden online (1 gegen 1 bis 4 gegen 4), gegen die KI oder Training</div>
+      <div class="tagline">Mit Freunden online (1 gegen 1 bis 4 gegen 4), gegen die KI, Battle Royale oder Training</div>
     </div>
     <div class="menu-figur" id="menu-figur" title="Charakter"></div>
     <div class="menu-foot">
@@ -219,6 +221,7 @@
       <div class="buttons">
         <button class="primary" id="btn-duel">Mehrspieler</button>
         <button id="btn-bots">Gegen KI</button>
+        <button id="btn-royale" class="royale-btn">Battle Royale</button>
         <button id="btn-start">Training</button>
         <button id="btn-locker">Charakter</button>
         <button id="btn-kisten" class="kisten-btn"><span>Kisten</span><em><i class="coin"></i><b id="menu-coins" data-roh></b></em></button>
@@ -234,6 +237,7 @@
       <ul>
         <li><b>Mehrspieler:</b> Lobby erstellen, Link verschicken – zu zweit 1 gegen 1, mit mehr Leuten Team-Spiel bis 4 gegen 4.</li>
         <li><b>Gegen KI:</b> 1 gegen 1 gegen einen Computer-Gegner in vier Stärken.</li>
+        <li><b>Battle Royale:</b> jeder gegen jeden auf der Insel gegen bis zu 14 KI-Spieler, Waffen aus Kisten, die Zone wird immer kleiner.</li>
         <li><b>Training:</b> freies Üben an Klappzielen, ohne Zeitgrenze.</li>
         <li><b>Karten:</b> Hof, Lagerhalle, Hafen und die große Insel. <b>Waffen:</b> alle Waffen, nur Pistolen oder Scharfschützen, dazu Messer und Granaten aus dem Kaufmenü.</li>
         <li><b>Abschussserien:</b> Spähdrohne, Luftschlag mit dem Jet und die Atombombe, bei der du den Bomber selbst fliegst.</li>
@@ -318,6 +322,22 @@
     <div class="buttons">
       <button class="primary" id="btn-bot-start">Los geht’s</button>
       <button id="btn-bot-back">Zurück</button>
+    </div>
+  </div>
+
+  <!-- Battle Royale: jeder gegen jeden mit der KI auf der Insel (game/royale.js) -->
+  <div id="royale" class="screen dim" hidden>
+    <h1>Battle Royale</h1>
+    <div class="hint">Jeder gegen jeden auf der Insel. Waffen und Westen findest du in Kisten, die Zone wird immer kleiner. Wer zuletzt steht, gewinnt.</div>
+    <div class="opts" id="royale-opts">
+      <div class="opt">KI-Gegner <div class="seg" data-opt="bots"><button data-v="5">5</button><button data-v="9">9</button><button data-v="14">14</button></div>
+        <small id="royale-bots-info"></small></div>
+      <div class="opt">Schwierigkeit <div class="seg" data-opt="level"><button data-v="anfaenger">Anfänger</button><button data-v="leicht">Leicht</button><button data-v="mittel">Mittel</button><button data-v="schwer">Schwer</button></div>
+        <small class="bot-coins"><i class="coin"></i><span>Münzen:</span> <span>Abschuss</span> <b id="royale-coins-kill" data-roh></b> <span>Sieg</span> <b id="royale-coins-win" data-roh></b></small></div>
+    </div>
+    <div class="buttons">
+      <button class="primary" id="btn-royale-start">Los geht’s</button>
+      <button id="btn-royale-back">Zurück</button>
     </div>
   </div>
 

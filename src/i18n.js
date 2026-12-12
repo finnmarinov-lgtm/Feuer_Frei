@@ -32,8 +32,8 @@ export function setSprache(code) {
 const EN = {
   // Laden und Hauptmenü
   'Lade Arena …': 'Loading arena …',
-  'Mit Freunden online (1 gegen 1 bis 4 gegen 4), gegen die KI oder Training':
-    'Play online with friends (1v1 up to 4v4), against the AI, or practise',
+  'Mit Freunden online (1 gegen 1 bis 4 gegen 4), gegen die KI, Battle Royale oder Training':
+    'Play online with friends (1v1 up to 4v4), against the AI, Battle Royale, or practise',
   'Mehrspieler': 'Multiplayer',
   'Gegen KI': 'Vs AI',
   'Training': 'Training',
@@ -68,6 +68,8 @@ const EN = {
   'Lobby erstellen, Link verschicken – zu zweit 1 gegen 1, mit mehr Leuten Team-Spiel bis 4 gegen 4.':
     'Create a lobby, send the link – two players make it 1v1, more turn it into a team match up to 4v4.',
   '1 gegen 1 gegen einen Computer-Gegner in vier Stärken.': '1v1 against a computer opponent in four difficulty levels.',
+  'jeder gegen jeden auf der Insel gegen bis zu 14 KI-Spieler, Waffen aus Kisten, die Zone wird immer kleiner.':
+    'everyone against everyone on the island with up to 14 AI players, weapons from crates, and a shrinking zone.',
   'freies Üben an Klappzielen, ohne Zeitgrenze.': 'free practice on flip targets, no time limit.',
   'Hof, Lagerhalle, Hafen und die große Insel.': 'Yard, Warehouse, Harbour and the big Island.',
   'alle Waffen, nur Pistolen oder Scharfschützen, dazu Messer und Granaten aus dem Kaufmenü.':
@@ -867,6 +869,40 @@ const EN = {
   'Sie kommt nicht von selbst zurück. Bitte die Seite neu laden.': 'It is not coming back on its own. Please reload the page.',
   'Neu laden': 'Reload',
   'Schließen': 'Close',
+  // Battle Royale (game/royale.js, game/loot.js)
+  'Jeder gegen jeden auf der Insel. Waffen und Westen findest du in Kisten, die Zone wird immer kleiner. Wer zuletzt steht, gewinnt.':
+    'Everyone against everyone on the island. Weapons and vests are in crates, and the zone keeps shrinking. Last one standing wins.',
+  'KI-Gegner': 'AI opponents',
+  'braucht einen schnellen Rechner': 'needs a fast computer',
+  'Battle Royale auf der Insel': 'Battle Royale on the island',
+  'Beutekiste öffnen': 'Open loot crate',
+  'Kiste': 'Crate',
+  'dem Knopf „Kiste“': 'the “Crate” button',
+  'Beute': 'Loot',
+  'Weste': 'Vest',
+  'Nur Munition': 'Only ammo',
+  'du hast schon Besseres': 'you already have better',
+  'bleib in der Zone': 'stay in the zone',
+  'Waffen findest du in den Kisten': 'Weapons are in the crates',
+  'Die Zone wird kleiner': 'The zone is shrinking',
+  'Ab in den neuen Kreis (weiß auf dem Radar)': 'Get into the new circle (white on the radar)',
+  'Gleich geht’s los': 'Get ready',
+  'Zone schließt in': 'Zone closes in',
+  'Zone wird kleiner': 'Zone shrinking',
+  'Letzte Zone': 'Final zone',
+  'Sichere Zone': 'Safe zone',
+  'Außerhalb der Zone': 'Outside the zone',
+  'zurück in den Kreis!': 'get back into the circle!',
+  'Sieg! Du bist der Letzte auf der Insel': 'Victory! You are the last one on the island',
+  'Deine Atombombe hat alle ausgelöscht': 'Your nuke wiped out everyone',
+  'Alle anderen sind raus': 'Everyone else is out',
+  'Niemand hat überlebt': 'Nobody survived',
+  'Gleich kommt die Auswertung': 'Results are coming up',
+  'Die Zone hat dich erwischt': 'The zone got you',
+  'Platz': 'Place',
+  'Kisten geöffnet': 'Crates opened',
+  'Übrig': 'Left',
+  'Überlebt': 'Survived',
 };
 
 // Trennzeichen, über die ein Platzhalter nur greifen darf, wenn die Vorlage sie selbst enthält
@@ -1009,6 +1045,17 @@ const VORLAGEN = [
   ['{n} über Server', '{1} via server'],
   ['{n} Mitspieler verbunden', '{1} players connected'],
   ['Dieser Name ist nicht erlaubt. Die anderen sehen dich als „{}“.', 'This name is not allowed. Others will see you as “{1}”.'],
+  // Battle Royale
+  ['{n} Spieler', '{1} players'],
+  ['{n} Spieler auf der Insel', '{1} players on the island'],
+  ['{n} Gegner auf der Insel', '{1} opponents on the island'],
+  ['Kisten öffnen mit {}', 'Open crates with {1}'],
+  ['Platz {n}', 'Place {1}'],
+  ['Platz {n} von {n}', 'Place {1} of {2}'],
+  ['Auswertung in {n} s', 'Results in {1} s'],
+  ['noch {n} von {n}', '{1} of {2} left'],
+  ['{} hat als Letzter überlebt', '{1} survived as the last one'],
+  ['Die Atombombe von {} hat alle ausgelöscht', 'The nuke from {1} wiped out everyone'],
 ].map(([de, en]) => vorlage(de, en));
 
 function vorlage(de, en) {
