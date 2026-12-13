@@ -878,6 +878,18 @@ export class Audio {
         this._tone(o, t, { type: 'square', freq: opt.locked ? 1320 : 880, gain: 0.5, decay: opt.locked ? 0.07 : 0.05 });
         break;
       }
+      // Täuschkörper (Kampfhubschrauber): dumpfe Ausstoß-Schläge, paarweise nacheinander, dazu das Zischen der Fackeln
+      case 'flare': {
+        const o = this._out(pos, 0.8 * vol, 0.6, 14);
+        const n = Math.ceil((opt.count || 6) / 2);
+        for (let i = 0; i < n; i++) {
+          const at = t + i * 0.11;
+          this._noise(o, at, { type: 'bandpass', freq: 900, q: 0.9, gain: 0.9, decay: 0.07 });
+          this._tone(o, at, { freq: 150, freqEnd: 60, gain: 0.7, decay: 0.1 });
+        }
+        this._noise(o, t + 0.05, { type: 'highpass', freq: 2800, q: 0.5, gain: 0.3, attack: 0.1, decay: 1.8 });
+        break;
+      }
       // im Bomber: eine Lenkrakete kommt
       case 'missileWarn': {
         const o = this._out(null, 0.22 * vol, 0);

@@ -30,6 +30,7 @@ import { Viewmodel } from '../weapons/viewmodel.js';
 import { WeaponSystem } from '../weapons/weapons.js';
 import { Grenades } from '../weapons/grenades.js';
 import { Rockets } from '../weapons/rockets.js';
+import { Flares } from './flares.js';
 import { Hud } from '../ui/hud.js';
 import { BuyMenu } from '../ui/buymenu.js';
 import { applyFinish, tickFinishes } from '../weapons/finishes.js';
@@ -119,6 +120,7 @@ export class Game {
     this.weapons = new WeaponSystem(this);
     this.grenades = new Grenades(this);
     this.rockets = new Rockets(this);
+    this.flares = new Flares(this);
     this.bombSites = new BombSites(this.scene);
     this.airstrikes = new Airstrikes(this);
     // Abschussserien: Spähdrohne, Atombombe (Flug im Bomber, Fall und Explosion) und die Umgebung, die
@@ -219,7 +221,7 @@ export class Game {
     const extra = new THREE.Group();
     this._smokeProbe ||= new THREE.Mesh(this.grenades.smokeQuad, this.grenades._smokeMaterial());
     moved.push([remote.flash, extra], [this._smokeProbe, extra], [this.airstrikes.planeTemplate, extra]);
-    moved.push([this.drones.template, extra], [this.flight.template, extra], [this.heli.template, extra], [this.grenades.fireGlow, extra], [this.grenades.fireProbe, extra]);
+    moved.push([this.drones.template, extra], [this.flight.template, extra], [this.heli.template, extra], [this.grenades.fireGlow, extra], [this.grenades.fireProbe, extra], [this.flares.template, extra]);
     // die Umgebung für die Luftansicht: gleich mit bauen, sonst hinge das Spiel beim Einsteigen
     this.landscape.build();
     this.landscape.prepare(r);
@@ -833,6 +835,7 @@ export class Game {
     else this.weapons.tick(dt, this.input);
     this.grenades.tick(dt);
     this.rockets.tick(dt);
+    this.flares.tick(dt);
     this.airstrikes.tick(dt);
     if (!this.match.waiting) {
       this.drones.tick(dt);
@@ -1028,6 +1031,7 @@ export class Game {
     this._updateCamera(dt, alpha);
     this.grenades.update(dt);
     this.rockets.update(dt);
+    this.flares.update(dt);
     this.airstrikes.update(dt);
     if (simulate) {
       this.drones.update(dt);

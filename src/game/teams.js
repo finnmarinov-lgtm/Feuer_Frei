@@ -714,6 +714,9 @@ export class TeamMatch extends Duel {
       case 'rk':
         this._onRocket(ev, from);
         break;
+      case 'fl':
+        this._onFlare(ev, from);
+        break;
       default:
         break;
     }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMS, BANANA, BOMB, DUEL, ECONOMY, KILLERS, KNIFE_SKINS, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
+import { ARMS, BANANA, BOMB, DUEL, ECONOMY, HELI, KILLERS, KNIFE_SKINS, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
 import { BOMB_SITES, MAPS, SPAWNS } from '../world/map.js';
 import { PROTOCOL } from '../net/net.js';
 import { session } from '../net/session.js';
@@ -921,6 +921,8 @@ export class Duel extends Match {
   _onRocket(ev, from) {
     const g = this.g;
     if (!ROCKETS[ev.k] || !Array.isArray(ev.p) || !Array.isArray(ev.v)) return;
+    // die Fliegerfaust einer KI hier beim Host fliegt schon (ai/bot.js)
+    if (g.rockets.has(ev.id, from)) return;
     const pos = unpack(ev.p);
     const dir = unpack(ev.v);
     if (dir.lengthSq() < 1e-6) return;
@@ -929,6 +931,21 @@ export class Duel extends Match {
     if (Array.isArray(ev.tg)) target = ev.tg[0] === 'p' ? { kind: 'plane', key: ev.tg[1] } : { kind: 'drone', owner: ev.tg[1], seed: ev.tg[2] };
     g.rockets.fire(ev.k, pos, dir, { ghost: true, id: ev.id, owner: from, target });
     g.audio.play('rocketLaunch', { position: pos });
+  }
+
+  /** eigene Täuschkörper (Kampfhubschrauber): Ort, Tempo, Richtung und Zufall, damit alle dieselben sehen */
+  flareFx(pos, vel, yaw, seed) {
+    this._queue({ t: 'fl', p: pack(pos), v: pack(vel), y: Math.round(yaw * 1000), s: seed }, true);
+  }
+
+  // Täuschkörper eines anderen (from): fallen lassen; Lenkraketen, die auf ihn zufliegen, folgen ihnen
+  _onFlare(ev, from) {
+    const g = this.g;
+    if (!Array.isArray(ev.p) || !Array.isArray(ev.v)) return;
+    const pos = unpack(ev.p);
+    g.flares.salvo(from, pos, unpack(ev.v), (Number(ev.y) || 0) / 1000, Number(ev.s) || 1);
+    g.rockets.decoy(from);
+    g.audio.play('flare', { position: pos, count: HELI.flares.per });
   }
 
   airFx(point, seed, yaw) {
@@ -1130,6 +1147,7 @@ export class Duel extends Match {
       }
       case 'b': (ROCKETS[ev.k] ? g.rockets : g.grenades).remoteBoom(ev.id, ev.k, unpack(ev.p), this.them); break;
       case 'rk': this._onRocket(ev, this.them); break;
+      case 'fl': this._onFlare(ev, this.them); break;
       default: break;
     }
   }

@@ -13,7 +13,7 @@ import { STATIC } from '../engine/physics.js';
 // KI-Spieler. Er spielt wie ein Mensch: eigener Körper mit derselben Bewegung, Kaufen in der
 // Kaufzeit, Sehen (Blickfeld, Wände, Rauch) und Hören (Schritte, Schüsse), Zielen mit Reaktionszeit
 // und Zielfehler, Feuerstöße, Nachladen, Bombe legen und entschärfen, Spähdrohne, Luftschlag. Auf feindliche
-// Drohnen und Bomber am Himmel schießt er auch. Mit dem Spiel spricht er über dieselben Nachrichten wie ein Mensch übers Netz.
+// Drohnen und Bomber am Himmel schießt er auch, auf Kampfhubschrauber ab und zu mit der Fliegerfaust. Mit dem Spiel spricht er über dieselben Nachrichten wie ein Mensch übers Netz.
 //
 // Wer Gegner und Mitspieler sind, sagt ihm seine "Welt" (world): im 1 gegen 1 gegen die KI nur der
 // Mensch (botnet.js), im Team-Spiel alle anderen (squad.js). Gegner sind "Figuren" mit key, team,
@@ -34,6 +34,13 @@ export const BOT_NAMES = ['Otto', 'Lina', 'Kurt', 'Mia', 'Paul', 'Emma', 'Theo',
 // Bomber und Drohnen: so weit schießt sie (Meter), mit Schrot nur aus der Nähe; auf eine Drohne höchstens so
 // lange am Stück (Sekunden), dann macht sie erst einmal weiter
 const SKY = { plane: 760, heli: 320, drone: 45, shotgun: 16, time: 3 };
+// Fliegerfaust gegen Kampfhubschrauber (wie die echte Stinger, seit 13.12.2026): ab so weit bis so weit (Meter),
+// so lange zielt sie, bevor sie abdrückt (Sekunden); jede KI höchstens alle every Sekunden, auf denselben
+// Hubschrauber alle zusammen höchstens alle gap Sekunden, die erste frühestens first Sekunden nach seinem
+// Auftauchen. Gegen Flares hilft sie nicht (game/flares.js).
+const STINGER = { near: 35, far: 300, aim: 1.4, every: 28, gap: 9, first: 6 };
+// wann die nächste Fliegerfaust auf den Hubschrauber mit dieser Kennung darf (Spielzeit)
+const stingerNext = new Map();
 
 const DEG = Math.PI / 180;
 const DOWN = { x: 0, y: -1, z: 0 };
@@ -54,6 +61,7 @@ const _r = new THREE.Vector3();
 const _u = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _end = new THREE.Vector3();
+const _st = new THREE.Vector3();
 
 /**
  * Strahl gegen einen Gegner (feet, eyeHeight): Kopf als Kugel, Körper und Beine als stehende
@@ -254,6 +262,7 @@ export class Bot {
   }
 
   _resetCombat() {
+    this.stingerT = 0;
     this.seeing = false;
     this.seenAt = -99;
     this.heardAt = -99;
@@ -291,6 +300,10 @@ export class Bot {
     this.sky = null;
     this.skyT = 0;
     this.skyMind = new Map();
+    // Fliegerfaust: Zielen läuft noch so lange, frühestens dann wieder, Werfer bis dann noch in der Hand
+    this.stingerT = 0;
+    this.stingerAt = 0;
+    this.stingerShow = 0;
   }
 
   get weapon() {
@@ -638,14 +651,15 @@ export class Bot {
     if (b.alive && this.phase !== 'idle') f |= FLAG.ALIVE;
     if (b.onGround) f |= FLAG.GROUND;
     if (this.reloadT > 0) f |= FLAG.RELOAD;
-    if (this.scoped) f |= FLAG.ADS;
+    // beim Zielen mit der Fliegerfaust auch (Werfer auf der Schulter)
+    if (this.scoped || this.stingerT > 0) f |= FLAG.ADS;
     if (this.protectT > 0 && this.phase === 'live') f |= FLAG.PROTECT;
     if (b.sprinting) f |= FLAG.SPRINT;
     if (b.busy) f |= FLAG.BUSY;
     const msg = {
       t: 's', k: Math.round(this.g.simNow || performance.now()), p: pack(b.feet),
       y: Math.round(b.yaw * 1000), a: Math.round(b.pitch * 1000), d: Math.round(b.duckAmount * 100),
-      w: WEAPON_IDS.indexOf(this.weapon.id), f, hp: Math.ceil(b.health),
+      w: WEAPON_IDS.indexOf(this.stingerT > 0 || this.time < this.stingerShow ? 'habicht' : this.weapon.id), f, hp: Math.ceil(b.health),
     };
     if (this.events.length) {
       msg.ev = this.events;
@@ -1316,6 +1330,7 @@ export class Bot {
     if (this.skyT <= 0) {
       this.skyT = 0.15;
       this.sky = this._skyLook();
+      if (!this.sky?.plane?.heli) this.stingerT = 0;
     }
     return this.sky;
   }
@@ -1378,6 +1393,8 @@ export class Bot {
     const wantPitch = Math.atan2(dy, flat) + this.errPitch * 1.3 * DEG;
     this._turn(dt, wantYaw, wantPitch, L.turn);
     const off = Math.hypot(wrap(wantYaw - b.yaw), wantPitch - b.pitch) / DEG;
+    // Kampfhubschrauber: ab und zu die Fliegerfaust statt des Gewehrs
+    if (s.plane?.heli && this._stinger(dt, s, Math.hypot(flat, dy), off)) return;
     if (s.drone) {
       s.mind.shot += dt;
       if (s.mind.shot > SKY.time) {
@@ -1399,6 +1416,53 @@ export class Bot {
       if (this.burstLeft <= 0) this.burstLeft = randInt(L.burst[0], L.burst[1]);
     } else if (this.time < this.tapAt) return;
     if (this.time >= this.nextFire) this._shoot(w, Math.hypot(flat, dy), s);
+  }
+
+  // Fliegerfaust: schultern, zielen, abdrücken. true = sie ist gerade damit beschäftigt (dann schießt sie nicht)
+  _stinger(dt, s, dist, off) {
+    const g = this.g;
+    const key = s.plane.key;
+    if (this.stingerT > 0) {
+      // zu weit weg oder er wirft Flares: wieder absetzen
+      if (dist > STINGER.far * 1.15 || g.flares.burning(key)) {
+        this.stingerT = 0;
+        return false;
+      }
+      this.stingerT = Math.max(0, this.stingerT - dt);
+      if (this.stingerT > 0 || off > 3) return true;
+      this._fireStinger(s);
+      return true;
+    }
+    if (this.time < this.stingerAt || dist < STINGER.near || dist > STINGER.far || this.drawT > 0 || this.reloadT > 0) return false;
+    let next = stingerNext.get(key);
+    // neuer Hubschrauber (oder lange keine Fliegerfaust auf ihn): erst nach ein paar Sekunden die erste
+    if (next === undefined || g.time - next > 30) stingerNext.set(key, (next = g.time + STINGER.first));
+    if (g.time < next || g.flares.burning(key)) return false;
+    // nicht jede hat eine dabei (so oft, wie sie sich um Fluggeräte kümmert)
+    this.stingerAt = this.time + STINGER.every * rand(0.8, 1.2);
+    if (Math.random() > this.L.sky) return false;
+    stingerNext.set(key, g.time + STINGER.gap);
+    this.stingerT = STINGER.aim;
+    return true;
+  }
+
+  // abdrücken: Lenkrakete auf den Hubschrauber (weapons/rockets.js, Typ 'lenk'); die anderen sehen sie mitfliegen
+  _fireStinger(s) {
+    const g = this.g;
+    const eye = this._eye(_e);
+    _d.subVectors(s.pos, eye).normalize();
+    const pos = _st.copy(eye).addScaledVector(_d, 0.9);
+    const id = g.rockets.fire('lenk', pos, _d, { owner: this.key, target: { kind: 'plane', key: s.plane.key }, bot: this });
+    this._event({ t: 'rk', id, k: 'lenk', p: pack(pos), v: pack(_c.copy(_d).multiplyScalar(100)), tg: ['p', s.plane.key] });
+    g.rockets.backblast(pos, _d);
+    g.audio.play('rocketLaunch', { position: pos });
+    this.stingerShow = this.time + 0.7;
+  }
+
+  /** eigene Fliegerfaust ist explodiert (weapons/rockets.js): Treffer am Hubschrauber und Explosion melden */
+  rocketBoom(r, pos, hitKey) {
+    if (hitKey) this._event({ t: 'hit', to: hitKey, id: ++this.hitId, d: r.cfg.plane, z: 'plane', w: 'habicht', p: r.cfg.armorPen });
+    this._event({ t: 'b', id: r.id, k: r.type, p: pack(pos) });
   }
 
   /** Spähdrohne losschicken, wenn die Serie geschafft und gerade niemand zu sehen ist */

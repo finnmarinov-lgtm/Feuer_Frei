@@ -8,6 +8,8 @@ import { MAP } from '../world/map.js';
 // Wie bei den Granaten rechnet nur das Spiel des Schützen Flug und Aufschlag aus; die anderen sehen eine
 // Kopie mitfliegen und lassen sie explodieren, wenn seine Meldung kommt (remoteBoom). Den Schaden am
 // eigenen Spieler rechnet dann jedes Spiel selbst aus (wie bei der Splittergranate).
+// Seit 13.12.2026: Lenkraketen lassen sich von Täuschkörpern ablenken (game/flares.js, decoy), und die KI schießt
+// mit der Fliegerfaust auf Kampfhubschrauber (ai/bot.js, Feld bot): Treffer und Explosion meldet dann sie.
 
 const WEAPON = { gerade: 'nashorn', lenk: 'habicht', panzer: 'panzer', hydra: 'hubschrauber' };
 const FORWARD = new THREE.Vector3(0, 0, -1);
@@ -97,16 +99,20 @@ export class Rockets {
    * ({ kind: 'plane', key } oder { kind: 'drone', owner, seed }) oder null. ghost = Rakete eines
    * anderen (owner): fliegt nur zum Ansehen mit. Gibt die Kennung der Rakete zurück.
    */
-  fire(type, pos, dir, { ghost = false, id = null, owner = null, target = null } = {}) {
+  fire(type, pos, dir, { ghost = false, id = null, owner = null, target = null, bot = null } = {}) {
     const g = this.g;
     const cfg = ROCKETS[type];
     if (!cfg) return null;
+    // auf einen Hubschrauber, der gerade Flares wirft: Die Rakete folgt gleich einer Fackel
+    const flare = target?.kind === 'plane' ? g.flares.decoyFor(target.key) : null;
     const mesh = this.templates[type].clone();
     mesh.position.copy(pos);
     mesh.quaternion.setFromUnitVectors(FORWARD, _d.copy(dir).normalize());
     g.scene.add(mesh);
     const r = {
-      id: id ?? ++this.nextId, ghost, owner: owner ?? g.myKey, type, cfg, target,
+      id: id ?? ++this.nextId, ghost, owner: owner ?? g.myKey, type, cfg, target: flare ? { kind: 'flare', flare } : target,
+      // Fliegerfaust der KI (ai/bot.js): Treffer und Explosion meldet sie selbst
+      bot,
       pos: pos.clone(), vel: _d.clone().multiplyScalar(cfg.start), t: 0, mesh, puffT: 0, stopped: false, stopT: 0,
       // Ziel: zuletzt gesehener Ort und geschätzte Geschwindigkeit (für den Vorhalt)
       tpos: null, tvel: new THREE.Vector3(), tposT: 0,
@@ -114,14 +120,16 @@ export class Rockets {
       hiss: type === 'panzer' ? null : g.audio.loop('rocket', { position: pos, ref: 7 }),
     };
     this.list.push(r);
-    // Rakete auf den eigenen Bomber: Warnung (die eigene Drohne fliegt von allein, da nützt sie nichts)
-    if (ghost && target?.kind === 'plane' && target.key === g.myKey && g.flight.flying) {
+    // Rakete auf den eigenen Bomber oder Hubschrauber (von einem anderen oder von der KI): Warnung (die eigene
+    // Drohne fliegt von allein, da nützt sie nichts)
+    const atMe = (ghost || bot) && !flare && target?.kind === 'plane' && target.key === g.myKey;
+    if (atMe && g.flight.flying) {
       const last = g.flight.hp <= cfg.plane;
       g.hud.message('Rakete im Anflug!', last ? 'Noch ein Treffer, und der Bomber stürzt ab' : 'Ein Treffer kostet mehr als die Hälfte deiner Trefferpunkte', 2.4);
       g.audio.play('missileWarn');
-    } else if (ghost && target?.kind === 'plane' && target.key === g.myKey && g.heli.flying) {
+    } else if (atMe && g.heli.flying) {
       const last = g.heli.hp <= cfg.plane;
-      g.hud.message('Rakete im Anflug!', last ? 'Noch ein Treffer, und der Hubschrauber stürzt ab' : 'Ein Treffer kostet viele Trefferpunkte', 2.4);
+      g.hud.message('Rakete im Anflug!', g.heli.flares > 0 ? 'Schnell Flares werfen' : last ? 'Noch ein Treffer, und der Hubschrauber stürzt ab' : 'Ein Treffer kostet viele Trefferpunkte', 2.4);
       g.audio.play('missileWarn');
     }
     return r.id;
@@ -131,6 +139,23 @@ export class Rockets {
   descriptor(lock) {
     if (lock.kind === 'drone') return { kind: 'drone', owner: lock.ref.owner, seed: lock.ref.seed };
     return { kind: 'plane', key: this._keyOf(lock.ref) };
+  }
+
+  /** Der Hubschrauber key wirft Flares: Lenkraketen, die auf ihn zufliegen, folgen ab jetzt einer Fackel */
+  decoy(key) {
+    const f = this.g.flares.decoyFor(key);
+    if (!f) return;
+    for (const r of this.list) {
+      if (r.stopped || r.target?.kind !== 'plane' || r.target.key !== key) continue;
+      r.target = { kind: 'flare', flare: f };
+      r.tpos = null;
+      r.tvel.set(0, 0, 0);
+    }
+  }
+
+  /** fliegt diese Rakete hier schon als eigene (auch die Fliegerfaust einer KI beim Host)? */
+  has(id, owner) {
+    return this.list.some((r) => !r.ghost && r.id === id && r.owner === owner);
   }
 
   /** Kennung einer fremden Figur (im 1 gegen 1 hat der Gegner keine, dort ist es seine Rolle) */
@@ -248,7 +273,8 @@ export class Rockets {
       if (r.target && r.tpos && this._near(r, dir, best ? best.distance : step)) return { point: r.pos.clone() };
       return best;
     }
-    const h = g.weapons._hitscan(r.pos, dir, best ? best.distance : step);
+    // die Fliegerfaust der KI will nur den Hubschrauber (Abstandszünder) und trifft sonst nur Wände
+    const h = r.bot ? null : g.weapons._hitscan(r.pos, dir, best ? best.distance : step);
     if (h) best = h;
     if (r.target && r.tpos && !best?.drone && !best?.plane) {
       const t = this._near(r, dir, best ? best.distance : step);
@@ -300,6 +326,8 @@ export class Rockets {
   /** Ort des Ziels (Bomber oder Spähdrohne) oder null, wenn es nicht mehr da ist */
   _targetPos(target, out) {
     const g = this.g;
+    // Täuschkörper: solange er brennt
+    if (target.kind === 'flare') return target.flare.t <= target.flare.life ? out.copy(target.flare.pos) : null;
     if (target.kind === 'drone') {
       const d = g.drones.list.find((x) => x.owner === target.owner && x.seed === target.seed && !x.down);
       return d ? out.copy(d.pos) : null;
@@ -322,7 +350,14 @@ export class Rockets {
     const g = this.g;
     const def = WEAPONS[WEAPON[r.type]] || KILLERS[WEAPON[r.type]];
     const cfg = r.cfg;
-    if (hit.prox && r.target) {
+    if (r.bot) {
+      // Fliegerfaust der KI: Treffer und Explosion meldet sie übers Netz (auch hier beim Host kommt die Explosion so an)
+      this._remove(r);
+      r.bot.rocketBoom(r, hit.point, hit.prox && r.target?.kind === 'plane' ? r.target.key : null);
+      return;
+    }
+    // an einer Fackel vorbei: keine Treffer, nur die Explosion in der Luft
+    if (hit.prox && r.target && r.target.kind !== 'flare') {
       // Abstandszünder: das aufgeschaltete Ziel bekommt den vollen Treffer
       if (r.target.kind === 'drone') {
         const d = g.drones.list.find((x) => x.owner === r.target.owner && x.seed === r.target.seed && !x.down);

@@ -172,7 +172,7 @@ body.aerial #spectate, body.aerial #dmgdir, body.aerial #scope, body.aerial #opt
 /* Anzeige im Kampfhubschrauber: Fadenkreuz mit Hitzering, Tempo, Höhe, Trefferpunkte, Sprit; Radar und Stand bleiben */
 #heli-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; pointer-events: none; }
 #heli-hud.hot { --fc: #ff6a3a; }
-#heli-hud.far, #heli-hud.fuel { --fc: #ffb13a; }
+#heli-hud.far, #heli-hud.fuel, #heli-hud.stop { --fc: #ffb13a; }
 .hc-cross { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; --h: 0; }
 .hc-cross::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--fc) calc(var(--h) * 360deg), rgba(255, 255, 255, 0.3) 0); -webkit-mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 22px, transparent 22.5px); mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 22px, transparent 22.5px); filter: drop-shadow(0 0 1px #000); }
 .hc-cross::after { content: ''; position: absolute; left: -9px; top: -9px; right: -9px; bottom: -9px; background: linear-gradient(var(--fc), var(--fc)) 0 50% / 13px 2px no-repeat, linear-gradient(var(--fc), var(--fc)) 100% 50% / 13px 2px no-repeat, linear-gradient(var(--fc), var(--fc)) 50% 100% / 2px 13px no-repeat; }
@@ -185,6 +185,9 @@ body.aerial #spectate, body.aerial #dmgdir, body.aerial #scope, body.aerial #opt
 /* übrige Raketen unter der Höhe */
 .fl-box.rk { top: calc(50% + 66px); }
 body.touch .fl-box.rk { top: calc(50% + 50px); }
+/* übrige Flares darunter */
+.fl-box.fx { top: calc(50% + 132px); }
+body.touch .fl-box.fx { top: calc(50% + 100px); }
 /* beim Anflug (game/heli.js) nur der Film: Kinobalken, keine Anzeige */
 body.cine.heli #radar, body.cine.heli #topbar, body.cine.heli #net-status, body.cine.heli #pings, body.cine.heli #name-tags { display: none !important; }
 body.heli #crosshair, body.heli #vitals, body.heli #ammo, body.heli #slots, body.heli #special, body.heli #money,
@@ -639,6 +642,10 @@ body.touch { touch-action: none; -webkit-touch-callout: none; -webkit-user-selec
 .t-rocket { display: none; right: 210px; bottom: 84px; width: 52px; height: 52px; }
 body.heli .t-rocket { display: grid; }
 body.cine .t-rocket { display: none !important; }
+/* Täuschkörper im Kampfhubschrauber: an der Stelle des Serien-Knopfs */
+.t-flare { display: none; right: 44px; bottom: 170px; width: 56px; height: 56px; }
+body.heli .t-flare { display: grid; }
+body.cine .t-flare { display: none !important; }
 body.touch #streak-menu { right: 110px; bottom: 160px; width: 300px; transform: scale(0.86); transform-origin: bottom right; pointer-events: auto; z-index: 6; }
 body.touch #streak-menu .row { grid-template-columns: 24px 1fr auto; padding: 9px 4px; }
 body.touch #streak-menu svg { grid-column: 1; }

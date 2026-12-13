@@ -166,18 +166,31 @@ export const DRONE = { time: 20, every: 2.4, hp: 70, rise: 1.7, radius: 0.75, re
 export const HELI = {
   time: 40,
   hp: 600,
-  // Panzerung: Kugeln richten nur diesen Anteil aus (Raketen voll)
-  armor: 0.45,
+  // Panzerung: Kugeln richten nur diesen Anteil aus (Raketen voll). Seit 13.12.2026 0.3 statt 0.45: Die Panzerung des
+  // echten Apache hält Gewehrkugeln weitgehend ab, und vier KI-Spieler auf Schwer holten ihn sonst in gut 2 Sekunden herunter
+  armor: 0.3,
   // Start: so hoch über der Stelle, an der man ihn ruft (Meter)
   height: 24,
-  // Tempo in Metern pro Sekunde: vorwärts, seitwärts, rückwärts, hoch und runter; Beschleunigung (m/s²)
-  speed: { forward: 34, side: 16, back: 12, climb: 10, accel: 15 },
+  // Tempo in Metern pro Sekunde: vorwärts, seitwärts, rückwärts, hoch und runter; Beschleunigung (m/s²); so schnell
+  // dreht sich die Nase dem Ziel hinterher (Grad pro Sekunde, seit 13.12.2026 wie eine kräftige Drehung auf der Stelle
+  // beim echten Apache, vorher bis 137): Schnelle Schwenks übernimmt erst der MG-Turm
+  speed: { forward: 34, side: 16, back: 12, climb: 10, accel: 15, yaw: 90 },
   // höchstens so hoch über dem Boden (Meter), so weit weg von der Kartenmitte; ab warn kommt der Hinweis
   ceiling: 110, far: 700, warn: 560,
   // MG: Schuss pro Minute, Streuung (Grad) bei kaltem MG und so viel mehr bei voller Hitze (kurze Feuerstöße
   // treffen genau, Dauerfeuer streut), Hitze pro Schuss, Abkühlen pro Sekunde (bei 1 überhitzt, weiter geht es
-  // erst unter cool), so weit reichen die Kugeln (Meter)
-  gun: { rpm: 700, spread: 0.25, bloom: 0.45, heat: 0.04, cooling: 0.2, cool: 0.3, range: 420 },
+  // erst unter cool), so weit reichen die Kugeln (Meter). Der Turm schwenkt wie beim echten M230 des Apache
+  // höchstens side Grad nach links und rechts, up Grad hoch und down Grad runter (gegenüber dem Rumpf), und das
+  // mit slew Grad pro Sekunde: Schnelle Schwenks holt er erst nach (seit 13.12.2026)
+  gun: { rpm: 700, spread: 0.25, bloom: 0.45, heat: 0.04, cooling: 0.2, cool: 0.3, range: 420, side: 100, up: 11, down: 60, slew: 150 },
+  // Wackeln in der Luft (seit 13.12.2026): So weit wandert das MG um den Zielpunkt (Grad, im Schwebeflug; bei
+  // voller Fahrt fast-mal so weit), jeder Schuss stößt es um bis zu kick Grad weg; der Rumpf schwankt um bis zu
+  // move Meter und tilt Grad
+  wobble: { gun: 0.55, fast: 2, kick: 0.14, move: 0.16, tilt: 1.3 },
+  // Täuschkörper (Taste F, seit 13.12.2026): so viele Salven, je so viele Fackeln, so lange brennen sie
+  // (Sekunden), so lange dauert es bis zur nächsten Salve. Lenkraketen, die auf den Hubschrauber zufliegen, folgen
+  // den Fackeln, und solange sie brennen, lässt er sich nicht aufschalten
+  flares: { count: 4, per: 6, burn: 3.2, wait: 1.2 },
   // Anflug (game/heli.js): so lange fliegt er von allein heran (Sekunden), aus dieser Entfernung (Meter), so viel
   // höher startet er und so weit schwingt er unterwegs zur Seite aus (Meter)
   intro: { time: 5, dist: 150, climb: 22, swing: 18 },
@@ -333,7 +346,7 @@ export const ROCKETS = {
   gerade: { start: 38, speed: 62, accel: 120, gravity: 1.6, life: 6, radius: 6, damage: 175, armorPen: 0.8, plane: 140, drone: 200, size: 1 },
   lenk: {
     start: 30, speed: 175, accel: 260, gravity: 0, life: 7, radius: 3.2, damage: 70, armorPen: 0.6, plane: 230, drone: 200, size: 0.8,
-    turn: 2.8, near: { plane: 9, drone: 2.2 }, lockTime: 1.1, lockCone: 6, lockRange: 1100,
+    turn: 2.8, near: { plane: 9, drone: 2.2, flare: 4 }, lockTime: 1.1, lockCone: 6, lockRange: 1100,
   },
   // Granate der Panzerkanone (game/tank.js): fliegt schnell und fast gerade, kein Raketenmotor
   panzer: { start: 190, speed: 190, accel: 0, gravity: 3, life: 3.5, radius: 5.5, damage: 165, armorPen: 0.9, plane: 260, drone: 200, size: 0.7 },

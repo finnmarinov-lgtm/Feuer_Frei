@@ -16,8 +16,9 @@ const APP_ID = 'feuer-frei-duell-v1';
 // Kopftreffer sofort (den Schaden rechnet der Schütze aus), Weste 50 Punkte, 13: Verbindungsaufbau
 // über das eigene Supabase statt Nostr, ältere Fassungen fänden sich nur noch über den Server,
 // 14: goldene Banane, 15: Messer tötet mit einem Treffer, auch das rechnet der Schütze aus,
-// 16: Abschussserien Spähdrohne und Atombombe, 17: Raketenwerfer Nashorn und Habicht)
-export const PROTOCOL = 17;
+// 16: Abschussserien Spähdrohne und Atombombe, 17: Raketenwerfer Nashorn und Habicht, 18: Kampfhubschrauber
+// mit Flares und begrenztem MG-Turm, Fliegerfaust der KI)
+export const PROTOCOL = 18;
 export const SUPABASE_WS = 'wss://yzzipjtounvktdhhvrnt.supabase.co/realtime/v1';
 const SUPABASE_REST = 'https://yzzipjtounvktdhhvrnt.supabase.co/realtime/v1/api/broadcast';
 // "publishable" Schlüssel: darf öffentlich im Code stehen

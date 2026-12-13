@@ -17,6 +17,13 @@ import { packHeli } from './plane.js';
 // Hubschrauber selbst lässt sich abschießen, auch von der KI und mit Lenkraketen. Nach HELI.time Sekunden ist
 // der Sprit alle: Er fliegt allein davon, und man steht wieder dort, wo man ihn gerufen hat.
 //
+// Seit 13.12.2026 (Finns Wünsche): Der MG-Turm schwenkt nur so weit wie beim echten M230 des Apache (HELI.gun
+// side, up, down) und braucht für schnelle Schwenks einen Moment (slew); der kleine Kreis in der Anzeige zeigt, wohin
+// er gerade zeigt. Weiter als side zur Seite lässt sich nicht zielen, dafür muss sich der Hubschrauber drehen. Er
+// wackelt in der Luft (HELI.wobble): Rumpf und MG sind nie ganz ruhig, im schnellen Flug noch weniger, und jeder
+// Schuss stößt das MG etwas weg. F wirft Täuschkörper (game/flares.js): Lenkraketen fliegen ihnen hinterher, auch
+// die Fliegerfaust der KI (ai/bot.js).
+//
 // Die anderen sehen ihn wie den Bomber: seine Lage steht im eigenen Zustand (Feld "hc", siehe plane.js), die
 // Schüsse kommen als gewöhnliche Schüsse (Ereignis "f" mit der Waffe 'hubschrauber', siehe duel.js), Treffer auf
 // ihn wie beim Bomber in der Zone 'plane' (Flight.damage gibt sie hierher weiter).
@@ -24,6 +31,7 @@ import { packHeli } from './plane.js';
 const DEG = Math.PI / 180;
 const GUN = KILLERS.hubschrauber;
 const S = HELI.speed;
+const WOB = HELI.wobble;
 // Kufen: so weit unter dem Mittelpunkt (Meter); so dicht kommt der Rumpf an Wände
 const SKID = 1.36;
 const RADIUS = 2.4;
@@ -37,17 +45,18 @@ const SIGHT = new THREE.Vector3(0, -0.8, -4.8);
 const FOV = 72;
 const FOV_SIGHT = 28;
 // Trefferkästen [Mitte, halbe Größe], Nase nach -Z: Rumpf mit Kanzel und Seitenkästen, Triebwerke, Heckausleger,
-// Seitenflosse, Stummelflügel mit Raketenbehältern und Lenkflugkörpern (Modell: blender/fluggeraet.py)
+// Seitenflosse, Stummelflügel mit Raketenbehältern und Lenkflugkörpern (Modell: blender/fluggeraet.py, seit 13.12.2026
+// mit den Maßen des echten AH-64D)
 const BOXES = [
   [[0, 0.25, -1.4], [0.78, 1.11, 4.5]],
   [[0, 0.93, 0.7], [1.3, 0.39, 1.7]],
-  [[0, 0.38, 5.65], [0.3, 0.42, 2.65]],
-  [[0, 1.02, 7.8], [0.4, 1.25, 0.8]],
-  [[0, -0.1, -0.41], [2.45, 0.47, 0.86]],
+  [[0, 0.38, 5.9], [0.3, 0.42, 2.9]],
+  [[0, 1.12, 8.35], [0.4, 1.35, 0.8]],
+  [[0, -0.1, -0.41], [2.65, 0.47, 0.86]],
 ];
-// Halbmesser der Rotorscheiben (Meter)
-const MAIN_R = 6.3;
-const TAIL_R = 1.15;
+// Halbmesser der Rotorscheiben (Meter): 14,63 m und 2,79 m Durchmesser wie beim echten Apache
+const MAIN_R = 7.3;
+const TAIL_R = 1.4;
 // Rotoren: Umdrehungen pro Sekunde
 const SPIN = 4.6;
 const TAIL_SPIN = 21;
@@ -83,6 +92,12 @@ const smooth = (t) => {
   return x * x * (3 - 2 * x);
 };
 const dirOf = (out, pitch, yaw) => out.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+// Wackeln: drei Schwingungen mit Phasen je Flug (Kanal c hat ph[3c] bis ph[3c + 2]), ergibt etwa -1 bis 1
+const wob = (ph, t, c) => {
+  const k = 0.85 + ((c * 0.618) % 1) * 0.3;
+  const i = c * 3;
+  return 0.5 * Math.sin(t * 1.7 * k + ph[i]) + 0.33 * Math.sin(t * 3.9 * k + ph[i + 1]) + 0.17 * Math.sin(t * 11 * k + ph[i + 2]);
+};
 
 /** Strahl gegen einen Kampfhubschrauber (root: sein Modell): Entfernung des Treffers vor maxDist oder null */
 export function hitHeli(root, origin, dir, maxDist) {
@@ -210,6 +225,23 @@ export class Heli {
     this.washT = 0;
     // Punkt unter dem Fadenkreuz
     this.aim = new THREE.Vector3();
+    // MG-Turm: Winkel gegenüber dem Rumpf (er schwenkt langsamer, als man zielt), Rückstoß, Richtung in der Welt und
+    // der Punkt, auf den er gerade zeigt (für den kleinen Kreis in der Anzeige); stopT: so lange schon am Anschlag;
+    // edgeT: die Maus stößt seitlich an die Grenze (dann zeigt die Anzeige kurz „Kanone am Anschlag“)
+    this.gunYaw = this.gunPitch = 0;
+    this.kickYaw = this.kickPitch = 0;
+    this.gunDir = new THREE.Vector3(0, 0, -1);
+    this.gunAim = new THREE.Vector3();
+    this.stopT = this.edgeT = 0;
+    this.aimT = 0;
+    // Wackeln: Zeit, Stärke (wächst mit dem Tempo), Phasen (je Flug neu), Ausschlag gerade
+    this.wt = 0;
+    this.wobK = 0;
+    this.wobPh = new Array(24).fill(0);
+    this.wb = { x: 0, y: 0, z: 0, pitch: 0, roll: 0, yaw: 0, gy: 0, gp: 0 };
+    // Täuschkörper: übrige Salven, Wartezeit bis zur nächsten
+    this.flares = HELI.flares.count;
+    this.flareT = 0;
     // Raketen: übrig, Wartezeit bis zur nächsten, so viele sollen noch hinaus, Behälter der nächsten (0 links)
     this.rockets = HELI.rockets.count;
     this.rkT = 0;
@@ -244,7 +276,10 @@ export class Heli {
 
   /** Lage fürs Netz (siehe plane.js) */
   packed() {
-    return packHeli(this.pos, this.yaw, this.pitch, this.roll, this.hp, this.aimYaw, this.aimPitch);
+    const w = this.wb, d = this.gunDir;
+    _v.set(this.pos.x + w.x, this.pos.y + w.y, this.pos.z + w.z);
+    // statt der Zielrichtung die des MG: Die anderen sehen den Turm dorthin zeigen
+    return packHeli(_v, this.yaw + w.yaw, this.pitch + w.pitch, this.roll + w.roll, this.hp, Math.atan2(-d.x, -d.z), Math.asin(clamp(d.y, -1, 1)));
   }
 
   // ---------- Anfang und Ende ----------
@@ -271,6 +306,13 @@ export class Heli {
     this.farWarn = false;
     this.rockets = HELI.rockets.count;
     this.rkT = this.rkQueue = this.rkSide = 0;
+    this.gunYaw = this.kickYaw = this.kickPitch = this.stopT = this.edgeT = this.aimT = 0;
+    this.gunPitch = -0.1;
+    this.wt = this.wobK = 0;
+    for (let i = 0; i < this.wobPh.length; i++) this.wobPh[i] = Math.random() * Math.PI * 2;
+    for (const k in this.wb) this.wb[k] = 0;
+    this.flares = HELI.flares.count;
+    this.flareT = 0;
     this.root = this.template.clone();
     this.parts = partsOf(this.root);
     g.scene.add(this.root);
@@ -344,6 +386,7 @@ export class Heli {
   /** neue Partie: auch die Hubschrauber der anderen weg */
   clear() {
     this.reset();
+    this.g.flares?.clear();
     for (const l of this.leavers) this._drop1(l);
     this.leavers = [];
     for (const o of this.others.values()) this._drop1(o);
@@ -436,7 +479,11 @@ export class Heli {
     const fov = FOV + (FOV_SIGHT - FOV) * smooth(this.sight);
     const zoom = Math.tan((fov * DEG) / 2) / Math.tan(((g.settings.fov || 90) * DEG) / 2);
     const k = g.settings.sensitivity * 0.022 * DEG * zoom;
-    this.aimYaw = wrap(this.aimYaw - mouse.x * k - look.x * DEG * zoom);
+    // zur Seite höchstens so weit, wie der MG-Turm schwenken kann: weiter herum muss sich der Hubschrauber drehen
+    const side = HELI.gun.side * DEG;
+    const want = wrap(this.aimYaw - mouse.x * k - look.x * DEG * zoom - this.yaw);
+    if (Math.abs(want) > side + 0.5 * DEG) this.edgeT = 0.4;
+    this.aimYaw = wrap(this.yaw + clamp(want, -side, side));
     this.aimPitch = clamp(this.aimPitch - mouse.y * k - look.y * DEG * zoom, -1.35, 0.6);
   }
 
@@ -455,6 +502,7 @@ export class Heli {
     // Anflug: Er fliegt von allein (Tasten zählen nicht, auch nicht für danach)
     if (this.intro > 0) {
       input.consume('reload');
+      input.consume('inspect');
       this._intro(dt);
       return;
     }
@@ -479,14 +527,21 @@ export class Heli {
       // R: ein Druck zwei Raketen (links und rechts), gehalten eine nach der anderen
       if (input.consume('reload')) this.rkQueue = Math.max(this.rkQueue, 2);
       else if (input.isDown('reload') && this.rkQueue < 1) this.rkQueue = 1;
+      // F: Täuschkörper
+      if (input.consume('inspect')) this._flare();
     }
+    this.flareT = Math.max(0, this.flareT - dt);
+    this.edgeT = Math.max(0, this.edgeT - dt);
     if (this.t > HELI.time) {
       g.hud.message('Der Sprit ist alle', 'Der Hubschrauber fliegt allein zurück', 2);
       this._leave();
       return;
     }
     this._move(dt, clamp(fwd, -1, 1), clamp(side, -1, 1), clamp(up, -1, 1));
+    this._wobble(dt);
+    this._aimGun(dt);
     this._place(this.pos);
+    this._gunWorld();
     this._gun(dt, fire);
     this._salvo(dt);
   }
@@ -512,7 +567,11 @@ export class Heli {
     const wantRoll = clamp(this.yawRate * 0.6 * clamp(speed / 30, 0, 1), -0.4, 0.4);
     this.pitch += (wantPitch - this.pitch) * Math.min(1, dt * 3);
     this.roll += (wantRoll - this.roll) * Math.min(1, dt * 3);
+    // das MG zeigt in die Blickrichtung (etwas nach unten)
+    this.gunYaw = 0;
+    this.gunPitch = clamp(this.aimPitch - this.pitch, -HELI.gun.down * DEG, HELI.gun.up * DEG);
     this._place(this.pos);
+    this._gunWorld();
     if (this.intro <= 0) this._takeOver();
   }
 
@@ -521,12 +580,13 @@ export class Heli {
     const g = this.g;
     this.vel.set(0, 0, 0);
     this.yawRate = 0;
+    this.aimT = 0;
     g.hud.message('Du fliegst den Kampfhubschrauber', g.input.touch ? 'Wischen zielt · Feuerknopf schießt' : 'Maus zielt · Linksklick schießt', 3);
   }
 
   // Bewegung: Nase folgt der Zielrichtung, Schub vor, zur Seite, hoch und runter; Wände, Boden und Grenzen
   _move(dt, fwd, side, up) {
-    const turn = clamp(wrap(this.aimYaw - this.yaw) * 4, -2.4, 2.4);
+    const turn = clamp(wrap(this.aimYaw - this.yaw) * 4, -S.yaw * DEG, S.yaw * DEG);
     this.yawRate += (turn - this.yawRate) * Math.min(1, dt * 8);
     this.yaw = wrap(this.yaw + this.yawRate * dt);
     const f = fwd > 0 ? fwd * S.forward : fwd * S.back;
@@ -662,14 +722,14 @@ export class Heli {
     }
   }
 
-  // ein Schuss: von der Mündung auf den Punkt unter dem Fadenkreuz, etwas gestreut
+  // ein Schuss: von der Mündung dorthin, wohin das MG gerade zeigt (der Turm folgt dem Fadenkreuz mit etwas
+  // Verspätung und wackelt), etwas gestreut
   _shoot() {
     const g = this.g;
     g.match.onAttack?.();
-    this._aimPoint(this.aim);
     if (this.parts?.muzzle) this.parts.muzzle.getWorldPosition(_m);
     else _m.copy(this.pos);
-    _d.subVectors(this.aim, _m).normalize();
+    _d.copy(this.gunDir);
     // Streuung in einem Kegel, mit der Hitze größer
     _w.set(_d.z, 0, -_d.x);
     if (_w.lengthSq() < 1e-6) _w.set(1, 0, 0);
@@ -686,6 +746,9 @@ export class Heli {
     g.match.shotFx?.(GUN, _m, ends, true);
     g.match.onShot();
     this.fireT = 0.06;
+    // Rückstoß: Jeder Schuss stößt das MG ein wenig hoch und zur Seite
+    this.kickPitch = Math.min(1.2 * DEG, this.kickPitch + WOB.kick * DEG * (0.4 + 0.6 * Math.random()));
+    this.kickYaw = clamp(this.kickYaw + (Math.random() - 0.5) * 2 * WOB.kick * DEG, -DEG, DEG);
   }
 
   // ---------- Raketen ----------
@@ -733,6 +796,28 @@ export class Heli {
     this.fireT = 0.1;
   }
 
+  // ---------- Täuschkörper ----------
+  // F: eine Salve Flares zu beiden Seiten des Hecks (game/flares.js); Lenkraketen, die auf ihn zufliegen, folgen ihnen
+  _flare() {
+    const g = this.g;
+    if (this.flareT > 0) return;
+    if (this.flares <= 0) {
+      g.audio.play('dry');
+      g.hud.message('Keine Flares mehr', '', 1.2);
+      this.flareT = 0.5;
+      return;
+    }
+    this.flares--;
+    this.flareT = HELI.flares.wait;
+    // Auswurf am Heckausleger, hinter dem Rumpf
+    _m.set(0, -0.1, 3.4).applyEuler(_e.set(this.pitch, this.yaw, this.roll, 'YXZ')).add(this.pos);
+    const seed = 1 + Math.floor(Math.random() * 1e9);
+    g.flares.salvo(g.myKey, _m, this.vel, this.yaw, seed);
+    g.match.flareFx?.(_m, this.vel, this.yaw, seed);
+    g.rockets.decoy(g.myKey);
+    g.audio.play('flare', { count: HELI.flares.per });
+  }
+
   // Punkt unter dem Fadenkreuz: Strahl aus der Kamera bis zur ersten Wand, Figur, Klappziel, Drohne oder
   // einem fremden Fluggerät; ohne Treffer weit voraus. Gesucht wird erst ab der Höhe des Hubschraubers (sonst
   // träfe der Strahl eine Wand hinter ihm).
@@ -754,20 +839,81 @@ export class Heli {
   _place(at) {
     const r = this.root;
     if (!r) return;
-    r.position.copy(at);
-    r.rotation.set(this.pitch, this.yaw, this.roll);
-    this._turret(r, this.parts, this.aimYaw, this.aimPitch);
+    // mit dem Wackeln (beim Anflug ist es aus)
+    const w = this.wb;
+    r.position.set(at.x + w.x, at.y + w.y, at.z + w.z);
+    r.rotation.set(this.pitch + w.pitch, this.yaw + w.yaw, this.roll + w.roll);
+    this.parts?.turret?.rotation.set(this.gunPitch + w.gp + this.kickPitch, this.gunYaw + w.gy + this.kickYaw, 0);
     r.updateMatrixWorld(true);
   }
 
-  // MG-Turm in die Zielrichtung drehen (gegenüber dem Rumpf), so weit er kann
+  // Wackeln: Die Stärke folgt dem Tempo (im schnellen Flug mehr), der Rückstoß klingt ab
+  _wobble(dt) {
+    const speed = clamp(Math.hypot(this.vel.x, this.vel.z) / S.forward, 0, 1);
+    this.wobK += (1 + (WOB.fast - 1) * speed - this.wobK) * Math.min(1, dt * 2);
+    this.wt += dt;
+    const k = Math.exp(-10 * dt);
+    this.kickYaw *= k;
+    this.kickPitch *= k;
+    this._wobbleAt(this.wt);
+  }
+
+  // Ausschlag zur Zeit time: Ort und Lage des Rumpfs, Winkel des MG
+  _wobbleAt(time) {
+    const ph = this.wobPh, k = this.wobK, w = this.wb;
+    const m = WOB.move * (0.7 + 0.3 * k), a = WOB.tilt * DEG * (0.7 + 0.3 * k), gun = WOB.gun * DEG * k;
+    w.x = wob(ph, time, 0) * m;
+    w.y = wob(ph, time, 1) * m * 1.3;
+    w.z = wob(ph, time, 2) * m;
+    w.pitch = wob(ph, time, 3) * a * 0.7;
+    w.roll = wob(ph, time, 4) * a;
+    w.yaw = wob(ph, time, 5) * a * 0.4;
+    w.gy = wob(ph, time, 6) * gun;
+    w.gp = wob(ph, time, 7) * gun;
+  }
+
+  // MG-Turm: schwenkt zum Punkt unter dem Fadenkreuz, so weit er kann (HELI.gun side, up, down) und so schnell er
+  // kann (slew); liegt das Ziel außerhalb, bleibt er am Anschlag stehen
+  _aimGun(dt) {
+    const cfg = HELI.gun;
+    this.aimT -= dt;
+    if (this.aimT <= 0) {
+      // den Punkt unter dem Fadenkreuz nicht in jedem Schritt neu suchen (die Strahlen kosten Rechenzeit)
+      this.aimT = 0.025;
+      this._aimPoint(this.aim);
+    }
+    if (this.parts?.turret) this.parts.turret.getWorldPosition(_m);
+    else _m.copy(this.pos);
+    const w = this.wb;
+    _q.setFromEuler(_e.set(this.pitch + w.pitch, this.yaw + w.yaw, this.roll + w.roll, 'YXZ')).invert();
+    _d.subVectors(this.aim, _m).normalize().applyQuaternion(_q);
+    const yaw = Math.atan2(-_d.x, -_d.z), pitch = Math.asin(clamp(_d.y, -1, 1));
+    const wy = clamp(yaw, -cfg.side * DEG, cfg.side * DEG);
+    const wp = clamp(pitch, -cfg.down * DEG, cfg.up * DEG);
+    this.stopT = Math.abs(yaw - wy) > 2 * DEG || Math.abs(pitch - wp) > 2 * DEG ? this.stopT + dt : 0;
+    const step = cfg.slew * DEG * dt;
+    this.gunYaw += clamp(wy - this.gunYaw, -step, step);
+    this.gunPitch += clamp(wp - this.gunPitch, -step, step);
+  }
+
+  // wohin das MG gerade zeigt (in der Welt), und der Punkt in der Entfernung des Ziels (für den kleinen Kreis)
+  _gunWorld() {
+    const t = this.parts?.turret;
+    if (t) this.gunDir.set(0, 0, -1).applyQuaternion(t.getWorldQuaternion(_q));
+    else dirOf(this.gunDir, this.aimPitch, this.aimYaw);
+    if (this.parts?.muzzle) this.parts.muzzle.getWorldPosition(_m);
+    else _m.copy(this.pos);
+    this.gunAim.copy(_m).addScaledVector(this.gunDir, Math.max(8, _m.distanceTo(this.aim)));
+  }
+
+  // MG-Turm eines fremden Hubschraubers in die Richtung seines MG drehen (gegenüber dem Rumpf), so weit er kann
   _turret(root, parts, aimYaw, aimPitch) {
     if (!parts?.turret) return;
     dirOf(_w, aimPitch, aimYaw);
     _q.setFromEuler(_e.set(root.rotation.x, root.rotation.y, root.rotation.z, 'YXZ')).invert();
     _w.applyQuaternion(_q);
-    const yaw = clamp(Math.atan2(-_w.x, -_w.z), -1.9, 1.9);
-    const pitch = clamp(Math.asin(clamp(_w.y, -1, 1)), -1.3, 0.25);
+    const yaw = clamp(Math.atan2(-_w.x, -_w.z), -HELI.gun.side * DEG, HELI.gun.side * DEG);
+    const pitch = clamp(Math.asin(clamp(_w.y, -1, 1)), -HELI.gun.down * DEG, HELI.gun.up * DEG);
     parts.turret.rotation.set(pitch, yaw, 0);
   }
 
@@ -798,7 +944,10 @@ export class Heli {
   _interp() {
     const alpha = clamp((this.g.acc ?? TICK) / TICK, 0, 1);
     this.rpos.lerpVectors(this.prev, this.pos, alpha);
+    // das Wackeln ebenso zwischen den Schritten (beim Anflug ist es aus)
+    if (this.intro <= 0) this._wobbleAt(this.wt - (1 - alpha) * TICK);
     this._place(this.rpos);
+    this._gunWorld();
   }
 
   // Rauch hinter den Triebwerken, wenn er getroffen ist (o: eigener oder fremder Hubschrauber)
@@ -941,7 +1090,7 @@ export class Heli {
       cam.rotation.set(
         this.aimPitch + (Math.random() - 0.5) * wob,
         this.aimYaw + (Math.random() - 0.5) * wob,
-        -this.roll * 0.15 * (1 - s),
+        -(this.roll + this.wb.roll * 0.6) * 0.15 * (1 - s),
       );
     }
     if (this.root) this.root.visible = s < 0.6;

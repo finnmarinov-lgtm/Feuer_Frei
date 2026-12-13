@@ -336,6 +336,9 @@ def build_drohne():
 # über dem Rotor, Stummelflügel mit Raketenbehältern und Lenkflugkörpern. Beweglich bleiben Hauptrotor ('Rotor'),
 # Heckrotor ('TailRotor') und der MG-Turm ('Turret' mit der Mündung 'Muzzle'); 'RocketL'/'RocketR' vor den
 # Behältern sind die Startpunkte der Raketen (game/heli.js).
+# Seit 13.12.2026 mit den Maßen des echten AH-64D Apache Longbow (Finns Wunsch): Hauptrotor 14,63 m und Heckrotor
+# 2,79 m Durchmesser, Rumpf bis zum Ende der Flosse 15 m, Stummelflügel 5,23 m, Rotorkopf 3,87 m und Radarkuppel 4,95 m
+# über dem Boden (die Räder stehen bei z = -1.36), Mast direkt hinter dem Cockpit.
 def hull(name, rings, material, parent=None):
     """Kantiger Rumpf (flach schattiert) aus Querschnitten quer zu Y: rings = Liste (y, Punkte); die Punkte
     sind die rechte Hälfte (x, z) von oben in der Mitte (x = 0) bis unten in der Mitte, die linke wird gespiegelt."""
@@ -424,9 +427,9 @@ def build_heli():
     # Heckausleger, ebenso kantig
     hull('Boom', [
         (-3.0, ring(0.8, 0.2, 0.29, 0.4, 0.23, -0.02, -0.04)),
-        (-5.2, ring(0.66, 0.14, 0.2, 0.42, 0.16, 0.1, 0.08)),
-        (-7.4, ring(0.58, 0.1, 0.14, 0.42, 0.11, 0.2, 0.19)),
-        (-8.3, ring(0.56, 0.08, 0.1, 0.42, 0.08, 0.26, 0.25)),
+        (-5.4, ring(0.66, 0.14, 0.2, 0.42, 0.16, 0.1, 0.08)),
+        (-7.85, ring(0.58, 0.1, 0.14, 0.42, 0.11, 0.2, 0.19)),
+        (-8.8, ring(0.56, 0.08, 0.1, 0.42, 0.08, 0.26, 0.25)),
     ], body)
 
     # Kanzel aus flachen Scheiben, mit Rahmen
@@ -470,46 +473,49 @@ def build_heli():
         box(name + 'Outlet', (0.3, 0.04, 0.26), (c[0] + d[0], c[1] + d[1], c[2]), dark, bevel=0, rot=(0, 0, a))
     both(nacelle, 'Nacelle')
 
-    # Mast mit Verkleidung, darüber die Radarkuppel (dreht sich nicht mit)
-    box('Pylon', (0.6, 1.0, 0.3), (0, -0.35, 1.42), body, bevel=0.06, segs=2)
-    cyl('Mast', 0.13, 0.85, (0, -0.35, 1.8), metal, axis='Z', segs=12, bevel=0)
-    cyl('RadarMast', 0.07, 0.32, (0, -0.35, 2.52), metal, axis='Z', segs=10, bevel=0)
-    sphere('Radar', 0.52, (0, -0.35, 2.86), belly, scale=(1, 1, 0.46), segs=20)
+    # Mast mit Verkleidung direkt hinter dem Cockpit, darüber die Radarkuppel (dreht sich nicht mit); Rotorkopf 3,87 m
+    # und Oberkante der Kuppel 4,95 m über dem Boden wie beim echten Apache Longbow
+    my, hz = 0.1, 2.51
+    box('Pylon', (0.6, 1.0, 0.3), (0, my, 1.42), body, bevel=0.06, segs=2)
+    cyl('Mast', 0.13, 1.08, (0, my, 1.915), metal, axis='Z', segs=12, bevel=0)
+    cyl('RadarMast', 0.07, 0.62, (0, my, 2.92), metal, axis='Z', segs=10, bevel=0)
+    sphere('Radar', 0.52, (0, my, 3.35), belly, scale=(1, 1, 0.46), segs=20)
 
-    # Hauptrotor: Kopf mit vier Blattanschlüssen (dreht sich mit), Blätter 6 m lang
-    rotor = empty('Rotor', (0, -0.35, 2.28))
-    head = [cyl('Hub', 0.3, 0.2, (0, -0.35, 2.28), blade, axis='Z', segs=16, bevel=0)]
+    # Hauptrotor: Kopf mit vier Blattanschlüssen (dreht sich mit), Blätter bis 7,3 m hinaus (14,63 m Durchmesser), 53 cm tief
+    rotor = empty('Rotor', (0, my, hz))
+    head = [cyl('Hub', 0.3, 0.2, (0, my, hz), blade, axis='Z', segs=16, bevel=0)]
     for k in range(4):
         a = k * math.pi / 2 + math.pi / 4
-        head.append(box(f'Grip{k}', (0.85, 0.17, 0.1), (math.cos(a) * 0.62, -0.35 + math.sin(a) * 0.62, 2.28), blade, bevel=0, rot=(0, 0, a)))
+        head.append(box(f'Grip{k}', (0.85, 0.17, 0.1), (math.cos(a) * 0.62, my + math.sin(a) * 0.62, hz), blade, bevel=0, rot=(0, 0, a)))
     join_meshes(head, 'RotorHead', parent=rotor)
     parts = []
     for k in range(4):
         a = k * math.pi / 2 + math.pi / 4
-        parts.append(box(f'Blade{k}', (6.0, 0.46, 0.05), (math.cos(a) * 3.3, -0.35 + math.sin(a) * 3.3, 2.3), blade, bevel=0, rot=(0.06, 0, a)))
+        parts.append(box(f'Blade{k}', (7.0, 0.53, 0.05), (math.cos(a) * 3.8, my + math.sin(a) * 3.8, hz + 0.02), blade, bevel=0, rot=(0.06, 0, a)))
     join_meshes(parts, 'RotorBlades', parent=rotor)
 
-    # Leitwerk: Seitenflosse mit Stück nach unten, tief angesetzte Höhenflosse
-    wing('Fin', [((0, -7.15, 0.5), (0, -8.3, 0.5), 0.15), ((0, -7.95, 2.25), (0, -8.6, 2.2), 0.08)], body, flat=True)
-    wing('Ventral', [((0, -7.0, 0.25), (0, -7.65, 0.25), 0.12), ((0, -7.3, -0.22), (0, -7.62, -0.22), 0.1)], body, flat=True)
+    # Leitwerk: Seitenflosse mit Stück nach unten, tief angesetzte Höhenflosse (3,4 m breit); bis zum Ende der Flosse
+    # ist der Rumpf 15 m lang
+    wing('Fin', [((0, -7.65, 0.5), (0, -8.8, 0.5), 0.15), ((0, -8.45, 2.45), (0, -9.1, 2.4), 0.08)], body, flat=True)
+    wing('Ventral', [((0, -7.5, 0.25), (0, -8.15, 0.25), 0.12), ((0, -7.8, -0.22), (0, -8.12, -0.22), 0.1)], body, flat=True)
 
     def stab(name, s):
-        wing(name, [((0.07 * s, -7.6, 0.4), (0.07 * s, -8.4, 0.4), 0.08), ((1.35 * s, -7.8, 0.4), (1.35 * s, -8.35, 0.4), 0.05)], body)
+        wing(name, [((0.07 * s, -8.1, 0.4), (0.07 * s, -8.9, 0.4), 0.08), ((1.7 * s, -8.3, 0.4), (1.7 * s, -8.85, 0.4), 0.05)], body)
     both(stab, 'Stab')
-    box('TailBox', (0.2, 0.32, 0.3), (-0.12, -8.0, 1.75), body, bevel=0.03)
-    # Heckrotor links an der Flosse, vier Blätter wie eine Schere (dreht um die Querachse)
-    tail = empty('TailRotor', (-0.3, -8.0, 1.75))
-    tparts = [cyl('TailHub', 0.1, 0.18, (-0.3, -8.0, 1.75), blade, axis='X', segs=10, bevel=0)]
+    box('TailBox', (0.2, 0.32, 0.3), (-0.12, -8.5, 1.9), body, bevel=0.03)
+    # Heckrotor links an der Flosse, vier Blätter wie eine Schere (dreht um die Querachse), 2,79 m Durchmesser
+    tail = empty('TailRotor', (-0.3, -8.5, 1.9))
+    tparts = [cyl('TailHub', 0.1, 0.18, (-0.3, -8.5, 1.9), blade, axis='X', segs=10, bevel=0)]
     for k, a in enumerate((0.0, 0.96, math.pi, math.pi + 0.96)):
-        tparts.append(box(f'TailBlade{k}', (0.04, 0.2, 1.1), (-0.33, -8.0 - math.sin(a) * 0.6, 1.75 + math.cos(a) * 0.6), blade, bevel=0, rot=(a, 0, 0)))
+        tparts.append(box(f'TailBlade{k}', (0.04, 0.22, 1.3), (-0.33, -8.5 - math.sin(a) * 0.75, 1.9 + math.cos(a) * 0.75), blade, bevel=0, rot=(a, 0, 0)))
     join_meshes(tparts, 'TailBlades', parent=tail)
 
-    # Stummelflügel: innen ein Raketenbehälter, außen vier Lenkflugkörper
+    # Stummelflügel (5,23 m Spannweite): innen ein Raketenbehälter, außen vier Lenkflugkörper
     def stub(name, s):
-        wing(name, [((0.5 * s, 0.95, 0.28), (0.5 * s, -0.1, 0.28), 0.16), ((2.4 * s, 0.85, 0.18), (2.4 * s, 0.05, 0.18), 0.1)], body)
-        box(name + 'PylonI', (0.1, 0.62, 0.26), (1.2 * s, 0.45, 0.1), body, bevel=0)
-        box(name + 'PylonO', (0.1, 0.62, 0.22), (2.0 * s, 0.45, 0.06), body, bevel=0)
-        x = 1.2 * s
+        wing(name, [((0.5 * s, 0.95, 0.28), (0.5 * s, -0.1, 0.28), 0.16), ((2.615 * s, 0.85, 0.18), (2.615 * s, 0.05, 0.18), 0.1)], body)
+        box(name + 'PylonI', (0.1, 0.62, 0.26), (1.5 * s, 0.45, 0.1), body, bevel=0)
+        box(name + 'PylonO', (0.1, 0.62, 0.22), (2.3 * s, 0.45, 0.06), body, bevel=0)
+        x = 1.5 * s
         loft(name + 'Pod', [((x, 1.18, -0.3), 0.22, 0.22), ((x, 1.08, -0.3), 0.27, 0.27), ((x, -0.35, -0.3), 0.27, 0.27),
                             ((x, -0.45, -0.3), 0.23, 0.23)], belly, segs=16)
         cyl(name + 'PodFace', 0.215, 0.02, (x, 1.185, -0.3), dark, axis='Y', segs=16, bevel=0)
@@ -518,7 +524,7 @@ def build_heli():
             rr = 0 if k == 6 else 0.13
             cyl(name + f'Tube{k}', 0.045, 0.04, (x + math.cos(a) * rr, 1.2, -0.3 + math.sin(a) * rr), metal, axis='Y', segs=8, bevel=0)
         empty('Rocket' + ('R' if s > 0 else 'L'), (x, 1.3, -0.3))
-        x = 2.0 * s
+        x = 2.3 * s
         box(name + 'Launcher', (0.08, 1.3, 0.4), (x, 0.4, -0.25), body, bevel=0)
         for k, (dx, z) in enumerate(((-0.14, -0.17), (0.14, -0.17), (-0.14, -0.43), (0.14, -0.43))):
             mx = x + dx
@@ -545,14 +551,145 @@ def build_heli():
         cyl_between(name + 'Arm', (0.62 * s, 3.1, -0.62), (0.9 * s, 2.55, -1.06), 0.065, 0.055, metal, segs=8, bevel=0)
         cyl_between(name + 'Shock', (0.6 * s, 2.2, -0.45), (0.88 * s, 2.58, -1.0), 0.07, 0.05, metal, segs=8, bevel=0)
     both(gear, 'Gear')
-    cyl_between('TailStrut', (0, -7.42, -0.18), (0, -7.62, -1.12), 0.05, 0.045, metal, segs=8, bevel=0)
-    box('TailFork', (0.16, 0.12, 0.2), (0, -7.64, -1.12), metal, bevel=0)
-    cyl('TailWheel', 0.18, 0.1, (0, -7.68, -1.18), dark, axis='X', segs=14, bevel=0)
+    cyl_between('TailStrut', (0, -7.92, -0.18), (0, -8.12, -1.12), 0.05, 0.045, metal, segs=8, bevel=0)
+    box('TailFork', (0.16, 0.12, 0.2), (0, -8.14, -1.12), metal, bevel=0)
+    cyl('TailWheel', 0.18, 0.1, (0, -8.18, -1.18), dark, axis='X', segs=14, bevel=0)
 
     # rote Blinklichter oben an der Flosse und unter dem Bauch, Stelle für Rauch hinter den Triebwerken
-    sphere('BeaconTop', 0.07, (0, -8.6, 2.27), lamp, segs=10)
+    sphere('BeaconTop', 0.07, (0, -9.1, 2.47), lamp, segs=10)
     sphere('BeaconBottom', 0.08, (0, -0.6, -0.82), lamp, segs=10)
     empty('Smoke', (0, -2.2, 1.05))
+    parent_all(root)
+    return root
+
+
+# ---------- Transportflugzeug für den Absprung im Battle Royale (seit 12.12.2026) ----------
+# Vorbild ist die Lockheed C-130 Hercules (Finns Wunsch vom 13.12.2026: echte Vorbilder, ein Transportflugzeug,
+# aus dem wirklich Fallschirmspringer abspringen). Maße wie beim Original: 29,8 m lang, 40,4 m Spannweite, Höhenflosse
+# 16 m breit, vier Turboprops mit vierblättrigen Propellern (4,1 m), Schulterdecker mit Fahrwerkskästen an den Seiten,
+# Cockpit mit vielen Scheiben (auch unten an der Nase), Fallschirmspringertüren vor der Rampe und das hochgezogene Heck
+# mit offener Laderampe: Dort springen alle ab (Stelle 'Door'). Die Blätter hängen an 'Prop0' bis 'Prop3' und drehen
+# sich im Spiel als verwischte Scheiben.
+# Rumpf: (y, Mitte z, halbe Breite, halbe Höhe), Querschnitt rundlich-eckig (FUSE_P)
+FUSE = [
+    (15.0, -0.42, 0.0, 0.0), (14.85, -0.4, 0.62, 0.6), (14.4, -0.3, 1.22, 1.18), (13.6, -0.12, 1.72, 1.66),
+    (12.6, 0.0, 2.02, 1.98), (11.4, 0.05, 2.16, 2.14), (9.5, 0.05, 2.18, 2.16), (-4.0, 0.05, 2.18, 2.16),
+    (-6.0, 0.3, 2.12, 1.9), (-8.5, 0.86, 1.87, 1.38), (-11.0, 1.42, 1.36, 0.86), (-13.3, 1.82, 0.76, 0.5),
+    (-14.5, 1.97, 0.3, 0.25), (-14.8, 2.02, 0.0, 0.0),
+]
+FUSE_P = 2.6
+
+
+def fuse_at(y):
+    """Querschnitt des Rumpfs an der Stelle y: (Mitte z, halbe Breite, halbe Höhe)"""
+    for (y0, *a), (y1, *b) in zip(FUSE, FUSE[1:]):
+        if y1 <= y <= y0:
+            f = (y0 - y) / (y0 - y1)
+            return [p + (q - p) * f for p, q in zip(a, b)]
+    return list(FUSE[-1][1:])
+
+
+def fuse_point(y, ang, out=0.0):
+    """Punkt (x, z) auf der rechten Rumpfseite: ang = Winkel ab der Seite (0) nach oben (pi/2) oder unten (-pi/2)"""
+    zc, rx, ry = fuse_at(y)
+    ca, sa = math.cos(ang), math.sin(ang)
+    return (abs(ca) ** (2 / FUSE_P) * (rx + out), zc + math.copysign(abs(sa) ** (2 / FUSE_P), sa) * (ry + out))
+
+
+def panes(name, y, ang, w, h, material, out=0.03):
+    """flaches Teil auf der Rumpfhaut, links und rechts (Scheibe, Tür): w entlang des Rumpfs, h quer dazu"""
+    zc = fuse_at(y)[0]
+    x, z = fuse_point(y, ang, out)
+    th = math.atan2(z - zc, x)
+    for s, tag in ((1, 'R'), (-1, 'L')):
+        box(name + tag, (0.04, w, h), (x * s, y, z), material, bevel=0, rot=(0, -th if s > 0 else math.pi + th, 0))
+
+
+def build_transport():
+    skin = mat('TransportSkin', (0.14, 0.152, 0.155), 0.25, 0.55)
+    belly = mat('TransportBelly', (0.18, 0.192, 0.195), 0.25, 0.55)
+    dark = mat('TransportDark', (0.012, 0.013, 0.014), 0.3, 0.7)
+    glass = mat('TransportGlass', (0.01, 0.016, 0.022), 0.5, 0.12)
+    blade = mat('TransportProp', (0.02, 0.02, 0.022), 0.3, 0.6)
+    hold = mat('TransportHold', (0.035, 0.037, 0.036), 0.2, 0.85)
+    root = empty('Transport')
+
+    loft('Fuselage', [((0, y, zc), rx, ry, FUSE_P) for y, zc, rx, ry in FUSE], skin, segs=28)
+    # Cockpit: große Frontscheibe über die Nase (die inneren Punkte stecken im Rumpf), Mittelsteg, Seitenfenster,
+    # schmale Fenster darüber und die typischen Fenster unten an der Nase
+    def shield(y):
+        zc, rx, ry = fuse_at(y)
+        pts = [fuse_point(y, a, 0.035) for a in (math.pi / 2, 1.15, 0.62)]
+        return (y, pts + [(rx * 0.5, zc + 0.3), (0, zc + 0.3)])
+    hull('Windshield', [shield(y) for y in (13.6, 13.2, 12.75)], glass)
+    top = lambda y: (0, y, fuse_point(y, math.pi / 2, 0.07)[1])
+    cyl_between('ShieldPost', top(13.62), top(12.73), 0.045, 0.045, skin, segs=6, bevel=0)
+    panes('SideWindow', 12.32, 0.74, 0.6, 0.55, glass)
+    panes('SideWindowB', 11.76, 0.74, 0.48, 0.5, glass)
+    panes('Eyebrow', 12.45, 1.24, 0.55, 0.3, glass)
+    panes('EyebrowB', 11.95, 1.27, 0.45, 0.28, glass)
+    panes('Chin', 13.55, -0.38, 0.5, 0.42, glass)
+    # kleine runde Fenster am Laderaum
+    for k, y in enumerate((8.4, 5.6, 0.9, -3.2)):
+        x, z = fuse_point(y, 0.12, 0.0)
+        for s, tag in ((1, 'R'), (-1, 'L')):
+            cyl(f'Porthole{k}{tag}', 0.16, 0.06, (x * s, y, z), glass, axis='X', segs=12, bevel=0)
+    # Fallschirmspringertüren links und rechts vor der Rampe: dunkle Fuge, darauf das Türblatt
+    panes('ParaDoorGap', -5.4, -0.15, 1.0, 1.95, dark, out=0.015)
+    panes('ParaDoor', -5.4, -0.15, 0.88, 1.83, belly, out=0.03)
+    # Stummelantennen oben
+    for k, y in enumerate((7.5, -2.8)):
+        box(f'Antenna{k}', (0.04, 0.45, 0.32), (0, y, 2.3), dark, bevel=0)
+
+    # Tragflächen oben auf dem Rumpf: innen bis zu den inneren Triebwerken gleich tief, dann zur Spitze verjüngt
+    def wing_side(name, s):
+        wing(name, [((0.0, 2.75, 2.22), (0.0, -2.15, 2.22), 0.8), ((s * 4.9, 2.72, 2.25), (s * 4.9, -2.15, 2.25), 0.76),
+                    ((s * 12.0, 2.45, 2.34), (s * 12.0, -1.05, 2.34), 0.55), ((s * 19.8, 2.15, 2.46), (s * 19.8, -0.45, 2.46), 0.32),
+                    ((s * 20.2, 2.05, 2.47), (s * 20.2, -0.3, 2.47), 0.14)], skin, up=0.56)
+    both(wing_side, 'Wing')
+
+    # vier Triebwerke unter den Flügeln, vorne Propeller mit Haube, unten der Lufteinlass des Ölkühlers
+    z = 1.7
+    for k, x in enumerate((-10.0, -4.95, 4.95, 10.0)):
+        loft(f'Nacelle{k}', [((x, 4.98, z + 0.04), 0.4, 0.48), ((x, 4.62, z), 0.56, 0.7), ((x, 2.6, z - 0.02), 0.6, 0.78),
+                             ((x, 0.2, z + 0.12), 0.54, 0.66), ((x, -1.9, z + 0.38), 0.3, 0.34), ((x, -2.5, z + 0.46), 0.0, 0.0)],
+             skin, segs=20)
+        box(f'Scoop{k}', (0.36, 0.95, 0.24), (x, 4.2, z - 0.7), dark, bevel=0.02)
+        loft(f'Spinner{k}', [((x, 5.9, z + 0.04), 0.0, 0.0), ((x, 5.7, z + 0.04), 0.2, 0.2), ((x, 5.33, z + 0.04), 0.36, 0.36),
+                             ((x, 4.99, z + 0.04), 0.41, 0.41)], dark, segs=16)
+        hub = empty(f'Prop{k}', (x, 5.45, z + 0.04))
+        for b in range(4):
+            a = b * math.pi / 2 + 0.3
+            box(f'Blade{k}{b}', (0.26, 0.05, 1.8), (x + 1.17 * math.sin(a), 5.45, z + 0.04 + 1.17 * math.cos(a)), blade,
+                bevel=0.01, rot=(0, a, 0), parent=hub)
+
+    # Leitwerk: hohe Flosse mit Ansatz auf dem Rücken, Höhenflossen (16 m) am Heckende
+    wing('Fin', [((0, -6.6, 2.14), (0, -14.3, 2.14), 0.5), ((0, -9.6, 3.0), (0, -14.45, 3.0), 0.46),
+                 ((0, -11.4, 6.0), (0, -14.7, 6.0), 0.34), ((0, -12.5, 8.4), (0, -14.85, 8.4), 0.26),
+                 ((0, -12.75, 8.75), (0, -14.85, 8.75), 0.12)], skin, flat=True)
+
+    def stab(name, s):
+        wing(name, [((0.0, -11.1, 2.3), (0.0, -14.55, 2.3), 0.42), ((s * 7.7, -12.95, 2.42), (s * 7.7, -14.6, 2.42), 0.2),
+                    ((s * 8.0, -13.1, 2.43), (s * 8.0, -14.55, 2.43), 0.1)], skin)
+    both(stab, 'Stab')
+
+    # große Verkleidungen des Fahrwerks unten an den Seiten
+    for s, tag in ((1, 'R'), (-1, 'L')):
+        loft('Sponson' + tag, [((1.92 * s, 3.7, -1.28), 0.0, 0.0), ((1.97 * s, 2.8, -1.32), 0.5, 0.62), ((2.02 * s, -2.6, -1.32), 0.5, 0.62),
+                              ((1.97 * s, -3.9, -1.18), 0.0, 0.0)], belly, segs=16)
+
+    # offene Laderampe: dunkle Öffnung unter dem hochgezogenen Heck, die Rampe hängt fast waagerecht heraus
+    zc, rx, ry = fuse_at(-8.85)
+    box('Hold', (2.2, 5.6, 0.08), (0, -8.85, zc - ry - 0.02), hold, bevel=0, rot=(-0.37, 0, 0))
+    box('Ramp', (2.4, 3.6, 0.12), (0, -8.09, -1.69), belly, bevel=0.02, rot=(0.12, 0, 0))
+    empty('Door', (0, -10.6, -2.5))
+
+    # Positionslichter an den Flügelspitzen, rote Blinklichter oben und unten
+    sphere('LightR', 0.13, (20.25, 0.7, 2.47), pbr_mat('TransportLightR', (0.04, 0.8, 0.15), rough=0.4, emission=2.0), segs=8)
+    sphere('LightL', 0.13, (-20.25, 0.7, 2.47), pbr_mat('TransportLightL', (0.9, 0.05, 0.03), rough=0.4, emission=2.0), segs=8)
+    beacon = pbr_mat('TransportBeacon', (1.0, 0.08, 0.04), rough=0.4, emission=2.5)
+    sphere('BeaconTop', 0.14, (0, -4.6, 2.2), beacon, segs=10)
+    sphere('BeaconBottom', 0.13, (0, 1.5, -2.12), beacon, segs=10)
     parent_all(root)
     return root
 
@@ -563,4 +700,5 @@ FLUGGERAETE = [
     ('atombombe', build_atombombe, (1.0, 0.5, 0.35)),
     ('drohne', build_drohne, (0.8, 1.0, 0.5)),
     ('heli', build_heli, (0.85, 1.0, 0.45)),
+    ('transport', build_transport, (0.85, 1.0, 0.5)),
 ]

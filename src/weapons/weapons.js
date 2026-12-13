@@ -509,7 +509,8 @@ export class WeaponSystem {
       bestDot = score;
     };
     for (const [r, o] of g.flight.others) if (o.enemy && !o.gone) look('plane', r, o.root.position);
-    for (const [r, o] of g.heli.others) if (o.enemy) look('plane', r, o.root.position);
+    // ein Hubschrauber, der gerade Flares wirft, lässt sich nicht aufschalten (der Suchkopf sieht nur die Fackeln)
+    for (const [r, o] of g.heli.others) if (o.enemy && !g.flares.burning(g.rockets._keyOf(r))) look('plane', r, o.root.position);
     for (const d of g.drones.list) if (!d.ours && !d.down) look('drone', d, d.pos);
     if (!best) {
       this.lock = null;

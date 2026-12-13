@@ -74,6 +74,7 @@ export class Hud {
       flState: $('fl-state'), flSpeed: $('fl-speed'), flAlt: $('fl-alt'), flHp: $('fl-hp'), flTime: $('fl-time'), flHint: $('fl-hint'), flSight: $('fl-sight'),
       heli: $('heli-hud'), hcCross: $('hc-cross'), hcState: $('hc-state'), hcSpeed: $('hc-speed'), hcAlt: $('hc-alt'),
       hcHp: $('hc-hp'), hcTime: $('hc-time'), hcHint: $('hc-hint'), hcSight: $('hc-sight'), hcRk: $('hc-rk'),
+      hcGun: $('hc-gun'), hcFx: $('hc-fx'),
       tank: $('tank-hud'), tkCross: $('tk-cross'), tkGun: $('tk-gun'), tkState: $('tk-state'), tkSpeed: $('tk-speed'),
       tkLoad: $('tk-load'), tkHp: $('tk-hp'), tkHint: $('tk-hint'), tkSight: $('tk-sight'),
       spectate: $('spectate'), specTag: $('spec-tag'), specWho: $('spec-who'), specHint: $('spec-hint'),
@@ -583,26 +584,36 @@ export class Hud {
     this._text(el.hcAlt, `${Math.round(h.altitude)} m`);
     this._text(el.hcRk, String(h.rockets));
     this._set(el.hcRk.parentElement.style, 'opacity', h.rockets > 0 ? '1' : '0.45');
+    this._text(el.hcFx, String(h.flares));
+    this._set(el.hcFx.parentElement.style, 'opacity', h.flares > 0 ? '1' : '0.45');
+    // kleiner Kreis: dorthin zeigt das MG gerade (der Turm schwenkt langsamer, als man zielt, und wackelt)
+    _tk.copy(h.gunAim).project(g.camera);
+    const vis = _tk.z < 1 && Math.abs(_tk.x) < 1.1 && Math.abs(_tk.y) < 1.1;
+    this._show(el.hcGun, vis);
+    if (vis) {
+      this._set(el.hcGun.style, 'left', `${((_tk.x + 1) * 50).toFixed(2)}%`);
+      this._set(el.hcGun.style, 'top', `${((1 - _tk.y) * 50).toFixed(2)}%`);
+    }
     this._set(el.hcHp.style, 'width', `${Math.round(Math.max(0, h.hp / HELI.hp) * 100)}%`);
     const left = Math.max(0, HELI.time - h.t);
     this._set(el.hcTime.style, 'width', `${Math.round((left / HELI.time) * 100)}%`);
-    const state = h.hot ? 'hot' : h.farWarn ? 'far' : left < 8 ? 'fuel' : 'ok';
+    const state = h.hot ? 'hot' : h.stopT > 0.25 || h.edgeT > 0 ? 'stop' : h.farWarn ? 'far' : left < 8 ? 'fuel' : 'ok';
     if (el.heli._state !== state) {
       el.heli._state = state;
       el.heli.className = state;
-      this._text(el.hcState, { hot: 'MG überhitzt', far: 'Zu weit draußen, kehr um', fuel: 'Sprit fast alle', ok: '' }[state]);
+      this._text(el.hcState, { hot: 'MG überhitzt', stop: 'Kanone am Anschlag', far: 'Zu weit draußen, kehr um', fuel: 'Sprit fast alle', ok: '' }[state]);
     }
     // Steuerungshinweis nur am Anfang
     this._set(el.hcHint.style, 'opacity', h.t < 9 ? '1' : '0');
     const touch = g.input.touch;
     const keys = ['forward', 'left', 'back', 'right', 'jump', 'sprint'];
-    const key = touch ? 'touch' : keys.map((a) => g.input.label(a)).join('') + g.input.label('crouch', 'KeyC') + g.input.label('reload');
+    const key = touch ? 'touch' : keys.map((a) => g.input.label(a)).join('') + g.input.label('crouch', 'KeyC') + g.input.label('reload') + g.input.label('inspect');
     if (el.hcHint._key !== key) {
       el.hcHint._key = key;
       const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
       el.hcHint.innerHTML = touch
-        ? '<span>Wischen zielt</span> · <span>Stick fliegt</span> · <span>Pfeile: hoch und runter</span> · <span>Feuerknopf schießt</span> · <span>Raketen-Knopf feuert Raketen</span>'
-        : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · ${k('reload')} <span>Raketen</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+        ? '<span>Wischen zielt</span> · <span>Stick fliegt</span> · <span>Pfeile: hoch und runter</span> · <span>Feuerknopf schießt</span> · <span>Raketen-Knopf feuert Raketen</span> · <span>Flare-Knopf wirft Täuschkörper</span>'
+        : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · ${k('reload')} <span>Raketen</span> · ${k('inspect')} <span>Flares</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
     }
   }
 
