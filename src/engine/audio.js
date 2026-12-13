@@ -604,6 +604,37 @@ export class Audio {
       nodes.push(clank);
       tuned.push([clank, 9]);
       extra = (k, now) => amt.gain.setTargetAtTime(0.55 * Math.max(0, (k - 0.6) / 0.4), now, 0.15);
+    } else if (name === 'transport') {
+      // C-130 Hercules: vier Turboprops mit je vier Blättern bei 1.020 Umdrehungen pro Minute wie beim echten
+      // T56-Triebwerk, die Blätter schlagen also 68-mal pro Sekunde (die Motoren laufen nie ganz gleich, daher die
+      // Schwebung); darüber das typische Heulen der Turbinen, darunter das Rauschen der Luft
+      vol = position ? 2.2 : 0.8;
+      noise('lowpass', 240, 0.7, 1.0);
+      noise('bandpass', 700, 0.8, 0.22);
+      tuned.push([tone('sawtooth', 68, 0.05), 68], [tone('sawtooth', 68.6, 0.05), 68.6], [tone('triangle', 136, 0.05), 136], [tone('sine', 204, 0.025), 204]);
+      tuned.push([tone('triangle', 3600, 0.008), 3600], [tone('triangle', 3630, 0.008), 3630]);
+      noise('highpass', 2600, 0.6, 0.06);
+    } else if (name === 'wind') {
+      // Fahrtwind beim Absprung (set: 1 = Sturzflug, 0 = am Fallschirm): Rauschen, das mit dem Tempo heller und
+      // lauter wird, dazu flattert die Kleidung
+      vol = 0.9;
+      const roar = noise('lowpass', 900, 0.6, 1.0);
+      const hiss = noise('bandpass', 2400, 0.7, 0.35);
+      const flap = noise('bandpass', 260, 1.2, 0.5);
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 11;
+      const depth = ctx.createGain();
+      depth.gain.value = 0.3;
+      lfo.connect(depth).connect(flap.g.gain);
+      lfo.start(t);
+      nodes.push(lfo);
+      extra = (k, now) => {
+        roar.f.frequency.setTargetAtTime(500 + 900 * k, now, 0.3);
+        roar.g.gain.setTargetAtTime(0.15 + 0.85 * k, now, 0.3);
+        hiss.g.gain.setTargetAtTime(0.05 + 0.4 * k, now, 0.3);
+        flap.g.gain.setTargetAtTime(0.12 + 0.45 * k, now, 0.3);
+      };
     } else if (name === 'drone') {
       vol = 0.5;
       tuned.push([tone('sawtooth', 182, 0.12), 182], [tone('sawtooth', 187, 0.12), 187], [tone('triangle', 366, 0.12), 366]);
@@ -888,6 +919,21 @@ export class Audio {
           this._tone(o, at, { freq: 150, freqEnd: 60, gain: 0.7, decay: 0.1 });
         }
         this._noise(o, t + 0.05, { type: 'highpass', freq: 2800, q: 0.5, gain: 0.3, attack: 0.1, decay: 1.8 });
+        break;
+      }
+      // Absprung aus der Rampe: kurzer Windstoß
+      case 'jumpOut': {
+        const o = this._out(null, 0.8 * vol, 0);
+        this._noise(o, t, { type: 'bandpass', freq: 600, freqEnd: 1800, q: 0.6, gain: 0.9, attack: 0.05, decay: 0.7 });
+        this._noise(o, t, { type: 'lowpass', freq: 300, q: 0.7, gain: 0.7, attack: 0.02, decay: 0.5 });
+        break;
+      }
+      // Fallschirm geht auf: Stoff raschelt und flattert aus dem Packsack, dann der Ruck, wenn sich die Kappe füllt
+      case 'chute': {
+        const o = this._out(pos, 0.9 * vol, 0.2, 10);
+        for (let i = 0; i < 7; i++) this._noise(o, t + i * 0.07, { type: 'bandpass', freq: 900 + Math.random() * 900, q: 1.1, gain: 0.45, decay: 0.08 });
+        this._noise(o, t + 0.55, { type: 'lowpass', freq: 420, freqEnd: 120, q: 0.9, gain: 1.1, attack: 0.01, decay: 0.35 });
+        this._tone(o, t + 0.55, { freq: 110, freqEnd: 55, gain: 0.6, decay: 0.25 });
         break;
       }
       // im Bomber: eine Lenkrakete kommt

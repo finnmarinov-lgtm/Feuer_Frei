@@ -193,6 +193,24 @@ body.cine.heli #radar, body.cine.heli #topbar, body.cine.heli #net-status, body.
 body.heli #crosshair, body.heli #vitals, body.heli #ammo, body.heli #slots, body.heli #special, body.heli #money,
 body.heli #buyhint, body.heli #tasks-hud, body.heli #waypoint, body.heli #useprompt, body.heli #usebar,
 body.heli #protect, body.heli #scanned, body.heli #dmgdir, body.heli #scope, body.heli #optic, body.heli #spectate { display: none !important; }
+/* Absprung im Battle Royale (game/drop.js): Licht an der Rampe, Fallgeschwindigkeit, Höhe; Radar und Stand bleiben */
+#drop-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; pointer-events: none; }
+#drop-hud.red { --fc: #ff5a4a; }
+#drop-hud.green { --fc: #58ff7a; }
+#drop-hud.pull { --fc: #ffd27a; }
+/* unten in der Mitte über dem Steuerungshinweis: oben stehen schon Spielstand und Meldungen */
+#drop-hud .fl-top { padding-left: 50px; top: auto; bottom: 62px; }
+body.touch #drop-hud .fl-top { top: auto; bottom: 34px; transform: translateX(-50%) scale(0.72); transform-origin: bottom center; }
+.dr-lamp { position: absolute; left: 16px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; background: var(--fc); box-shadow: 0 0 12px var(--fc), inset 0 0 4px rgba(0, 0, 0, 0.5); }
+#drop-hud.red .fl-top, #drop-hud.green .fl-top, #drop-hud.pull .fl-top { box-shadow: inset 0 0 0 2px var(--fc), 0 0 22px var(--fc); }
+#drop-hud.green .fl-top, #drop-hud.pull .fl-top { animation: dr-go 0.6s ease-in-out infinite alternate; }
+@keyframes dr-go { to { box-shadow: inset 0 0 0 2px var(--fc), 0 0 4px transparent; } }
+body.drop #crosshair, body.drop #vitals, body.drop #ammo, body.drop #slots, body.drop #special, body.drop #money,
+body.drop #buyhint, body.drop #tasks-hud, body.drop #waypoint, body.drop #useprompt, body.drop #usebar, body.drop #pickup,
+body.drop #protect, body.drop #scanned, body.drop #dmgdir, body.drop #scope, body.drop #optic, body.drop #spectate { display: none !important; }
+/* am Handy: Stick (gleiten), Wischen (umsehen) und der Sprung-Knopf (springen, Fallschirm) */
+body.drop .t-fire, body.drop .t-aim, body.drop .t-crouch, body.drop .t-reload, body.drop .t-special, body.drop .t-use, body.drop .t-buy,
+body.drop .t-chat, body.drop .t-ping, body.drop .t-rocket, body.drop .t-flare, body.drop #t-slots { display: none !important; }
 /* Panzer (game/tank.js): eigene Anzeige wie im Hubschrauber, Leben, Radar und Wegmarke der Zone bleiben */
 #tank-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; pointer-events: none; }
 #tank-hud.load { --fc: #ffd27a; }

@@ -410,6 +410,8 @@ export class RoyaleMatch extends TeamMatch {
     this.timer = ROYALE.freeze;
     this._beginRound(1);
     this._hostPhase({ ph: 'freeze', r: 1, tm: ROYALE.freeze });
+    // alle ins Flugzeug (game/drop.js): Die KI hat ihren Platz schon und plant den Absprung dorthin
+    g.drop.begin(this);
   }
 
   _beginRound(r) {
@@ -424,7 +426,8 @@ export class RoyaleMatch extends TeamMatch {
     g.player.frozen = !g.player.alive;
     this.protectT = DUEL.spawnProtect;
     g.audio.play('roundStart');
-    g.hud.message('Los!', `${this.roster.size - 1} Gegner auf der Insel · Waffen findest du in den Kisten`, 2.2);
+    if (g.drop.state === 'plane') g.hud.message('Grünes Licht', `Abspringen mit ${g.hint('jump')} · ${this.roster.size - 1} Gegner auf der Insel`, 2.6);
+    else g.hud.message('Los!', `${this.roster.size - 1} Gegner auf der Insel · Waffen findest du in den Kisten`, 2.2);
   }
 
   tick(dt) {
@@ -434,7 +437,8 @@ export class RoyaleMatch extends TeamMatch {
       return;
     }
     this.liveT += dt;
-    this.zone.tick(dt);
+    // die Zone wartet, bis alle aus dem Flugzeug unten sind (game/drop.js, höchstens eine Minute)
+    if (!this.g.drop.holding) this.zone.tick(dt);
     this.zone.show();
     this._burn(dt);
     if (this.outT > 0) {
@@ -463,7 +467,7 @@ export class RoyaleMatch extends TeamMatch {
     }
     for (const bot of this.squad?.bots.values() || []) {
       const b = bot.body;
-      if (!b.alive || bot.phase !== 'live' || !z.outside(b.feet)) continue;
+      if (!b.alive || bot.phase !== 'live' || bot.drop || !z.outside(b.feet)) continue;
       b.applyDamage(dps, { legs: true });
       if (!b.alive) bot._die('zone', 'zone', false);
     }

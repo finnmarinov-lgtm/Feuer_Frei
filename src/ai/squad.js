@@ -46,7 +46,7 @@ function remoteActor(r) {
     key: r.key,
     team: r.team,
     get alive() {
-      return r.alive && !r.hidden && !r.pilot;
+      return r.alive && !r.hidden && !r.pilot && !r.drop;
     },
     get feet() {
       return r.root.position;
@@ -71,7 +71,7 @@ function botActor(bot) {
     key: bot.key,
     team: bot.team,
     get alive() {
-      return b.alive && bot.phase !== 'idle';
+      return b.alive && bot.phase !== 'idle' && !bot.drop;
     },
     get feet() {
       return b.feet;

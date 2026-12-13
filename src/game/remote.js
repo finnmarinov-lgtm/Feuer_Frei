@@ -15,7 +15,10 @@ export const TEAMS = { host: RED, guest: BLUE, rot: RED, blau: BLUE };
 
 // Bits im Zustand, den jeder Spieler 30-mal pro Sekunde schickt
 // BUSY: legt oder entschärft gerade die Bombe, PILOT: sitzt im Bomber (siehe flight.js)
-export const FLAG = { ALIVE: 1, GROUND: 2, RELOAD: 4, ADS: 8, WALK: 16, PROTECT: 32, SPRINT: 64, BUSY: 128, PILOT: 256 };
+// SKY und CHUTE: Absprung im Battle Royale, im Freifall bzw. am Fallschirm (siehe drop.js)
+export const FLAG = { ALIVE: 1, GROUND: 2, RELOAD: 4, ADS: 8, WALK: 16, PROTECT: 32, SPRINT: 64, BUSY: 128, PILOT: 256, SKY: 512, CHUTE: 1024 };
+// so hoch über den Füßen hängen die Gurte des Fallschirms (an den Schultern)
+const CHUTE_Y = 1.42;
 
 const DOWN = { x: 0, y: -1, z: 0 };
 const THIGH = 0.43;
@@ -244,6 +247,9 @@ export class RemotePlayer {
     this.hidden = false;
     // sitzt gerade im Bomber oder im Hubschrauber (der Körper ist so lange weg)
     this.pilot = false;
+    // springt gerade ab (Freifall oder Fallschirm): so lange nicht zu treffen
+    this.drop = false;
+    if (this.chute) this.chute.visible = false;
     this.state.pl = null;
     this.state.hc = null;
     for (const m of this.bodyMaterials ?? []) m.emissive.setRGB(0, 0, 0);
@@ -469,6 +475,11 @@ export class RemotePlayer {
       if (this.collider?.isEnabled()) this.collider.setEnabled(false);
       return;
     }
+    // Absprung (game/drop.js): im Freifall in Bauchlage, am Fallschirm hängend
+    const sky = aliveFlag && !this.dead && (s.f & FLAG.SKY) !== 0;
+    const chute = aliveFlag && !this.dead && (s.f & FLAG.CHUTE) !== 0;
+    this.drop = sky || chute;
+    this._chute(dt, chute);
 
     _prev.copy(this.root.position);
     this.root.position.copy(s.pos);
@@ -483,6 +494,8 @@ export class RemotePlayer {
     this.air += ((ground ? 0 : 1) - this.air) * Math.min(1, dt * 8);
     if (this.dead) {
       this._animateDeath(dt);
+    } else if (this.drop) {
+      this._animateDrop(sky);
     } else {
       this._animateBody(dt, s, moved);
       this._sounds(dt, s, ground, moved);
@@ -510,7 +523,7 @@ export class RemotePlayer {
 
     // Körper für die Kollision mitführen (geduckt niedriger); gegen die KI hat ihr eigener Körper die Kollision
     if (!this.collider) return;
-    const on = !this.dead && this.solid !== false;
+    const on = !this.dead && !this.drop && this.solid !== false;
     if (this.collider.isEnabled() !== on) this.collider.setEnabled(on);
     const half = s.duck > 0.5 ? this.halfCrouch : this.halfStand;
     if (half !== this.colliderHalf) {
@@ -541,6 +554,48 @@ export class RemotePlayer {
     n.head.rotation.x = s.pitch * 0.45 + 0.18 * s.duck;
     this.fall.rotation.set(0, 0, 0);
     this.fall.position.set(0, 0, 0);
+  }
+
+  // Absprung: im Freifall flach in Bauchlage (Kopf voraus und angehoben, Knie angewinkelt wie bei echten Springern),
+  // am Fallschirm aufrecht mit hängenden Beinen. Beim Freifall dreht sich die Figur um die Füße nach vorn, die Mitte
+  // des Körpers bleibt dabei über dem Platz.
+  _animateDrop(sky) {
+    const n = this.n;
+    n.hips.position.y = this.hipsRestY;
+    n.spine.rotation.set(sky ? 0.35 : 0.05, 0, 0);
+    n.head.rotation.x = sky ? 0.55 : 0.1;
+    n.thighL.rotation.x = sky ? -0.2 : 0.25;
+    n.thighR.rotation.x = sky ? -0.2 : 0.15;
+    n.shinL.rotation.x = sky ? -1.25 : -0.35;
+    n.shinR.rotation.x = sky ? -1.25 : -0.25;
+    if (sky) {
+      this.fall.rotation.set(-1.45, 0, 0);
+      this.fall.position.set(0, 0.835, 0.94);
+    } else {
+      this.fall.rotation.set(0, 0, 0);
+      this.fall.position.set(0, 0, 0);
+    }
+    // nach der Landung kommt der Aufprall-Klang (siehe _sounds)
+    this.airT = 1;
+  }
+
+  /** Schirm über der Figur: geht beim Öffnen in knapp einer Sekunde auf (Vorlage aus drop.js) */
+  _chute(dt, on) {
+    if (!on) {
+      if (this.chute) this.chute.visible = false;
+      this.chuteT = 0;
+      return;
+    }
+    if (!this.chute) {
+      this.chute = this.g.drop.makeChute();
+      this.chute.position.y = CHUTE_Y;
+      this.root.add(this.chute);
+    }
+    if (!this.chute.visible) this.g.audio.play('chute', { position: this.root.position, volume: 0.7 });
+    this.chute.visible = true;
+    this.chuteT = Math.min(1, (this.chuteT || 0) + dt / 0.9);
+    const o = this.chuteT * this.chuteT * (3 - 2 * this.chuteT);
+    this.chute.scale.set(0.2 + 0.8 * o, 0.35 + 0.65 * o, 0.25 + 0.75 * o);
   }
 
   // Spawn-Schutz: Figur schimmert bläulich (pulsierend), damit man sieht, warum Treffer nicht zählen
@@ -601,7 +656,7 @@ export class RemotePlayer {
 
   /** Strahl gegen die Trefferzonen. Liefert den nächsten Treffer bis maxDist. */
   raycast(origin, dir, maxDist) {
-    if (!this.active || !this.alive || this.hidden || this.pilot) return null;
+    if (!this.active || !this.alive || this.hidden || this.pilot || this.drop) return null;
     this.root.updateMatrixWorld(true);
     this.raycaster.set(origin, dir);
     this.raycaster.far = maxDist;

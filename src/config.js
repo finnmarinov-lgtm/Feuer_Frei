@@ -159,6 +159,22 @@ export const LOADOUT = { pistols: ['natter', 'kobra'], streak: 'luftschlag' };
 // sieht, kann sie abschießen (hp), dafür gibt es reward.
 export const DRONE = { time: 20, every: 2.4, hp: 70, rise: 1.7, radius: 0.75, reward: 200 };
 
+// Absprung im Battle Royale (game/drop.js, seit 13.12.2026): Alle sitzen in einer C-130 Hercules, die in alt Metern
+// Höhe mit speed m/s über die Insel fliegt (180 km/h, etwas langsamer als beim echten Absetzen mit gut 200 km/h,
+// damit man Zeit zum Aussuchen hat), höchstens offset Meter neben der Mitte. Springen darf man von lead Metern vor
+// bis after Meter hinter der Mitte, danach wird man hinausgeschickt. fall: Freifall in m/s (senkrecht base, im
+// Sturzflug bis dive, gebremst slow; vorwärts gleiten bis glide, seitwärts side, ohne Taste drift; ease: wie schnell
+// der Fahrtwind des Flugzeugs nachlässt). Echte Springer fallen in Bauchlage gut 50 m/s, im Spiel ist es langsamer,
+// damit Zeit zum Lenken bleibt. chute: Fallschirm (ziehen ab manual Metern über dem Boden, von selbst bei auto;
+// open: Sekunden bis er offen ist; sinken und vorwärts in m/s wie bei einem echten Flächenfallschirm, mit W schneller
+// und steiler, mit S langsamer; turn: Grad pro Sekunde). edge: so weit vom Mittelpunkt landet man höchstens.
+export const DROP = {
+  alt: 300, speed: 50, offset: 35, lead: 250, after: 280,
+  fall: { base: 32, dive: 50, slow: 26, glide: 15, side: 6, drift: 3, ease: 1.4 },
+  chute: { manual: 180, auto: 55, open: 0.9, sink: 6, sinkFast: 7.5, sinkSlow: 4.5, fwd: 8, fast: 12, slow: 3.5, turn: 70 },
+  edge: 100,
+};
+
 // Kampfhubschrauber (Abschussserie, Finns Wunsch vom 11.12.2026): Man fliegt ihn selbst, langsam und auch im
 // Schwebeflug, und schießt mit dem MG unter der Nase genau dorthin, wohin man zielt (siehe game/heli.js). Er hat
 // hp Trefferpunkte; wird er abgeschossen, ist man ausgeschaltet. Nach time Sekunden ist der Sprit alle: Er fliegt

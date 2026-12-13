@@ -126,6 +126,8 @@ export class Bot {
     this.world = world;
     // Gegner, den sie gerade im Blick hat
     this.foe = null;
+    // Absprung im Battle Royale (game/drop.js): solange er läuft, bewegt er den Körper, und die KI wartet
+    this.drop = null;
     // eigene Seite: 1 = Osten (wie der Gast im 1 gegen 1), -1 = Westen (Karten sind punktsymmetrisch)
     this.dir = world.homeSide(team) === 'east' ? 1 : -1;
     this.level = LEVELS[level] ? level : 'mittel';
@@ -602,7 +604,7 @@ export class Bot {
       this.respawnT -= dt;
       if (this.respawnT <= 0 && this.lives > 0) this._respawn();
     }
-    const active = live && b.alive;
+    const active = live && b.alive && !this.drop;
     if (active) {
       this._perceive(dt);
       this._think(dt);
@@ -617,13 +619,20 @@ export class Bot {
     const slow = this.L.weak ? 0.85 : 1;
     b.maxSpeed = def.speed * (this.scoped ? 0.5 : 1) * slow;
     b.sprintSpeed = (def.sprint ?? def.speed) * slow;
-    b.tick(dt, this.in);
+    // beim Absprung setzt game/drop.js die Füße
+    if (!this.drop) b.tick(dt, this.in);
     if (def.spread) this.inacc *= Math.exp(-dt / def.spread.recovery);
     this.sendT -= dt;
     if (this.sendT <= 0) {
       this.sendT = 1 / 60;
       this._sendState();
     }
+  }
+
+  /** gelandet (game/drop.js): ab jetzt wieder selbst unterwegs, der Weg beginnt hier */
+  landed() {
+    this.drop = null;
+    if (this.phase === 'live') this._newPlan();
   }
 
   _respawn() {
@@ -649,7 +658,10 @@ export class Bot {
     const b = this.body;
     let f = 0;
     if (b.alive && this.phase !== 'idle') f |= FLAG.ALIVE;
-    if (b.onGround) f |= FLAG.GROUND;
+    const j = this.drop;
+    if (b.onGround && !j) f |= FLAG.GROUND;
+    // Absprung: im Flugzeug unsichtbar (wie im Bomber), dann Freifall und Fallschirm
+    if (j) f |= j.state === 'plane' ? FLAG.PILOT : j.state === 'chute' ? FLAG.CHUTE : FLAG.SKY;
     if (this.reloadT > 0) f |= FLAG.RELOAD;
     // beim Zielen mit der Fliegerfaust auch (Werfer auf der Schulter)
     if (this.scoped || this.stingerT > 0) f |= FLAG.ADS;
@@ -659,7 +671,7 @@ export class Bot {
     const msg = {
       t: 's', k: Math.round(this.g.simNow || performance.now()), p: pack(b.feet),
       y: Math.round(b.yaw * 1000), a: Math.round(b.pitch * 1000), d: Math.round(b.duckAmount * 100),
-      w: WEAPON_IDS.indexOf(this.stingerT > 0 || this.time < this.stingerShow ? 'habicht' : this.weapon.id), f, hp: Math.ceil(b.health),
+      w: j ? -1 : WEAPON_IDS.indexOf(this.stingerT > 0 || this.time < this.stingerShow ? 'habicht' : this.weapon.id), f, hp: Math.ceil(b.health),
     };
     if (this.events.length) {
       msg.ev = this.events;

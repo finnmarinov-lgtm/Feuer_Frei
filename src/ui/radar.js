@@ -287,7 +287,7 @@ export class Radar {
     c.clearRect(0, 0, this.w, this.h);
     if (this._local()) {
       // Ausschnitt: man selbst (oder der Hubschrauber, den man fliegt) in der Mitte
-      const p = g.heli.flying ? g.heli.rpos : g.player.feet;
+      const p = g.drop.busy ? g.drop.mapPos : g.heli.flying ? g.heli.rpos : g.player.feet;
       this.ox = this.w / 2 - p.x * this.k;
       this.oz = this.h / 2 - p.z * this.k;
     }
@@ -314,6 +314,7 @@ export class Radar {
       c.fillStyle = '#ff9a3d';
       for (const t of g.targets.standing()) c.fillRect(this._sx(t.root.position.x) - 2, this._sy(t.root.position.z) - 2, 4, 4);
     }
+    if (g.drop.active) this._drop(c, g.drop);
     if (g.player.alive && !g.airborne) this._arrow(c, g.player.feet.x, g.player.feet.z, g.player.yaw, ME, 6.5 * this.u);
     if (g.heli.flying) this._heli(c, g.heli.rpos, g.heli.aimYaw);
     if (big) this._cursor(c, as);
@@ -618,6 +619,25 @@ export class Radar {
     c.strokeStyle = ME;
     c.stroke();
     this._arrow(c, (x - this.ox) / this.k, (y - this.oz) / this.k, yaw, ME, 5.5 * this.u);
+  }
+
+  // Absprung (game/drop.js): Flugbahn der C-130 gestrichelt, solange man noch nicht unten ist, das Flugzeug als
+  // heller Pfeil, man selbst (im Flugzeug oder in der Luft) als eigener Pfeil
+  _drop(c, d) {
+    if (d.busy) {
+      const a = d.center, v = d.dir;
+      c.save();
+      c.setLineDash([5 * this.u, 4 * this.u]);
+      c.lineWidth = 1.5 * this.u;
+      c.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      c.beginPath();
+      c.moveTo(this._sx(a.x - v.x * 700), this._sy(a.z - v.z * 700));
+      c.lineTo(this._sx(a.x + v.x * 700), this._sy(a.z + v.z * 700));
+      c.stroke();
+      c.restore();
+    }
+    this._arrow(c, d.planePos.x, d.planePos.z, d.planeYaw, '#e8eef2', 6 * this.u);
+    if (d.busy) this._arrow(c, d.mapPos.x, d.mapPos.z, d.mapYaw, ME, 6.5 * this.u);
   }
 
   _arrow(c, x, z, yaw, fill, size) {

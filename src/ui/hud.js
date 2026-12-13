@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOMB, HELI, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, TANK, WEAPONS } from '../config.js';
+import { BOMB, DROP, HELI, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, TANK, WEAPONS } from '../config.js';
 import { HEADSHOT_ICON, streakIcon, weaponIcon } from './icons.js';
 import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
@@ -75,6 +75,8 @@ export class Hud {
       heli: $('heli-hud'), hcCross: $('hc-cross'), hcState: $('hc-state'), hcSpeed: $('hc-speed'), hcAlt: $('hc-alt'),
       hcHp: $('hc-hp'), hcTime: $('hc-time'), hcHint: $('hc-hint'), hcSight: $('hc-sight'), hcRk: $('hc-rk'),
       hcGun: $('hc-gun'), hcFx: $('hc-fx'),
+      drop: $('drop-hud'), drState: $('dr-state'), drSpeed: $('dr-speed'), drSpeedLabel: $('dr-speed-label'), drAlt: $('dr-alt'),
+      drWarn: $('dr-warn'), drHint: $('dr-hint'),
       tank: $('tank-hud'), tkCross: $('tk-cross'), tkGun: $('tk-gun'), tkState: $('tk-state'), tkSpeed: $('tk-speed'),
       tkLoad: $('tk-load'), tkHp: $('tk-hp'), tkHint: $('tk-hint'), tkSight: $('tk-sight'),
       spectate: $('spectate'), specTag: $('spec-tag'), specWho: $('spec-who'), specHint: $('spec-hint'),
@@ -615,6 +617,47 @@ export class Hud {
         ? '<span>Wischen zielt</span> · <span>Stick fliegt</span> · <span>Pfeile: hoch und runter</span> · <span>Feuerknopf schießt</span> · <span>Raketen-Knopf feuert Raketen</span> · <span>Flare-Knopf wirft Täuschkörper</span>'
         : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · ${k('reload')} <span>Raketen</span> · ${k('inspect')} <span>Flares</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
     }
+  }
+
+  /** Absprung im Battle Royale (game/drop.js); null blendet die Anzeige aus */
+  drop(d) {
+    const el = this.el;
+    this._show(el.drop, !!d);
+    if (!d) return;
+    const g = this.g;
+    const plane = d.state === 'plane';
+    const live = g.match.phase === 'live';
+    // Licht an der Rampe (rot, dann grün), im Freifall gelb, sobald der Fallschirm geht, danach am Schirm
+    const state = plane ? (live ? 'green' : 'red') : d.state === 'sky' ? (d.agl < DROP.chute.manual ? 'pull' : 'sky') : 'chute';
+    const touch = g.input.touch;
+    const key = state + (touch ? 'touch' : ['forward', 'left', 'back', 'right', 'jump'].map((a) => g.input.label(a)).join(''));
+    if (el.drop._key !== key) {
+      el.drop._key = key;
+      el.drop.className = state;
+      this._text(el.drSpeedLabel, plane ? 'Tempo' : 'Fallen');
+      const k = (a) => `<kbd>${escapeHtml(g.input.label(a))}</kbd>`;
+      const pull = `Fallschirm unter ${DROP.chute.manual} m`;
+      const hints = touch ? {
+        red: '<span>Wischen: umsehen</span> · <span>Springen erst bei grünem Licht</span>',
+        green: '<span>Sprung-Knopf: springen</span> · <span>Wischen: umsehen</span>',
+        sky: `<span>Wischen: Blickrichtung</span> · <span>Stick: gleiten</span> · <span>Sprung-Knopf: ${pull}</span>`,
+        chute: '<span>Wischen lenkt</span> · <span>Stick: schneller, langsamer</span>',
+      } : {
+        red: '<span>Maus: umsehen</span> · <span>Springen erst bei grünem Licht</span>',
+        green: `${k('jump')} <span>springen</span> · <span>Maus: umsehen</span>`,
+        sky: `<span>Maus: Blickrichtung</span> · ${k('forward')} <span>gleiten, nach unten schauen: Sturzflug</span> · ${k('back')} <span>bremsen</span> · ${k('left')}${k('right')} <span>seitwärts</span> · ${k('jump')} <span>${pull}</span>`,
+        chute: `<span>Maus lenkt</span> · ${k('forward')} <span>schneller</span> · ${k('back')} <span>langsamer</span> · ${k('left')}${k('right')} <span>drehen</span>`,
+      };
+      hints.pull = hints.sky;
+      el.drHint.innerHTML = hints[state];
+    }
+    const left = Math.ceil(d.leftInPlane);
+    this._text(el.drState, {
+      red: 'Rotes Licht', green: `Grünes Licht – noch ${left} s`, sky: 'Freifall', pull: 'Fallschirm ziehen!', chute: 'Fallschirm offen',
+    }[state]);
+    this._text(el.drSpeed, `${Math.round((plane ? DROP.speed : Math.max(0, -d.vel.y)) * 3.6)} km/h`);
+    this._text(el.drAlt, `${Math.round(plane ? d.planePos.y : d.agl)} m`);
+    this._text(el.drWarn, d.edgeT > 0 ? 'Zu weit draußen, der Wind treibt dich zurück' : '');
   }
 
   /** Anzeige im Panzer (game/tank.js); null blendet sie aus */

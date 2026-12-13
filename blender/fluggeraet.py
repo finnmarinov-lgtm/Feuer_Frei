@@ -694,6 +694,86 @@ def build_transport():
     return root
 
 
+# ---------- Fallschirm für den Absprung im Battle Royale (seit 13.12.2026) ----------
+# Vorbild ist ein militärischer Flächenfallschirm für den Freifall (Gleitschirm-Form, wie der MC-4 der US-Armee):
+# rechteckige Kappe aus 9 Zellen, 8,4 m breit und 3,3 m tief, vorne offen (dort bläst die Luft hinein), im Bogen nach
+# unten gewölbt. Die Fangleinen laufen in vier Gurte an den Schultern, auf halber Höhe hängt der Slider (das Tuch,
+# das beim Öffnen die Leinen hinabrutscht). Ursprung = Schultern des Springers, die Kappe hängt gut 5 m darüber.
+CHUTE_CELLS = 9
+CHUTE_SPAN = 8.4
+CHUTE_CHORD = 3.3
+CHUTE_ARC = 9.0
+CHUTE_Z = 5.4
+# Profil: (Anteil der Tiefe ab der Vorderkante, Höhe der Oberseite, Höhe der Unterseite) in Metern über der Unterseite
+CHUTE_FOIL = ((0.0, 0.2, 0.2), (0.05, 0.38, 0.06), (0.14, 0.47, 0.0), (0.32, 0.5, 0.0), (0.56, 0.4, 0.02),
+              (0.8, 0.22, 0.05), (1.0, 0.07, 0.07))
+
+
+def chute_point(x, f, h):
+    """Punkt der Kappe: x = Weg entlang der Spannweite, f = Anteil der Tiefe ab der Vorderkante, h = Höhe über der
+    Unterseite (senkrecht zum Bogen)"""
+    a = x / CHUTE_ARC
+    r = CHUTE_ARC + h
+    return (math.sin(a) * r, CHUTE_CHORD * (0.5 - f), CHUTE_Z - CHUTE_ARC + math.cos(a) * r)
+
+
+def build_chute():
+    cloth = mat('ChuteCloth', (0.105, 0.115, 0.06), 0.0, 0.85)
+    mouth = mat('ChuteMouth', (0.025, 0.027, 0.018), 0.0, 0.9)
+    line = mat('ChuteLine', (0.06, 0.06, 0.055), 0.0, 0.7)
+    strap = mat('ChuteStrap', (0.05, 0.055, 0.035), 0.0, 0.8)
+    root = empty('Chute')
+    w = CHUTE_SPAN / CHUTE_CELLS
+    # Querschnitte: an jeder Rippe und in jeder Zellmitte (dort bläht sich das Tuch etwas auf)
+    stations = []
+    for i in range(CHUTE_CELLS):
+        stations.append((-CHUTE_SPAN / 2 + i * w, 0.0))
+        stations.append((-CHUTE_SPAN / 2 + (i + 0.5) * w, 1.0))
+    stations.append((CHUTE_SPAN / 2, 0.0))
+    bm = bmesh.new()
+    rings = []
+    for x, puff in stations:
+        top = [bm.verts.new(chute_point(x, f, ht + puff * 0.07 * ht / 0.5)) for f, ht, hb in CHUTE_FOIL]
+        bot = [bm.verts.new(chute_point(x, f, hb - puff * 0.03)) for f, ht, hb in CHUTE_FOIL[1:-1]]
+        rings.append(top + bot[::-1])
+    n = len(rings[0])
+    for a, b in zip(rings, rings[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    _finish('Canopy', bm, cloth, root, (0, 0, CHUTE_Z), 0, 0, 0, True)
+    # offene Zellen vorne: dunkle Öffnungen zwischen den Rippen
+    for i in range(CHUTE_CELLS):
+        x0, x1 = -CHUTE_SPAN / 2 + (i + 0.08) * w, -CHUTE_SPAN / 2 + (i + 0.92) * w
+        bm = bmesh.new()
+        q = [bm.verts.new(chute_point(x, 0.012, h)) for x, h in ((x0, 0.06), (x1, 0.06), (x1, 0.33), (x0, 0.33))]
+        bm.faces.new(list(reversed(q)))
+        _finish(f'Mouth{i}', bm, mouth, root, chute_point((x0 + x1) / 2, 0.01, 0.2), 0, 0, 0, False)
+    # Fangleinen: von jeder Rippe vier Reihen (A bis D) zu den Verbindungsgliedern oben an den Gurten
+    links = {(s, r): (0.24 * s, 0.07 * r, 0.62) for s in (1, -1) for r in (1, -1)}
+    parts = []
+    for i in range(CHUTE_CELLS + 1):
+        x = -CHUTE_SPAN / 2 + i * w
+        s = 1 if x > 0 else -1
+        for k, f in enumerate((0.1, 0.32, 0.56, 0.82)):
+            a = chute_point(x, f, 0.0)
+            parts.append(cyl_between(f'Line{i}{k}', a, links[(s if x != 0 else 1, 1 if k < 2 else -1)], 0.011, 0.011, line, segs=4, bevel=0))
+    # Steuerleinen von der Hinterkante zu den hinteren Gurten
+    for x in (-CHUTE_SPAN / 2, -CHUTE_SPAN / 2 + w, CHUTE_SPAN / 2 - w, CHUTE_SPAN / 2):
+        s = 1 if x > 0 else -1
+        parts.append(cyl_between(f'Brake{x:.1f}', chute_point(x, 1.0, 0.0), links[(s, -1)], 0.01, 0.01, line, segs=4, bevel=0))
+    join_meshes(parts, 'Lines', parent=root)
+    # Gurte von den Schultern hinauf, Slider auf halber Höhe
+    straps = [box(f'Riser{s}{r}', (0.045, 0.02, 0.62), (0.22 * s, 0.065 * r, 0.31), strap, bevel=0) for s in (1, -1) for r in (1, -1)]
+    join_meshes(straps, 'Risers', parent=root)
+    box('Slider', (0.72, 0.62, 0.012), (0, 0, 1.25), cloth, bevel=0)
+    parent_all(root)
+    return root
+
+
 FLUGGERAETE = [
     ('jet', build_jet, (0.9, 1.0, 0.55)),
     ('bomber', build_bomber, (0.8, 1.0, 0.9)),
@@ -701,4 +781,5 @@ FLUGGERAETE = [
     ('drohne', build_drohne, (0.8, 1.0, 0.5)),
     ('heli', build_heli, (0.85, 1.0, 0.45)),
     ('transport', build_transport, (0.85, 1.0, 0.5)),
+    ('chute', build_chute, (0.9, 1.0, 0.25)),
 ]

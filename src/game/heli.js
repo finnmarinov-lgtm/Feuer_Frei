@@ -105,7 +105,7 @@ export function hitHeli(root, origin, dir, maxDist) {
 }
 
 /** verwischte Rotorblätter: eine Scheibe mit blades dunkleren Streifen, innen und am Rand durchsichtig */
-function discTexture(blades) {
+export function discTexture(blades) {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
