@@ -53,10 +53,11 @@ export function rollLoot(rockets = true) {
   if (Math.random() < c.vest) out.armor = Math.random() < c.helmet ? 'helmet' : 'vest';
   if (Math.random() < c.grenade) out.grenade = pickWeighted(ROYALE.grenades);
   if (Math.random() < c.heal) out.heal = pickWeighted(ROYALE.heals);
+  if (Math.random() < c.plate) out.plate = 'platte';
   return out;
 }
 
-/** Inhalt als einzelne Stücke für den Boden (drops.js): Waffe, Pistole, Weste, Granaten, Heilitem, Munitionsdose */
+/** Inhalt als einzelne Stücke für den Boden (drops.js): Waffe, Pistole, Weste, Granaten, Heilitem, Platten, Munitionsdose */
 function lootList(items) {
   const out = [];
   if (items.weapon) out.push({ id: items.weapon });
@@ -64,6 +65,7 @@ function lootList(items) {
   if (items.armor) out.push({ id: items.armor });
   if (items.grenade) out.push({ id: items.grenade, count: Math.random() < 0.4 ? 2 : 1 });
   if (items.heal) out.push({ id: items.heal, count: items.heal === 'ifak' ? 1 : Math.random() < 0.5 ? 2 : 1 });
+  if (items.plate) out.push({ id: 'platte', count: Math.random() < 0.4 ? 2 : 1 });
   out.push({ id: 'ammo' });
   return out;
 }

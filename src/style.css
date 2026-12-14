@@ -122,10 +122,13 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; border: 1px so
 #pings .plane-tag { position: absolute; left: 0; top: 0; width: 90px; margin: 14px 0 0 -45px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 700; color: #a9ceff; will-change: transform; }
 #pings .plane-tag.foe { color: #ff8a76; }
 /* Habicht: Rahmen ums Ziel beim Aufschalten (gelb), aufgeschaltet (rot), Suchkreis in der Bildmitte */
-#pings .lock-box { position: absolute; left: 0; top: 0; width: 64px; height: 64px; margin: -32px 0 0 -32px; border: 2px dashed #ffd76a; border-radius: 4px; will-change: transform; }
-#pings .lock-box span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 6px; font-size: 14px; font-weight: 700; color: #ffd76a; white-space: nowrap; text-shadow: 0 1px 2px #000; }
-#pings .lock-box.locked { width: 50px; height: 50px; margin: -25px 0 0 -25px; border: 3px solid #ff4b3a; box-shadow: 0 0 12px rgba(255, 75, 58, 0.6); }
-#pings .lock-box.locked span { color: #ff7466; }
+/* Habicht: rotes Kästchen um das Ziel (gestrichelt beim Aufschalten, durchgezogen aufgeschaltet und solange die Rakete folgt) */
+#pings .lock-box { position: absolute; left: 0; top: 0; width: 84px; height: 84px; translate: -50% -50%; border: 2px dashed #ff5a4a; border-radius: 3px; will-change: transform; }
+#pings .lock-box span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 6px; font-size: 14px; font-weight: 700; color: #ff8a7c; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+#pings .lock-box.locked { border: 3px solid #ff3b2e; box-shadow: 0 0 12px rgba(255, 59, 46, 0.65), inset 0 0 8px rgba(255, 59, 46, 0.35); }
+#pings .lock-box.locked span { color: #ff6a5c; }
+#pings .lock-box.chase { animation: lock-chase 0.6s ease-in-out infinite alternate; }
+@keyframes lock-chase { from { opacity: 1; } to { opacity: 0.55; } }
 #pings .lock-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 1.5px solid rgba(255, 215, 106, 0.55); border-radius: 50%; }
 #pings .plane-tag svg { width: 22px; height: 22px; fill: currentColor; filter: drop-shadow(0 1px 2px #000); }
 #pings .plane-tag span { background: var(--panel); padding: 0 8px; border-radius: 4px; }

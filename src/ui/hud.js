@@ -548,8 +548,10 @@ export class Hud {
   }
 
   /**
-   * Habicht: im Anschlag ein Kreis, in dem der Suchkopf Ziele findet; um das Ziel ein Rahmen, gelb beim
-   * Aufschalten, rot, sobald es aufgeschaltet ist
+   * Habicht: im Anschlag ein Kreis, in dem der Suchkopf Ziele findet. Um das Ziel ein rotes Kästchen: gestrichelt
+   * beim Aufschalten (es zieht sich dabei zusammen), durchgezogen, sobald es aufgeschaltet ist, und es bleibt am
+   * Ziel, solange die eigene Lenkrakete ihm folgt (seit 14.12.2026, Finn: „immer so ein rotes Kästchen um ein
+   * gelocktes Ziel“; vorher gelb beim Aufschalten und weg nach dem Abschuss)
    */
   _lock(camera) {
     const g = this.g;
@@ -577,17 +579,38 @@ export class Hud {
       this._set(ring.style, 'height', size);
     }
     const l = ws.lock;
-    let on = !!l && !away;
+    let pos = null, state = 'seek', k = 1;
+    if (!away && l) {
+      pos = l.pos;
+      if (l.locked) state = 'locked';
+      else if (def?.lock) k = Math.min(1, l.t / ROCKETS[def.rocket].lockTime);
+    } else if (!away) {
+      // die eigene Lenkrakete ist unterwegs: das Kästchen bleibt an ihrem Ziel (nicht an Täuschkörpern)
+      const r = g.rockets.list.find((x) => !x.ghost && !x.bot && x.owner === g.myKey && x.tpos && x.target && x.target.kind !== 'flare');
+      if (r) {
+        pos = r.tpos;
+        state = 'chase';
+      }
+    }
+    let on = !!pos;
     if (on) {
-      _p.copy(l.pos).project(camera);
+      _p.copy(pos).project(camera);
       on = _p.z < 1;
     }
     this._show(box, on);
     if (!on) return;
     const w = window.innerWidth;
     this._set(box.style, 'transform', `translate(${Math.round((_p.x * 0.5 + 0.5) * w)}px, ${Math.round((-_p.y * 0.5 + 0.5) * h)}px)`);
-    if (box.classList.contains('locked') !== l.locked) box.classList.toggle('locked', l.locked);
-    this._text(text, l.locked ? 'Aufgeschaltet' : 'Aufschalten …');
+    // beim Aufschalten zieht sich das Kästchen von 84 auf 52 Pixel zusammen
+    const size = `${Math.round(state === 'seek' ? 84 - 32 * k : 52)}px`;
+    this._set(box.style, 'width', size);
+    this._set(box.style, 'height', size);
+    if (box._state !== state) {
+      box._state = state;
+      box.classList.toggle('locked', state !== 'seek');
+      box.classList.toggle('chase', state === 'chase');
+    }
+    this._text(text, state === 'chase' ? 'Rakete folgt' : state === 'locked' ? 'Aufgeschaltet' : 'Aufschalten …');
   }
 
   /** Anzeige im Bomber (f = game.flight) oder null = aus */

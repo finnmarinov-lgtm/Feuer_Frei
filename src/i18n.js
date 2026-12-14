@@ -443,6 +443,7 @@ const EN = {
   'Ein Treffer kostet mehr als die Hälfte deiner Trefferpunkte': 'One hit costs more than half your health',
   'Aufschalten …': 'Locking on …',
   'Aufgeschaltet': 'Locked on',
+  'Rakete folgt': 'Missile tracking',
   'Deine eigene Rakete war zu nah': 'Your own rocket was too close',
   'Brandgranate': 'Fire grenade',
   '7 Sekunden Feuer am Boden': 'Burns on the ground for 7 seconds',

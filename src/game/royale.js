@@ -394,6 +394,9 @@ export class RoyaleMatch extends TeamMatch {
     g.weapons.inv.setRoyale(true);
     g.weapons.inv.reset();
     g.drops.clear();
+    // keine Munitionskisten (Finn 14.12.2026: „Die Munitionskisten können beim Battle Royale entfernt werden“):
+    // Munition gibt es hier aus den Beutekisten und von Besiegten. dispose() stellt sie für andere Modi wieder auf
+    g.ammo.clear();
     g.player.armor = 0;
     g.player.helmet = false;
     this.round = 0;
@@ -586,7 +589,7 @@ export class RoyaleMatch extends TeamMatch {
       if (w && !(w.id === 'natter' && list.length)) list.push({ id: w.id, mag: w.mag, reserve: w.reserve });
     }
     if (bot.roundArmor?.armor > 0) list.push({ id: bot.roundArmor.helmet ? 'helmet' : 'vest' });
-    if (Math.random() < 0.6) list.push({ id: Math.random() < 0.55 ? 'verband' : 'platte' });
+    if (Math.random() < 0.6) list.push({ id: Math.random() < 0.65 ? 'verband' : 'platte' });
     list.push({ id: 'ammo' });
     this.g.drops.spill(list, new THREE.Vector3(b.feet.x, b.feet.y + 0.8, b.feet.z));
   }
@@ -649,6 +652,7 @@ export class RoyaleMatch extends TeamMatch {
     this.zone?.dispose();
     this.g.loot.clear();
     this.g.drops.clear();
+    this.g.ammo.build();
     this.g.weapons.inv.setRoyale(false);
     document.body.classList.remove('royale');
   }

@@ -120,9 +120,12 @@ export const ROYALE = {
   pistols: [['kobra', 1], ['hornisse', 1]],
   grenades: [['he', 3], ['flash', 2], ['smoke', 2], ['brand', 2]],
   // Heilitems und Schutzplatten (ITEMS, seit 14.12.2026), mit Gewicht
-  heals: [['verband', 5], ['platte', 4], ['ifak', 2]],
-  // Wahrscheinlichkeiten: Pistole, Weste, Helm (zur Weste), Granate, Heilitem oder Schutzplatte
-  chance: { pistol: 0.35, vest: 0.6, helmet: 0.35, grenade: 0.6, heal: 0.75 },
+  // Heilitems für die Lebenspunkte; Schutzplatten würfelt jede Kiste extra (chance.plate). Seit 14.12.2026 getrennt
+  // (Finn: „Heilgegenstände … für die normalen Leben und nicht nur fürs Schild“), vorher Verband, Platte oder
+  // Erste-Hilfe-Set aus einem Topf
+  heals: [['verband', 3], ['ifak', 1]],
+  // Wahrscheinlichkeiten: Pistole, Weste, Helm (zur Weste), Granate, Heilitem, Schutzplatte
+  chance: { pistol: 0.35, vest: 0.6, helmet: 0.35, grenade: 0.6, heal: 0.7, plate: 0.45 },
   // Beute am Boden (drops.js, seit 14.12.2026): so nah (waagerecht, m) hebt man etwas auf; so viele gleiche
   // Granaten passen auf einen Platz
   pick: 2.2,
@@ -208,7 +211,9 @@ export const DROP = {
 // allein davon, und man steht wieder am Boden.
 export const HELI = {
   time: 40,
-  hp: 600,
+  // seit 14.12.2026 400 statt 600 (Finn: „ein bisschen weniger Leben, sodass er nicht so viel aushält“): Mit dem Gewehr
+  // braucht es jetzt gut 40 statt gut 65 Treffer
+  hp: 400,
   // Panzerung: Kugeln richten nur diesen Anteil aus (Raketen voll). Seit 13.12.2026 0.3 statt 0.45: Die Panzerung des
   // echten Apache hält Gewehrkugeln weitgehend ab, und vier KI-Spieler auf Schwer holten ihn sonst in gut 2 Sekunden herunter
   armor: 0.3,
