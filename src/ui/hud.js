@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BOMB, DROP, HELI, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, TANK, WEAPONS } from '../config.js';
+import { BOMB, DROP, HELI, NUKE, QUICK_CHAT, RARITY, ROCKETS, STREAKS, STREAK_IDS, TANK, WEAPONS, rarityOf } from '../config.js';
 import { HEADSHOT_ICON, slotIcon, streakIcon, weaponIcon } from './icons.js';
 import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
@@ -769,11 +769,16 @@ export class Hud {
   onWeaponChange() {
     const g = this.g;
     const inv = g.weapons.inv;
-    this.el.slots.innerHTML = SLOT_KEYS.map((k, i) => {
+    // im Battle Royale (fünf freie Plätze, inventory.js) zeigt die Farbe die Seltenheit, die Zahl oben rechts,
+    // wie viele Granaten auf dem Platz liegen
+    this.el.slots.innerHTML = inv.keys.map((k, i) => {
       const w = inv.slots[k];
-      const cls = ['slot', inv.current === k ? 'active' : '', w ? '' : 'empty'].join(' ');
+      const tint = inv.royale && w && k !== 'knife';
+      const cls = ['slot', inv.current === k ? 'active' : '', w ? '' : 'empty', tint ? 'rar' : ''].join(' ');
+      const style = tint ? ` style="--rar:${RARITY[rarityOf(w.id)].color}"` : '';
       const key = escapeHtml(g.input.label(`slot${i + 1}`));
-      return `<div class="${cls}"><span class="key">${key}</span>${w ? slotIcon(w, g.viewmodel.knifeSkin) : ''}<span class="nm">${w ? w.def.short || w.def.name : ''}</span></div>`;
+      const n = w && (w.count ?? 1) > 1 ? `<span class="cnt">${w.count}</span>` : '';
+      return `<div class="${cls}"${style}><span class="key">${key}</span>${n}${w ? slotIcon(w, g.viewmodel.knifeSkin) : ''}<span class="nm">${w ? w.def.short || w.def.name : ''}</span></div>`;
     }).join('');
     this.onAmmo();
   }
@@ -783,7 +788,7 @@ export class Hud {
     if (!w) return;
     this.el.weapon.textContent = this.g.weaponName(w.def);
     const hasAmmo = !!w.def.mag;
-    this.el.mag.textContent = hasAmmo ? w.mag : '';
+    this.el.mag.textContent = hasAmmo ? w.mag : (w.count ?? 1) > 1 ? `×${w.count}` : '';
     this.el.reserve.textContent = hasAmmo ? `/ ${w.reserve}` : '';
     this.el.ammo.classList.toggle('empty', hasAmmo && w.mag === 0);
   }
@@ -810,24 +815,41 @@ export class Hud {
     }
   }
 
-  /** Hinweis an einer Munitionskiste unter dem Fadenkreuz: 'ready', 'full', 'wait' (mit Sekunden) oder null */
-  pickup(kind, secs = 0) {
+  /**
+   * Hinweis unter dem Fadenkreuz: an einer Munitionskiste 'ready', 'full' oder 'wait' (mit Sekunden), 'loot' an
+   * einer Beutekiste, 'tank' am Panzer, 'item' an Beute am Boden (item = { text, ok, color, tag, count }, drops.js)
+   */
+  pickup(kind, secs = 0, item = null) {
     const el = this.el.pickup;
-    const key = kind ? `${kind}${secs}` : '';
+    const key = kind ? `${kind}${secs}${item ? item.text + item.ok + item.count : ''}` : '';
     if (el._key === key) return;
     el._key = key;
     el.hidden = !kind;
     if (!kind) return;
-    el.className = kind;
+    el.className = kind === 'item' && !item.ok ? 'item no' : kind;
     el.replaceChildren();
-    if ((kind === 'ready' || kind === 'loot' || kind === 'tank') && !this.g.input.touch) {
+    if ((kind === 'ready' || kind === 'loot' || kind === 'tank' || (kind === 'item' && item.ok)) && !this.g.input.touch) {
       const k = document.createElement('kbd');
       k.textContent = this.g.input.label('use');
       el.append(k);
     }
+    if (kind === 'item') {
+      // die Seltenheit in ihrer Farbe vor dem Text
+      const r = document.createElement('b');
+      r.className = 'rar';
+      r.style.color = item.color;
+      r.textContent = item.tag;
+      el.append(r);
+    }
     const s = document.createElement('span');
-    s.textContent = kind === 'tank' ? 'Panzer fahren' : kind === 'loot' ? 'Beutekiste öffnen' : kind === 'ready' ? 'Munition aufnehmen' : kind === 'full' ? 'Munition ist voll' : `Neue Kiste in ${secs} s`;
+    s.textContent = kind === 'item' ? item.text : kind === 'tank' ? 'Panzer fahren' : kind === 'loot' ? 'Beutekiste öffnen' : kind === 'ready' ? 'Munition aufnehmen' : kind === 'full' ? 'Munition ist voll' : `Neue Kiste in ${secs} s`;
     el.append(s);
+    if (kind === 'item' && item.count > 1) {
+      const n = document.createElement('span');
+      n.className = 'cnt';
+      n.textContent = `×${item.count}`;
+      el.append(n);
+    }
   }
 
   /** shield: Gegner hat Spawn-Schutz, der Treffer zählt nicht */

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMOR, ROYALE, WEAPONS } from '../config.js';
+import { ROYALE } from '../config.js';
 import { MAP } from '../world/map.js';
 import { RING_FS, RING_VS } from './ammo.js';
 
@@ -7,8 +7,9 @@ import { RING_FS, RING_VS } from './ammo.js';
 // einem weißen Stern, die in den Häusern und draußen auf der Insel stehen (MAP.loot). Ein goldener Ring und ein
 // schwebender Stern zeigen sie von weitem, auf dem Radar sind sie goldene Kästchen. Kommt man heran, hebt sich
 // der Deckel einen Spalt und es leuchtet heraus; mit E (am Handy dem Knopf "Kiste") geht sie ganz auf. Darin:
-// eine Waffe (genommen, wenn man noch keine hat oder sie besser ist), oft eine Weste, manchmal eine Pistole oder
-// eine Granate, und Munition für alles. Offen ist sie leer, für alle: Auch die KI plündert sie (bot.js).
+// eine Waffe, oft eine Weste, manchmal eine Pistole oder eine Granate, und eine Munitionsdose. Seit 14.12.2026
+// fliegt das alles vor die Kiste auf den Boden, und man hebt es einzeln auf (drops.js, Finns Wunsch: „Man kann
+// sie sich nur rausnehmen“). Offen ist sie leer, für alle: Auch die KI plündert sie (bot.js).
 // Gezeichnet werden alle Kisten zusammen in wenigen Aufrufen (InstancedMesh), Ring und Stern nur in der Nähe.
 
 const W = 0.95, H = 0.5, D = 0.6;
@@ -51,6 +52,17 @@ export function rollLoot(rockets = true) {
   if (Math.random() < c.pistol) out.pistol = pickWeighted(ROYALE.pistols);
   if (Math.random() < c.vest) out.armor = Math.random() < c.helmet ? 'helmet' : 'vest';
   if (Math.random() < c.grenade) out.grenade = pickWeighted(ROYALE.grenades);
+  return out;
+}
+
+/** Inhalt als einzelne Stücke für den Boden (drops.js): Waffe, Pistole, Weste, Granaten, Munitionsdose */
+function lootList(items) {
+  const out = [];
+  if (items.weapon) out.push({ id: items.weapon });
+  if (items.pistol) out.push({ id: items.pistol });
+  if (items.armor) out.push({ id: items.armor });
+  if (items.grenade) out.push({ id: items.grenade, count: Math.random() < 0.4 ? 2 : 1 });
+  out.push({ id: 'ammo' });
   return out;
 }
 
@@ -196,7 +208,8 @@ export class LootCrates {
       this.bodies.setMatrixAt(i, base);
       this.glows.setMatrixAt(i, base);
       const ring = new THREE.Mesh(this.ringGeo, this.ringMat);
-      ring.position.set(x, y + 0.012, z);
+      // über dem 2,5 cm dicken Fußboden der Häuser (insel.js), sonst ist der Ring drinnen unsichtbar
+      ring.position.set(x, y + 0.035, z);
       ring.renderOrder = 2;
       ring.visible = false;
       const icon = new THREE.Sprite(this.iconMat);
@@ -288,56 +301,14 @@ export class LootCrates {
     if (this.near && g.input.consume('use')) this._open(this.near);
   }
 
-  /** selbst geöffnet: alles Brauchbare nehmen, dazu Munition für alle Waffen */
+  /** selbst geöffnet: Der Inhalt fliegt zu einem hin vor die Kiste (drops.js), aufheben muss man ihn selbst */
   _open(c) {
     const g = this.g;
     const items = this._take(c, true);
-    const got = this.give(items);
     this.near = null;
     g.match.onLoot?.();
-    g.audio.play('ammoPickup');
-    g.hud.message('Beute', got.length ? got.join(' · ') : 'Nur Munition – du hast schon Besseres', 1.8);
-  }
-
-  /** Inhalt an den Spieler: liefert die Namen der neuen Dinge */
-  give(items) {
-    const g = this.g;
-    const inv = g.weapons.inv;
-    const p = g.player;
-    const got = [];
-    const w = WEAPONS[items.weapon];
-    // Raketenwerfer haben ihren eigenen Platz
-    const slot = w ? inv.slotFor(w.id) : null;
-    const cur = slot ? inv.slots[slot] : null;
-    // Waffe nur, wenn noch keine da ist oder sie besser (teurer) ist; sonst bleibt die eigene
-    if (w && (!cur || (cur.id !== w.id && w.price > cur.def.price))) {
-      inv.give(w.id);
-      g.weapons.onBought(slot);
-      got.push(w.name);
-    }
-    const ps = WEAPONS[items.pistol];
-    if (ps && (!inv.slots.secondary || inv.slots.secondary.id === 'natter')) {
-      inv.give(ps.id);
-      g.weapons.onBought('secondary');
-      got.push(ps.name);
-    }
-    if (items.armor) {
-      const helmet = items.armor === 'helmet';
-      if (p.armor < ARMOR.points || (helmet && !p.helmet)) {
-        p.armor = ARMOR.points;
-        if (helmet) p.helmet = true;
-        got.push(helmet ? 'Weste + Helm' : 'Weste');
-      }
-    }
-    const gr = WEAPONS[items.grenade];
-    if (gr && inv.slotFor(gr.id)) {
-      g.weapons.onBought(inv.give(gr.id));
-      got.push(gr.name);
-    }
-    inv.refillAmmo();
-    g.hud.onAmmo?.();
-    g.hud.onWeaponChange();
-    return got;
+    _p.set(c.pos.x, c.pos.y + H + 0.1, c.pos.z);
+    g.drops.spill(lootList(items), _p, g.player.feet);
   }
 
   /** pro Bild: Deckel, Ring, Stern */

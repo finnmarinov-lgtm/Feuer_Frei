@@ -1,4 +1,3 @@
-import { SLOT_KEYS } from '../config.js';
 import { slotIcon, streakIcon } from './icons.js';
 
 // Touch-Steuerung fürs Handy (quer halten): linker Daumen bewegt über einen Stick, der dort
@@ -321,10 +320,12 @@ export class TouchControls {
     const ammo = g.ammo.near?.ready && g.ammo.need > 0;
     // Battle Royale: Beutekiste öffnen (geht vor der Munition)
     const loot = !!g.loot?.near;
+    // Battle Royale: Beute am Boden aufheben (drops.js)
+    const item = !!g.drops?.near;
     // Panzer: einsteigen bzw. drinnen aussteigen (game/tank.js)
     const tank = g.tanks?.driving ? 'Aussteigen' : g.tanks?.prompt ? 'Panzer' : '';
     const useLabel = busy ? (m.plantT > 0 ? 'Legen …' : 'Entschärfen …') : action === 'plant' ? 'Bombe legen' : action === 'defuse' ? 'Entschärfen'
-      : tank || (loot ? 'Kiste' : ammo ? 'Munition' : '');
+      : tank || (loot ? 'Kiste' : item ? 'Aufheben' : ammo ? 'Munition' : '');
     this._toggle(this.el.use, !!useLabel);
     if (useLabel && this.el.use._label !== useLabel) {
       this.el.use._label = useLabel;
@@ -364,14 +365,15 @@ export class TouchControls {
     const g = this.g;
     const inv = g.weapons.inv;
     const skin = g.viewmodel.knifeSkin;
-    const key = SLOT_KEYS.map((k) => inv.slots[k]?.id || '-').join(',') + '|' + inv.current + '|' + skin;
+    const key = inv.keys.map((k) => (inv.slots[k] ? inv.slots[k].id + (inv.slots[k].count ?? 1) : '-')).join(',') + '|' + inv.current + '|' + skin;
     if (key === this.slotsKey) return;
     this.slotsKey = key;
-    this.el.slots.innerHTML = SLOT_KEYS.map((k, i) => {
+    this.el.slots.innerHTML = inv.keys.map((k, i) => {
       const w = inv.slots[k];
       if (!w) return '';
       const cls = inv.current === k ? ' class="on"' : '';
-      return `<button data-slot="${i + 1}"${cls}>${slotIcon(w, skin)}<span>${w.def.short || w.def.name}</span></button>`;
+      const n = (w.count ?? 1) > 1 ? ` ×${w.count}` : '';
+      return `<button data-slot="${i + 1}"${cls}>${slotIcon(w, skin)}<span>${w.def.short || w.def.name}${n}</span></button>`;
     }).join('');
   }
 }

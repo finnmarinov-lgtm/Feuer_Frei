@@ -25,6 +25,7 @@ import { FreeLook } from './freelook.js';
 import { Banana } from './banana.js';
 import { AmmoCrates } from './ammo.js';
 import { LootCrates } from './loot.js';
+import { Drops } from './drops.js';
 import { Tanks } from './tank.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../weapons/viewmodel.js';
@@ -144,6 +145,7 @@ export class Game {
     this.ammo.build();
     // Beutekisten im Battle Royale (stellt royale.js auf)
     this.loot = new LootCrates(this);
+    this.drops = new Drops(this);
     this.tanks = new Tanks(this);
     // Training oder 1 gegen 1: match ist die gerade laufende Partie
     this.mode = 'training';
@@ -432,6 +434,7 @@ export class Game {
     this.arena.build();
     this.ammo.build();
     this.loot.clear();
+    this.drops.clear();
     this.tanks.build();
     this.env.fitShadow(MAP.shadow);
     this._shadowAt = null;
@@ -866,6 +869,8 @@ export class Game {
     this.targets.tick(dt, this.time);
     // Beutekiste vor Munitionskiste (beide auf der Taste E)
     this.loot.tick(dt);
+    // Beute am Boden nach den Kisten: Steht man an einer vollen Kiste, öffnet E zuerst sie
+    this.drops.tick();
     this.tanks.tick(dt, this.input);
     this.ammo.tick(dt);
     this.physics.step();
@@ -1065,6 +1070,7 @@ export class Game {
     }
     this.banana.update(dt);
     this.loot.update(dt);
+    this.drops.update(dt);
     this.ammo.update(dt);
     this.tanks.update(dt);
     this.effects.update(dt);

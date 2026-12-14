@@ -390,7 +390,10 @@ export class RoyaleMatch extends TeamMatch {
   start() {
     this.reset();
     const g = this.g;
+    // fünf freie Plätze statt fester Fächer (inventory.js), Beute liegt am Boden (drops.js)
+    g.weapons.inv.setRoyale(true);
     g.weapons.inv.reset();
+    g.drops.clear();
     g.player.armor = 0;
     g.player.helmet = false;
     this.round = 0;
@@ -567,6 +570,25 @@ export class RoyaleMatch extends TeamMatch {
     });
   }
 
+  /** Tod eines anderen: Die KI lässt ihre Sachen fallen (drops.js), wie in Warzone */
+  _onDead(victim, ev) {
+    super._onDead(victim, ev);
+    const bot = this.squad?.bots.get(victim);
+    if (bot) this._spill(bot);
+  }
+
+  /** Waffen (die Pistole nur, wenn es nichts anderes gibt), die Weste und eine Munitionsdose vor die Füße */
+  _spill(bot) {
+    const b = bot.body;
+    const list = [];
+    for (const w of [bot.inv.primary, bot.inv.secondary]) {
+      if (w && !(w.id === 'natter' && list.length)) list.push({ id: w.id, mag: w.mag, reserve: w.reserve });
+    }
+    if (bot.roundArmor?.armor > 0) list.push({ id: bot.roundArmor.helmet ? 'helmet' : 'vest' });
+    list.push({ id: 'ammo' });
+    this.g.drops.spill(list, new THREE.Vector3(b.feet.x, b.feet.y + 0.8, b.feet.z));
+  }
+
   /** eigene Kiste geöffnet (loot.js) */
   onLoot() {
     this.stats.crates = (this.stats.crates || 0) + 1;
@@ -624,6 +646,8 @@ export class RoyaleMatch extends TeamMatch {
     super.dispose();
     this.zone?.dispose();
     this.g.loot.clear();
+    this.g.drops.clear();
+    this.g.weapons.inv.setRoyale(false);
     document.body.classList.remove('royale');
   }
 }

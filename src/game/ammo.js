@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AMMO, SLOT_KEYS } from '../config.js';
+import { AMMO } from '../config.js';
 import { MAP } from '../world/map.js';
 
 // Munitionskisten (Finn 11.12.2026: „dass man sieht, dass man die aufheben kann, so ein bisschen
@@ -175,7 +175,7 @@ export class AmmoCrates {
   _missing() {
     const inv = this.g.weapons.inv;
     let n = 0;
-    for (const k of SLOT_KEYS) {
+    for (const k of inv.keys) {
       const w = inv.slots[k];
       if (w?.def.mag) n += Math.max(0, w.def.mag - w.mag) + Math.max(0, (w.def.reserve ?? 0) - w.reserve);
     }
@@ -225,7 +225,7 @@ export class AmmoCrates {
       g.audio.play('deny');
       return false;
     }
-    for (const k of SLOT_KEYS) {
+    for (const k of g.weapons.inv.keys) {
       const w = g.weapons.inv.slots[k];
       if (!w?.def.mag) continue;
       w.mag = w.def.mag;
@@ -312,10 +312,15 @@ export class AmmoCrates {
     }
     let kind = null;
     let secs = 0;
+    let item = null;
     const c = this.near;
     if (g.state === 'playing' && g.loot?.prompt) {
       // Battle Royale: eine Beutekiste geht vor (loot.js)
       kind = 'loot';
+    } else if (g.state === 'playing' && g.drops?.prompt) {
+      // Battle Royale: Beute am Boden (drops.js)
+      kind = 'item';
+      item = g.drops.prompt;
     } else if (g.state === 'playing' && g.tanks?.prompt) {
       // Panzer (game/tank.js), vor der Munitionskiste
       kind = 'tank';
@@ -327,6 +332,6 @@ export class AmmoCrates {
         kind = this.need > 0 ? 'ready' : 'full';
       }
     }
-    g.hud.pickup(kind, secs);
+    g.hud.pickup(kind, secs, item);
   }
 }

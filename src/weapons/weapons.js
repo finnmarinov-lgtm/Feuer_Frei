@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DUEL, GRENADES, HIP_RECOIL, MOVE, NUKE, ROCKETS, SLOT_KEYS } from '../config.js';
+import { DUEL, GRENADES, HIP_RECOIL, MOVE, NUKE, ROCKETS } from '../config.js';
 import { Inventory } from './inventory.js';
 import { shotEnd } from '../game/duel.js';
 
@@ -121,6 +121,21 @@ export class WeaponSystem {
     this.g.hud.onWeaponChange();
   }
 
+  /**
+   * Battle Royale: etwas vom Boden aufgehoben (drops.js). fresh: neu auf einem Platz (nicht nur Munition oder eine
+   * Granate mehr auf dem Stapel). Wie in Fortnite bleibt in der Hand, was man hält, außer beim Tauschen, mit dem
+   * Messer in der Hand und wenn ein Gewehr oder Werfer kommt, während man die Pistole hält.
+   */
+  onPicked(slot, fresh) {
+    const inv = this.inv;
+    const cur = inv.active?.def.slot;
+    const neu = inv.slots[slot]?.def.slot;
+    if (fresh && (slot === inv.current || !cur || cur === 'knife' || (cur === 'secondary' && (neu === 'primary' || neu === 'launcher')))) {
+      this.equip(slot, true);
+    }
+    this.g.hud.onWeaponChange();
+  }
+
   currentSpread(def) {
     const s = def.spread;
     if (!s) return 0;
@@ -157,9 +172,9 @@ export class WeaponSystem {
     const p = this.g.player;
 
     let target = null;
-    for (let i = 1; i <= SLOT_KEYS.length; i++) {
+    for (let i = 1; i <= inv.keys.length; i++) {
       if (input.consume('slot' + i)) {
-        const k = SLOT_KEYS[i - 1];
+        const k = inv.keys[i - 1];
         if (inv.slots[k]) target = k;
       }
     }
@@ -170,7 +185,8 @@ export class WeaponSystem {
 
     if (this.throwTimer > 0) {
       this.throwTimer -= dt;
-      if (this.throwTimer <= 0) this.equip(inv.slots[inv.last] ? inv.last : inv.bestSlot(), true);
+      // noch Granaten auf dem Stapel (Battle Royale): die nächste in die Hand, sonst zurück zur Waffe
+      if (this.throwTimer <= 0) this.equip(inv.active ? inv.current : inv.slots[inv.last] ? inv.last : inv.bestSlot(), true);
     }
     if (!p.alive || !inv.active) {
       this.lock = null;
@@ -812,7 +828,8 @@ export class WeaponSystem {
     this.g.match.onAttack?.();
     this.g.viewmodel.grenadeThrow();
     this.g.audio.play('throw');
-    this.inv.remove(this.inv.current);
+    if ((w.count ?? 1) > 1) w.count--;
+    else this.inv.remove(this.inv.current);
     this.grenade = null;
     this.throwTimer = 0.4;
     this.g.match.onGrenade();

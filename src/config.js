@@ -121,7 +121,31 @@ export const ROYALE = {
   grenades: [['he', 3], ['flash', 2], ['smoke', 2], ['brand', 2]],
   // Wahrscheinlichkeiten: Pistole, Weste, Helm (zur Weste), Granate
   chance: { pistol: 0.35, vest: 0.6, helmet: 0.35, grenade: 0.6 },
+  // Beute am Boden (drops.js, seit 14.12.2026): so nah (waagerecht, m) hebt man etwas auf; so viele gleiche
+  // Granaten passen auf einen Platz
+  pick: 2.2,
+  stack: 3,
 };
+
+// Seltenheit der Beute im Battle Royale (14.12.2026, Finns Wunsch: mehr wie Warzone und Fortnite): Farbe des
+// Leuchtrings am Boden, des Hinweises und des Platzes in der Waffenleiste. beam: dazu ein Lichtstrahl, den man
+// von weitem sieht. Grob nach dem Preis: je teurer, desto seltener.
+export const RARITY = {
+  grau: { name: 'Gewöhnlich', color: '#b0b3b8' },
+  gruen: { name: 'Ungewöhnlich', color: '#5fc94a' },
+  blau: { name: 'Selten', color: '#3d9bf2', beam: true },
+  lila: { name: 'Episch', color: '#b45cf0', beam: true },
+  gold: { name: 'Legendär', color: '#f2b336', beam: true },
+};
+const RARITY_OF = {
+  natter: 'grau', smoke: 'grau', ammo: 'grau',
+  hornisse: 'gruen', kobra: 'gruen', flash: 'gruen', he: 'gruen', vest: 'gruen',
+  falke: 'blau', keiler: 'blau', brand: 'blau', helmet: 'blau',
+  wolf: 'lila', luchs: 'lila', habicht: 'lila',
+  adler: 'gold', nashorn: 'gold',
+};
+/** Seltenheit eines Stücks (Waffe, Granate, 'ammo', 'vest' oder 'helmet') */
+export const rarityOf = (id) => RARITY_OF[id] || 'grau';
 
 export const BANANA = {
   chance: 1 / 350,
@@ -569,3 +593,5 @@ export const SHOP = [
 
 // Plätze in der Waffenleiste, der Reihe nach auf den Tasten 1 bis 6
 export const SLOT_KEYS = ['primary', 'secondary', 'knife', 'util1', 'util2', 'launcher'];
+// im Battle Royale stattdessen fünf freie Plätze für alles und das Messer auf der 6 (inventory.js)
+export const ROYALE_KEYS = ['b1', 'b2', 'b3', 'b4', 'b5', 'knife'];
