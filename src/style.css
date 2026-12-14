@@ -69,6 +69,9 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; border: 1px so
 #usebar .track { margin-top: 6px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 #usebar .track i { display: block; height: 100%; width: 0; background: #ff6a3d; }
 #usebar.defuse .track i { background: #5cc8ff; }
+#useprompt.note { font-size: 17px; font-weight: 600; color: var(--muted); box-shadow: none; }
+#usebar.heal .track i { background: #46c46a; }
+#usebar.plate .track i { background: #a9bccf; }
 .vital.bomb { font-size: 18px; color: #ff9a7a; padding: 6px 12px; }
 /* eigene Leben in dieser Runde: volle Punkte = übrig */
 .vital.lives b { font-size: 24px; letter-spacing: 2px; color: #ff8f7f; }

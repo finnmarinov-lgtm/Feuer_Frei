@@ -986,6 +986,37 @@ export class Audio {
         break;
       }
       // Munition aus der Kiste: Patronen klimpern, dann rastet ein Magazin ein
+      // Heilitems und Schutzplatten (Battle Royale, seit 14.12.2026): Folie aufreißen, Verband angelegt,
+      // Klettverschluss der Plattentasche, Platte rastet ein
+      case 'healStart': {
+        const o = this._out(null, 0.4 * vol, 0.1);
+        for (let i = 0; i < 7; i++) {
+          this._noise(o, t + i * 0.035 + Math.random() * 0.012, { type: 'bandpass', freq: 3000 + Math.random() * 2500, q: 1.6, gain: 0.55, decay: 0.03 });
+        }
+        this._noise(o, t + 0.28, { type: 'highpass', freq: 2500, q: 0.7, gain: 0.25, attack: 0.02, decay: 0.25 });
+        break;
+      }
+      case 'healDone': {
+        const o = this._out(null, 0.35 * vol, 0.15);
+        this._noise(o, t, { type: 'lowpass', freq: 1200, q: 0.7, gain: 0.35, attack: 0.03, decay: 0.18 });
+        this._tone(o, t + 0.05, { freq: 660, gain: 0.12, decay: 0.25 });
+        this._tone(o, t + 0.16, { freq: 990, gain: 0.12, decay: 0.35 });
+        break;
+      }
+      case 'plateStart': {
+        const o = this._out(null, 0.45 * vol, 0.1);
+        for (let i = 0; i < 12; i++) {
+          this._noise(o, t + i * 0.022 + Math.random() * 0.008, { type: 'bandpass', freq: 1800 + i * 160, q: 2.5, gain: 0.5, decay: 0.02 });
+        }
+        break;
+      }
+      case 'plateIn': {
+        const o = this._out(null, 0.6 * vol, 0.12);
+        this._noise(o, t, { type: 'lowpass', freq: 320, q: 1, gain: 1, decay: 0.09 });
+        this._tone(o, t, { freq: 140, freqEnd: 90, gain: 0.3, decay: 0.12 });
+        this._noise(o, t + 0.05, { type: 'bandpass', freq: 1300, q: 3, gain: 0.6, decay: 0.05 });
+        break;
+      }
       case 'ammoPickup': {
         const o = this._out(null, 0.42 * vol, 0.15);
         for (let i = 0; i < 8; i++) {

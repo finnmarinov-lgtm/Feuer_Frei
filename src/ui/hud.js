@@ -890,6 +890,12 @@ export class Hud {
     if (this.kills.length > 5) this.kills.shift().el.remove();
   }
 
+  /** kleiner Hinweis unten in der Mitte (z. B. warum ein Heilitem gerade nichts bringt), für secs Sekunden */
+  useNote(text, secs = 1.8) {
+    this.noteText = text;
+    this.noteUntil = performance.now() + secs * 1000;
+  }
+
   message(title, sub, duration = 2.5) {
     this.el.center.querySelector('.title').textContent = title;
     this.el.center.querySelector('.sub').textContent = sub || '';
@@ -1099,22 +1105,35 @@ export class Hud {
     const g = this.g;
     const on = !!m.bombMode;
     const busy = on && m.busy;
-    this._show(el.usebar, busy);
+    // Heilitems und Schutzplatten (Battle Royale, weapons.js): derselbe Balken, grün beim Heilen, grau bei Platten
+    const use = !busy && g.player.alive && !g.piloting ? g.weapons.using : null;
+    // ein alter Hinweis („schon voll“) soll nach dem Heilen nicht noch einmal aufblitzen
+    if (use) this.noteUntil = 0;
+    this._show(el.usebar, busy || !!use);
     if (busy) {
       const planting = m.plantT > 0;
       this._text(el.usebarLabel, planting ? 'Bombe wird gelegt …' : 'Bombe wird entschärft …');
       const k = planting ? m.plantT / BOMB.plantTime : m.defuseT / BOMB.defuseTime;
       this._set(el.usebarFill.style, 'width', `${Math.min(100, k * 100).toFixed(1)}%`);
       el.usebar.classList.toggle('defuse', !planting);
+      el.usebar.classList.remove('heal', 'plate');
+    } else if (use) {
+      this._text(el.usebarLabel, use.def.doing);
+      this._set(el.usebarFill.style, 'width', `${Math.min(100, (use.t / use.def.time) * 100).toFixed(1)}%`);
+      el.usebar.classList.remove('defuse');
+      el.usebar.classList.toggle('heal', use.def.use === 'heal');
+      el.usebar.classList.toggle('plate', use.def.use === 'armor');
     }
     const action = on && !busy ? m.useAction : null;
-    this._show(el.useprompt, !!action);
-    if (action) {
+    const note = !action && !busy && !use && this.noteUntil > performance.now() ? this.noteText : null;
+    this._show(el.useprompt, !!action || !!note);
+    if (action || note) {
       const what = action === 'plant' ? 'Bombe legen' : 'Bombe entschärfen';
-      const html = g.input.touch ? `Knopf halten: ${what}` : `<kbd>${escapeHtml(g.input.label('use'))}</kbd> halten: ${what}`;
+      const html = note ? escapeHtml(note) : g.input.touch ? `Knopf halten: ${what}` : `<kbd>${escapeHtml(g.input.label('use'))}</kbd> halten: ${what}`;
       if (el.useprompt._html !== html) {
         el.useprompt._html = html;
         el.useprompt.innerHTML = html;
+        el.useprompt.classList.toggle('note', !!note);
       }
     }
     const p = g.player;

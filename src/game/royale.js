@@ -577,7 +577,8 @@ export class RoyaleMatch extends TeamMatch {
     if (bot) this._spill(bot);
   }
 
-  /** Waffen (die Pistole nur, wenn es nichts anderes gibt), die Weste und eine Munitionsdose vor die Füße */
+  /** Waffen (die Pistole nur, wenn es nichts anderes gibt), die Weste, oft Verbandszeug oder eine Schutzplatte und
+   * eine Munitionsdose vor die Füße */
   _spill(bot) {
     const b = bot.body;
     const list = [];
@@ -585,6 +586,7 @@ export class RoyaleMatch extends TeamMatch {
       if (w && !(w.id === 'natter' && list.length)) list.push({ id: w.id, mag: w.mag, reserve: w.reserve });
     }
     if (bot.roundArmor?.armor > 0) list.push({ id: bot.roundArmor.helmet ? 'helmet' : 'vest' });
+    if (Math.random() < 0.6) list.push({ id: Math.random() < 0.55 ? 'verband' : 'platte' });
     list.push({ id: 'ammo' });
     this.g.drops.spill(list, new THREE.Vector3(b.feet.x, b.feet.y + 0.8, b.feet.z));
   }

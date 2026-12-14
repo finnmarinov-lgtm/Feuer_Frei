@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { KNIFE_SKINS, WEAPONS } from '../config.js';
+import { ITEMS, KNIFE_SKINS, WEAPONS } from '../config.js';
 import { muzzleTexture, sparkTexture } from '../effects/textures.js';
 import { mergeByMaterial } from '../engine/merge.js';
 import { applyFinish } from './finishes.js';
+import { itemMesh } from './items.js';
 import { PAINT, SLEEVE, emptyLooks, skinOf } from '../game/cosmetics.js';
 
 const ease = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
@@ -198,6 +199,8 @@ export class Viewmodel {
         this.models[v.key] = { model, parts, rest, hip, ads, dot, reload, tossCenter: toss ? centerOf(toss) : null };
       }
     }
+    // Heilitems und Schutzplatten (Battle Royale): Hand aus dem Modell der Splittergranate, darin das Stück
+    for (const [id, def] of Object.entries(ITEMS)) this.models[id] = this._itemModel(assets, id, def);
     // welches Messer man hat (im Duell je Team, im Training zufällig, siehe Game)
     this.knifeSkin = Math.random() < 0.5 ? 'karambit' : 'butterfly';
     // getragene Skins (Waffen, Messer, Ärmel = Spieler-Skin), siehe game/cosmetics.js
@@ -278,6 +281,39 @@ export class Viewmodel {
     this.swayVel = new THREE.Vector2();
     this.airOffset = 0;
     this.slideLocked = false;
+    // Heilitem oder Schutzplatte: Fortschritt (0 bis 1, null = nicht in Benutzung) und wie weit die Bewegung ist
+    this.useP = null;
+    this.useK = 0;
+  }
+
+  // Heilitems und Schutzplatten (seit 14.12.2026): Hand, Handgelenk und Ärmel aus dem Modell der Splittergranate,
+  // statt der Granate liegt das Stück in der Hand (Modelle in items.js, Lage in ITEMS[…].hold)
+  _itemModel(assets, id, def) {
+    const model = assets.models.he.clone();
+    const drop = [];
+    model.traverse((o) => {
+      if ((o.isMesh && !/^(HandR|WristR|SleeveR)$/.test(o.name)) || o.name === 'Pin') drop.push(o);
+    });
+    for (const o of drop) o.removeFromParent();
+    const held = itemMesh(id);
+    held.name = 'Item';
+    held.position.set(...def.hold.pos);
+    held.rotation.set(...def.hold.rot);
+    (model.getObjectByName('HE') || model).add(held);
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.frustumCulled = false;
+        o.castShadow = o.receiveShadow = false;
+      }
+    });
+    mergeByMaterial(model);
+    model.visible = false;
+    const hip = {
+      pos: new THREE.Vector3(...def.view.pos),
+      quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(...def.view.rot)),
+    };
+    const parts = { mag: null, slide: null, bolt: null, pin: null, pump: null, muzzle: null, eject: null, armL: null, round: null, spin: null, blade: null, bite: null, toss: null };
+    return { model, parts, rest: {}, hip, ads: null, dot: null, reload: null, tossCenter: null };
   }
 
   // Magazinwechsel vorbereiten: wo die linke Hand das neue Magazin hält (unteres Viertel des
@@ -350,7 +386,7 @@ export class Viewmodel {
   }
 
   equip(def) {
-    const id = Object.keys(WEAPONS).find((k) => WEAPONS[k] === def);
+    const id = def.item ? def.id : Object.keys(WEAPONS).find((k) => WEAPONS[k] === def);
     const knife = def.slot === 'knife';
     // an der Kamera hängt immer nur die Waffe in der Hand: die anderen kosteten sonst in jedem Bild
     // Rechenzeit, obwohl man sie nicht sieht (gut 200 Knoten)
@@ -379,12 +415,18 @@ export class Viewmodel {
     this.shellTilt = 0;
     this.shellBump = 0;
     this.slideLocked = false;
+    this.useP = null;
   }
 
   /** Raketenwerfer: Rakete vorne im Rohr zeigen (geladen) oder nicht (leer) */
   setRound(on) {
     const r = this.current?.parts.round;
     if (r) r.visible = on;
+  }
+
+  /** Heilitem oder Schutzplatte in Benutzung (weapons.js): Fortschritt 0 bis 1, null = vorbei oder abgebrochen */
+  setUse(p) {
+    this.useP = p;
   }
 
   /** andere Skins (Waffenkammer, Kill-Cam): gelten sofort für die Waffe in der Hand */
@@ -781,6 +823,28 @@ export class Viewmodel {
     }
 
     // Begutachten (F)
+    // Heilitems: Verband und Erste Hilfe zur Mitte vor den Körper holen und dort kreisen lassen (Wickeln); die
+    // Schutzplatte zur Brust führen und nach unten in die Weste schieben
+    this.useK += ((this.useP != null ? 1 : 0) - this.useK) * Math.min(1, dt * 8);
+    if (this.useK > 0.001 && def.item) {
+      const k = smooth(this.useK);
+      if (def.use === 'armor') {
+        const push = smooth(this.useP ?? 1);
+        pos.x -= 0.05 * k;
+        pos.y -= (0.02 + 0.14 * push) * k;
+        pos.z += 0.03 * k;
+        rot.x += 0.25 * k;
+        rot.y -= 0.2 * k;
+      } else {
+        const w = this.t * 7;
+        pos.x += (-0.07 + Math.sin(w) * 0.012) * k;
+        pos.y += (-0.02 + Math.cos(w) * 0.008) * k;
+        pos.z += 0.04 * k;
+        rot.y += 0.3 * k;
+        rot.z += (0.25 + Math.sin(w) * 0.07) * k;
+      }
+    }
+
     if (this.inspectT >= 0) {
       this.inspectT += dt / 2.6;
       const b = bell(this.inspectT, 0.25, 0.25);

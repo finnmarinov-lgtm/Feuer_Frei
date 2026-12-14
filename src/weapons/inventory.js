@@ -1,9 +1,9 @@
-import { ROYALE, ROYALE_KEYS, WEAPONS, SLOT_KEYS } from '../config.js';
+import { ROYALE_KEYS, WEAPONS, SLOT_KEYS, itemDef, stackOf } from '../config.js';
 
 // Slots wie in CS: 1 Hauptwaffe, 2 Pistole, 3 Messer, 4 und 5 Extras (Granaten), dazu 6 Raketenwerfer.
 // Im Battle Royale stattdessen fünf freie Plätze für alles (Waffen, Werfer, Granaten) auf 1 bis 5 und das Messer
 // auf der 6 (Finns Wunsch vom 13.12.2026: „insgesamt nur fünf Sachen mitnehmen können, egal was“). Gleiche
-// Granaten stapeln sich dort bis ROYALE.stack auf einem Platz (count).
+// Granaten (bis ROYALE.stack) und Heilitems (bis ITEMS[…].stack) stapeln sich dort auf einem Platz (count).
 export class Inventory {
   constructor() {
     this.slots = {};
@@ -32,7 +32,7 @@ export class Inventory {
   }
 
   _make(id, count = 1) {
-    const def = WEAPONS[id];
+    const def = itemDef(id);
     return { id, def, mag: def.mag ?? 0, reserve: def.reserve ?? 0, count };
   }
 
@@ -88,13 +88,13 @@ export class Inventory {
    * { full }        alles voll und nur das Messer in der Hand (wie in Fortnite mit der Spitzhacke)
    */
   fit(it) {
-    const def = WEAPONS[it.id];
-    const grenade = def.slot === 'utility';
+    const def = itemDef(it.id);
+    const max = stackOf(def);
     for (const k of this.keys) {
       const w = this.slots[k];
       if (k === 'knife' || w?.id !== it.id) continue;
-      if (grenade) {
-        if ((w.count ?? 1) < ROYALE.stack) return { slot: k, stack: true };
+      if (max > 1) {
+        if ((w.count ?? 1) < max) return { slot: k, stack: true };
         continue;
       }
       const rounds = (it.mag ?? 0) + (it.reserve ?? 0);
@@ -115,13 +115,13 @@ export class Inventory {
       return null;
     }
     if (how.stack) {
-      const n = Math.min(it.count, ROYALE.stack - (w.count ?? 1));
+      const n = Math.min(it.count, stackOf(w.def) - (w.count ?? 1));
       w.count = (w.count ?? 1) + n;
       it.count -= n;
       return null;
     }
     const old = how.swap ? w : null;
-    const n = WEAPONS[it.id].slot === 'utility' ? Math.min(it.count, ROYALE.stack) : 1;
+    const n = Math.min(it.count, stackOf(itemDef(it.id)));
     const neu = this._make(it.id, n);
     if (neu.def.mag) {
       neu.mag = it.mag ?? neu.mag;
@@ -135,7 +135,7 @@ export class Inventory {
   /** Beste verfügbare Waffe (für nach dem Wurf einer Granate) */
   bestSlot() {
     if (this.royale) {
-      const guns = this.keys.filter((k) => k !== 'knife' && this.slots[k] && this.slots[k].def.slot !== 'utility');
+      const guns = this.keys.filter((k) => k !== 'knife' && ['primary', 'secondary', 'launcher'].includes(this.slots[k]?.def.slot));
       return guns.find((k) => this.slots[k].def.slot === 'primary') || guns[0] || 'knife';
     }
     for (const k of ['primary', 'secondary', 'launcher', 'knife']) if (this.slots[k]) return k;

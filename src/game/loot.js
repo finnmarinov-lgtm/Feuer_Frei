@@ -44,7 +44,7 @@ export function pickWeighted(list) {
 // Raketenwerfer kann die KI nicht bedienen: In ihren Kisten liegen sie nie
 const ROCKET_IDS = ['nashorn', 'habicht'];
 
-/** Inhalt einer Kiste (gewürfelt beim Öffnen): Waffe immer, Pistole, Weste/Helm und Granate vielleicht */
+/** Inhalt einer Kiste (gewürfelt beim Öffnen): Waffe immer, Pistole, Weste/Helm, Granate und Heilitem vielleicht */
 export function rollLoot(rockets = true) {
   const c = ROYALE.chance;
   const list = rockets ? ROYALE.weapons : ROYALE.weapons.filter(([id]) => !ROCKET_IDS.includes(id));
@@ -52,16 +52,18 @@ export function rollLoot(rockets = true) {
   if (Math.random() < c.pistol) out.pistol = pickWeighted(ROYALE.pistols);
   if (Math.random() < c.vest) out.armor = Math.random() < c.helmet ? 'helmet' : 'vest';
   if (Math.random() < c.grenade) out.grenade = pickWeighted(ROYALE.grenades);
+  if (Math.random() < c.heal) out.heal = pickWeighted(ROYALE.heals);
   return out;
 }
 
-/** Inhalt als einzelne Stücke für den Boden (drops.js): Waffe, Pistole, Weste, Granaten, Munitionsdose */
+/** Inhalt als einzelne Stücke für den Boden (drops.js): Waffe, Pistole, Weste, Granaten, Heilitem, Munitionsdose */
 function lootList(items) {
   const out = [];
   if (items.weapon) out.push({ id: items.weapon });
   if (items.pistol) out.push({ id: items.pistol });
   if (items.armor) out.push({ id: items.armor });
   if (items.grenade) out.push({ id: items.grenade, count: Math.random() < 0.4 ? 2 : 1 });
+  if (items.heal) out.push({ id: items.heal, count: items.heal === 'ifak' ? 1 : Math.random() < 0.5 ? 2 : 1 });
   out.push({ id: 'ammo' });
   return out;
 }

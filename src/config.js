@@ -119,8 +119,10 @@ export const ROYALE = {
   weapons: [['falke', 5], ['keiler', 4], ['wolf', 5], ['luchs', 3], ['adler', 2], ['nashorn', 1], ['habicht', 1]],
   pistols: [['kobra', 1], ['hornisse', 1]],
   grenades: [['he', 3], ['flash', 2], ['smoke', 2], ['brand', 2]],
-  // Wahrscheinlichkeiten: Pistole, Weste, Helm (zur Weste), Granate
-  chance: { pistol: 0.35, vest: 0.6, helmet: 0.35, grenade: 0.6 },
+  // Heilitems und Schutzplatten (ITEMS, seit 14.12.2026), mit Gewicht
+  heals: [['verband', 5], ['platte', 4], ['ifak', 2]],
+  // Wahrscheinlichkeiten: Pistole, Weste, Helm (zur Weste), Granate, Heilitem oder Schutzplatte
+  chance: { pistol: 0.35, vest: 0.6, helmet: 0.35, grenade: 0.6, heal: 0.75 },
   // Beute am Boden (drops.js, seit 14.12.2026): so nah (waagerecht, m) hebt man etwas auf; so viele gleiche
   // Granaten passen auf einen Platz
   pick: 2.2,
@@ -143,6 +145,7 @@ const RARITY_OF = {
   falke: 'blau', keiler: 'blau', brand: 'blau', helmet: 'blau',
   wolf: 'lila', luchs: 'lila', habicht: 'lila',
   adler: 'gold', nashorn: 'gold',
+  verband: 'grau', platte: 'gruen', ifak: 'blau',
 };
 /** Seltenheit eines Stücks (Waffe, Granate, 'ammo', 'vest' oder 'helmet') */
 export const rarityOf = (id) => RARITY_OF[id] || 'grau';
@@ -595,3 +598,35 @@ export const SHOP = [
 export const SLOT_KEYS = ['primary', 'secondary', 'knife', 'util1', 'util2', 'launcher'];
 // im Battle Royale stattdessen fünf freie Plätze für alles und das Messer auf der 6 (inventory.js)
 export const ROYALE_KEYS = ['b1', 'b2', 'b3', 'b4', 'b5', 'knife'];
+
+// Heilitems und Schutzplatten im Battle Royale (seit 14.12.2026, Finns Wunsch: „Außerdem muss es dann auch Heal
+// Items geben“; Modelle nach echten Vorbildern in src/weapons/items.js). Sie liegen auf den fünf Plätzen wie Waffen.
+// Linke Maustaste halten, bis der Balken voll ist; loslassen, Wechseln oder Sprinten bricht ab, dabei geht man
+// langsamer (ITEM_USE.slow). heal: so viele Lebenspunkte, höchstens bis max; armor: so viele Westenpunkte (bis
+// ARMOR.points); time: Sekunden; stack: so viele auf einem Platz; doing: Text am Balken; hold: Lage in der Hand.
+export const ITEMS = {
+  verband: {
+    id: 'verband', item: true, name: 'Verbandpäckchen', short: 'Verband', slot: 'item', use: 'heal',
+    heal: 25, max: 75, time: 3, stack: 5, doing: 'Verband wird angelegt …',
+    draw: 0.35, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
+    view: { pos: [0.15, -0.12, -0.38], rot: [0.2, 0.65, -0.15] }, hold: { pos: [0, 0.045, 0.005], rot: [0, 0, 0.1] },
+  },
+  ifak: {
+    id: 'ifak', item: true, name: 'Erste-Hilfe-Set', short: 'Erste Hilfe', slot: 'item', use: 'heal',
+    heal: 100, max: 100, time: 6, stack: 2, doing: 'Wunden werden versorgt …',
+    draw: 0.45, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
+    view: { pos: [0.2, -0.165, -0.5], rot: [0.15, 0.45, -0.1] }, hold: { pos: [0, 0.07, -0.01], rot: [0, 0, 0] },
+  },
+  platte: {
+    id: 'platte', item: true, name: 'Schutzplatte', short: 'Platte', slot: 'item', use: 'armor',
+    armor: 25, time: 1.8, stack: 4, doing: 'Schutzplatte wird eingeschoben …',
+    draw: 0.4, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
+    view: { pos: [0.27, -0.27, -0.62], rot: [-0.45, 0.8, 0.2] }, hold: { pos: [0, 0.15, 0], rot: [0, 0, 0] },
+  },
+};
+export const ITEM_USE = { slow: 0.55 };
+
+/** Waffe oder Gegenstand (Heilitem, Schutzplatte) zu einer Id */
+export const itemDef = (id) => WEAPONS[id] || ITEMS[id];
+/** so viele gleiche Stücke passen im Battle Royale auf einen Platz (Granaten ROYALE.stack, Waffen eins) */
+export const stackOf = (def) => def.stack ?? (def.slot === 'utility' ? ROYALE.stack : 1);

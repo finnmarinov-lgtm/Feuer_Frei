@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { ARMOR, RARITY, ROYALE, WEAPONS, rarityOf } from '../config.js';
+import { ARMOR, RARITY, ROYALE, WEAPONS, itemDef, rarityOf } from '../config.js';
 import { flattenParts, worldMaterial } from '../engine/merge.js';
 import { RING_FS, RING_VS } from './ammo.js';
 import { PAINT } from './cosmetics.js';
+import { itemMesh } from '../weapons/items.js';
 
 // Beute am Boden im Battle Royale (seit 14.12.2026). Finns Wunsch vom 13.12.2026: „Die Waffen sollen außerdem beim
 // Battle Royale aus den Kisten nur rausdroppen, und die anderen Sachen auch. Man kann sie sich nur rausnehmen“, und
@@ -34,7 +35,7 @@ const TRY = [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.3, -2.3, Math.PI];
 
 const NAMES = { ammo: 'Munition', vest: 'Schutzweste', helmet: 'Weste + Helm' };
 /** Name eines Stücks (Waffen und Granaten aus WEAPONS) */
-export const nameOf = (id) => NAMES[id] || WEAPONS[id]?.name || id;
+export const nameOf = (id) => NAMES[id] || itemDef(id)?.name || id;
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -175,6 +176,7 @@ export class Drops {
     // Dose und Weste bestehen aus vielen Kästen: zu einem Teil zusammengefasst, ein Aufruf je Stück
     if (id === 'ammo') t.add(flattenParts(ammoCan()));
     else if (id === 'vest' || id === 'helmet') t.add(flattenParts(vestModel(id === 'helmet')));
+    else if (itemDef(id)?.item) t.add(this._lay(flattenParts(itemMesh(id)), true));
     else t.add(this._lay(this._weapon(id)));
     this.templates.set(id, t);
     return t;
@@ -201,10 +203,13 @@ export class Drops {
   }
 
   // hinlegen: Stehendes (Granaten) kippt um, Längliches (Waffen) rollt auf die Seite; mittig und auf den Boden
-  _lay(obj) {
+  _lay(obj, faceUp = false) {
     obj.updateMatrixWorld(true);
     _box.setFromObject(obj).getSize(_size);
-    if (_size.y >= _size.x && _size.y >= _size.z) obj.rotation.x = Math.PI / 2;
+    // Heilitems und Platten: Vorderseite (+z, mit Erste-Hilfe-Zeichen oder Etikett) nach oben, sonst lagen sie
+    // mit dem Zeichen nach unten und waren auf dem Gras kaum zu sehen
+    if (faceUp) obj.rotation.x = -Math.PI / 2;
+    else if (_size.y >= _size.x && _size.y >= _size.z) obj.rotation.x = Math.PI / 2;
     else if (_size.z >= _size.x) obj.rotation.z = Math.PI / 2;
     else obj.rotation.x = Math.PI / 2;
     obj.updateMatrixWorld(true);
@@ -272,7 +277,7 @@ export class Drops {
     _w.set(x, from.y + 0.6, z);
     const hit = g.physics.raycast(_w, DOWN, 40);
     const y = hit ? _w.y - hit.distance : from.y - 0.9;
-    const def = WEAPONS[spec.id];
+    const def = itemDef(spec.id);
     const it = {
       id: spec.id, def, count: spec.count ?? 1, rarity: rarityOf(spec.id),
       mag: spec.mag ?? def?.mag ?? 0, reserve: spec.reserve ?? def?.reserve ?? 0,

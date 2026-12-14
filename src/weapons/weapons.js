@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DUEL, GRENADES, HIP_RECOIL, MOVE, NUKE, ROCKETS } from '../config.js';
+import { ARMOR, DUEL, GRENADES, HIP_RECOIL, ITEM_USE, MOVE, NUKE, ROCKETS } from '../config.js';
 import { Inventory } from './inventory.js';
 import { shotEnd } from '../game/duel.js';
 
@@ -37,6 +37,8 @@ export class WeaponSystem {
     this.kick = { pitch: 0, yaw: 0 };
     this.fireInacc = 0;
     this.grenade = null;
+    // Heilitem oder Schutzplatte in Benutzung: { def, t } (Battle Royale)
+    this.using = null;
     this.throwTimer = 0;
     this.pendingKnife = null;
     this.shotCounter = 0;
@@ -78,6 +80,7 @@ export class WeaponSystem {
     this.adsToggled = false;
     this.adsBlockUntil = 0;
     this.grenade = null;
+    this.using = null;
     this.throwTimer = 0;
     this.pendingKnife = null;
     this.lock = null;
@@ -97,6 +100,7 @@ export class WeaponSystem {
     this.adsToggled = false;
     this.adsBlockUntil = 0;
     this.grenade = null;
+    this.using = null;
     this.pendingKnife = null;
     this.lock = null;
     if (slot !== this.inv.current) this.inv.last = this.inv.current;
@@ -190,18 +194,19 @@ export class WeaponSystem {
     }
     if (!p.alive || !inv.active) {
       this.lock = null;
+      this.using = null;
       return;
     }
     const w = inv.active;
     const def = w.def;
     this.drawTimer = Math.max(0, this.drawTimer - dt);
 
-    if (input.consume('inspect') && this.drawTimer <= 0 && !this.reloading) this.g.viewmodel.inspect();
+    if (input.consume('inspect') && this.drawTimer <= 0 && !this.reloading && !this.using) this.g.viewmodel.inspect();
 
     // Sprinten: Waffe gesenkt, danach kurz Pause bis schussbereit. Schießen, Zielen, Nachladen
     // und eine gezogene Granate halten den Sprint an; ein Klick währenddessen wird vorgemerkt.
     p.sprintSpeed = def.sprint ?? def.speed;
-    p.sprintBlocked = input.fire || input.alt || this.reloading || !!this.grenade;
+    p.sprintBlocked = input.fire || input.alt || this.reloading || !!this.grenade || !!this.using;
     if (p.sprinting && (input.fire || input.alt)) p.sprintSuppressed = true;
     if (p.sprinting) {
       this.sprintLock = def.sprintOut ?? 0.15;
@@ -219,7 +224,9 @@ export class WeaponSystem {
     if (this.holdFire && !input.fire) this.holdFire = false;
     const blocked = this.g.match.fireBlocked || p.busy || this.holdFire;
     if (p.busy) this.shotBuffer = 0;
-    if (def.grenade) {
+    if (def.use) {
+      this._tickUse(dt, input, w, blocked);
+    } else if (def.grenade) {
       if (!blocked && !this.sprintBlock) this._tickGrenade(dt, input, w);
     } else if (def.slot === 'knife') {
       if (!blocked && !this.sprintBlock) this._tickKnife(input);
@@ -230,6 +237,8 @@ export class WeaponSystem {
     else this.lock = null;
 
     p.maxSpeed = def.ads ? def.speed * (1 + (def.ads.speed - 1) * this.ads) : def.speed;
+    // Heilen und Platten einschieben geht nur im langsamen Gehen
+    if (this.using) p.maxSpeed *= ITEM_USE.slow;
 
     if (def.spread) this.fireInacc *= Math.exp(-dt / def.spread.recovery);
     const interval = def.rpm ? 60 / def.rpm : 0.4;
@@ -789,6 +798,64 @@ export class WeaponSystem {
       this.g.effects.knifeSpark(best.point, best.world.normal);
       this.g.audio.play('impact', { position: best.point, surface: best.world.surface });
     }
+  }
+
+  // ---------- Heilitems und Schutzplatten (Battle Royale, ITEMS in config.js) ----------
+  /** warum das Stück gerade nichts bringt (oder null) */
+  _useless(def) {
+    const p = this.g.player;
+    if (def.use === 'armor') return p.armor >= ARMOR.points ? 'Die Weste ist schon voll' : null;
+    if (p.health >= 100) return 'Lebenspunkte sind schon voll';
+    if (p.health >= def.max) return `Ein ${def.short} heilt nur bis ${def.max} Lebenspunkte`;
+    return null;
+  }
+
+  // Linke Maustaste (am Handy der Feuerknopf) drücken und halten, bis der Balken voll ist
+  _tickUse(dt, input, w, blocked) {
+    const def = w.def;
+    const u = this.using;
+    if (!u) {
+      const pressed = input.firePressed || (this.shotBuffer > 0 && input.fire);
+      if (!pressed || blocked || this.sprintBlock || this.drawTimer > 0) return;
+      this.shotBuffer = 0;
+      const why = this._useless(def);
+      if (why) {
+        this.g.audio.play('deny');
+        this.g.hud.useNote(why);
+        return;
+      }
+      this.using = { def, t: 0 };
+      this.g.viewmodel.setUse(0);
+      this.g.audio.play(def.use === 'armor' ? 'plateStart' : 'healStart');
+      return;
+    }
+    // loslassen oder etwas anderes (Pause, Fahrzeug …) bricht ab
+    if (!input.fire || blocked) {
+      this.using = null;
+      this.g.viewmodel.setUse(null);
+      return;
+    }
+    u.t += dt;
+    this.g.viewmodel.setUse(Math.min(1, u.t / def.time));
+    if (u.t >= def.time) this._used(w);
+  }
+
+  _used(w) {
+    const def = w.def;
+    const p = this.g.player;
+    const inv = this.inv;
+    if (def.use === 'armor') p.armor = Math.min(ARMOR.points, p.armor + def.armor);
+    else p.health = Math.max(p.health, Math.min(def.max, p.health + def.heal));
+    this.g.audio.play(def.use === 'armor' ? 'plateIn' : 'healDone');
+    this.using = null;
+    this.g.viewmodel.setUse(null);
+    if ((w.count ?? 1) > 1) w.count--;
+    else inv.remove(inv.current);
+    // wie nach einem Wurf: das nächste vom Stapel bleibt in der Hand, sonst zurück zur Waffe
+    if (inv.active) this.g.hud.onWeaponChange();
+    else this.equip(inv.slots[inv.last] ? inv.last : inv.bestSlot(), true);
+    // die Taste ist noch gedrückt: nicht gleich schießen
+    this.holdFire = true;
   }
 
   // ---------- Granaten ----------
