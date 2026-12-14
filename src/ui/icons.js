@@ -12,9 +12,17 @@ const PATHS = {
   rifle: 'M2 8h9l2-2h24V5h3v1h6v4H34l-2 2h-6l-2 7h-4l2-7h-3l-3 5H9l3-5H2z',
   shotgun: 'M2 8h11l2-2h31v4H31v2h-9v-2h-5l-3 6H7l3-6H2z',
   sniper: 'M2 9h9l2-2h26V6h8v3h-8v2H33l-2 2h-5l-2 6h-4l2-6h-3l-3 4H9l3-4H2zM16 2h14v3H16z',
-  karambit: 'M9 5a5 5 0 1 0 .1 0zm0 3a2 2 0 1 1-.1 0zM13 8h11c9 0 16 3 20 10-6-4-12-5-18-5H13z',
-  butterfly: 'M3 8h20v5H3zM5 9h3v3H5zm5 0h3v3h-3zm5 0h3v3h-3zM23 8l22 2-22 3z',
+  // Messer (seit 14.12.2026 kräftiger, vorher in der Waffenleiste nur ein dünner Strich): Karambit mit Fingerring
+  // und Klauenklinge, Butterfly mit geteiltem Griff, Klinge mit Spitze und kleinem Sporn
+  karambit: 'M6 6a5 5 0 1 0 .01 0zM6 8.4a2.6 2.6 0 1 0 .01 0zM10.5 8.6 22.5 8.2 23 14.2 10.5 13.4zM22.5 8.2C31 6.2 41 8.6 45.8 18.6 40 14.6 31.5 13.4 23 14.2z',
+  butterfly: 'M1.5 8.2H21v5.6H1.5zM3.5 10.4H19v1.2H3.5zM21 7.4h17.2L47 10.6C42 12.9 34 14 26.5 14H21zM21 14h3.2l-1 1.8H21z',
   grenade: 'M24 7a7 7 0 1 1-.1 0zM21 3h7v3h-7zM28 4l5 3-1 2-5-3z',
+  // Blendgranate wie die M84 (runde Dose mit Löchern, Bügel an der Seite, Ring) mit Lichtstrahlen,
+  // Rauchgranate wie die M18 (Dose mit Farbring oben) mit Rauchwolken. Die erste Fassung (eckige Dose mit vier
+  // Löchern) sah in der Waffenleiste aus wie ein Häuschen mit Fenstern, die zweite mit Schlitzen wie ein Blatt
+  // mit Textzeilen (Finn, 14.12.2026)
+  stun: 'M14.9 2.2a2.2 2.2 0 1 0 .01 0zM14.9 3.3a1.1 1.1 0 1 0 .01 0zM17.6 3.6h4.8V7h-4.8zM22.4 3.6h2.5c1.4 0 2.4 1 2.4 2.4V15.4h-1.3V6c0-.6-.5-1.1-1.1-1.1h-2.5zM16.1 7h7.8a1.6 1.6 0 0 1 1.6 1.6V18a1.6 1.6 0 0 1-1.6 1.6h-7.8a1.6 1.6 0 0 1-1.6-1.6V8.6a1.6 1.6 0 0 1 1.6-1.6zM17.6 9.4a1.4 1.4 0 1 0 .01 0zM22.4 9.4a1.4 1.4 0 1 0 .01 0zM17.6 14a1.4 1.4 0 1 0 .01 0zM22.4 14a1.4 1.4 0 1 0 .01 0zM30 9.5l5.6-3.4 1 1.6-5.6 3.4zM30.6 12.1h7V14h-7zM30 16.6l5.6 3.4 1-1.6-5.6-3.4z',
+  smokecan: 'M14.9 2.2a2.2 2.2 0 1 0 .01 0zM14.9 3.3a1.1 1.1 0 1 0 .01 0zM17.6 3.6h4.8V7h-4.8zM22.4 3.6h2.5c1.4 0 2.4 1 2.4 2.4V15.4h-1.3V6c0-.6-.5-1.1-1.1-1.1h-2.5zM16.1 7h7.8a1.6 1.6 0 0 1 1.6 1.6V18a1.6 1.6 0 0 1-1.6 1.6h-7.8a1.6 1.6 0 0 1-1.6-1.6V8.6a1.6 1.6 0 0 1 1.6-1.6zM16 9h8v1.5h-8zM31.5 6.1a2.4 2.4 0 1 0 .01 0zM37.5 7.8a3.2 3.2 0 1 0 .01 0zM31.8 12.6a2.6 2.6 0 1 0 .01 0z',
   plane: 'M3 10l9-1 6-7h3l-2 7h13l4-4h3l-2 5 2 5h-3l-4-4H19l2 7h-3l-6-7-9-1z',
   bomb: 'M7 7h34v10H7zM11 4h7v3h-7zM36 9h3v2h-3z',
   hornet: 'M6 4h27l5 1v4H29l-1 2h-4l-1 8h-5l1-8h-3l-3 6H9l3-6H7zM36 6h7v2h-7z',
@@ -38,10 +46,15 @@ export const streakIcon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true"><
 // Waffe (Id) -> Symbol; Messer je nach Ausführung
 const WEAPON_ICON = {
   natter: 'pistol', kobra: 'heavy', falke: 'smg', keiler: 'shotgun', wolf: 'rifle', luchs: 'rifle',
-  adler: 'sniper', he: 'grenade', flash: 'grenade', smoke: 'grenade', luftschlag: 'plane', bombe: 'bomb', hornisse: 'hornet', brand: 'flame', drohne: 'drone', atombombe: 'nuke', hubschrauber: 'heli',
+  adler: 'sniper', he: 'grenade', flash: 'stun', smoke: 'smokecan', luftschlag: 'plane', bombe: 'bomb', hornisse: 'hornet', brand: 'flame', drohne: 'drone', atombombe: 'nuke', hubschrauber: 'heli',
   nashorn: 'launcher', habicht: 'missile', zone: 'zone', panzer: 'tank',
   karambit: 'karambit', butterfly: 'butterfly',
 };
+
+/** Bildchen für die Waffenleiste (PC und Handy): beim Messer das der eigenen Ausführung */
+export function slotIcon(w, knifeSkin) {
+  return weaponIcon(w.def.slot === 'knife' ? knifeSkin : w.id, w.def.name);
+}
 
 export function weaponIcon(key, title = '') {
   const d = PATHS[WEAPON_ICON[key] || key] || PATHS.pistol;

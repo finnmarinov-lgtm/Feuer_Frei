@@ -468,29 +468,30 @@ export const WEAPONS = {
     anim: 'knife',
   },
   he: {
-    name: 'Splittergranate', type: 'Granate', slot: 'utility', price: 300, reward: 150, model: 'he',
+    name: 'Splittergranate', short: 'Splitter', type: 'Granate', slot: 'utility', price: 300, reward: 150, model: 'he',
     grenade: 'he', draw: 0.5, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
     view: { pos: [0.15, -0.125, -0.33], rot: [0.15, 0.25, -0.1] }, anim: 'grenade',
   },
   flash: {
-    name: 'Blendgranate', type: 'Granate', slot: 'utility', price: 200, reward: 0, model: 'flash',
+    name: 'Blendgranate', short: 'Blend', type: 'Granate', slot: 'utility', price: 200, reward: 0, model: 'flash',
     grenade: 'flash', draw: 0.5, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
     view: { pos: [0.15, -0.125, -0.33], rot: [0.15, 0.25, -0.1] }, anim: 'grenade',
   },
   smoke: {
-    name: 'Rauchgranate', type: 'Granate', slot: 'utility', price: 300, reward: 0, model: 'smoke',
+    name: 'Rauchgranate', short: 'Rauch', type: 'Granate', slot: 'utility', price: 300, reward: 0, model: 'smoke',
     grenade: 'smoke', draw: 0.5, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
     view: { pos: [0.15, -0.125, -0.33], rot: [0.15, 0.25, -0.1] }, anim: 'grenade',
   },
   brand: {
-    name: 'Brandgranate', type: 'Granate', slot: 'utility', price: 400, reward: 150, model: 'brand',
+    name: 'Brandgranate', short: 'Brand', type: 'Granate', slot: 'utility', price: 400, reward: 150, model: 'brand',
     grenade: 'brand', draw: 0.5, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
     view: { pos: [0.15, -0.125, -0.33], rot: [0.15, 0.25, -0.1] }, anim: 'grenade',
   },
   // Raketenwerfer (siehe ROCKETS): eine Rakete im Rohr, Nachschub für die Runde in reserve.
+  // Eigener Platz (launcher, Taste 6) seit 13.12.2026, vorher teilten sie sich den Platz der Hauptwaffe.
   // optic: im Anschlag Blick durch die Optik, das Bild leicht orange (ui/optik.js, effects/toenung.js)
   nashorn: {
-    name: 'Nashorn', type: 'Raketenwerfer', slot: 'primary', price: 3800, reward: 100, model: 'nashorn',
+    name: 'Nashorn', type: 'Raketenwerfer', slot: 'launcher', price: 3800, reward: 100, model: 'nashorn',
     auto: false, rpm: 20, damage: ROCKETS.gerade.damage, headMul: 1, armorPen: ROCKETS.gerade.armorPen, rangeMod: 1,
     mag: 1, reserve: 2, reload: 2.9, draw: 1.1, speed: 4.9, sprint: 6.3, sprintOut: 0.3,
     spread: { base: 5, move: 25, air: 70, fire: 0, recovery: 0.3 },
@@ -500,7 +501,7 @@ export const WEAPONS = {
     sound: 'rocket', tracer: 0, anim: 'launcher', rocket: 'gerade', optic: true,
   },
   habicht: {
-    name: 'Habicht', type: 'Lenkrakete', slot: 'primary', price: 2600, reward: 100, model: 'habicht',
+    name: 'Habicht', type: 'Lenkrakete', slot: 'launcher', price: 2600, reward: 100, model: 'habicht',
     auto: false, rpm: 20, damage: ROCKETS.lenk.damage, headMul: 1, armorPen: ROCKETS.lenk.armorPen, rangeMod: 1,
     mag: 1, reserve: 1, reload: 3.2, draw: 1.1, speed: 5.0, sprint: 6.4, sprintOut: 0.3,
     spread: { base: 5, move: 25, air: 70, fire: 0, recovery: 0.3 },
@@ -551,4 +552,5 @@ export const SHOP = [
   { title: 'Werfer', items: ['nashorn', 'habicht'] },
 ];
 
-export const SLOT_KEYS = ['primary', 'secondary', 'knife', 'util1', 'util2'];
+// Plätze in der Waffenleiste, der Reihe nach auf den Tasten 1 bis 6
+export const SLOT_KEYS = ['primary', 'secondary', 'knife', 'util1', 'util2', 'launcher'];

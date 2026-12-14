@@ -420,6 +420,11 @@ const EN = {
   'Granate': 'Grenade',
   'Granaten': 'Grenades',
   'Splittergranate': 'Frag grenade',
+  // Kurznamen in der Waffenleiste
+  'Splitter': 'Frag',
+  'Blend': 'Flash',
+  'Rauch': 'Smoke',
+  'Brand': 'Fire',
   // Raketenwerfer
   'Werfer': 'Launchers',
   'Raketenwerfer': 'Rocket launcher',

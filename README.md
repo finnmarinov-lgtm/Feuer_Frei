@@ -1,6 +1,6 @@
 # Feuer Frei
 
-3D-Shooter im Browser im Stil von CS: Hauptwaffe, Pistole, Messer und zwei Extra-Slots für Granaten, dazu ein Kaufmenü mit Budget zu Beginn jeder Runde. Gebaut mit Three.js, Physik mit Rapier.
+3D-Shooter im Browser im Stil von CS: Hauptwaffe, Pistole, Messer, zwei Extra-Slots für Granaten und ein Platz für Raketenwerfer, dazu ein Kaufmenü mit Budget zu Beginn jeder Runde. Gebaut mit Three.js, Physik mit Rapier.
 
 **Spielen:** https://feuerfrei.fmcode.de/ (Übersicht aller Spiele: https://fmcode.de/) · auch auf itch.io: https://fm323.itch.io/feuer-frei
 
@@ -370,7 +370,7 @@ Die Tabelle zeigt die Standardbelegung. **Eigene Tastenbelegung:** In den Einste
 | `Shift` halten | Sprinten (nur vorwärts, siehe unten) |
 | `Alt` (links) halten | Schleichen (lautlos und genauer) |
 | `R` | Nachladen; im Kampfhubschrauber: Raketen |
-| `1` – `5` | Hauptwaffe, Pistole, Messer, Extra 1, Extra 2 |
+| `1` – `6` | Hauptwaffe, Pistole, Messer, Extra 1, Extra 2, Raketenwerfer |
 | `Q`, Mausrad | Letzte Waffe, Waffe wechseln |
 | `B` | Kaufmenü (im Spawn, in der Kaufzeit) |
 | `F` | Waffe begutachten; im Kampfhubschrauber: Flares |
@@ -400,6 +400,8 @@ Weil `Strg` Ducken ist und das Mausrad die Waffe wechselt, fängt das Spiel `Str
 Das Spiel geht beim Start in den Vollbildmodus. `Esc` verlässt ihn (das macht der Browser immer, zusammen mit der Maus). Mit **Weiter** oder einem Klick ins Spiel kommt das Vollbild zurück, in der Pause gibt es dafür außerdem den Knopf **Vollbild**. So fängt Chrome auch `Strg+W` ab, sonst würde Ducken plus Vorwärtslaufen den Tab schließen. Abschalten lässt sich das in den Einstellungen.
 
 ## Waffen
+
+**Waffenleiste** (seit 13.12.2026, Finns Wunsch: ein Bildchen zu jedem Platz, „nach unten“ und „so ähnlich wie in Fortnite“): Sie steht unten rechts, früher als Liste rechts in der Mitte. Jeder Platz zeigt seine Taste, ein Bildchen der Waffe (dieselben Umrisse wie im Kill-Feed, beim Messer das eigene Karambit mit Fingerring oder Butterfly mit geteiltem Griff, die Blendgranate als runde Dose mit Löchern, Bügel und Ring wie die M84 und mit Lichtstrahlen, die Rauchgranate als Dose wie die M18 mit Rauchwölkchen; Finn fand Messer und Blendgranate in der ersten Fassung nicht gut) und den Namen, Granaten mit Kurznamen. Der gewählte Platz ist golden umrandet und steht etwas höher, leere Plätze sind blass. Die Munition steht direkt darüber. Am Handy hat die Leiste unten in der Mitte dieselben Bildchen. **Raketenwerfer** (Nashorn und Habicht) haben seitdem einen eigenen Platz auf Taste `6`: Man kann also ein Gewehr und einen Werfer zugleich tragen, vorher ersetzte der Werfer die Hauptwaffe. Bei offener Liste der Schnellnachrichten wählt `6` weiter die sechste Nachricht.
 
 | Waffe | Art | Preis | Besonderheit |
 |---|---|---|---|
@@ -468,7 +470,7 @@ Alle Werte (Waffen, Rückstoßmuster, Streuung, Preise, Rundenzeiten, Training) 
 | `src/names.js` | Namensfilter: grobe Wörter werden zu „Spieler NN“ |
 | `src/ai/` | KI-Spieler: Wegenetz (`nav.js`, mit zusammenhängenden Gebieten: in ein abgeschlossenes Gebiet sucht A* gar nicht erst), Verhalten (`bot.js`), die Verbindung zum Duell ohne Netz (`botnet.js`) und die KI-Spieler im Team-Spiel beim Host (`squad.js`) |
 | `src/player/` | Bewegung wie in der Source-Engine (Beschleunigung, Reibung, Luftsteuerung, Ducken) |
-| `src/weapons/` | Inventar mit 5 Slots, Schießen, Rückstoß, Waffe in der Hand, Granaten, Oberflächen der Skins (`finishes.js`) |
+| `src/weapons/` | Inventar mit 6 Plätzen, Schießen, Rückstoß, Waffe in der Hand, Granaten, Oberflächen der Skins (`finishes.js`) |
 | `src/world/` | Karten Hof und Lagerhalle mit Auf- und Abbau (`map.js`), der Hafen (`hafen.js`), die Insel (`insel.js`) mit Büschen, Bäumen und Felsen (`flora.js`), der Uhrturm im Hof (`clocktower.js`), Bauteile für mehrere Karten wie Seecontainer und Gabelstapler (`parts.js`), die Umgebung für die Luftansicht (`landplan.js` plant, `landpaint.js` malt das Luftbild, `landscape.js` baut), sparsame Oberflächen (`simple.js`), Himmel und Licht, Bombenplätze und Bombe (`bombsites.js`) |
 | `src/effects/` | Einschusslöcher, Funken, Staub, Leuchtspuren, Explosionen, Atompilz (`nuke.js`) |
 | `src/engine/` | Grafik, Physik, Steuerung, Ton (alle Geräusche werden per WebAudio erzeugt) |

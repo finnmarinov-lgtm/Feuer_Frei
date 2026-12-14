@@ -636,7 +636,7 @@ export class RemotePlayer {
     }
     if ((s.f & FLAG.RELOAD) && !(this.lastFlags & FLAG.RELOAD)) {
       // Aufnahme nur bei Gewehren (Hauptwaffen), bei Pistolen der alte Klang
-      const rifle = WEAPONS[this.weaponId]?.slot === 'primary';
+      const rifle = ['primary', 'launcher'].includes(WEAPONS[this.weaponId]?.slot);
       g.audio.play('magOut', { position: feet, delay: 0.3, rifle });
       g.audio.play('magIn', { position: feet, delay: 1.2, rifle });
     }

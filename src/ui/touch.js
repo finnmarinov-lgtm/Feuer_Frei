@@ -1,5 +1,5 @@
 import { SLOT_KEYS } from '../config.js';
-import { streakIcon } from './icons.js';
+import { slotIcon, streakIcon } from './icons.js';
 
 // Touch-Steuerung fürs Handy (quer halten): linker Daumen bewegt über einen Stick, der dort
 // erscheint, wo man hintippt (ganz nach vorne geschoben = Sprinten). Rechter Daumen wischt zum
@@ -8,8 +8,6 @@ import { streakIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const STICK_R = 54;
-const SLOT_SHORT = { primary: 'Haupt', secondary: 'Pistole', knife: 'Messer', util1: 'Extra', util2: 'Extra' };
-
 /** Soll die Touch-Steuerung an sein? ?touch=1/0 in der Adresse, sonst Einstellung oder Gerät */
 export function wantsTouch(settings) {
   const q = new URLSearchParams(location.search).get('touch');
@@ -361,19 +359,19 @@ export class TouchControls {
     if (el.hidden === on) el.hidden = !on;
   }
 
-  // Waffenleiste unten: antippen wechselt die Waffe
+  // Waffenleiste unten: antippen wechselt die Waffe, je Fach ein Bildchen und der Name
   _slots() {
-    const inv = this.g.weapons.inv;
-    const key = SLOT_KEYS.map((k) => inv.slots[k]?.id || '-').join(',') + '|' + inv.current;
+    const g = this.g;
+    const inv = g.weapons.inv;
+    const skin = g.viewmodel.knifeSkin;
+    const key = SLOT_KEYS.map((k) => inv.slots[k]?.id || '-').join(',') + '|' + inv.current + '|' + skin;
     if (key === this.slotsKey) return;
     this.slotsKey = key;
     this.el.slots.innerHTML = SLOT_KEYS.map((k, i) => {
       const w = inv.slots[k];
       if (!w) return '';
       const cls = inv.current === k ? ' class="on"' : '';
-      // in der Waffenleiste heißt das Messer immer "Messer" (welches es ist, zeigt die Munitionsanzeige)
-      const label = SLOT_SHORT[k] === w.def.name ? '&nbsp;' : SLOT_SHORT[k];
-      return `<button data-slot="${i + 1}"${cls}><small>${label}</small><span>${w.def.name}</span></button>`;
+      return `<button data-slot="${i + 1}"${cls}>${slotIcon(w, skin)}<span>${w.def.short || w.def.name}</span></button>`;
     }).join('');
   }
 }

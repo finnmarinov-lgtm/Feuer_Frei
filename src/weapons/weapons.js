@@ -115,7 +115,7 @@ export class WeaponSystem {
 
   /** Nach einem Kauf: neue Waffe gleich in die Hand nehmen, wenn sie die aktuelle ersetzt */
   onBought(slot) {
-    if (slot === this.inv.current || slot === 'primary' || (slot === 'secondary' && !this.inv.slots.primary)) {
+    if (slot === this.inv.current || slot === 'primary' || slot === 'launcher' || (slot === 'secondary' && !this.inv.slots.primary)) {
       this.equip(slot, true);
     }
     this.g.hud.onWeaponChange();
@@ -157,7 +157,7 @@ export class WeaponSystem {
     const p = this.g.player;
 
     let target = null;
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= SLOT_KEYS.length; i++) {
       if (input.consume('slot' + i)) {
         const k = SLOT_KEYS[i - 1];
         if (inv.slots[k]) target = k;
@@ -315,7 +315,7 @@ export class WeaponSystem {
     this.reloadTimer = def.reload;
     this.g.viewmodel.reload(def, def.reload);
     // Finns Aufnahme vom Nachladen nur bei Hauptwaffen (Gewehre), Pistolen klingen wie früher (Finn, 04.12.2026)
-    const rifle = def.slot === 'primary';
+    const rifle = def.slot === 'primary' || def.slot === 'launcher';
     if (def.rocket) {
       // neue Rakete vorne ins Rohr schieben, dann einrasten
       a.play('magIn', { delay: def.reload * 0.55, rifle });

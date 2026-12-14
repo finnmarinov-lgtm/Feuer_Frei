@@ -306,11 +306,13 @@ export class LootCrates {
     const p = g.player;
     const got = [];
     const w = WEAPONS[items.weapon];
-    const cur = inv.slots.primary;
+    // Raketenwerfer haben ihren eigenen Platz
+    const slot = w ? inv.slotFor(w.id) : null;
+    const cur = slot ? inv.slots[slot] : null;
     // Waffe nur, wenn noch keine da ist oder sie besser (teurer) ist; sonst bleibt die eigene
     if (w && (!cur || (cur.id !== w.id && w.price > cur.def.price))) {
       inv.give(w.id);
-      g.weapons.onBought('primary');
+      g.weapons.onBought(slot);
       got.push(w.name);
     }
     const ps = WEAPONS[items.pistol];

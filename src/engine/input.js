@@ -18,6 +18,7 @@ export const ACTIONS = [
   { id: 'slot3', label: 'Messer', keys: ['Digit3'] },
   { id: 'slot4', label: 'Extra 1 (Granate)', keys: ['Digit4'] },
   { id: 'slot5', label: 'Extra 2 (Granate)', keys: ['Digit5'] },
+  { id: 'slot6', label: 'Raketenwerfer · 6. Schnellnachricht (bei offener Liste)', keys: ['Digit6'] },
   { id: 'lastWeapon', label: 'Letzte Waffe', keys: ['KeyQ'] },
   { id: 'buy', label: 'Kaufmenü (im Spawn, in der Kaufzeit)', keys: ['KeyB'] },
   { id: 'use', label: 'Bombe legen / entschärfen (halten)', keys: ['KeyE'] },
@@ -26,7 +27,6 @@ export const ACTIONS = [
   { id: 'scores', label: 'Statistik (halten)', keys: ['Tab'] },
   { id: 'chat', label: 'Schnellnachrichten öffnen (1 gegen 1)', keys: ['KeyT'] },
   { id: 'ping', label: 'Markieren fürs Team (Stelle oder Gegner im Fadenkreuz)', keys: ['Mouse3', 'KeyV'] },
-  { id: 'slot6', label: '6. Schnellnachricht (bei offener Liste)', keys: ['Digit6'] },
 ];
 
 // Tasten, mit denen der Browser zusammen mit Strg zoomt (deutsche Tastatur: + ist BracketRight, - ist Slash)

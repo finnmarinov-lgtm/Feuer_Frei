@@ -1,6 +1,6 @@
 import { WEAPONS, SLOT_KEYS } from '../config.js';
 
-// Slots wie in CS: 1 Hauptwaffe, 2 Pistole, 3 Messer, 4 und 5 Extras (Granaten).
+// Slots wie in CS: 1 Hauptwaffe, 2 Pistole, 3 Messer, 4 und 5 Extras (Granaten), dazu 6 Raketenwerfer.
 export class Inventory {
   constructor() {
     this.slots = {};
@@ -64,7 +64,7 @@ export class Inventory {
 
   /** Beste verfügbare Waffe (für nach dem Wurf einer Granate) */
   bestSlot() {
-    for (const k of ['primary', 'secondary', 'knife']) if (this.slots[k]) return k;
+    for (const k of ['primary', 'secondary', 'launcher', 'knife']) if (this.slots[k]) return k;
     return 'knife';
   }
 

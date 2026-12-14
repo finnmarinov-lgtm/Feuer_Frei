@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BOMB, DROP, HELI, NUKE, QUICK_CHAT, ROCKETS, SLOT_KEYS, STREAKS, STREAK_IDS, TANK, WEAPONS } from '../config.js';
-import { HEADSHOT_ICON, streakIcon, weaponIcon } from './icons.js';
+import { HEADSHOT_ICON, slotIcon, streakIcon, weaponIcon } from './icons.js';
 import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
 import { TEAM_NAMES, otherTeam } from '../game/sides.js';
@@ -42,8 +42,6 @@ const fmtTime = (s) => {
   const t = Math.max(0, Math.ceil(s));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
-const SLOT_LABEL = { primary: '1', secondary: '2', knife: '3', util1: '4', util2: '5' };
-
 const _p = new THREE.Vector3();
 const _q = new THREE.Vector3();
 // so lange (Sekunden) steht eine Markierung; ein Gegner ist schneller woanders
@@ -121,7 +119,6 @@ export class Hud {
     this.dirFrom = new THREE.Vector3();
     this.hitT = 0;
     this.centerT = 0;
-    this.slotsT = 0;
     this.moneyT = 0;
     this.flashT = 0;
     this.flashDur = 0;
@@ -767,15 +764,17 @@ export class Hud {
     document.documentElement.style.setProperty('--cross', c);
   }
 
+  // Waffenleiste unten rechts (Finns Wunsch: „nach unten“ und „so ähnlich wie in Fortnite“):
+  // je Platz die Taste, ein Bildchen und der Name, der gewählte Platz steht etwas höher
   onWeaponChange() {
-    const inv = this.g.weapons.inv;
-    this.el.slots.innerHTML = SLOT_KEYS.map((k) => {
+    const g = this.g;
+    const inv = g.weapons.inv;
+    this.el.slots.innerHTML = SLOT_KEYS.map((k, i) => {
       const w = inv.slots[k];
       const cls = ['slot', inv.current === k ? 'active' : '', w ? '' : 'empty'].join(' ');
-      return `<div class="${cls}"><span class="key">${SLOT_LABEL[k]}</span><span>${w ? w.def.name : '–'}</span></div>`;
+      const key = escapeHtml(g.input.label(`slot${i + 1}`));
+      return `<div class="${cls}"><span class="key">${key}</span>${w ? slotIcon(w, g.viewmodel.knifeSkin) : ''}<span class="nm">${w ? w.def.short || w.def.name : ''}</span></div>`;
     }).join('');
-    this.el.slots.classList.add('show');
-    this.slotsT = 2;
     this.onAmmo();
   }
 
@@ -1314,8 +1313,6 @@ export class Hud {
     this._show(el.nukeWarn, left > 0 && !(g.aerial && !g.heli.busy));
     if (left > 0) this._text(el.nukeWarn.lastElementChild, String(Math.ceil(left)));
     if (this.streaksOpen) this._streakMenu();
-    this.slotsT -= dt;
-    if (this.slotsT <= 0) el.slots.classList.toggle('show', false);
     this.moneyT -= dt;
     if (this.moneyT <= 0) el.moneyDelta.classList.toggle('show', false);
 
