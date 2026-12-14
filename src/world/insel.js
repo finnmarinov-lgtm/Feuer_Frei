@@ -36,6 +36,8 @@ const HOLE = { door: [0, 2.25], win: [1.0, 2.1], gate: [0, 4.3], high: [3.6, 5.8
 // Rampen über den Treppen
 let ROOFS = [];
 let SPIRES = [];
+// Sonnenkollektoren auf Flachdächern: { x, z, y }
+let HEATERS = [];
 const RAMPS = [];
 const LOOT = [];
 
@@ -44,10 +46,17 @@ const LOOT = [];
  * Breite, Art oder [y0, y1]]. out: Außenseite (-1 kleinere, +1 größere Koordinate) für Fensterläden.
  */
 function wallRun(B, axis, a0, a1, c0, c1, h, holes, mat, opts, out = 0, shutter = null) {
+  // Sockel (seit 14.12.2026): dunklerer Streifen unten an verputzten Außenwänden, wie bei echten Häusern
+  const plinth = out && mat === 'kalk';
+  const ptint = (opts.tint || C.white).map((v) => v * 0.74);
   const box = (u0, u1, y0, y1, m = mat, o = opts) => {
     if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return;
     if (axis === 'x') B(u0, u1, y0, y1, c0, c1, m, o);
     else B(c0, c1, y0, y1, u0, u1, m, o);
+    if (plinth && y0 === 0 && m === mat) {
+      const q0 = out < 0 ? c0 - 0.025 : c1, q1 = out < 0 ? c0 : c1 + 0.025;
+      flat(u0, u1, 0, 0.38, q0, q1, 'kalk', { tint: ptint, collider: 'none' });
+    }
   };
   const flat = (u0, u1, y0, y1, q0, q1, m, o) => (axis === 'x' ? B(u0, u1, y0, y1, q0, q1, m, o) : B(q0, q1, y0, y1, u0, u1, m, o));
   const list = holes.map(([u, w, kind = 'win']) => {
@@ -59,6 +68,14 @@ function wallRun(B, axis, a0, a1, c0, c1, h, holes, mat, opts, out = 0, shutter 
     box(cur, h0, 0, h);
     box(h0, h1, 0, y0);
     box(h0, h1, y1, h);
+    // Rahmen um Fenster und Türen der Wohnhäuser (seit 14.12.2026)
+    if (shutter && out && mat === 'kalk' && y1 - y0 > 0.3) {
+      const q0 = out < 0 ? c0 - 0.03 : c1, q1 = out < 0 ? c0 : c1 + 0.03;
+      const fr = { collider: 'none', tint: C.sill };
+      flat(h0 - 0.07, h0, y0, Math.min(h, y1 + 0.07), q0, q1, 'kalk', fr);
+      flat(h1, h1 + 0.07, y0, Math.min(h, y1 + 0.07), q0, q1, 'kalk', fr);
+      if (y1 + 0.07 <= h) flat(h0, h1, y1, y1 + 0.07, q0, q1, 'kalk', fr);
+    }
     if (y0 > 0.3) {
       // Sims unter dem Fenster
       flat(h0 - 0.08, h1 + 0.08, y0 - 0.05, y0 + 0.03, c0 - 0.06, c1 + 0.06, 'kalk', { collider: 'none', tint: C.sill });
@@ -77,8 +94,10 @@ function wallRun(B, axis, a0, a1, c0, c1, h, holes, mat, opts, out = 0, shutter 
 
 /**
  * Haus mit Wänden (30 cm), Fußboden und Dach. holes: Öffnungen je Seite { n, s, w, e } (siehe wallRun).
- * o: mat, tint, shutter (Farbe der Läden), gable (Höhe des Satteldachs, sonst flach), ridge ('x'/'z'),
- * roofColor, roof (Farbe des flachen Dachs), inner ([axis, Lage, Türmitte]), loot (Beute drinnen).
+ * o: mat, tint, shutter (Farbe der Läden), Dach: gable (Höhe des Satteldachs), hip (Walmdach), sheet (flaches
+ * Blechdach), sonst flach mit Brüstung (parapet: false ohne, crenel: Zinnen, walk: Durchgang für die Treppe, siehe
+ * parapet; chimney: [x, z] Kamin, solar: [x, z] Sonnenkollektor); ridge ('x'/'z'), roofColor, roof (Farbe des
+ * flachen Dachs bzw. des Blechs), inner ([axis, Lage, Türmitte]), loot (Beute drinnen).
  */
 function house(B, x0, x1, z0, z1, h, holes, o = {}) {
   const t = 0.3;
@@ -94,16 +113,97 @@ function house(B, x0, x1, z0, z1, h, holes, o = {}) {
     else wallRun(B, 'x', x0 + t, x1 - t, at - 0.1, at + 0.1, h, [[door, 1.0, 'door']], mat, wo);
   }
   B(x0 + t, x1 - t, 0, 0.025, z0 + t, z1 - t, 'concrete', { collider: 'none', tint: o.floor || C.floor });
-  if (o.gable) {
-    B(x0, x1, h, h + 0.16, z0, z1, 'kalk', { tint: C.roof });
+  const kind = o.gable ? 'gable' : o.hip ? 'hip' : o.sheet ? 'sheet' : null;
+  if (kind) {
+    // Decke in der Farbe der Wände (ihr Rand ist unter dem Dachüberstand zu sehen), darauf das Dach (buildRoofs)
+    B(x0, x1, h, h + 0.16, z0, z1, mat === 'sheet' ? 'sheet' : 'kalk', { tint: o.tint || C.white });
+    const axis = o.ridge || (x1 - x0 >= z1 - z0 ? 'x' : 'z');
+    const X = axis === 'x';
     ROOFS.push({
-      x0: x0 - 0.4, x1: x1 + 0.4, z0: z0 - 0.4, z1: z1 + 0.4, y: h + 0.16, rise: o.gable,
-      axis: o.ridge || (x1 - x0 >= z1 - z0 ? 'x' : 'z'), color: o.roofColor || C.tile,
+      kind, axis, wu0: X ? x0 : z0, wu1: X ? x1 : z1, wv0: X ? z0 : x0, wv1: X ? z1 : x1, y: h + 0.16,
+      rise: o.gable || o.hip || o.sheet, color: o.roofColor || (kind === 'sheet' ? o.roof || T.roof : C.tile),
+      wall: o.tint || C.white, wallMat: mat,
     });
   } else {
-    B(x0 - 0.12, x1 + 0.12, h, h + 0.22, z0 - 0.12, z1 + 0.12, 'kalk', { tint: o.roof || C.roof });
+    B(x0 - 0.12, x1 + 0.12, h, h + 0.22, z0 - 0.12, z1 + 0.12, mat === 'sandstone' ? 'sandstone' : 'kalk', { tint: o.roof || C.roof });
+    const y = h + 0.22;
+    if (o.crenel) crenel(B, x0, x1, z0, z1, y, mat, o.tint || C.stone);
+    else if (o.parapet !== false) parapet(B, x0, x1, z0, z1, y, o.tint || C.white, o.walk);
+    if (o.chimney) chimney(B, o.chimney[0], o.chimney[1], y, o.tint || C.white);
+    if (o.solar) solar(B, o.solar[0], o.solar[1], y);
   }
   if (o.loot !== false) LOOT.push([(x0 + x1) / 2, (z0 + z1) / 2, 0]);
+}
+
+/**
+ * Brüstung um ein Flachdach (seit 14.12.2026, vorher endete das Haus oben mit einer glatten Platte und sah aus wie ein
+ * Kasten ohne Dach): 50 cm hoch, 20 cm dick, außen bündig mit der Wand, oben eine helle Abdeckung. walk: { side:
+ * 'n' | 's' | 'w' | 'e', gap: [von, bis] } lässt dort einen Durchgang für die Treppe aufs Dach.
+ */
+function parapet(B, x0, x1, z0, z1, y, tint, walk = null) {
+  const t = 0.2, hp = 0.5;
+  const cap = { tint: C.sill, collider: 'none' };
+  const run = (side, a0, a1, put) => {
+    const g = walk?.side === side ? walk.gap : null;
+    for (const [p, q] of g ? [[a0, g[0]], [g[1], a1]] : [[a0, a1]]) if (q - p > 0.05) put(p, q);
+  };
+  run('n', x0, x1, (p, q) => {
+    B(p, q, y, y + hp, z0, z0 + t, 'kalk', { tint });
+    B(p, q, y + hp, y + hp + 0.06, z0 - 0.03, z0 + t + 0.03, 'kalk', cap);
+  });
+  run('s', x0, x1, (p, q) => {
+    B(p, q, y, y + hp, z1 - t, z1, 'kalk', { tint });
+    B(p, q, y + hp, y + hp + 0.06, z1 - t - 0.03, z1 + 0.03, 'kalk', cap);
+  });
+  run('w', z0 + t, z1 - t, (p, q) => {
+    B(x0, x0 + t, y, y + hp, p, q, 'kalk', { tint });
+    B(x0 - 0.03, x0 + t + 0.03, y + hp, y + hp + 0.06, Math.max(p, z0 + t + 0.03), Math.min(q, z1 - t - 0.03), 'kalk', cap);
+  });
+  run('e', z0 + t, z1 - t, (p, q) => {
+    B(x1 - t, x1, y, y + hp, p, q, 'kalk', { tint });
+    B(x1 - t - 0.03, x1 + 0.03, y + hp, y + hp + 0.06, Math.max(p, z0 + t + 0.03), Math.min(q, z1 - t - 0.03), 'kalk', cap);
+  });
+}
+
+/** Zinnen auf einem Turm (seit 14.12.2026): Brustwehr rundum, darauf Mauerzähne mit Lücken */
+function crenel(B, x0, x1, z0, z1, y, mat, tint) {
+  const t = 0.4, hw = 0.45, hm = 0.6, w = 0.6, gap = 0.5;
+  const o = { tint };
+  B(x0, x1, y, y + hw, z0, z0 + t, mat, o);
+  B(x0, x1, y, y + hw, z1 - t, z1, mat, o);
+  B(x0, x0 + t, y, y + hw, z0 + t, z1 - t, mat, o);
+  B(x1 - t, x1, y, y + hw, z0 + t, z1 - t, mat, o);
+  const teeth = (a0, a1, put) => {
+    const n = Math.max(2, Math.round((a1 - a0 + gap) / (w + gap)));
+    const step = (a1 - a0 - w) / (n - 1);
+    for (let k = 0; k < n; k++) put(a0 + k * step, a0 + k * step + w);
+  };
+  const y1 = y + hw;
+  teeth(x0, x1, (p, q) => {
+    B(p, q, y1, y1 + hm, z0, z0 + t, mat, o);
+    B(p, q, y1, y1 + hm, z1 - t, z1, mat, o);
+  });
+  teeth(z0 + t + gap, z1 - t - gap, (p, q) => {
+    B(x0, x0 + t, y1, y1 + hm, p, q, mat, o);
+    B(x1 - t, x1, y1, y1 + hm, p, q, mat, o);
+  });
+}
+
+/** Kamin auf einem Flachdach: gemauert, oben eine Abdeckplatte und das dunkle Rohr */
+function chimney(B, x, z, y, tint) {
+  B(x - 0.3, x + 0.3, y, y + 1.05, z - 0.3, z + 0.3, 'kalk', { tint, collider: 'none' });
+  B(x - 0.38, x + 0.38, y + 1.05, y + 1.12, z - 0.38, z + 0.38, 'kalk', { tint: C.sill, collider: 'none' });
+  B(x - 0.16, x + 0.16, y + 1.12, y + 1.32, z - 0.16, z + 0.16, 'paint', { tint: [0.22, 0.21, 0.2], collider: 'none' });
+}
+
+/** Sonnenkollektor für warmes Wasser (wie auf griechischen Dächern): Gestell und weißer Speicher, die schräge Platte baut buildRoofs */
+function solar(B, x, z, y) {
+  HEATERS.push({ x, z, y });
+  const leg = { tint: [0.55, 0.56, 0.58], collider: 'none' };
+  for (const [dx, dz, top] of [[-0.45, 0.68, 0.34], [0.45, 0.68, 0.34], [-0.45, -0.64, 1.5], [0.45, -0.64, 1.5]]) {
+    B(x + dx - 0.025, x + dx + 0.025, y, y + top, z + dz - 0.025, z + dz + 0.025, 'paint', leg);
+  }
+  B(x - 0.95, x + 0.95, y + 1.45, y + 1.95, z - 1.12, z - 0.68, 'paint', { tint: [0.86, 0.86, 0.84], collider: 'none' });
 }
 
 /** Treppe entlang x von xLow (Boden) bis xHigh (Höhe top), quer z0..z1; Spieler laufen über eine Rampe */
@@ -163,6 +263,7 @@ function ruinWall(B, axis, a0, c0, c1, heights) {
 function inselLayout({ B }) {
   ROOFS = [];
   SPIRES = [];
+  HEATERS = [];
   RAMPS.length = 0;
   LOOT.length = 0;
 
@@ -191,29 +292,33 @@ function inselLayout({ B }) {
   // Turm: hohl, oben die Glockenstube mit vier Bögen, darüber ein spitzes Dach
   house(B, 3, 7, -37, -33, 15, {
     n: [[2, 1.6, 'belfry']], s: [[2, 1.6, 'belfry']], w: [[1.7, 1.3, 'belfry']], e: [[1.7, 1.3, 'belfry']],
-  }, { tint: C.white, roof: C.white, loot: false });
+  }, { tint: C.white, roof: C.white, loot: false, parapet: false });
   B(3.3, 6.7, 10.8, 11.0, -36.7, -33.3, 'concrete', { tint: C.grey });
   SPIRES.push({ x0: 2.8, x1: 7.2, z0: -37.2, z1: -32.8, y: 15.22, rise: 3.2, color: C.tileDark });
 
   // Häuser um den Platz (weiß, cremefarben, ocker), Läden in Blau und Grün
   house(B, -24, -14, -16, -6, 3.4, { e: [[5, 1.1, 'door']], n: [[5, 1.2]], w: [[3, 1.1], [7, 1.1]], s: [[5, 1.2]] },
-    { tint: C.white, shutter: C.blue });
+    { tint: C.white, shutter: C.blue, hip: 1.4 });
   house(B, -23, -14, -1, 8, 3.2, { e: [[4.5, 1.1, 'door']], s: [[4.5, 1.2]], w: [[4.5, 1.2]] }, { tint: C.cream, shutter: C.green, gable: 1.6 });
-  house(B, 14, 23, -16, -7, 3.6, { w: [[4.5, 1.1, 'door']], e: [[4.5, 1.2]], n: [[4.5, 1.2]] }, { tint: C.ochre, shutter: C.teal });
+  house(B, 14, 23, -16, -7, 3.6, { w: [[4.5, 1.1, 'door']], e: [[4.5, 1.2]], n: [[4.5, 1.2]] },
+    { tint: C.ochre, shutter: C.teal, chimney: [21.6, -14.6], solar: [17.5, -9.2] });
   // mit Treppe aufs Dach (Nordseite)
-  house(B, 14, 24, -2, 8, 3.4, { w: [[5, 1.1, 'door']], e: [[3, 1.1], [7, 1.1]], s: [[5, 1.2]] }, { tint: C.white, shutter: C.blue });
+  house(B, 14, 24, -2, 8, 3.4, { w: [[5, 1.1, 'door']], e: [[3, 1.1], [7, 1.1]], s: [[5, 1.2]] },
+    { tint: C.white, shutter: C.blue, walk: { side: 'n', gap: [20.2, 21.95] } });
   stairsX(B, 15.2, 21.6, 3.62, -3.25, -2.3, C.white);
   B(14, 24, 3.62, 4.12, 7.85, 8.12, 'kalk', { tint: C.white });
   B(23.85, 24.12, 3.62, 4.12, -2.12, 8.12, 'kalk', { tint: C.white });
-  house(B, -12, -3, 12, 21, 3.3, { n: [[4.5, 1.1, 'door']], s: [[4.5, 1.2]], w: [[4.5, 1.2]], e: [[4.5, 1.1]] }, { tint: C.rose, shutter: C.green });
+  house(B, -12, -3, 12, 21, 3.3, { n: [[4.5, 1.1, 'door']], s: [[4.5, 1.2]], w: [[4.5, 1.2]], e: [[4.5, 1.1]] }, { tint: C.rose, shutter: C.green, hip: 1.4 });
   house(B, 4, 12, 12, 20, 3.2, { n: [[4, 1.1, 'door']], e: [[4, 1.2]], s: [[4, 1.2]] }, { tint: C.white, shutter: C.blue, gable: 1.5 });
-  house(B, -21, -13, -32, -24, 3.3, { s: [[4, 1.1, 'door']], n: [[4, 1.2]], w: [[4, 1.2]] }, { tint: C.cream, shutter: C.teal });
+  house(B, -21, -13, -32, -24, 3.3, { s: [[4, 1.1, 'door']], n: [[4, 1.2]], w: [[4, 1.2]] },
+    { tint: C.cream, shutter: C.teal, chimney: [-14.4, -30.6], solar: [-18, -26.4] });
   house(B, 13, 21, -31, -23, 3.3, { s: [[4, 1.1, 'door']], e: [[4, 1.2]], n: [[4, 1.2]] }, { tint: C.sky, shutter: C.blue, gable: 1.5 });
   // zwei Zimmer
   house(B, -38, -28, -14, -2, 3.4, { e: [[6, 1.1, 'door']], s: [[2.5, 1.1, 'door']], n: [[3, 1.2], [7, 1.2]], w: [[6, 1.2]] },
-    { tint: C.ochre, shutter: C.green, inner: [['z', -33, 6]] });
+    { tint: C.ochre, shutter: C.green, inner: [['z', -33, 6]], hip: 1.6 });
   house(B, 28, 38, -14, -4, 3.4, { w: [[5, 1.1, 'door']], e: [[5, 1.2]], s: [[3, 1.2], [7, 1.2]] }, { tint: C.white, shutter: C.teal, gable: 1.7 });
-  house(B, 26, 34, 10, 18, 3.2, { n: [[4, 1.1, 'door']], e: [[4, 1.2]], s: [[4, 1.2]] }, { tint: C.cream, shutter: C.blue });
+  house(B, 26, 34, 10, 18, 3.2, { n: [[4, 1.1, 'door']], e: [[4, 1.2]], s: [[4, 1.2]] },
+    { tint: C.cream, shutter: C.blue, chimney: [32.6, 11.4], solar: [29, 15.6] });
   house(B, -32, -24, 12, 20, 3.2, { n: [[4, 1.1, 'door']], w: [[4, 1.2]], s: [[4, 1.2]] }, { tint: C.white, shutter: C.green, gable: 1.5 });
   // Gartenmauern im Dorf
   drywall(B, -24, -14, -5.2, -4.8, 1.1);
@@ -232,8 +337,8 @@ function inselLayout({ B }) {
   // Torpfosten
   for (const [x, z] of [[48.6, -30.2], [55.4, -30.2], [32.2, -52.4], [32.2, -45.6]]) B(x - 0.4, x + 0.4, 0, 3.1, z - 0.4, z + 0.4, 'kalk', BW);
   house(B, 36, 56, -66, -58, 3.4, { s: [[5, 1.2, 'door'], [15, 1.2, 'door']], n: [[3, 1.2], [8, 1.2], [12, 1.2], [17, 1.2]], e: [[4, 1.1]] },
-    { mat: 'sheet', tint: C.olive, roof: C.olive, inner: [['z', 46, 4]] });
-  house(B, 36, 50, -44, -36, 3.2, { n: [[7, 1.2, 'door']], e: [[4, 1.1, 'door']], s: [[3.5, 1.2], [10.5, 1.2]] }, { mat: 'sheet', tint: C.olive, roof: C.olive });
+    { mat: 'sheet', tint: C.olive, roof: C.olive, inner: [['z', 46, 4]], sheet: 0.7 });
+  house(B, 36, 50, -44, -36, 3.2, { n: [[7, 1.2, 'door']], e: [[4, 1.1, 'door']], s: [[3.5, 1.2], [10.5, 1.2]] }, { mat: 'sheet', tint: C.olive, roof: C.olive, sheet: 0.6 });
   // Halle: nach Westen offen, darin der Panzer
   B(58, 70, 0, 6, -62, -61.7, 'sheet', { tint: C.olive });
   B(58, 70, 0, 6, -40.3, -40, 'sheet', { tint: C.olive });
@@ -260,7 +365,7 @@ function inselLayout({ B }) {
 
   // ===== Funkstation (Osten): Bunker, Funkmast, Sandsäcke =====
   house(B, 76, 86, 6, 14, 3.0, { w: [[4, 1.1, 'door']], n: [[5, 0.9, 'slit']], s: [[5, 0.9, 'slit']], e: [[4, 0.9, 'slit']] },
-    { tint: [0.66, 0.66, 0.63], roof: [0.62, 0.62, 0.6] });
+    { tint: [0.66, 0.66, 0.63], roof: [0.62, 0.62, 0.6], parapet: false });
   // Mast: vier Eckstreben mit Querstreben, rot-weiß
   for (const [x, z] of [[88.4, 21.4], [89.6, 21.4], [88.4, 22.6], [89.6, 22.6]]) B(x - 0.07, x + 0.07, 0, 26, z - 0.07, z + 0.07, 'paint', { tint: C.white });
   for (let y = 2; y < 26; y += 2.2) {
@@ -293,11 +398,10 @@ function inselLayout({ B }) {
   B(-28, 28, 0, 0.02, 72, 98, 'concrete', { collider: 'none', tint: C.quay });
   house(B, -24, -6, 76, 88, 6.5, {
     n: [[9, 4, 'gate']], s: [[9, 4, 'gate']], e: [[6, 1.2, 'door']], w: [[3, 1.6, 'high'], [9, 1.6, 'high']],
-  }, { mat: 'sheet', tint: T.cladDark, roof: T.roof });
-  house(B, 14, 22, 76, 83, 3.2, { w: [[3.5, 1.1, 'door']], s: [[4, 1.2]], e: [[3.5, 1.2]] }, { tint: C.white, shutter: C.teal });
+  }, { mat: 'sheet', tint: T.cladDark, roof: T.roof, sheet: 1.2, ridge: 'x' });
+  house(B, 14, 22, 76, 83, 3.2, { w: [[3.5, 1.1, 'door']], s: [[4, 1.2]], e: [[3.5, 1.2]] },
+    { tint: C.white, shutter: C.teal, walk: { side: 'n', gap: [19.8, 21.6] } });
   stairsX(B, 15, 21.2, 3.42, 74.75, 75.7, C.white);
-  B(21.88, 22.12, 3.42, 3.95, 75.88, 83.12, 'kalk', { tint: C.white });
-  B(13.88, 22.12, 3.42, 3.95, 82.88, 83.12, 'kalk', { tint: C.white });
   container(B, 0, 86, BOX.long, true, 0, T.blue, 1);
   container(B, 0, 86, BOX.long, true, BOX.level, T.orange, 1);
   container(B, 3, 91, BOX.short, true, 0, T.red, -1);
@@ -318,7 +422,7 @@ function inselLayout({ B }) {
   sandbags(B, -56, -50, 60, 60.6);
   sandbags(B, -56.6, -56, 52, 60.6);
   sandbags(B, -44, -40, 47.4, 48);
-  house(B, -62, -58, 50, 54, 2.6, { e: [[2, 1.0, 'door']], n: [[2, 1.0, 'slit']], s: [[2, 1.0, 'slit']] }, { mat: 'sheet', tint: C.olive, roof: C.olive });
+  house(B, -62, -58, 50, 54, 2.6, { e: [[2, 1.0, 'door']], n: [[2, 1.0, 'slit']], s: [[2, 1.0, 'slit']] }, { mat: 'sheet', tint: C.olive, roof: C.olive, sheet: 0.35 });
   B(-49.2, -48.8, 0, 1.1, 48.6, 49, 'paint', { tint: T.dark });
   B(-48.8, -40.5, 1.0, 1.12, 48.72, 48.88, 'paint', { collider: 'none', tint: C.red });
 
@@ -344,15 +448,15 @@ function inselLayout({ B }) {
   ruinWall(B, 'z', -85, -43, -42, [4.5, 5.2, 2.6, 0, 0.9, 3.4, 4.8]);
   ruinWall(B, 'z', -85, -28, -27, [5, 4.2, 0, 0, 1.8, 3.6, 4]);
   house(B, -40, -35, -84, -79, 7.5, { s: [[2.5, 1.1, 'door']], n: [[2.5, 0.6, 'slit']], w: [[2.5, 0.6, 'slit']], e: [[2.5, 0.6, 'slit']] },
-    { mat: 'sandstone', tint: C.stone, roof: C.stone });
+    { mat: 'sandstone', tint: C.stone, roof: C.stone, crenel: true });
   for (const [x, z, w, h] of [[-33, -77, 1.4, 0.7], [-31.5, -74, 1.0, 0.5], [-38, -73, 1.6, 0.9], [-29.5, -81, 1.2, 1.0], [-44.5, -78, 1.3, 0.6]]) {
     B(x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2, 'sandstone', { tint: C.stone });
   }
   LOOT.push([-31, -80, 0], [-40, -75, 0]);
 
   // ===== einzelne Schuppen und Mauern im Gelände =====
-  house(B, 40, 46, 36, 41, 2.8, { w: [[2.5, 1.1, 'door']], e: [[2.5, 1.0]] }, { mat: 'sheet', tint: C.ox, roof: T.roof });
-  house(B, -60, -54, -34, -29, 2.8, { s: [[3, 1.1, 'door']], n: [[3, 1.0]] }, { mat: 'sheet', tint: C.olive, roof: T.roof });
+  house(B, 40, 46, 36, 41, 2.8, { w: [[2.5, 1.1, 'door']], e: [[2.5, 1.0]] }, { mat: 'sheet', tint: C.ox, roof: T.roof, sheet: 0.4 });
+  house(B, -60, -54, -34, -29, 2.8, { s: [[3, 1.1, 'door']], n: [[3, 1.0]] }, { mat: 'sheet', tint: C.olive, roof: T.roof, sheet: 0.4 });
   house(B, 46, 51, -6, -1, 2.7, { w: [[2.5, 1.1, 'door']] }, { tint: C.cream, gable: 1.2 });
   house(B, -16, -10, 58, 63, 2.8, { n: [[3, 1.1, 'door']], s: [[3, 1.0]] }, { tint: C.white, shutter: C.blue, gable: 1.3 });
   drywall(B, -40, -16, 33.8, 34.3);
@@ -403,70 +507,182 @@ function tileTexture() {
   return t;
 }
 
-/** Satteldächer und Turmdächer als Meshes, mit konvexer Hülle für die Kugeln */
+/**
+ * Dächer der Insel (seit 14.12.2026 neu, Finn: „Die Häuser sehen noch komisch aus. Es ist das Dach nicht vollständig
+ * bei ganz vielen“). Vorher bestand ein Satteldach nur aus zwei dünnen Ziegelflächen, an den Giebelseiten saß ein
+ * dunkles Ziegeldreieck an der Dachkante, darunter war nichts. Jetzt:
+ * - Satteldach (gable) und flaches Blechdach (sheet): Dachflächen mit Dicke, Traufkante, Ortgang und Untersicht,
+ *   Firstziegel; der Giebel ist verputzte Wand in der Farbe des Hauses in der Ebene der Hauswand.
+ * - Walmdach (hip): vier Dachflächen, rundum Traufkante und eine waagrechte Untersicht bis zur Wand.
+ * Ziegel in einem Mesh, Putz (Giebel, Untersicht, Sonnenkollektoren) in einem, Blech in einem: drei Draw Calls.
+ * Turmhelme (SPIRES) wie bisher aus Ziegeln.
+ */
 function buildRoofs(arena) {
-  const mat = new THREE.MeshStandardMaterial({ name: 'roof', map: tileTexture(), vertexColors: true, roughness: 0.8, metalness: 0 });
-  arena.materials.push(mat);
-  arena.textures?.push(mat.map);
-  const pos = [], nrm = [], uv = [], col = [];
-  const tri = (a, b, c, color, uvs) => {
-    const ab = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const ac = new THREE.Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
-    const n = ab.cross(ac).normalize();
+  const tileMat = new THREE.MeshStandardMaterial({ name: 'roof', map: tileTexture(), vertexColors: true, roughness: 0.8, metalness: 0 });
+  arena.materials.push(tileMat);
+  arena.textures?.push(tileMat.map);
+  const acc = () => ({ pos: [], nrm: [], uv: [], col: [] });
+  const tile = acc(), plaster = acc(), sheet = acc();
+  const ab = new THREE.Vector3(), ac = new THREE.Vector3();
+  const tri = (o, a, b, c, color, uvs) => {
+    ab.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    ac.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+    const n = ab.cross(ac);
+    if (n.lengthSq() < 1e-12) return;
+    n.normalize();
     for (const [i, p] of [a, b, c].entries()) {
-      pos.push(...p);
-      nrm.push(n.x, n.y, n.z);
-      uv.push(...uvs[i]);
-      col.push(...color);
+      o.pos.push(p[0], p[1], p[2]);
+      o.nrm.push(n.x, n.y, n.z);
+      o.uv.push(uvs[i][0], uvs[i][1]);
+      o.col.push(color[0], color[1], color[2]);
     }
   };
-  const quad = (a, b, c, d, color, uvs) => {
-    tri(a, b, c, color, [uvs[0], uvs[1], uvs[2]]);
-    tri(a, c, d, color, [uvs[0], uvs[2], uvs[3]]);
-  };
-  const S = 1 / 1.6;
+  const S = 1 / 1.6, SP = 1 / 2.6, SS = 1 / 2.4;
+
   for (const r of ROOFS) {
-    const { x0, x1, z0, z1, y, rise, color } = r;
-    const top = y + rise;
-    // der First läuft entlang axis
-    if (r.axis === 'x') {
-      const zm = (z0 + z1) / 2;
-      const slope = Math.hypot(zm - z0, rise);
-      quad([x0, y, z0], [x0, top, zm], [x1, top, zm], [x1, y, z0], color, [[0, 0], [0, slope * S], [(x1 - x0) * S, slope * S], [(x1 - x0) * S, 0]]);
-      quad([x1, y, z1], [x1, top, zm], [x0, top, zm], [x0, y, z1], color, [[0, 0], [0, slope * S], [(x1 - x0) * S, slope * S], [(x1 - x0) * S, 0]]);
-      const wall = color.map((v) => v * 0.62);
-      tri([x0, y, z1], [x0, top, zm], [x0, y, z0], wall, [[0, 0], [0.5, 0.5], [1, 0]]);
-      tri([x1, y, z0], [x1, top, zm], [x1, y, z1], wall, [[0, 0], [0.5, 0.5], [1, 0]]);
-      arena._collider(arena.physics.addHull([x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1, x0, top, zm, x1, top, zm], 'stone'));
-    } else {
-      const xm = (x0 + x1) / 2;
-      const slope = Math.hypot(xm - x0, rise);
-      quad([x0, y, z1], [xm, top, z1], [xm, top, z0], [x0, y, z0], color, [[0, 0], [0, slope * S], [(z1 - z0) * S, slope * S], [(z1 - z0) * S, 0]]);
-      quad([x1, y, z0], [xm, top, z0], [xm, top, z1], [x1, y, z1], color, [[0, 0], [0, slope * S], [(z1 - z0) * S, slope * S], [(z1 - z0) * S, 0]]);
-      const wall = color.map((v) => v * 0.62);
-      tri([x0, y, z0], [xm, top, z0], [x1, y, z0], wall, [[0, 0], [0.5, 0.5], [1, 0]]);
-      tri([x1, y, z1], [xm, top, z1], [x0, y, z1], wall, [[0, 0], [0.5, 0.5], [1, 0]]);
-      arena._collider(arena.physics.addHull([x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1, xm, top, z0, xm, top, z1], 'stone'));
+    // örtlich: u entlang des Firsts, v quer dazu. Bei First entlang z sind u und v vertauscht (gespiegelt), dann
+    // kehrt sich die Reihenfolge der Ecken um, damit jede Fläche weiter nach außen zeigt
+    const X = r.axis === 'x';
+    const P = (p) => (X ? p : [p[2], p[1], p[0]]);
+    const T = (o, a, b, c, col, uvs) => (X ? tri(o, a, b, c, col, uvs) : tri(o, P(a), P(c), P(b), col, [uvs[0], uvs[2], uvs[1]]));
+    const Q = (o, a, b, c, d, col, uvs) => {
+      T(o, a, b, c, col, [uvs[0], uvs[1], uvs[2]]);
+      T(o, a, c, d, col, [uvs[0], uvs[2], uvs[3]]);
+    };
+    const metal = r.kind === 'sheet';
+    const top = r.y + r.rise, ye = r.y;
+    const roof = metal ? sheet : tile;
+    const sc = metal ? SS : S;
+    const color = r.color;
+    const edge = metal ? color.map((c) => c * 0.82) : color.map((c) => c * 0.62);
+    const under = metal ? color.map((c) => c * 0.55) : [0.86, 0.83, 0.77];
+    const under0 = metal ? sheet : plaster;
+    const wallAcc = r.wallMat === 'sheet' ? sheet : plaster;
+    const ws = r.wallMat === 'sheet' ? SS : SP;
+    const th = metal ? 0.08 : 0.15;
+    const ov = metal ? 0.3 : 0.4;
+    const { wu0, wu1, wv0, wv1 } = r;
+    const v0 = wv0 - ov, v1 = wv1 + ov, vm = (v0 + v1) / 2, half = vm - v0;
+    const slope = Math.hypot(half, r.rise);
+    const wuv = (p) => [p[2] * ws, p[1] * ws];
+
+    if (r.kind === 'hip') {
+      const u0 = wu0 - ov, u1 = wu1 + ov;
+      // Walm so steil wie die langen Dachflächen; bei fast quadratischem Grundriss ein Zeltdach
+      const d = Math.min(half, (u1 - u0) / 2);
+      const ua = u0 + d, ub = u1 - d;
+      const L = (u1 - u0) * sc;
+      Q(roof, [u0, ye, v0], [ua, top, vm], [ub, top, vm], [u1, ye, v0], color, [[0, 0], [d * sc, slope * sc], [(ub - u0) * sc, slope * sc], [L, 0]]);
+      Q(roof, [u1, ye, v1], [ub, top, vm], [ua, top, vm], [u0, ye, v1], color, [[0, 0], [d * sc, slope * sc], [(u1 - ua) * sc, slope * sc], [L, 0]]);
+      const se = Math.hypot(d, r.rise) * sc, W = (v1 - v0) * sc;
+      T(roof, [u0, ye, v1], [ua, top, vm], [u0, ye, v0], color, [[0, 0], [W / 2, se], [W, 0]]);
+      T(roof, [u1, ye, v0], [ub, top, vm], [u1, ye, v1], color, [[0, 0], [W / 2, se], [W, 0]]);
+      // Traufkante rundum
+      const t = th * sc, Wv = (v1 - v0) * sc;
+      Q(roof, [u0, ye - th, v0], [u0, ye, v0], [u1, ye, v0], [u1, ye - th, v0], edge, [[0, 0], [0, t], [L, t], [L, 0]]);
+      Q(roof, [u1, ye - th, v1], [u1, ye, v1], [u0, ye, v1], [u0, ye - th, v1], edge, [[0, 0], [0, t], [L, t], [L, 0]]);
+      Q(roof, [u0, ye - th, v1], [u0, ye, v1], [u0, ye, v0], [u0, ye - th, v0], edge, [[0, 0], [0, t], [Wv, t], [Wv, 0]]);
+      Q(roof, [u1, ye - th, v0], [u1, ye, v0], [u1, ye, v1], [u1, ye - th, v1], edge, [[0, 0], [0, t], [Wv, t], [Wv, 0]]);
+      // waagrechte Untersicht vom Dachrand bis zur Wand
+      const ys = ye - th;
+      const h2 = (p) => [p[0] * SP, p[2] * SP];
+      const ring = [
+        [[u0, ys, v0], [u1, ys, v0], [wu1, ys, wv0], [wu0, ys, wv0]],
+        [[wu0, ys, wv1], [wu1, ys, wv1], [u1, ys, v1], [u0, ys, v1]],
+        [[u0, ys, v0], [wu0, ys, wv0], [wu0, ys, wv1], [u0, ys, v1]],
+        [[wu1, ys, wv0], [u1, ys, v0], [u1, ys, v1], [wu1, ys, wv1]],
+      ];
+      for (const q of ring) Q(plaster, q[0], q[1], q[2], q[3], under, q.map(h2));
+      // Firstziegel
+      if (ub - ua > 0.05) {
+        const rc = color.map((c) => c * 0.8), Lr = (ub - ua) * sc;
+        Q(roof, [ua, top - 0.03, vm - 0.13], [ua, top + 0.09, vm], [ub, top + 0.09, vm], [ub, top - 0.03, vm - 0.13], rc, [[0, 0], [0, 0.1], [Lr, 0.1], [Lr, 0]]);
+        Q(roof, [ub, top - 0.03, vm + 0.13], [ub, top + 0.09, vm], [ua, top + 0.09, vm], [ua, top - 0.03, vm + 0.13], rc, [[0, 0], [0, 0.1], [Lr, 0.1], [Lr, 0]]);
+      }
+      arena._collider(arena.physics.addHull([P([u0, ye, v0]), P([u1, ye, v0]), P([u0, ye, v1]), P([u1, ye, v1]), P([ua, top, vm]), P([ub, top, vm])].flat(), 'stone'));
+      continue;
     }
+
+    // Satteldach (Ziegel) oder flaches Blechdach: an den Giebelseiten etwas weniger Überstand
+    const u0 = wu0 - ov * 0.75, u1 = wu1 + ov * 0.75;
+    const L = (u1 - u0) * sc, sl = slope * sc, t = th * sc;
+    // Dachflächen
+    Q(roof, [u0, ye, v0], [u0, top, vm], [u1, top, vm], [u1, ye, v0], color, [[0, 0], [0, sl], [L, sl], [L, 0]]);
+    Q(roof, [u1, ye, v1], [u1, top, vm], [u0, top, vm], [u0, ye, v1], color, [[0, 0], [0, sl], [L, sl], [L, 0]]);
+    // Untersicht: dieselben Flächen th tiefer, nach unten (über dem Haus verdeckt die Decke sie)
+    const uvU = (p) => [p[0] * SP, p[2] * SP];
+    const ua = [[u1, ye - th, v0], [u1, top - th, vm], [u0, top - th, vm], [u0, ye - th, v0]];
+    const ub = [[u0, ye - th, v1], [u0, top - th, vm], [u1, top - th, vm], [u1, ye - th, v1]];
+    Q(under0, ua[0], ua[1], ua[2], ua[3], under, ua.map(uvU));
+    Q(under0, ub[0], ub[1], ub[2], ub[3], under, ub.map(uvU));
+    // Traufkanten
+    Q(roof, [u0, ye - th, v0], [u0, ye, v0], [u1, ye, v0], [u1, ye - th, v0], edge, [[0, 0], [0, t], [L, t], [L, 0]]);
+    Q(roof, [u1, ye - th, v1], [u1, ye, v1], [u0, ye, v1], [u0, ye - th, v1], edge, [[0, 0], [0, t], [L, t], [L, 0]]);
+    // Ortgang: die Schnittkanten der Dachflächen an den Giebelseiten
+    Q(roof, [u0, ye - th, v0], [u0, top - th, vm], [u0, top, vm], [u0, ye, v0], edge, [[0, 0], [sl, 0], [sl, t], [0, t]]);
+    Q(roof, [u0, top - th, vm], [u0, ye - th, v1], [u0, ye, v1], [u0, top, vm], edge, [[0, 0], [sl, 0], [sl, t], [0, t]]);
+    Q(roof, [u1, ye, v0], [u1, top, vm], [u1, top - th, vm], [u1, ye - th, v0], edge, [[0, t], [sl, t], [sl, 0], [0, 0]]);
+    Q(roof, [u1, top, vm], [u1, ye, v1], [u1, ye - th, v1], [u1, top - th, vm], edge, [[0, t], [sl, t], [sl, 0], [0, 0]]);
+    // Giebel: Wand in der Ebene der Hauswand, von der Decke (ye) bis unter das Dach (Fünfeck)
+    const yUnder = (v) => Math.max(ye, ye + r.rise * (1 - Math.abs(v - vm) / half) - th);
+    const wall = r.wall;
+    for (const [uu, out] of [[wu0, -1], [wu1, 1]]) {
+      const p = [[uu, ye, wv1], [uu, yUnder(wv1), wv1], [uu, top - th, vm], [uu, yUnder(wv0), wv0], [uu, ye, wv0]];
+      const f = out < 0 ? p : p.slice().reverse();
+      for (let k = 1; k < 4; k++) T(wallAcc, f[0], f[k], f[k + 1], wall, [wuv(f[0]), wuv(f[k]), wuv(f[k + 1])]);
+    }
+    // an den Traufseiten: Wand von der Decke bis zur Untersicht (bei steilen Dächern bleibt sonst ein Spalt)
+    const yw = yUnder(wv0);
+    if (yw - ye > 0.01) {
+      const tw = (p) => [p[0] * ws, p[1] * ws];
+      const a = [[wu0, ye, wv0], [wu0, yw, wv0], [wu1, yw, wv0], [wu1, ye, wv0]];
+      const b = [[wu1, ye, wv1], [wu1, yw, wv1], [wu0, yw, wv1], [wu0, ye, wv1]];
+      Q(wallAcc, a[0], a[1], a[2], a[3], wall, a.map(tw));
+      Q(wallAcc, b[0], b[1], b[2], b[3], wall, b.map(tw));
+    }
+    // First: Firstziegel (Blech: schmaler, flacher Kantenstreifen)
+    const rh = metal ? 0.04 : 0.09, rw = metal ? 0.1 : 0.13;
+    const rc = color.map((c) => c * (metal ? 0.9 : 0.8));
+    Q(roof, [u0, top - 0.03, vm - rw], [u0, top + rh, vm], [u1, top + rh, vm], [u1, top - 0.03, vm - rw], rc, [[0, 0], [0, 0.1], [L, 0.1], [L, 0]]);
+    Q(roof, [u1, top - 0.03, vm + rw], [u1, top + rh, vm], [u0, top + rh, vm], [u0, top - 0.03, vm + rw], rc, [[0, 0], [0, 0.1], [L, 0.1], [L, 0]]);
+    arena._collider(arena.physics.addHull([P([u0, ye, v0]), P([u1, ye, v0]), P([u0, ye, v1]), P([u1, ye, v1]), P([u0, top, vm]), P([u1, top, vm])].flat(), metal ? 'metal' : 'stone'));
   }
+
   for (const s of SPIRES) {
     const { x0, x1, z0, z1, y, rise, color } = s;
     const apex = [(x0 + x1) / 2, y + rise, (z0 + z1) / 2];
     const c = [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]];
-    for (let k = 0; k < 4; k++) tri(c[(k + 1) % 4], c[k], apex, color, [[0, 0], [1.4, 0], [0.7, 1.8]]);
+    for (let k = 0; k < 4; k++) tri(tile, c[(k + 1) % 4], c[k], apex, color, [[0, 0], [1.4, 0], [0.7, 1.8]]);
     arena._collider(arena.physics.addHull([...c.flat(), ...apex], 'stone'));
   }
-  if (!pos.length) return;
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, mat);
-  mesh.name = 'Insel_Dächer';
-  mesh.castShadow = mesh.receiveShadow = true;
-  arena.group.add(mesh);
+
+  // Sonnenkollektoren auf Flachdächern (Warmwasser, wie auf griechischen Inseln üblich): schräge Platte nach Süden
+  for (const { x, z, y } of HEATERS) {
+    const glass = [0.05, 0.08, 0.13], back = [0.5, 0.5, 0.5];
+    const a = [x - 0.5, y + 0.32, z + 0.72], b = [x + 0.5, y + 0.32, z + 0.72], c = [x + 0.5, y + 1.5, z - 0.68], d = [x - 0.5, y + 1.5, z - 0.68];
+    const uvs = [[0, 0], [0.4, 0], [0.4, 0.6], [0, 0.6]];
+    tri(plaster, a, b, c, glass, [uvs[0], uvs[1], uvs[2]]);
+    tri(plaster, a, c, d, glass, [uvs[0], uvs[2], uvs[3]]);
+    tri(plaster, b, a, d, back, [uvs[0], uvs[1], uvs[2]]);
+    tri(plaster, b, d, c, back, [uvs[0], uvs[2], uvs[3]]);
+  }
+
+  const meshOf = (o, mat, name) => {
+    if (!o.pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(o.nrm, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(o.col, 3));
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.name = name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    arena.group.add(mesh);
+  };
+  meshOf(tile, tileMat, 'Insel_Dächer');
+  meshOf(plaster, arena._material('kalk'), 'Insel_Giebel');
+  meshOf(sheet, arena._material('sheet'), 'Insel_Blechdächer');
 }
 
 /** unsichtbare Wand im Kreis: nur Spieler, Kugeln und Granaten fliegen darüber hinaus */
@@ -728,7 +944,7 @@ export const INSEL = {
     ['wooden_crate_02', -11.2, -12.5, 0.3, 0], ['Barrel_01', 11, -14.4, 0.2, 0], ['barrel_03', 11.6, -13.8, 1.3, 0],
     ['Crate_S', -12.6, 9, 0.2, 0], ['metal_jerrycan', 12.8, 9.4, 0.8, 0], ['wooden_crate_02', 25, 9, 0.5, 0],
     // Militärbasis
-    ['old_military_crate', 40, -54.5, 0.2, 0], ['old_military_crate', 41.5, -54.6, -0.1, 0], ['old_military_crate', 40.7, -54.5, 0.15, 0.56],
+    ['old_military_crate', 40, -54.5, 0.2, 0], ['old_military_crate', 41.5, -54.6, -0.1, 0], ['old_military_crate', 40.7, -54.5, 0.15, 0.3],
     ['Crate_L', 68.6, -42.6, 0.05, 0], ['Crate_S', 68.6, -42.6, 0.3, 1.3], ['Barrel_01', 70.8, -33, 0.4, 0], ['barrel_03', 70, -32.3, 1.2, 0],
     ['metal_jerrycan', 68.9, -60.8, 0.2, 0], ['metal_jerrycan', 68.4, -60.9, 1.4, 0], ['concrete_road_barrier', 59, -24, 0.2, 0],
     ['concrete_road_barrier', 29.5, -56, Math.PI / 2, 0], ['Crate_L', 34, -67.6, 0.1, 0], ['Crate_S', 35.4, -67.8, 0.3, 0],
@@ -744,10 +960,12 @@ export const INSEL = {
     ['wooden_crate_02', -78, 8, 0.4, 0], ['Barrel_01', -55, 10.5, 0.4, 0], ['wooden_crate_02', -65, 24.5, 0.1, 0],
     ['wooden_crate_02', -36, -79, 0.8, 0],
   ],
-  // Munitionskisten (nicht gespiegelt)
+  // Munitionskisten (nicht gespiegelt), oben auf den Kisten aus props: Holzkiste 0,45 m hoch, Militärkiste 0,30 m,
+  // große Kiste 1,3 m und die kleine darauf 1 m (seit 14.12.2026; vorher schwebten sie 26 bis 35 cm darüber, und eine
+  // steckte in der kleinen Kiste)
   ammo: [
-    [-11.2, -12.5, 0.3, 0.8], [40.7, -54.5, 0.2, 1.12], [68.6, -42.6, 0.4, 1.3], [74.5, 15.5, 0.3, 0.56], [-2, 80, 0.3, 2.3],
-    [-54.5, 58.8, 0.2, 0.56], [-65, 24.5, 0.3, 0.8], [-36, -79, 0.5, 0.8], [25, 9, 0.2, 0.8], [-20, 92, 0.3, 0.8],
+    [-11.2, -12.5, 0.3, 0.455], [40.7, -54.5, 0.2, 0.6], [68.6, -42.6, 0.4, 2.3], [74.5, 15.5, 0.3, 0.3], [-2, 80, 0.3, 2.3],
+    [-54.5, 58.8, 0.2, 0.3], [-65, 24.5, 0.3, 0.455], [-36, -79, 0.5, 0.455], [25, 9, 0.2, 0.455], [-20, 92, 0.3, 0.455],
   ],
   // fahrbare Panzer (game/tank.js): [x, z, Blickrichtung]; in der Halle zum offenen Tor im Westen, am
   // Kontrollposten die Straße entlang zur Inselmitte

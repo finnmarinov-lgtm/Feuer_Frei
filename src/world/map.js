@@ -195,6 +195,8 @@ function halleLayout({ B, mirror, cap }) {
     for (const z of [-15.5, -4.5, 4.5, 15.5]) {
       B(x - 1.6, x + 1.6, 7.05, 7.16, z - 0.13, z + 0.13, 'lamp', { collider: 'none' });
       B(x - 1.7, x + 1.7, 7.16, 7.3, z - 0.18, z + 0.18, 'paint', { tint: T.dark, collider: 'none' });
+      // Abhängung bis unter das Dach (seit 14.12.2026, vorher schwebten die Lampen)
+      for (const dx of [-1.2, 1.2]) B(x + dx - 0.015, x + dx + 0.015, 7.3, 9, z - 0.015, z + 0.015, 'paint', { tint: T.dark, collider: 'none' });
     }
   }
 
