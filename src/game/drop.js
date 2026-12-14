@@ -28,8 +28,9 @@ const smooth = (x) => {
   return t * t * (3 - 2 * t);
 };
 const rand = (a, b) => a + Math.random() * (b - a);
-// Kamera neben dem Flugzeug (Abstand in Metern), Absprungstelle hinter der Rampe, falls das Modell keine hat
-const CAM_R = 50;
+// Kamera neben dem Flugzeug (Abstand in Metern; seit 14.12.2026 44 statt 50, damit man die Hercules besser sieht),
+// Absprungstelle hinter der Rampe, falls das Modell keine hat
+const CAM_R = 44;
 const DOOR = new THREE.Vector3(0, -2.5, 10.6);
 // Propeller: 4,1 m Durchmesser wie beim echten C-130H, im Spiel als verwischte Scheiben
 const PROP_R = 2.05;
@@ -185,8 +186,17 @@ export class Drop {
     this.active = true;
     this.state = 'plane';
     this.t = 0;
-    this.camYaw = this.planeYaw + 0.6;
-    this.camPitch = -0.14;
+    // zu Beginn schräg von hinten, eher von der Seite (54° neben der Längsachse, vorher 34°: Da wirkte der Rumpf kurz,
+    // und Triebwerke und Tanks verschwammen zu einem Haufen), und zwar auf der Seite, auf die die Sonne scheint (die
+    // Flugrichtung wird ausgelost, von der Schattenseite sah das Flugzeug fast schwarz aus)
+    this.camYaw = this.planeYaw + 0.95;
+    const sun = g.env?.sun;
+    if (sun) {
+      _w.subVectors(sun.position, sun.target.position);
+      const other = this.planeYaw - 0.95;
+      if (Math.sin(other) * _w.x + Math.cos(other) * _w.z > Math.sin(this.camYaw) * _w.x + Math.cos(this.camYaw) * _w.z) this.camYaw = other;
+    }
+    this.camPitch = -0.13;
     this.yaw = this.planeYaw;
     this.pitch = -0.45;
     this.pos.copy(this.doorPos);

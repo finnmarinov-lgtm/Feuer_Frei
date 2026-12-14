@@ -564,24 +564,37 @@ def build_heli():
 
 
 # ---------- Transportflugzeug für den Absprung im Battle Royale (seit 12.12.2026) ----------
-# Vorbild ist die Lockheed C-130 Hercules (Finns Wunsch vom 13.12.2026: echte Vorbilder, ein Transportflugzeug,
+# Vorbild ist die Lockheed C-130H Hercules (Finns Wunsch vom 13.12.2026: echte Vorbilder, ein Transportflugzeug,
 # aus dem wirklich Fallschirmspringer abspringen). Maße wie beim Original: 29,8 m lang, 40,4 m Spannweite, Höhenflosse
 # 16 m breit, vier Turboprops mit vierblättrigen Propellern (4,1 m), Schulterdecker mit Fahrwerkskästen an den Seiten,
-# Cockpit mit vielen Scheiben (auch unten an der Nase), Fallschirmspringertüren vor der Rampe und das hochgezogene Heck
-# mit offener Laderampe: Dort springen alle ab (Stelle 'Door'). Die Blätter hängen an 'Prop0' bis 'Prop3' und drehen
-# sich im Spiel als verwischte Scheiben.
-# Rumpf: (y, Mitte z, halbe Breite, halbe Höhe), Querschnitt rundlich-eckig (FUSE_P)
+# Fallschirmspringertüren vor der Rampe und das hochgezogene Heck mit offener Laderampe: Dort springen alle ab (Stelle
+# 'Door'). Die Blätter hängen an 'Prop0' bis 'Prop3' und drehen sich im Spiel als verwischte Scheiben.
+# Seit 14.12.2026 genauer (Finn: Das Flugzeug sehe noch ein bisschen komisch aus. Vorher war die Nase ein glattes Ei
+# mit kleinen Fenstern, der Lack fast schwarz und metallisch, die Fahrwerkskästen hingen wie Torpedos unter dem Rumpf,
+# und die Tragfläche lag ohne Übergang auf dem Dach): Nase wie beim Original mit steiler, gerahmter Frontscheibe
+# über der abgesetzten, dunkleren Radarnase, dazu Seitenfenster, Dachfenster und Fenster unten an der Nase; matter
+# grauer Lack; Verkleidung über dem Flügelansatz; eingeformte Fahrwerkskästen; Triebwerke mit dem Spinner oben und dem
+# großen Lufteinlass darunter; die Zusatztanks der H-Version zwischen den Triebwerken; Einstiegstür vorne links.
+# Rumpf: (y, Mitte z, halbe Breite, halbe Höhe, Form des Querschnitts: 2 = Ellipse, größer = eckiger)
 FUSE = [
-    (15.0, -0.42, 0.0, 0.0), (14.85, -0.4, 0.62, 0.6), (14.4, -0.3, 1.22, 1.18), (13.6, -0.12, 1.72, 1.66),
-    (12.6, 0.0, 2.02, 1.98), (11.4, 0.05, 2.16, 2.14), (9.5, 0.05, 2.18, 2.16), (-4.0, 0.05, 2.18, 2.16),
-    (-6.0, 0.3, 2.12, 1.9), (-8.5, 0.86, 1.87, 1.38), (-11.0, 1.42, 1.36, 0.86), (-13.3, 1.82, 0.76, 0.5),
-    (-14.5, 1.97, 0.3, 0.25), (-14.8, 2.02, 0.0, 0.0),
+    (15.0, -0.5, 0.0, 0.0, 2.0), (14.82, -0.49, 0.58, 0.39, 2.0), (14.5, -0.535, 1.05, 0.715, 2.05),
+    (14.05, -0.6, 1.5, 1.02, 2.15), (13.55, -0.65, 1.86, 1.25, 2.3), (12.95, -0.34, 2.02, 1.69, 2.4),
+    (12.4, -0.055, 2.12, 2.035, 2.5), (11.9, 0.03, 2.17, 2.14, 2.6), (11.2, 0.05, 2.18, 2.16, 2.6),
+    (-4.0, 0.05, 2.18, 2.16, 2.6), (-6.0, 0.3, 2.12, 1.9, 2.6), (-8.5, 0.86, 1.87, 1.38, 2.6),
+    (-11.0, 1.42, 1.36, 0.86, 2.5), (-13.3, 1.82, 0.76, 0.5, 2.3), (-14.5, 1.97, 0.3, 0.25, 2.2),
+    (-14.8, 2.02, 0.0, 0.0, 2.2),
 ]
-FUSE_P = 2.6
+# ab hier nach vorne die Radarnase
+RADOME_Y = 13.55
+# Verglasung des Cockpits: Unterkante (Höhe), Oberkante der Seitenfenster, Frontscheibe von WS0 bis WS1,
+# Seitenfenster von SIDE0 bis WS0 mit einem Steg bei SIDE_MID
+SILL, TOPZ = 0.66, 1.68
+WS0, WS1 = 12.45, 13.47
+SIDE0, SIDE_MID = 11.6, 12.02
 
 
 def fuse_at(y):
-    """Querschnitt des Rumpfs an der Stelle y: (Mitte z, halbe Breite, halbe Höhe)"""
+    """Querschnitt des Rumpfs an der Stelle y: (Mitte z, halbe Breite, halbe Höhe, Form)"""
     for (y0, *a), (y1, *b) in zip(FUSE, FUSE[1:]):
         if y1 <= y <= y0:
             f = (y0 - y) / (y0 - y1)
@@ -591,52 +604,154 @@ def fuse_at(y):
 
 def fuse_point(y, ang, out=0.0):
     """Punkt (x, z) auf der rechten Rumpfseite: ang = Winkel ab der Seite (0) nach oben (pi/2) oder unten (-pi/2)"""
-    zc, rx, ry = fuse_at(y)
+    zc, rx, ry, p = fuse_at(y)
     ca, sa = math.cos(ang), math.sin(ang)
-    return (abs(ca) ** (2 / FUSE_P) * (rx + out), zc + math.copysign(abs(sa) ** (2 / FUSE_P), sa) * (ry + out))
+    return (abs(ca) ** (2 / p) * (rx + out), zc + math.copysign(abs(sa) ** (2 / p), sa) * (ry + out))
 
 
-def panes(name, y, ang, w, h, material, out=0.03):
-    """flaches Teil auf der Rumpfhaut, links und rechts (Scheibe, Tür): w entlang des Rumpfs, h quer dazu"""
-    zc = fuse_at(y)[0]
-    x, z = fuse_point(y, ang, out)
-    th = math.atan2(z - zc, x)
-    for s, tag in ((1, 'R'), (-1, 'L')):
-        box(name + tag, (0.04, w, h), (x * s, y, z), material, bevel=0, rot=(0, -th if s > 0 else math.pi + th, 0))
+def ang_z(y, z):
+    """Winkel, an dem die Haut bei y die Höhe z hat (rechte Seite)"""
+    zc, rx, ry, p = fuse_at(y)
+    s = max(-1.0, min(1.0, (z - zc) / ry))
+    return math.asin(math.copysign(abs(s) ** (p / 2), s))
+
+
+def ang_x(y, x):
+    """Winkel oben auf dem Rumpf, an dem die Haut bei y den Abstand x von der Mitte hat"""
+    zc, rx, ry, p = fuse_at(y)
+    return math.acos(max(0.0, min(1.0, x / rx)) ** (p / 2))
+
+
+def fuse_loft(name, rings, material, segs=32):
+    """Rumpf aus senkrechten Querschnitten (FUSE). Anders als bei loft kippen sie nicht mit der Mittellinie, so
+    liegen Scheiben, Rahmen und Fugen aus fuse_point genau auf der Haut."""
+    bm = bmesh.new()
+    loops = []
+    for y, zc, rx, ry, p in rings:
+        if rx == 0 and ry == 0:
+            loops.append(bm.verts.new((0, y, zc)))
+            continue
+        ring = []
+        for k in range(segs):
+            a = 2 * math.pi * k / segs
+            ca, sa = math.cos(a), math.sin(a)
+            ring.append(bm.verts.new((math.copysign(abs(ca) ** (2 / p), ca) * rx, y,
+                                      zc + math.copysign(abs(sa) ** (2 / p), sa) * ry)))
+        loops.append(ring)
+    for a, b in zip(loops, loops[1:]):
+        if isinstance(a, list) and isinstance(b, list):
+            for k in range(segs):
+                j = (k + 1) % segs
+                bm.faces.new((a[k], a[j], b[j], b[k]))
+        elif isinstance(b, list):
+            for k in range(segs):
+                bm.faces.new((a, b[(k + 1) % segs], b[k]))
+        else:
+            for k in range(segs):
+                bm.faces.new((a[k], a[(k + 1) % segs], b))
+    for end in (loops[0], loops[-1]):
+        if isinstance(end, list):
+            bm.faces.new(end)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = _finish(name, bm, material, None, (0, sum(r[0] for r in rings) / len(rings), 0), 0, 0, 0, True)
+    # Deckel am offenen Ende flach lassen, sonst verbiegen sie die Schattierung am Rand
+    for poly in o.data.polygons:
+        if len(poly.vertices) > 4:
+            poly.use_smooth = False
+    return o
+
+
+def skin_patch(name, rows, material, out=0.02, sides=(1, -1)):
+    """Fläche auf der Rumpfhaut (Scheiben): rows = gleich lange Zeilen von Punkten (y, Winkel) auf der rechten Seite,
+    um out nach außen versetzt; einmal für jede Seite in sides (-1 = links, gespiegelt)"""
+    for s in sides:
+        bm = bmesh.new()
+        grid = []
+        for row in rows:
+            line = []
+            for y, a in row:
+                x, z = fuse_point(y, a, out)
+                line.append(bm.verts.new((x * s, y, z)))
+            grid.append(line)
+        faces = [bm.faces.new((r0[j], r0[j + 1], r1[j + 1], r1[j]))
+                 for r0, r1 in zip(grid, grid[1:]) for j in range(len(r0) - 1)]
+        bm.normal_update()
+        f = faces[len(faces) // 2]
+        c = f.calc_center_median()
+        if f.normal.dot(Vector((c.x, 0, c.z - fuse_at(c.y)[0]))) < 0:
+            bmesh.ops.reverse_faces(bm, faces=faces)
+        center = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
+        _finish(name + ('R' if s > 0 else 'L'), bm, material, None, center, 0, 0, 0, True)
+
+
+def skin_line(name, pts, r, material, out=0.04, sides=(1, -1)):
+    """Rahmen oder Fuge auf der Rumpfhaut: Linienzug aus Punkten (y, Winkel) der rechten Seite"""
+    for s in sides:
+        xyz = []
+        for y, a in pts:
+            x, z = fuse_point(y, a, out)
+            xyz.append((x * s, y, z))
+        rods(name + ('R' if s > 0 else 'L'), xyz, r, material)
+
+
+def door_seam(name, y0, y1, z0, z1, material, sides=(1, -1), n=4):
+    """Fuge einer Tür: Rechteck in der Seitenansicht (y0 bis y1, z0 bis z1), halb in der Haut versenkt"""
+    pts = [(y0 + (y1 - y0) * i / n, ang_z(y0 + (y1 - y0) * i / n, z0)) for i in range(n + 1)]
+    pts += [(y1, ang_z(y1, z0 + (z1 - z0) * i / n)) for i in range(1, n + 1)]
+    pts += [(y1 - (y1 - y0) * i / n, ang_z(y1 - (y1 - y0) * i / n, z1)) for i in range(1, n + 1)]
+    pts += [(y0, ang_z(y0, z1 - (z1 - z0) * i / n)) for i in range(1, n + 1)]
+    skin_line(name, pts, 0.022, material, out=0.0, sides=sides)
+
+
+def lin(a, b, n):
+    return [a + (b - a) * i / n for i in range(n + 1)]
 
 
 def build_transport():
-    skin = mat('TransportSkin', (0.14, 0.152, 0.155), 0.25, 0.55)
-    belly = mat('TransportBelly', (0.18, 0.192, 0.195), 0.25, 0.55)
+    # matter Grauton wie bei vielen Hercules (graue Tarnfarbe), die Radarnase dunkler
+    skin = mat('TransportSkin', (0.16, 0.172, 0.182), 0.05, 0.6)
+    belly = mat('TransportBelly', (0.145, 0.155, 0.163), 0.05, 0.62)
+    radome = mat('TransportRadome', (0.085, 0.09, 0.095), 0.0, 0.62)
     dark = mat('TransportDark', (0.012, 0.013, 0.014), 0.3, 0.7)
-    glass = mat('TransportGlass', (0.01, 0.016, 0.022), 0.5, 0.12)
+    glass = mat('TransportGlass', (0.01, 0.016, 0.022), 0.55, 0.1)
     blade = mat('TransportProp', (0.02, 0.02, 0.022), 0.3, 0.6)
     hold = mat('TransportHold', (0.035, 0.037, 0.036), 0.2, 0.85)
     root = empty('Transport')
 
-    loft('Fuselage', [((0, y, zc), rx, ry, FUSE_P) for y, zc, rx, ry in FUSE], skin, segs=28)
-    # Cockpit: große Frontscheibe über die Nase (die inneren Punkte stecken im Rumpf), Mittelsteg, Seitenfenster,
-    # schmale Fenster darüber und die typischen Fenster unten an der Nase
-    def shield(y):
-        zc, rx, ry = fuse_at(y)
-        pts = [fuse_point(y, a, 0.035) for a in (math.pi / 2, 1.15, 0.62)]
-        return (y, pts + [(rx * 0.5, zc + 0.3), (0, zc + 0.3)])
-    hull('Windshield', [shield(y) for y in (13.6, 13.2, 12.75)], glass)
-    top = lambda y: (0, y, fuse_point(y, math.pi / 2, 0.07)[1])
-    cyl_between('ShieldPost', top(13.62), top(12.73), 0.045, 0.045, skin, segs=6, bevel=0)
-    panes('SideWindow', 12.32, 0.74, 0.6, 0.55, glass)
-    panes('SideWindowB', 11.76, 0.74, 0.48, 0.5, glass)
-    panes('Eyebrow', 12.45, 1.24, 0.55, 0.3, glass)
-    panes('EyebrowB', 11.95, 1.27, 0.45, 0.28, glass)
-    panes('Chin', 13.55, -0.38, 0.5, 0.42, glass)
+    fuse_loft('Fuselage', [r for r in FUSE if r[0] <= RADOME_Y], skin)
+    fuse_loft('Radome', [r for r in FUSE if r[0] >= RADOME_Y], radome)
+
+    # Cockpit: Frontscheibe über die ganze Schräge der Nase bis zur Unterkante SILL, dahinter je Seite zwei
+    # Seitenfenster, oben zwei Dachfenster, unten an der Nase je ein Fenster für die Sicht nach unten
+    skin_patch('Windshield', [[(y, a) for a in lin(ang_z(y, SILL), math.pi / 2, 8)] for y in lin(WS0, WS1, 6)], glass)
+    skin_patch('SideWindow', [[(y, a) for a in lin(ang_z(y, SILL), ang_z(y, TOPZ), 4)] for y in lin(SIDE0, WS0, 4)], glass)
+    skin_patch('Eyebrow', [[(y, a) for a in lin(ang_x(y, 1.0), ang_x(y, 0.32), 2)] for y in lin(11.86, 12.3, 2)], glass)
+    skin_patch('Chin', [[(y, a) for a in lin(ang_z(y, -1.02), ang_z(y, -0.42), 2)] for y in lin(12.98, 13.36, 2)], glass)
+    # Rahmen: Unterkante rundum bis zur Mitte vorne, Oberkante der Seitenfenster, Stege zwischen den Scheiben
+    r = 0.045
+    skin_line('FrameSill', [(y, ang_z(y, SILL)) for y in lin(SIDE0, WS1, 10)] + [(WS1, math.pi / 2)], r, skin)
+    skin_line('FrameTop', [(y, ang_z(y, TOPZ)) for y in lin(SIDE0, WS0, 3)], r, skin)
+    skin_line('FrameArch', [(WS0, a) for a in lin(ang_z(WS0, SILL), math.pi / 2, 8)], r, skin)
+    for k, y in enumerate((SIDE0, SIDE_MID)):
+        skin_line(f'FrameSide{k}', [(y, a) for a in lin(ang_z(y, SILL), ang_z(y, TOPZ), 3)], r, skin)
+    skin_line('FrameCenter', [(WS0, math.pi / 2), (WS1, math.pi / 2)], r, skin, sides=(1,))
+    # Steg zwischen mittlerer und seitlicher Frontscheibe: gleicher Abstand x von der Mitte bis zur Unterkante
+    def z_at(y, x):
+        zc, rx, ry, p = fuse_at(y)
+        return zc + ry * max(0.0, 1 - (x / rx) ** p) ** (1 / p)
+    lo, hi = WS0, WS1
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if z_at(mid, 0.82) > SILL else (lo, mid)
+    skin_line('FramePost', [(y, ang_x(y, 0.82)) for y in lin(WS0, lo, 5)], r, skin)
     # kleine runde Fenster am Laderaum
     for k, y in enumerate((8.4, 5.6, 0.9, -3.2)):
         x, z = fuse_point(y, 0.12, 0.0)
         for s, tag in ((1, 'R'), (-1, 'L')):
             cyl(f'Porthole{k}{tag}', 0.16, 0.06, (x * s, y, z), glass, axis='X', segs=12, bevel=0)
-    # Fallschirmspringertüren links und rechts vor der Rampe: dunkle Fuge, darauf das Türblatt
-    panes('ParaDoorGap', -5.4, -0.15, 1.0, 1.95, dark, out=0.015)
-    panes('ParaDoor', -5.4, -0.15, 0.88, 1.83, belly, out=0.03)
+    # Türen als Fugen: Einstieg der Besatzung vorne links, Fallschirmspringertüren links und rechts vor der Rampe
+    door_seam('CrewDoor', 10.0, 10.95, -1.75, -0.05, dark, sides=(-1,))
+    door_seam('ParaDoor', -5.9, -5.0, -1.3, 0.55, dark)
     # Stummelantennen oben
     for k, y in enumerate((7.5, -2.8)):
         box(f'Antenna{k}', (0.04, 0.45, 0.32), (0, y, 2.3), dark, bevel=0)
@@ -647,21 +762,33 @@ def build_transport():
                     ((s * 12.0, 2.45, 2.34), (s * 12.0, -1.05, 2.34), 0.55), ((s * 19.8, 2.15, 2.46), (s * 19.8, -0.45, 2.46), 0.32),
                     ((s * 20.2, 2.05, 2.47), (s * 20.2, -0.3, 2.47), 0.14)], skin, up=0.56)
     both(wing_side, 'Wing')
+    # Verkleidung über dem Flügelansatz: der flache Buckel auf dem Rücken, der die Flügelwurzel einhüllt
+    loft('WingFairing', [((0, 4.6, 1.55), 0.8, 0.62, 2.4), ((0, 3.75, 1.74), 1.45, 0.84, 2.4), ((0, 2.95, 1.8), 1.72, 0.87, 2.4),
+                         ((0, -1.6, 1.8), 1.72, 0.87, 2.4), ((0, -2.7, 1.76), 1.55, 0.8, 2.4), ((0, -3.9, 1.62), 1.05, 0.62, 2.4),
+                         ((0, -4.8, 1.5), 0.55, 0.5, 2.4)], skin, segs=28)
 
-    # vier Triebwerke unter den Flügeln, vorne Propeller mit Haube, unten der Lufteinlass des Ölkühlers
-    z = 1.7
+    # vier Triebwerke (Allison T56): vorne oben der Spinner, darunter der große Lufteinlass, hinten läuft die Gondel
+    # unter der Hinterkante des Flügels spitz aus
     for k, x in enumerate((-10.0, -4.95, 4.95, 10.0)):
-        loft(f'Nacelle{k}', [((x, 4.98, z + 0.04), 0.4, 0.48), ((x, 4.62, z), 0.56, 0.7), ((x, 2.6, z - 0.02), 0.6, 0.78),
-                             ((x, 0.2, z + 0.12), 0.54, 0.66), ((x, -1.9, z + 0.38), 0.3, 0.34), ((x, -2.5, z + 0.46), 0.0, 0.0)],
-             skin, segs=20)
-        box(f'Scoop{k}', (0.36, 0.95, 0.24), (x, 4.2, z - 0.7), dark, bevel=0.02)
-        loft(f'Spinner{k}', [((x, 5.9, z + 0.04), 0.0, 0.0), ((x, 5.7, z + 0.04), 0.2, 0.2), ((x, 5.33, z + 0.04), 0.36, 0.36),
-                             ((x, 4.99, z + 0.04), 0.41, 0.41)], dark, segs=16)
-        hub = empty(f'Prop{k}', (x, 5.45, z + 0.04))
+        te = -2.15 + max(0.0, abs(x) - 4.9) / 7.1 * 1.1
+        loft(f'Nacelle{k}', [((x, 5.0, 1.82), 0.42, 0.44), ((x, 4.75, 1.72), 0.58, 0.62), ((x, 4.1, 1.62), 0.64, 0.8),
+                             ((x, 1.6, 1.68), 0.64, 0.84), ((x, -0.6, 1.86), 0.56, 0.66), ((x, te - 0.45, 2.06), 0.32, 0.36),
+                             ((x, te - 1.2, 2.14), 0.0, 0.0)], skin, segs=20)
+        box(f'Scoop{k}', (0.48, 0.85, 0.36), (x, 4.48, 1.0), dark, bevel=0.03)
+        loft(f'Spinner{k}', [((x, 5.95, 1.85), 0.0, 0.0), ((x, 5.75, 1.85), 0.2, 0.2), ((x, 5.36, 1.85), 0.36, 0.36),
+                             ((x, 4.99, 1.85), 0.42, 0.42)], skin, segs=16)
+        hub = empty(f'Prop{k}', (x, 5.45, 1.85))
         for b in range(4):
             a = b * math.pi / 2 + 0.3
-            box(f'Blade{k}{b}', (0.26, 0.05, 1.8), (x + 1.17 * math.sin(a), 5.45, z + 0.04 + 1.17 * math.cos(a)), blade,
+            box(f'Blade{k}{b}', (0.26, 0.05, 1.8), (x + 1.17 * math.sin(a), 5.45, 1.85 + 1.17 * math.cos(a)), blade,
                 bevel=0.01, rot=(0, a, 0), parent=hub)
+    # Zusatztanks der C-130H zwischen den Triebwerken (je 5.150 Liter), am Pylon unter dem Flügel
+    for s, tag in ((1, 'R'), (-1, 'L')):
+        x = 7.45 * s
+        loft('Tank' + tag, [((x, 4.45, 1.02), 0.0, 0.0), ((x, 4.05, 1.02), 0.3, 0.3), ((x, 3.3, 1.02), 0.53, 0.53),
+                            ((x, 2.3, 1.02), 0.6, 0.6), ((x, -0.6, 1.02), 0.6, 0.6), ((x, -1.9, 1.02), 0.47, 0.47),
+                            ((x, -2.75, 1.02), 0.22, 0.22), ((x, -3.05, 1.02), 0.0, 0.0)], skin, segs=18)
+        box('Pylon' + tag, (0.14, 2.9, 0.62), (x, 0.55, 1.86), skin, bevel=0.03)
 
     # Leitwerk: hohe Flosse mit Ansatz auf dem Rücken, Höhenflossen (16 m) am Heckende
     wing('Fin', [((0, -6.6, 2.14), (0, -14.3, 2.14), 0.5), ((0, -9.6, 3.0), (0, -14.45, 3.0), 0.46),
@@ -673,13 +800,15 @@ def build_transport():
                     ((s * 8.0, -13.1, 2.43), (s * 8.0, -14.55, 2.43), 0.1)], skin)
     both(stab, 'Stab')
 
-    # große Verkleidungen des Fahrwerks unten an den Seiten
+    # Fahrwerkskästen: in den Rumpf eingeformt, vorne stumpf, hinten spitz zulaufend
     for s, tag in ((1, 'R'), (-1, 'L')):
-        loft('Sponson' + tag, [((1.92 * s, 3.7, -1.28), 0.0, 0.0), ((1.97 * s, 2.8, -1.32), 0.5, 0.62), ((2.02 * s, -2.6, -1.32), 0.5, 0.62),
-                              ((1.97 * s, -3.9, -1.18), 0.0, 0.0)], belly, segs=16)
+        loft('Sponson' + tag, [((1.66 * s, 4.75, -1.28), 0.12, 0.2, 2.4), ((1.8 * s, 4.5, -1.3), 0.4, 0.56, 2.4),
+                              ((1.9 * s, 4.0, -1.32), 0.55, 0.72, 2.4), ((1.92 * s, -2.4, -1.32), 0.55, 0.72, 2.4),
+                              ((1.86 * s, -3.6, -1.26), 0.42, 0.56, 2.4), ((1.72 * s, -4.6, -1.16), 0.14, 0.24, 2.4)],
+             belly, segs=20)
 
     # offene Laderampe: dunkle Öffnung unter dem hochgezogenen Heck, die Rampe hängt fast waagerecht heraus
-    zc, rx, ry = fuse_at(-8.85)
+    zc, rx, ry, _ = fuse_at(-8.85)
     box('Hold', (2.2, 5.6, 0.08), (0, -8.85, zc - ry - 0.02), hold, bevel=0, rot=(-0.37, 0, 0))
     box('Ramp', (2.4, 3.6, 0.12), (0, -8.09, -1.69), belly, bevel=0.02, rot=(0.12, 0, 0))
     empty('Door', (0, -10.6, -2.5))
