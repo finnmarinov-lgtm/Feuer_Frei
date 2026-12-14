@@ -936,6 +936,22 @@ export class Audio {
         this._tone(o, t + 0.55, { freq: 110, freqEnd: 55, gain: 0.6, decay: 0.25 });
         break;
       }
+      // Kampfhubschrauber: Ein Gegner zielt mit einer Lenkrakete auf einen (Raketenwarner, ruhiger als missileWarn)
+      case 'lockWarn': {
+        const o = this._out(null, 0.2 * vol, 0);
+        for (let i = 0; i < 4; i++) this._tone(o, t + i * 0.26, { type: 'square', freq: 980, gain: 0.5, attack: 0.01, decay: 0.13 });
+        break;
+      }
+      // Kampfhubschrauber abgeschossen: Warnton im Cockpit, hoch und tief im Wechsel, immer tiefer (der Rotor verliert
+      // Drehzahl)
+      case 'heliAlarm': {
+        const o = this._out(null, 0.2 * vol, 0);
+        for (let i = 0; i < 12; i++) {
+          const f = (i % 2 ? 640 : 900) * (1 - i * 0.02);
+          this._tone(o, t + i * 0.19, { type: 'square', freq: f, freqEnd: f * 0.96, gain: 0.5, attack: 0.01, decay: 0.16 });
+        }
+        break;
+      }
       // im Bomber: eine Lenkrakete kommt
       case 'missileWarn': {
         const o = this._out(null, 0.22 * vol, 0);

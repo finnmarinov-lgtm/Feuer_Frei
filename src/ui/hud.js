@@ -408,7 +408,7 @@ export class Hud {
   // rot = Gegner. Im eigenen Hubschrauber sieht man sie auch.
   _planes(camera) {
     const g = this.g;
-    const off = (g.aerial && !g.heli.busy) || g.nuke.falling;
+    const off = (g.aerial && !g.heli.flying) || g.nuke.falling;
     this._aircraft(camera, g.flight.others, this.planes, 'luftschlag', NUKE.hp, off);
     this._aircraft(camera, g.heli.others, this.helis, 'hubschrauber', HELI.hp, off);
   }
@@ -1310,7 +1310,7 @@ export class Hud {
     this._show(el.scanned, this.scanT > 0);
     // Atombombe fällt: wer noch am Boden ist, sieht die Sekunden bis zum Einschlag
     const left = g.nuke.left;
-    this._show(el.nukeWarn, left > 0 && !(g.aerial && !g.heli.busy));
+    this._show(el.nukeWarn, left > 0 && !(g.aerial && !g.heli.flying));
     if (left > 0) this._text(el.nukeWarn.lastElementChild, String(Math.ceil(left)));
     if (this.streaksOpen) this._streakMenu();
     this.moneyT -= dt;

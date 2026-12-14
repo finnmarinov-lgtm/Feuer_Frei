@@ -138,8 +138,9 @@ export class KillCam {
     this.killerLives = this.killerHp !== null && m.cfg?.lives > 1 ? m.lives?.[by] ?? null : null;
     const h = r?.history;
     // Kill-Cam nur, wenn ein anderer einen erwischt hat und genug von ihm aufgezeichnet ist; nicht beim
-    // Kampfhubschrauber (der Schütze saß darin, seine Figur am Boden war weg)
-    this.canReplay = !!r && w !== 'bombe' && w !== 'hubschrauber' && r.clockOff !== null && h.length > 5;
+    // Kampfhubschrauber (der Schütze saß darin, seine Figur am Boden war weg) und nicht, wenn man selbst im
+    // Hubschrauber abgeschossen wurde (den Absturz zeigt game/heli.js, in der Aufzeichnung fehlte er)
+    this.canReplay = !!r && w !== 'bombe' && w !== 'hubschrauber' && !g.heli.crashing && r.clockOff !== null && h.length > 5;
     if (!this.canReplay) return;
     const kill = performance.now() + r.clockOff;
     this.r1 = kill + AFTER * 1000;
@@ -259,6 +260,11 @@ export class KillCam {
   /** Zeit läuft (nur während die Welt läuft) */
   update(dt) {
     if (!this.active) return;
+    // eigener Hubschrauber stürzt ab: Erst schaut die Kamera dabei zu (game/heli.js), danach geht es hier gleich weiter
+    if (this.g.heli.crashing) {
+      this.deathT = DEATH_TIME - 0.01;
+      return;
+    }
     this.deathT += dt;
     if (this.view === 'death' && this.deathT >= DEATH_TIME && this.deathT - dt < DEATH_TIME) {
       if (this.canReplay) this._beginReplay();

@@ -128,8 +128,8 @@ export class Rockets {
       g.hud.message('Rakete im Anflug!', last ? 'Noch ein Treffer, und der Bomber stürzt ab' : 'Ein Treffer kostet mehr als die Hälfte deiner Trefferpunkte', 2.4);
       g.audio.play('missileWarn');
     } else if (atMe && g.heli.flying) {
-      const last = g.heli.hp <= cfg.plane;
-      g.hud.message('Rakete im Anflug!', g.heli.flares > 0 ? 'Schnell Flares werfen' : last ? 'Noch ein Treffer, und der Hubschrauber stürzt ab' : 'Ein Treffer kostet viele Trefferpunkte', 2.4);
+      // Lenkraketen holen den Hubschrauber mit einem Treffer herunter (HELI.oneShot)
+      g.hud.message('Rakete im Anflug!', g.heli.flares > 0 ? 'Schnell Flares werfen, ein Treffer holt dich herunter' : 'Ein Treffer, und der Hubschrauber stürzt ab', 2.4);
       g.audio.play('missileWarn');
     }
     return r.id;

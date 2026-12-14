@@ -94,8 +94,9 @@ export function sampleSnaps(snaps, rt, s) {
   const k = (rt - a.t) / (b.t - a.t);
   // Bomber: Lage überblenden (beim Einsteigen gleich die neue)
   if (a.pl || b.pl) s.pl = b.pl ? mixPlane(a.pl, b.pl, k) : null;
-  // Kampfhubschrauber ebenso
-  if (a.hc || b.hc) s.hc = b.hc ? mixHeli(a.hc, b.hc, k) : null;
+  // Kampfhubschrauber ebenso; fällt er weg, gilt der alte bis zum nächsten Zustand (wie Leben und Pilot oben: So
+  // stürzt ein abgeschossener ab, statt kurz wie nach dem Aussteigen davonzufliegen)
+  if (a.hc || b.hc) s.hc = b.hc ? mixHeli(a.hc, b.hc, k) : a.hc;
   if (a.pos.distanceToSquared(b.pos) > 9) {
     // Sprung (Wiederbelebung, neue Runde): nicht quer durch die Arena gleiten
     s.pos.copy(b.pos);
@@ -227,6 +228,8 @@ export class RemotePlayer {
     this.dead = false;
     this.deadAt = 0;
     this.deathT = 0;
+    this.inAir = false;
+    this.diedFlying = false;
     this.deathSide = 0;
     this.shown = false;
     this.weaponId = null;
@@ -288,6 +291,7 @@ export class RemotePlayer {
     this.history.length = 0;
     this.clockOff = null;
     this.dead = false;
+    this.diedFlying = false;
     this.shown = false;
     this.root.visible = false;
   }
@@ -388,6 +392,8 @@ export class RemotePlayer {
     this.deathT = 0;
     this.deathSide = (Math.random() - 0.5) * 0.7;
     this.collider?.setEnabled(false);
+    // im Hubschrauber oder Bomber erwischt: kein Körper, der umfällt (siehe update)
+    this.diedFlying = !!this.inAir;
   }
 
   fire(def) {
@@ -456,6 +462,7 @@ export class RemotePlayer {
     // wiederbelebt: ein Zustand nach dem Tod meldet "lebt"
     if (this.dead && aliveFlag && s.t > this.deadAt) {
       this.dead = false;
+      this.diedFlying = false;
       this.fall.rotation.set(0, 0, 0);
       this.fall.position.set(0, 0, 0);
       this.n.anchor.rotation.z = 0;
@@ -468,10 +475,18 @@ export class RemotePlayer {
     this.root.visible = !this.firstPerson;
     // im Bomber: kein Körper am Boden, nicht zu sehen und nicht zu treffen
     this.pilot = aliveFlag && !this.dead && (s.f & FLAG.PILOT) !== 0;
+    // in einem Fluggerät (nicht im Panzer): Stirbt er jetzt, war sein Körper gar nicht am Boden
+    this.inAir = this.pilot && !!(s.hc || s.pl);
     if (this.pilot) {
       this.root.visible = false;
       this.root.position.copy(s.pos);
       this.lastFlags = s.f;
+      if (this.collider?.isEnabled()) this.collider.setEnabled(false);
+      return;
+    }
+    // im Fluggerät gestorben (Hubschrauber abgeschossen, game/heli.js zeigt den Absturz): keine Leiche am Startplatz
+    if (this.dead && this.diedFlying) {
+      this.root.visible = false;
       if (this.collider?.isEnabled()) this.collider.setEnabled(false);
       return;
     }

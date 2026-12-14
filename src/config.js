@@ -212,6 +212,21 @@ export const HELI = {
   intro: { time: 5, dist: 150, climb: 22, swing: 18 },
   // Raketen (Taste R): so viele, Abstand zwischen zwei (Sekunden), Streuung (Grad); Flug und Wirkung: ROCKETS.hydra
   rockets: { count: 16, interval: 0.22, spread: 0.5 },
+  // Diese Waffen holen ihn mit einem Treffer herunter (seit 14.12.2026, Finns Wunsch: „mit einem Schuss wegkriegen,
+  // von dem Lenkraketenwerfer und von dem normalen Raketenwerfer“); dazu die Kanone des Panzers. Habicht zählt auch
+  // für die Fliegerfaust der KI
+  oneShot: ['nashorn', 'habicht', 'panzer'],
+  // Absturz nach dem Abschuss (seit 14.12.2026, Finns Wunsch: „eine Absturzanimation“): Ohne Heckrotor dreht sich der
+  // Rumpf gegen den Hauptrotor, bis zu spin (Bogenmaß pro Sekunde, gut 0,8 Umdrehungen), jede Sekunde um spinUp
+  // schneller; die Nase kippt auf pitch, er fällt mit fall mal der Erdbeschleunigung (der Rotor trägt noch etwas),
+  // höchstens max Sekunden lang, drag bremst das Tempo zur Seite. Das Wrack liegt rest Meter hoch (Fahrwerk
+  // eingeknickt), brennt burn Sekunden, qualmt danach und versinkt nach keep Sekunden. Die eigene Kamera schaut nach
+  // dem Aufschlag noch watch Sekunden hin
+  crash: { spin: 5.2, spinUp: 4, fall: 0.6, drag: 0.35, pitch: -0.45, max: 9, rest: 0.8, burn: 14, keep: 45, watch: 2 },
+  // Warnung beim Zielen: Hält ein Gegner den Habicht (die KI ihre Fliegerfaust) im Anschlag und zielt in diesem Kegel
+  // (Grad) auf den Hubschrauber, warnt die Anzeige schon vor dem Abschuss (der echte Apache meldet erst den Abschuss
+  // selbst; hier früher, weil ein Treffer reicht). again: so lange gilt eine Warnung, dann kommt sie erneut
+  warn: { cone: 10, again: 1.6 },
 };
 
 // Atombombe: Anflug im Bomber (siehe game/flight.js). Wirkung: Das gegnerische Team ist ausgelöscht,

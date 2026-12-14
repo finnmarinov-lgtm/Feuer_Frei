@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { HELI, KILLERS, TICK, WEAPONS } from '../config.js';
+import { HELI, KILLERS, ROCKETS, TICK, WEAPONS } from '../config.js';
 import { flattenParts } from '../engine/merge.js';
 import { MAP } from '../world/map.js';
 import { hitBoxes } from './flight.js';
 import { packHeli } from './plane.js';
+import { FLAG } from './remote.js';
 
 // Kampfhubschrauber (Abschussserie, Finns Wunsch vom 11.12.2026): wie den Bomber fliegt man ihn selbst, aber
 // langsam und auch im Schwebeflug, damit man mit dem MG unter der Nase richtig zielen kann (ein Jet wäre für die
@@ -198,7 +199,7 @@ export class Heli {
   constructor(game) {
     this.g = game;
     this.template = heliModel(game.assets.models.heli);
-    // 'fly' = man fliegt ihn, null = am Boden
+    // 'fly' = man fliegt ihn, 'crash' = abgeschossen, die Kamera schaut dem Absturz zu, null = am Boden
     this.state = null;
     this.root = null;
     this.parts = null;
@@ -256,6 +257,18 @@ export class Heli {
     this.leavers = [];
     // fremde Hubschrauber (Figur -> { root, parts, enemy, engine, hp, ... })
     this.others = new Map();
+    // abgeschossene Hubschrauber (eigene und fremde), die abstürzen oder als Wrack brennen (siehe _crash)
+    this.crashes = [];
+    // eigener Absturz: sein Eintrag in crashes, Ort der Kamera, so lange schaut sie nach dem Aufschlag noch hin, Wackeln
+    this.crash = null;
+    this.crashCam = new THREE.Vector3();
+    // Platz der Kamera nach dem Aufschlag (einmal gesucht, siehe _wreckView)
+    this.crashGoal = null;
+    this.crashWatch = 0;
+    this.crashShake = 0;
+    // Raketenwarner: wer gerade auf einen zielt, Zeit bis zur nächsten Warnung
+    this.locked = null;
+    this.lockT = 0;
   }
 
   /** man fliegt gerade den Hubschrauber */
@@ -266,6 +279,11 @@ export class Heli {
   /** der eigene Körper ist nicht am Boden */
   get busy() {
     return this.state !== null;
+  }
+
+  /** eigener Hubschrauber abgeschossen: Die Kamera schaut ihm beim Absturz zu */
+  get crashing() {
+    return this.state === 'crash';
   }
 
   /** so weit reichen Kugeln, solange ein feindlicher Hubschrauber in der Luft ist */
@@ -373,6 +391,9 @@ export class Heli {
     if (this.state !== null) g.player.collider.setEnabled(true);
     this.state = null;
     this.intro = 0;
+    this.crash = null;
+    this.locked = null;
+    this.lockT = 0;
     if (this.root) {
       g.scene.remove(this.root);
       this.root = null;
@@ -391,6 +412,8 @@ export class Heli {
     this.leavers = [];
     for (const o of this.others.values()) this._drop1(o);
     this.others.clear();
+    for (const c of this.crashes) this._dropCrash(c);
+    this.crashes = [];
   }
 
   /** Runde vorher vorbei: zurück auf den Boden, der Hubschrauber fliegt allein davon */
@@ -420,10 +443,11 @@ export class Heli {
   damage(amount, by, weapon) {
     // beim Anflug ist er nicht zu treffen (man kann ja noch nichts tun)
     if (this.state !== 'fly' || this.hp <= 0 || this.intro > 0) return 0;
-    // gepanzert: Kugeln richten nur den Anteil HELI.armor aus, Raketen den vollen Schaden
+    // gepanzert: Kugeln richten nur den Anteil HELI.armor aus, Raketen den vollen Schaden; Raketenwerfer und
+    // Panzerkanone holen ihn mit einem Treffer herunter (HELI.oneShot)
     const def = WEAPONS[weapon];
     const k = def && !def.rocket ? HELI.armor : 1;
-    const dealt = Math.min(this.hp, Math.max(1, Math.round(amount * k)));
+    const dealt = HELI.oneShot.includes(weapon) ? this.hp : Math.min(this.hp, Math.max(1, Math.round(amount * k)));
     this.hp -= dealt;
     this.hitT = 0.35;
     this.g.audio.play('planeHit');
@@ -432,12 +456,25 @@ export class Heli {
     return dealt;
   }
 
-  // abgeschossen: Er explodiert, man ist ausgeschaltet
+  // abgeschossen: Feuerball am Rumpf, dann stürzt er ab (siehe _crash), und die Kamera schaut zu. Man ist sofort
+  // ausgeschaltet (es zählt der Treffer, nicht erst der Aufschlag)
   _shotDown(by, weapon) {
     const g = this.g;
-    this.burst(this.pos);
-    g.audio.play('explosion', { volume: 1.3 });
+    const root = this.root, parts = this.parts, engine = this.engine;
+    this.root = this.parts = this.engine = null;
+    const vel = this.vel.clone();
+    g.effects.explosion(this.rpos, null, 1.3);
+    g.audio.play('explosion', { volume: 1.1 });
+    g.audio.play('heliAlarm');
     this.reset();
+    if (root) {
+      this.crash = this._crash(root, parts, vel, engine, true);
+      this.state = 'crash';
+      this.crashCam.copy(g.camera.position);
+      this.crashGoal = null;
+      this.crashWatch = HELI.crash.watch;
+      this.crashShake = 0.35;
+    } else engine?.stop();
     const p = g.player;
     p.alive = false;
     p.health = 0;
@@ -455,12 +492,17 @@ export class Heli {
     }
   }
 
-  /** Atombombe trifft: Der eigene Hubschrauber ist sofort hin */
+  /** Atombombe trifft: Der eigene Hubschrauber ist sofort hin und stürzt ab */
   destroy() {
     if (this.state !== 'fly') return;
-    this.burst(this.pos);
+    const root = this.root, parts = this.parts, engine = this.engine;
+    this.root = this.parts = this.engine = null;
+    const vel = this.vel.clone();
+    this.g.effects.explosion(this.rpos, null, 1.3);
     this.g.audio.play('explosion', { volume: 1.3 });
     this.reset();
+    if (root) this._crash(root, parts, vel, engine, false);
+    else engine?.stop();
   }
 
   /** Mündung des MG am Hubschrauber dieser Figur (für ihre Schüsse); false: sie hat keinen */
@@ -491,8 +533,8 @@ export class Heli {
   tick(dt, input) {
     const g = this.g;
     this.prev.copy(this.pos);
-    // beim Warten auf jemanden ohne Verbindung steht auch der Hubschrauber still
-    if (this.state === null || g.match.waiting) return;
+    // beim Warten auf jemanden ohne Verbindung steht auch der Hubschrauber still (und beim Absturz lenkt man nichts mehr)
+    if (this.state !== 'fly' || g.match.waiting) return;
     if (g.match.phase !== 'live') {
       this.abort();
       return;
@@ -935,9 +977,11 @@ export class Heli {
       this._smoke(dt, this, this.hp / HELI.hp);
       this._wash(dt, this, this.rpos, this.rpos.y - SKID - this.groundY);
       g.hud.heli(this.intro > 0 ? null : this);
+      if (this.state === 'fly') this._lockWarn(dt);
     }
     this._leavers(dt);
     this._others(dt);
+    this._crashes(dt);
   }
 
   // Lage fürs Bild: zwischen den letzten beiden Simulationsschritten überblendet (Kamera und Modell gleich)
@@ -1013,10 +1057,10 @@ export class Heli {
         if (!o) continue;
         this.others.delete(r);
         if (r.dead) {
-          // abgeschossen: Feuerball dort, wo er zuletzt war
-          this.burst(o.root.position);
-          g.audio.play('explosion', { position: o.root.position, volume: 1.3 });
-          this._drop1(o);
+          // abgeschossen: Feuerball dort, wo er zuletzt war, dann stürzt er ab (siehe _crash)
+          g.effects.explosion(o.root.position, null, 1.3);
+          g.audio.play('explosion', { position: o.root.position, volume: 1.2 });
+          this._crash(o.root, o.parts, o.vel, o.engine, false);
         } else {
           // Zeit um (oder Runde vorbei): Er fliegt allein davon
           this.leavers.push({ root: o.root, parts: o.parts, vel: o.vel, t: 0, engine: o.engine });
@@ -1064,6 +1108,292 @@ export class Heli {
     }
   }
 
+  // ---------- Warnung beim Zielen ----------
+  // Zielt ein Gegner mit dem Habicht (oder die KI mit ihrer Fliegerfaust) auf den eigenen Hubschrauber, piept es und
+  // die Anzeige warnt, schon bevor die Rakete fliegt (der echte Apache meldet erst den Abschuss; hier reicht aber ein
+  // Treffer). Wer jetzt Flares wirft, ist erst einmal sicher, die KI setzt dann sogar ab. Erkennbar an der Waffe in
+  // der Hand, dem Anschlag und der Blickrichtung: Das steht im Zustand jedes Spielers, auch der KI (bot.js)
+  _lockWarn(dt) {
+    const g = this.g;
+    const m = g.match;
+    this.lockT = Math.max(0, this.lockT - dt);
+    if (this.intro > 0) return;
+    const cos = Math.cos(HELI.warn.cone * DEG);
+    let who = null;
+    for (const r of g.others) {
+      const s = r.state;
+      if (!r.active || !r.alive || r.weaponId !== 'habicht' || !(s.f & FLAG.ADS)) continue;
+      if (m.teamMode && r.team === m.myTeam) continue;
+      _v.set(s.pos.x, s.pos.y + 1.55, s.pos.z);
+      _w.subVectors(this.pos, _v);
+      const dist = _w.length();
+      if (dist < 5 || dist > ROCKETS.lenk.lockRange) continue;
+      if (dirOf(_d, s.pitch, s.yaw).dot(_w) < dist * cos) continue;
+      who = r;
+      break;
+    }
+    if (!who) {
+      this.locked = null;
+      return;
+    }
+    if (who === this.locked && this.lockT > 0) return;
+    this.locked = who;
+    this.lockT = HELI.warn.again;
+    g.audio.play('lockWarn');
+    g.hud.message('Raketenwarnung!', this.flares > 0 ? `Ein Gegner zielt auf dich · Flares mit ${g.hint('flares')}` : 'Ein Gegner zielt auf dich · keine Flares mehr', HELI.warn.again);
+  }
+
+  // ---------- Absturz ----------
+  // Ein abgeschossener Hubschrauber (eigener oder fremder) stürzt ab: Ohne Heckrotor dreht sich der Rumpf gegen den
+  // Hauptrotor (beim Apache von oben gesehen im Uhrzeigersinn) immer schneller, die Nase kippt, er fällt, qualmt und
+  // brennt. Am Boden explodiert er, das Wrack brennt aus und versinkt später. Nur fürs Bild: Jeder rechnet ihn selbst
+  // (den Abschuss melden der Tod und der fehlende Zustand des Piloten), Schaden richtet er dabei keinen an
+  _crash(root, parts, vel, engine, own) {
+    const c = {
+      root, parts, vel: vel.clone(), engine, own, state: 'fall', t: 0, spin: 0, roll0: root.rotation.z,
+      side: Math.random() < 0.5 ? -1 : 1, ground: null, groundT: 0, smokeT: 0, fireT: 0, fire: null, mats: [],
+    };
+    // Schwung vom Treffer
+    c.vel.y += 1.5;
+    root.visible = true;
+    this.crashes.push(c);
+    return c;
+  }
+
+  _crashes(dt) {
+    for (let i = this.crashes.length - 1; i >= 0; i--) {
+      const c = this.crashes[i];
+      c.t += dt;
+      if (c.state === 'fall') this._fall(dt, c);
+      else if (!this._burn(dt, c)) {
+        this._dropCrash(c);
+        this.crashes.splice(i, 1);
+      }
+    }
+  }
+
+  _fall(dt, c) {
+    const C = HELI.crash;
+    const r = c.root;
+    const v = c.vel;
+    c.spin = Math.min(C.spin, c.spin + C.spinUp * dt);
+    r.rotation.y -= c.spin * dt;
+    r.rotation.x += (C.pitch - r.rotation.x) * Math.min(1, dt * 0.9);
+    r.rotation.z = c.roll0 * Math.max(0, 1 - c.t) + c.side * (0.16 + 0.1 * Math.sin(c.t * 4.2));
+    v.y -= 9.81 * C.fall * dt;
+    const drag = Math.max(0, 1 - C.drag * dt);
+    v.x *= drag;
+    v.z *= drag;
+    // an Wänden und Häusern abprallen, dann an ihnen hinunter
+    const flat = Math.hypot(v.x, v.z);
+    if (flat > 0.5) {
+      _d.set(v.x / flat, 0, v.z / flat);
+      if (this.g.physics.raycast(r.position, _d, flat * dt + RADIUS)) {
+        v.x *= -0.15;
+        v.z *= -0.15;
+      }
+    }
+    r.position.addScaledVector(v, dt);
+    // Boden darunter: weiter oben nur ab und zu, kurz davor in jedem Bild
+    c.groundT -= dt;
+    if (c.ground === null || c.groundT <= 0 || r.position.y - c.ground < 15) {
+      c.groundT = 0.15;
+      c.ground = this._groundAt(r.position.x, r.position.z, r.position.y + 0.5);
+    }
+    r.updateMatrixWorld(true);
+    // der Rotor wird langsamer, das Triebwerk erstirbt
+    this._rotors(c.parts, dt * Math.max(0.3, 1 - c.t * 0.18));
+    c.engine?.move(r.position);
+    c.engine?.set(Math.max(0.05, 0.62 - c.t * 0.2));
+    this._trail(dt, c);
+    if (r.position.y - SKID * 0.8 <= c.ground || c.t > C.max) this._impact(c);
+  }
+
+  // Rauchfahne und Flammen am Triebwerk
+  _trail(dt, c) {
+    c.smokeT -= dt;
+    if (c.smokeT > 0) return;
+    c.smokeT = 0.03;
+    const fx = this.g.effects;
+    if (c.parts?.smoke) c.parts.smoke.getWorldPosition(_v);
+    else _v.copy(c.root.position);
+    const k = 0.05 + Math.random() * 0.06;
+    fx.dust.spawn(_v, _w.set((Math.random() - 0.5) * 2, 2, (Math.random() - 0.5) * 2), { color: [k, k, k], life: 3.2, size0: 1.4, size1: 6.5, alpha: 0.85, drag: 0.5 });
+    fx.sparks.spawn(_v, _w.set((Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3), { color: [4, 1.6, 0.4], life: 0.35 + Math.random() * 0.25, size0: 1.8, size1: 0.4, drag: 1 });
+  }
+
+  // Aufschlag: Explosion am Boden, das Wrack bleibt verkohlt und schief liegen und brennt
+  _impact(c) {
+    const g = this.g;
+    const C = HELI.crash;
+    const r = c.root;
+    c.state = 'burn';
+    c.t = 0;
+    const ground = c.ground ?? r.position.y - SKID;
+    r.position.y = ground + C.rest;
+    r.rotation.x = -0.1;
+    r.rotation.z = c.side * 0.35;
+    r.updateMatrixWorld(true);
+    g.effects.explosion(_c.set(r.position.x, ground + 0.6, r.position.z), ground, 2.2);
+    this.burst(_c.set(r.position.x, ground + 2.5, r.position.z));
+    g.audio.play('explosion', { position: r.position, volume: 1.7 });
+    const near = g.camera.position.distanceTo(r.position);
+    if (c.own) this.crashShake = 0.9;
+    else if (near < 50) g.shake(0.6 * (1 - near / 50));
+    c.engine?.stop();
+    c.engine = null;
+    c.fire = g.audio.loop('fire', { position: r.position, ref: 6 });
+    this._char(c);
+  }
+
+  // ausgebrannt: alles dunkel und matt (eigene Kopien der Materialien, die Vorlage teilen alle), der Rotor steht
+  _char(c) {
+    c.root.traverse((o) => {
+      if (o.name === 'RotorDisc' || o.name === 'TailDisc') o.visible = false;
+      else if (o.name === 'RotorBlades' || o.name === 'TailBlades') o.visible = true;
+      if (!o.isMesh || !o.visible) return;
+      const burnt = (mat) => {
+        const b = mat.clone();
+        b.color?.multiplyScalar(0.14);
+        b.emissive?.setRGB(0, 0, 0);
+        if (b.roughness !== undefined) b.roughness = 1;
+        if (b.metalness !== undefined) b.metalness = 0.1;
+        c.mats.push(b);
+        return b;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(burnt) : burnt(o.material);
+    });
+  }
+
+  // Wrack: brennt, qualmt danach nur noch und versinkt zum Schluss; false = weg
+  _burn(dt, c) {
+    const C = HELI.crash;
+    const r = c.root;
+    if (c.t > C.keep) return false;
+    const burning = c.t < C.burn;
+    if (c.fire && !burning) {
+      c.fire.stop();
+      c.fire = null;
+    }
+    if (c.t > C.keep - 2) {
+      r.position.y -= dt * 1.6;
+      r.updateMatrixWorld(true);
+    }
+    c.fireT -= dt;
+    if (c.fireT > 0) return true;
+    c.fireT = burning ? 0.05 : 0.25;
+    const fx = this.g.effects;
+    // zum Ende hin kleiner werdende Flammen
+    const k = burning ? Math.min(1, (C.burn - c.t) / 4) : 0;
+    if (c.parts?.smoke) c.parts.smoke.getWorldPosition(_m);
+    else _m.copy(r.position);
+    if (burning) {
+      for (let i = 0; i < 2; i++) {
+        _v.set(_m.x + (Math.random() - 0.5) * 4, _m.y - 0.6 + Math.random() * 0.8, _m.z + (Math.random() - 0.5) * 4);
+        fx.sparks.spawn(_v, _w.set((Math.random() - 0.5) * 0.8, 2 + Math.random() * 2, (Math.random() - 0.5) * 0.8), {
+          color: [4, 1.4 + Math.random() * 0.6, 0.3], life: 0.45 + Math.random() * 0.35, size0: 0.6 + 1.4 * k, size1: 0.3, drag: 0.6, alpha: 0.9,
+        });
+      }
+    }
+    const s = 0.05 + Math.random() * 0.05;
+    _v.set(_m.x + (Math.random() - 0.5) * 2, _m.y + 0.8, _m.z + (Math.random() - 0.5) * 2);
+    fx.dust.spawn(_v, _w.set((Math.random() - 0.5) * 0.6, 2.6 + Math.random(), (Math.random() - 0.5) * 0.6), {
+      color: [s, s, s], life: 4.5, size0: 1.5, size1: burning ? 8 : 4, alpha: burning ? 0.7 : 0.35, drag: 0.2,
+    });
+    return true;
+  }
+
+  _dropCrash(c) {
+    this.g.scene.remove(c.root);
+    c.engine?.stop();
+    c.fire?.stop();
+    for (const mat of c.mats) mat.dispose();
+  }
+
+  // Kamera beim eigenen Absturz: Sie bleibt hinter dem Hubschrauber, dreht sich aber nicht mit (sonst würde einem
+  // schwindlig), folgt ihm schräg von oben nach unten und schaut nach dem Aufschlag noch kurz auf das Wrack
+  _crashCam(dt) {
+    const g = this.g;
+    const c = this.crash;
+    // wieder im Spiel (neues Leben) oder das Wrack ist schon weg: Schluss
+    if (!c || g.player.alive || !this.crashes.includes(c)) return this._endCrash();
+    if (c.state !== 'fall') {
+      this.crashWatch -= dt;
+      if (this.crashWatch <= 0) return this._endCrash();
+    }
+    const cam = g.camera;
+    const t = c.root.position;
+    if (c.state === 'fall') {
+      // im Fallen: von der bisherigen Seite schräg von oben hinterher
+      _d.subVectors(this.crashCam, t).setY(0);
+      if (_d.lengthSq() < 0.01) _d.set(0, 0, 1);
+      _d.normalize().multiplyScalar(18.5);
+      _w.copy(t).add(_d);
+      _w.y = Math.max(t.y + 7.5, this._groundAt(_w.x, _w.z, _w.y + 20) + 2.5);
+    } else {
+      // am Boden: einmal einen Platz suchen, von dem aus man das Wrack sieht
+      this.crashGoal ||= this._wreckView(t, this.crashCam);
+      _w.copy(this.crashGoal);
+    }
+    this.crashCam.lerp(_w, 1 - Math.exp(-dt * 2.5));
+    // auf dem Weg dorthin doch etwas dazwischen: näher heran (beginnt der Strahl in einer Kiste, bleibt es so)
+    _a.set(t.x, t.y + 1.2, t.z);
+    _m.subVectors(this.crashCam, _a);
+    const len = _m.length();
+    if (len > 0.01) {
+      _m.divideScalar(len);
+      const hit = g.physics.raycast(_a, _m, len);
+      if (hit && hit.distance > 1) this.crashCam.copy(_a).addScaledVector(_m, Math.max(6, hit.distance - 0.8));
+    }
+    cam.position.copy(this.crashCam);
+    if (this.crashShake > 0) {
+      const s = this.crashShake;
+      cam.position.x += (Math.random() - 0.5) * s;
+      cam.position.y += (Math.random() - 0.5) * s;
+      cam.position.z += (Math.random() - 0.5) * s;
+      this.crashShake = Math.max(0, s - dt * 0.9);
+    }
+    cam.lookAt(t);
+    g.setFov(FOV);
+    cam.updateMatrixWorld();
+    return true;
+  }
+
+  _endCrash() {
+    this.state = null;
+    this.crash = null;
+    this.crashGoal = null;
+    return false;
+  }
+
+  // Platz für die Kamera am Wrack: von der bisherigen Seite schräg von oben (35 Grad, außerhalb der Rauchsäule);
+  // steht dort etwas im Weg (Mauer, Haus), steiler oder von einer anderen Seite. Sonst der freiste Platz
+  _wreckView(t, from) {
+    const g = this.g;
+    const far = 24;
+    const base = Math.atan2(from.x - t.x, from.z - t.z);
+    // Strahlen aus der Mitte des Wracks (man soll es ja sehen, nicht nur den Rauch darüber); steckt die Mitte in
+    // einer Kiste, aus etwas weiter oben
+    _a.set(t.x, t.y + 1.2, t.z);
+    if (g.physics.raycast(_a, UP, 0.05)) _a.y = t.y + 3.2;
+    const best = new THREE.Vector3();
+    let bestLen = -1;
+    for (const up of [0.6, 0.85, 1.1]) {
+      for (const turn of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+        const yaw = base + turn;
+        _m.set(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
+        const hit = g.physics.raycast(_a, _m, far);
+        const len = hit ? hit.distance : far;
+        if (len > bestLen) {
+          bestLen = len;
+          best.copy(_a).addScaledVector(_m, hit ? Math.max(4, len - 1) : far);
+        }
+        if (!hit) return best;
+      }
+    }
+    return best;
+  }
+
   // einen Hubschrauber (fremd oder davonfliegend) aus der Welt nehmen
   _drop1(o) {
     this.g.scene.remove(o.root);
@@ -1072,6 +1402,7 @@ export class Heli {
 
   /** Kamera: hinter dem Hubschrauber mit Blick in die Zielrichtung, im Visier am MG-Turm */
   camera(dt) {
+    if (this.state === 'crash') return this._crashCam(dt);
     if (this.state !== 'fly') return false;
     if (this.intro > 0) return this._introCam();
     const g = this.g;

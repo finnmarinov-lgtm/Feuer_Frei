@@ -605,9 +605,11 @@ export class Game {
    * statt Nebel. Am Boden ist davon nichts an und es kostet nichts.
    */
   _updateAerial() {
-    const heli = this.state !== 'menu' && this.heli.busy;
+    // abgeschossen: Beim Absturz zeigt die Anzeige fast nichts (wie im Bomber), die Luftsicht bleibt
+    const crash = this.state !== 'menu' && this.heli.crashing;
+    const heli = this.state !== 'menu' && this.heli.busy && !crash;
     const drop = this.state !== 'menu' && this.drop.busy;
-    const on = this.state !== 'menu' && (this.flight.busy || heli || drop || this.nuke.view);
+    const on = this.state !== 'menu' && (this.flight.busy || heli || drop || crash || this.nuke.view);
     // Anzeige: im Bomber und bei der Explosion fast nichts, im Hubschrauber und beim Absprung eine eigene (Radar
     // und Stand bleiben)
     document.body.classList.toggle('aerial', on && !heli && !drop);
@@ -728,6 +730,7 @@ export class Game {
     if (what === 'use') return touch ? 'Bomben-Knopf halten' : `${this.input.label('use')} halten`;
     if (what === 'loot') return touch ? 'dem Knopf „Kiste“' : this.input.label('use');
     if (what === 'jump') return touch ? 'dem Sprung-Knopf' : this.input.label('jump');
+    if (what === 'flares') return touch ? 'dem Flare-Knopf' : this.input.label('inspect');
     return '';
   }
 
@@ -1120,7 +1123,7 @@ export class Game {
       return;
     }
     // Atombombe von weitem bzw. Sicht aus dem Bomber, Anflug des Kampfhubschraubers
-    this.hud.cine((this.nuke.cine || this.heli.intro > 0) && this.state !== 'results');
+    this.hud.cine((this.nuke.cine || this.heli.intro > 0 || this.heli.crashing) && this.state !== 'results');
     if (this.piloting || this.nuke.cine) this.freeLook.relax(dt);
     else this.freeLook.reset();
     if (this.state !== 'results' && (this.nuke.camera(dt) || this.drop.camera(dt) || this.flight.camera(dt) || this.heli.camera(dt) || this.tanks.camera())) return;
