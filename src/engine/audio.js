@@ -315,6 +315,10 @@ export class Audio {
 
   updateListener(pos, forward) {
     if (!this.ctx) return;
+    // für die Luftdämpfung ferner Schüsse (_out mit air)
+    this.lx = pos.x;
+    this.ly = pos.y;
+    this.lz = pos.z;
     const l = this.ctx.listener;
     const t = this.ctx.currentTime;
     if (l.positionX) {
@@ -334,8 +338,9 @@ export class Audio {
   }
 
   // Ziel-Knoten: mit Position räumlich (HRTF), sonst direkt. reverb = Anteil in den Hall,
-  // ref = Abstand, ab dem es leiser wird (Schüsse tragen weiter als Schritte).
-  _out(position, gain = 1, reverb = 0.5, ref = 2.5) {
+  // ref = Abstand, ab dem es leiser wird (Schüsse tragen weiter als Schritte). air: je weiter weg, desto
+  // dumpfer (die Luft schluckt die Höhen), so hört man auch die Entfernung.
+  _out(position, gain = 1, reverb = 0.5, ref = 2.5, air = false) {
     const ctx = this.ctx;
     const g = ctx.createGain();
     g.gain.value = gain;
@@ -350,7 +355,15 @@ export class Audio {
       p.positionX.value = position.x;
       p.positionY.value = position.y;
       p.positionZ.value = position.z;
-      g.connect(p);
+      if (air && this.lx != null) {
+        const d = Math.hypot(position.x - this.lx, position.y - this.ly, position.z - this.lz);
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = Math.max(2000, 18000 * Math.exp(-d / 70));
+        g.connect(f).connect(p);
+      } else {
+        g.connect(p);
+      }
       head = p;
     }
     head.connect(this.master);
@@ -688,7 +701,9 @@ export class Audio {
     const p = GUN[profile] || GUN.rifle;
     const t = this.ctx.currentTime;
     const pitch = 0.95 + Math.random() * 0.1;
-    const out = position ? this._out(position, p.gain * 1.1, 1.3, 14) : this._out(null, p.gain, 0.9);
+    // fremde Schüsse: wenig Hall (vorher 1,3), denn der Hall kommt von überall und hat die Richtung zugedeckt
+    // (Finn, 14.12.2026: „hören, aus welcher Richtung die Schüsse kommen“), dafür etwas lauter und mit Luftdämpfung
+    const out = position ? this._out(position, p.gain * 1.3, 0.55, 14, true) : this._out(null, p.gain, 0.9);
     this._noise(out, t, { type: 'bandpass', freq: p.crack * pitch, q: 0.7, gain: 1.0, decay: p.crackDecay });
     this._noise(out, t, { type: 'lowpass', freq: p.body * 2.2 * pitch, freqEnd: p.body * 0.5, q: 0.8, gain: 1.1, decay: p.bodyDecay });
     this._tone(out, t, { type: 'sine', freq: p.thump * 2.2 * pitch, freqEnd: p.thump * 0.6, gain: 1.0, decay: p.thumpDecay });

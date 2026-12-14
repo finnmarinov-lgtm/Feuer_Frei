@@ -498,6 +498,7 @@ export class Grenades {
     const ground = this._groundBelow(pos);
     g.effects.explosion(pos, ground !== null && pos.y - ground < 1.2 ? ground : null);
     g.audio.play('explosion', { position: pos });
+    if (remote) g.hud.sound('boom', pos);
     _a.copy(pos).y += 0.15;
     for (const t of remote ? [] : g.targets.standing()) {
       _b.copy(t.root.position).y += 1.2;

@@ -161,6 +161,7 @@ const EN = {
   'Zielen per Klick umschalten (statt Taste halten)': 'Toggle aiming with a click (instead of holding)',
   'Vollbild beim Start (schützt Strg+W)': 'Fullscreen on start (protects Ctrl+W)',
   'Radar anzeigen (kleine Karte oben links)': 'Show radar (small map, top left)',
+  'Geräusche anzeigen (Schüsse, Schritte und Explosionen als Zeichen um das Fadenkreuz)': 'Show sounds (gunshots, footsteps and explosions as icons around the crosshair)',
   'Bilder pro Sekunde anzeigen': 'Show frames per second',
   'Sprache': 'Language',
 

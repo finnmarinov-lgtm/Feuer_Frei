@@ -72,6 +72,15 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; border: 1px so
 #useprompt.note { font-size: 17px; font-weight: 600; color: var(--muted); box-shadow: none; }
 #usebar.heal .track i { background: #46c46a; }
 #usebar.plate .track i { background: #a9bccf; }
+/* Geräusche um das Fadenkreuz (hud.sound): Bogen außen am Kreis, Zeichen innen, aufrecht */
+#sounds { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; --r: clamp(95px, 19vh, 175px); }
+#sounds .snd { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transform: rotate(var(--a, 0deg)); color: #f2f4f7; }
+#sounds .snd.shot { color: #ffc15e; }
+#sounds .snd.boom { color: #ff7a4d; }
+#sounds .arc { position: absolute; left: 0; top: calc(-1 * var(--r)); width: 76px; height: 19px; transform: translate(-50%, -50%); overflow: visible; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
+#sounds .arc path { fill: none; stroke: currentColor; stroke-width: 4.4; stroke-linecap: round; }
+#sounds .ico { position: absolute; left: 0; top: calc(-1 * var(--r) + 27px); width: 30px; height: 30px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: rgba(12, 14, 18, 0.5); transform: translate(-50%, -50%) rotate(calc(-1 * var(--a, 0deg))); filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7)); }
+#sounds .ico path { fill: currentColor; }
 .vital.bomb { font-size: 18px; color: #ff9a7a; padding: 6px 12px; }
 /* eigene Leben in dieser Runde: volle Punkte = übrig */
 .vital.lives b { font-size: 24px; letter-spacing: 2px; color: #ff8f7f; }

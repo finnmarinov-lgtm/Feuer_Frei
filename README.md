@@ -139,13 +139,22 @@ Oben links zeigt ein **Radar** die ganze Karte von oben, wie in CS: Boden hell, 
 
 - **Du** bist der gelbe Pfeil, er zeigt in deine Blickrichtung.
 - **Mitspieler** sind Punkte in der Teamfarbe mit einem kurzen Strich in ihre Blickrichtung.
-- **Gegner** erscheinen nur, solange du oder ein Mitspieler sie sehen (Blickfeld, freie Sicht, Rauch versteckt sie). Danach verblasst der Punkt noch 2,5 Sekunden an der Stelle, an der der Gegner zuletzt zu sehen war.
+- **Gegner** erscheinen nur, solange du oder ein Mitspieler sie sehen (Blickfeld, freie Sicht, Rauch versteckt sie). Danach verblasst der Punkt noch 2,5 Sekunden an der Stelle, an der der Gegner zuletzt zu sehen war. Seit 14.12.2026 erscheint auch, wer schießt, wie in CS und Warzone, egal ob man ihn sieht.
 - Die **Startbereiche** sind in den Teamfarben getönt. Im **Bombenmodus** zeigt ein oranger Ring den Bombenplatz der Runde, eine gelegte Bombe blinkt rot.
 - Im **Training** stehen die Klappziele als orange Punkte darauf.
 - **Munitionskisten** sind olivgrüne Kästchen mit gelbem Rand, nur ein grauer Rahmen, solange die nächste noch nicht da ist.
 - Abschalten lässt es sich in den Einstellungen (*Radar anzeigen*). Auf dem Handy ist es kleiner, Geld und Leben stehen daneben.
 
 Gezeichnet wird es in `src/ui/radar.js` aus den Bauteilen der Karte (`arena.boxes`, `arena.props`), einmal pro Karte, darauf dann jedes Bild die Punkte. Welche Gegner zu sehen sind, prüft es zehnmal pro Sekunde mit denselben Sichtlinien wie die KI.
+
+## Geräusche: Richtung sehen und hören
+
+Seit 14.12.2026 (Finns Wunsch: „Man soll außerdem noch hören, aus welcher Richtung die Schüsse kommen. Man soll sowas wie in Fortnite angezeigt bekommen, aus welcher Richtung die Schüsse kommen oder auch Schritte“):
+
+- **Zeichen um das Fadenkreuz:** Schießt ein Gegner, läuft er oder explodiert etwas, erscheint auf einem Kreis um die Bildmitte ein Bogen mit einem Zeichen in der Richtung, aus der es kommt. Oben heißt vor einem, unten hinter einem. Es gibt drei Zeichen: eine orange Patrone für Schüsse (bis 150 m), weiße Fußabdrücke für Schritte (bis 22 m, nur beim Rennen, nicht beim Schleichen oder Ducken) und einen roten Stern für Explosionen von Granaten und Raketen (bis 220 m). Nahe Geräusche sind kräftig, ferne blass. Schüsse und Schritte derselben Figur teilen sich ein Zeichen, das mitwandert, solange sie weiterschießt oder läuft. Mitspieler und die eigenen Granaten zeigt es nicht. Abschalten lässt es sich in den Einstellungen (*Geräusche anzeigen*).
+- **Hören:** Fremde Schüsse hatten so viel Hall (Anteil 1,3), dass er die Richtung zugedeckt hat, denn Hall kommt von überall. Jetzt ist es 0,55, der direkte Schall ist dafür etwas lauter, und je weiter ein Schuss weg ist, desto dumpfer klingt er (die Luft schluckt die Höhen: bei 50 m bis etwa 8.800 Hz, bei 100 m bis 4.300 Hz). Mit Kopfhörern hört man die Richtung am besten (HRTF, auf „Sehr niedrig“ einfaches Links-rechts).
+- **Test vom 14.12.2026:** Gestellte Geräusche lagen an der richtigen Stelle (rechts 90°, links −90°, hinten 180°, vorne 0°), Schritte in 40 m kamen nicht mehr an. Ein KI-Gegner 18 m hinter dem Spieler erzeugte in 9 Sekunden 57 Schuss-Zeichen, höchstens 1,4° neben seiner echten Richtung, und stand auf dem Radar. Mit abgeschalteter Einstellung kam nichts. Es gab keine Fehler.
+- Technisch: `sound()` und `_soundMarks()` in `src/ui/hud.js` (Reichweiten in `SOUND_MARKS`), aufgerufen beim Schuss eines Gegners (`_onFire` in `src/game/duel.js`), bei seinen Schritten (`remote.js`) und bei Explosionen (`grenades.js`, `rockets.js`); der Klang in `shot()` und `_out()` in `src/engine/audio.js`.
 
 ## Munitionskisten
 

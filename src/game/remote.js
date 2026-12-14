@@ -642,6 +642,7 @@ export class RemotePlayer {
         this.stepDist = 0;
         const hit = g.physics.raycast({ x: feet.x, y: feet.y + 0.2, z: feet.z }, DOWN, 0.6);
         g.audio.play('step', { position: feet, surface: hit?.surface || 'sand', volume: s.f & FLAG.SPRINT ? 1.3 : 1 });
+        if (g.foes.includes(this)) g.hud.sound('step', feet, this);
       }
     }
     if (!ground) this.airT += dt;

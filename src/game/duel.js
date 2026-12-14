@@ -1203,6 +1203,11 @@ export class Duel extends Match {
       else r.muzzlePosition(_muzzle);
     }
     g.audio.shot(heli ? 'chopper' : def.sound, _muzzle);
+    // Gegner: Richtung als Zeichen um das Fadenkreuz, und wie in CS und Warzone kurz auf dem Radar
+    if (g.foes.includes(r)) {
+      g.hud.sound('shot', _muzzle, r);
+      g.hud.radar.spotted(r);
+    }
     g.effects.muzzleFlash(_muzzle);
     let sound = true;
     for (const e of ev.e || []) {

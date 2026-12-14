@@ -403,6 +403,7 @@ export class Rockets {
     const ground = hit ? pos.y - hit.distance : null;
     g.effects.explosion(pos, ground, type === 'lenk' ? 0.85 : type === 'panzer' ? 1.4 : 1.25);
     g.audio.play('explosion', { position: pos, volume: type === 'lenk' ? 1 : 1.25 });
+    if (remote) g.hud.sound('boom', pos);
     _a.copy(pos);
     // ein Stück vor der Wand, damit die Sichtprüfung nicht in ihr anfängt
     if (hit && pos.y - (ground ?? 0) < 0.15) _a.y += 0.15;

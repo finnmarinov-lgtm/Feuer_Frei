@@ -8,6 +8,16 @@ import { Radar } from './radar.js';
 import { opticSvg } from './optik.js';
 import { geld, t } from '../i18n.js';
 
+// Geräusche um das Fadenkreuz (hud.sound): Reichweite in Metern und wie lange ein Zeichen steht (Sekunden).
+// Schritte hört man nur aus der Nähe, Schüsse und Explosionen weit.
+const SOUND_MARKS = { shot: { range: 150, life: 1.4 }, step: { range: 22, life: 0.7 }, boom: { range: 220, life: 2 } };
+// eigene Zeichen (viewBox 24 x 24): Patrone, zwei Schuhabdrücke, Explosionsstern
+const SOUND_ICONS = {
+  shot: 'M12 1.5c1.4 0 2.8 2.4 2.8 5.6V9H9.2V7.1C9.2 3.9 10.6 1.5 12 1.5zM9.2 10.2h5.6v9.6H9.2zM8.6 21h6.8v1.8H8.6z',
+  step: 'M8 9.5c1.8 0 2.9 1.9 2.9 4.3 0 2.3-1 4-2.7 4S5.3 16.3 5.3 14c0-2.5.9-4.5 2.7-4.5zM6.4 19h3.4v3H6.4zM16 2c1.8 0 2.9 1.9 2.9 4.3 0 2.3-1 4-2.7 4s-2.9-1.5-2.9-3.8C13.3 4 14.2 2 16 2zM14.4 11.5h3.4v3h-3.4z',
+  boom: 'M12 2L13.7 7.8 19.1 4.9 16.2 10.3 22 12 16.2 13.7 19.1 19.1 13.7 16.2 12 22 10.3 16.2 4.9 19.1 7.8 13.7 2 12 7.8 10.3 4.9 4.9 10.3 7.8z',
+};
+const _fwd = new THREE.Vector3();
 const TARGET_NAME = Object.fromEntries(LOCKER.map((l) => [l.id, l.name]));
 const _tk = new THREE.Vector3();
 const skinName = (t) => (t.weapon ? `Neue Waffe · ${WEAPONS[t.weapon].name}` : `${TARGET_NAME[t.reward[0]]} · ${FINISHES[t.reward[1]].name}`);
@@ -117,6 +127,9 @@ export class Hud {
     this.mode = 'training';
     this.dirT = 0;
     this.dirFrom = new THREE.Vector3();
+    // Geräusche um das Fadenkreuz (sound): je Zeichen { el, kind, src, x, z, life, loud }
+    this.sounds = [];
+    this.soundBox = null;
     this.hitT = 0;
     this.centerT = 0;
     this.moneyT = 0;
@@ -193,6 +206,73 @@ export class Hud {
   }
 
   /** Roter Bogen am Bildschirmrand in Richtung der Schadensquelle */
+  /**
+   * Geräusch eines anderen als Zeichen um das Fadenkreuz (Finns Wunsch vom 14.12.2026: „sowas wie in Fortnite
+   * angezeigt bekommen, aus welcher Richtung die Schüsse kommen oder auch Schritte“). kind: 'shot', 'step' oder
+   * 'boom'; src: wer (Schüsse und Schritte derselben Figur teilen sich ein Zeichen, das nur aufgefrischt wird)
+   */
+  sound(kind, pos, src = null) {
+    if (!this.g.settings.sounds) return;
+    const S = SOUND_MARKS[kind];
+    const c = this.g.camera.position;
+    const d = Math.hypot(pos.x - c.x, pos.z - c.z);
+    if (d > S.range || d < 1) return;
+    let mk = src ? this.sounds.find((s) => s.life > 0 && s.kind === kind && s.src === src) : null;
+    if (!mk) mk = this.sounds.find((s) => s.life <= 0);
+    if (!mk && this.sounds.length < 14) mk = this._soundMark();
+    if (!mk) mk = this.sounds.reduce((a, b) => (a.life < b.life ? a : b));
+    if (mk.kind !== kind) {
+      mk.el.className = `snd ${kind}`;
+      mk.icon.setAttribute('d', SOUND_ICONS[kind]);
+      mk.kind = kind;
+    }
+    mk.src = src;
+    mk.x = pos.x;
+    mk.z = pos.z;
+    mk.life = S.life;
+    // nah deutlich, an der Grenze der Reichweite blass
+    mk.loud = 0.35 + 0.65 * Math.pow(1 - d / S.range, 1.4);
+  }
+
+  _soundMark() {
+    if (!this.soundBox) {
+      this.soundBox = document.createElement('div');
+      this.soundBox.id = 'sounds';
+      document.getElementById('hud').appendChild(this.soundBox);
+    }
+    const el = document.createElement('div');
+    el.className = 'snd';
+    el.innerHTML = '<svg class="arc" viewBox="0 0 64 16" aria-hidden="true"><path d="M4 12 Q32 5.5 60 12"/></svg>'
+      + '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path/></svg>';
+    this.soundBox.appendChild(el);
+    const mk = { el, icon: el.querySelector('.ico path'), kind: null, src: null, x: 0, z: 0, life: 0, loud: 0, on: false };
+    this.sounds.push(mk);
+    return mk;
+  }
+
+  // Zeichen drehen sich um die Bildmitte: oben = vor einem, rechts = rechts, unten = hinter einem (Kamera, damit
+  // es auch im Panzer und im Hubschrauber stimmt)
+  _soundMarks(dt, camera) {
+    if (!this.sounds.length) return;
+    camera.getWorldDirection(_fwd);
+    const ahead = Math.atan2(_fwd.x, _fwd.z);
+    const c = camera.position;
+    for (const s of this.sounds) {
+      if (s.life <= 0) {
+        if (s.on) {
+          s.on = false;
+          this._set(s.el.style, 'opacity', '0');
+        }
+        continue;
+      }
+      s.life -= dt;
+      s.on = true;
+      const deg = ((ahead - Math.atan2(s.x - c.x, s.z - c.z)) * 180) / Math.PI;
+      this._setVar(s.el, '--a', `${deg.toFixed(1)}deg`);
+      this._set(s.el.style, 'opacity', (s.loud * Math.min(1, s.life / 0.35)).toFixed(2));
+    }
+  }
+
   hitFrom(pos) {
     this.dirFrom.copy(pos);
     this.dirT = 1.2;
@@ -317,6 +397,7 @@ export class Hud {
     for (const k of ['usebar', 'useprompt', 'waypoint', 'bombBadge', 'specialHint']) this.el[k].hidden = true;
     this.el.flash.style.opacity = 0;
     this.flashT = this.hurtT = this.dirT = 0;
+    for (const s of this.sounds) s.life = 0;
     for (const n of this.numbers) n.el.remove();
     this.numbers = [];
     this.el.killfeed.innerHTML = '';
@@ -1224,6 +1305,7 @@ export class Hud {
     this._nameTags(m, camera);
     this._pings(dt, camera);
     this._spots(dt, camera);
+    this._soundMarks(dt, camera);
     this._planes(camera);
     this._lock(camera);
     this.radar.update(dt);
