@@ -159,12 +159,12 @@ export class Panorama {
     cams.updateMatrixWorld(true);
     // Wurzel der Helligkeit; an den Kanten steckt der durchsichtige Rand schon in der Farbe, also herausrechnen
     const mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: shot.texture } },
+      uniforms: { map: { value: shot.texture }, full: { value: 1 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D map; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D map; uniform float full; varying vec2 vUv;
         void main() {
           vec4 c = texture2D(map, vUv);
-          gl_FragColor = vec4(sqrt(min(vec3(1.0), c.rgb / max(c.a, 0.02) / ${PANO_MAX.toFixed(1)})), c.a);
+          gl_FragColor = vec4(sqrt(min(vec3(1.0), c.rgb / max(c.a, 0.02) / ${PANO_MAX.toFixed(1)})), c.a) * full;
         }`,
       depthTest: false, depthWrite: false,
     });
@@ -192,9 +192,10 @@ export class Panorama {
       if (i < 4) {
         r.setRenderTarget(shot);
         r.render(scene, cams.children[f]);
-      } else if (i === 4) {
-        r.setRenderTarget(shot);
-        r.clear();
+      } else {
+        // oben und unten leer. Den Zwischenpuffer nur zu leeren reicht nicht: Mit Kantenglättung kommt das in seiner
+        // Textur nie an, und über einem hing die letzte Himmelsrichtung noch einmal (23.12.2026)
+        mat.uniforms.full.value = 0;
       }
       // die kleineren Fassungen erst nach der letzten Seite rechnen
       this.cube.texture.generateMipmaps = mips && i === 5;
