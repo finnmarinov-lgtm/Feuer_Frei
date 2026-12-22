@@ -4,6 +4,7 @@ import { MAP } from './map.js';
 import { simpleMaterial, LIGHT } from './simple.js';
 import { KIND, planLand, ROAD, WOOD, woodAt, smooth, mix, mix3, clamp01, noise, fbm } from './landplan.js';
 import { paintLand, PAINT } from './landpaint.js';
+import { CLOSE } from './panorama.js';
 
 // Umgebung rund um die Karte, wie man sie aus dem Bomber und aus der Ferne sieht: Gelände bis zu den
 // Bergen am Horizont, Orte mit Straßenraster, Felder, Haine, Wälder, Wadis oder ein Fluss, Flugplatz oder
@@ -12,6 +13,8 @@ import { paintLand, PAINT } from './landpaint.js';
 // davon nichts (Mauern), deshalb wird sie nur im Flug und bei der Explosion gezeichnet und kostet sonst
 // nichts. Gebäude sind in wenigen großen Zeichenaufrufen zusammengefasst, Bäume und Felsen sind Instanzen.
 // Die Druckwelle der Atombombe (blast) drückt Häuser und Bäume platt, wenn sie vorbeikommt.
+// Seit 22.12.2026 sieht man sie auch vom Boden aus: was näher als CLOSE steht, als echte Häuser und Bäume (near),
+// alles dahinter als Aufnahme im Himmel (world/panorama.js).
 // Seit 04.12.2026: Straßen, Wadis und Fluss laufen durch Täler (Vales), an den Bergen wird nichts gebaut oder
 // gemalt, und an steilen Hängen zeigt der Boden kein Luftbild (es wäre dort lang gezogen).
 
@@ -372,7 +375,7 @@ function palmFronds(color) {
   return colored(g, color);
 }
 const PLANT_MODELS = {
-  palm: () => [trunk(0.032, 0.02, 0.88, [0.17, 0.12, 0.08]), palmFronds([0.055, 0.095, 0.03])],
+  palm: () => [trunk(0.032, 0.02, 0.88, [0.17, 0.12, 0.08]), palmFronds([0.05, 0.072, 0.026])],
   leaf: () => [trunk(0.05, 0.035, 0.42, [0.12, 0.09, 0.06]), crown(1, 0.78, 0.6, [0.05, 0.088, 0.03])],
   fir: () => [trunk(0.04, 0.03, 0.2, [0.1, 0.07, 0.05]), colored(new THREE.ConeGeometry(0.5, 0.84, 7, 1).translate(0, 0.58, 0), [0.028, 0.06, 0.034])],
   olive: () => [trunk(0.07, 0.05, 0.42, [0.16, 0.13, 0.1]), crown(1, 0.62, 0.62, [0.11, 0.13, 0.085])],
@@ -387,6 +390,10 @@ export class Landscape {
     this.group.name = 'Landschaft';
     this.group.visible = false;
     scene.add(this.group);
+    // Nachbarschaft der Karte für die Sicht am Boden
+    this.near = new THREE.Group();
+    this.near.name = 'Nachbarschaft';
+    scene.add(this.near);
     this.kind = null;
     this.plan = null;
     this.over = null;
@@ -518,11 +525,7 @@ export class Landscape {
     const key = `${kind}/${MAP.id}`;
     if (this.key === key) return;
     this.key = key;
-    for (const o of [...this.group.children]) {
-      this.group.remove(o);
-      o.geometry.dispose();
-      o.dispose?.();
-    }
+    this._empty();
     this.over?.dispose();
     const t0 = performance.now();
     this.kind = kind;
@@ -547,16 +550,108 @@ export class Landscape {
     this.over = paintLand(plan, kind, this.sun, api);
     this.mats.land.uniforms.uOver.value = this.over;
     this._paveRoads(K, plan.roads);
-    this._buildings(plan);
-    this._plants(plan);
-    this._things(K, plan);
-    this.group.traverse((o) => {
+    this._buildings(plan, this.group);
+    this._plants(plan, this.group);
+    this._things(K, plan, this.group);
+    this._freeze(this.group);
+    const close = this._part((x, z) => Math.hypot(x, z) < CLOSE);
+    this._nearGround();
+    this._buildings(close, this.near);
+    this._plants(close, this.near);
+    this._freeze(this.near);
+    this.stats = { ms: Math.round(performance.now() - t0), houses: plan.houses.length, trees: plan.trees.length };
+  }
+
+  // nichts davon bewegt sich: die Lage nicht in jedem Bild neu rechnen
+  _freeze(group) {
+    group.traverse((o) => {
       o.updateMatrix();
       o.matrixAutoUpdate = false;
       if (o.isInstancedMesh) o.frustumCulled = false;
     });
-    this.group.updateMatrixWorld(true);
-    this.stats = { ms: Math.round(performance.now() - t0), houses: plan.houses.length, trees: plan.trees.length };
+    group.updateMatrixWorld(true);
+  }
+
+  _empty() {
+    for (const g of [this.group, this.near]) {
+      for (const o of [...g.children]) {
+        g.remove(o);
+        // Pflanzen teilen sich ihre Vorlagen (plantGeos)
+        if (!o.isInstancedMesh || !Object.values(this.plantGeos).includes(o.geometry)) o.geometry.dispose();
+        o.dispose?.();
+      }
+    }
+  }
+
+  // der Plan, nur was an den Stellen steht, für die ok(x, z) gilt
+  _part(ok) {
+    const p = this.plan;
+    const at = (o) => ok(o.mx ?? o.x, o.mz ?? o.z);
+    return {
+      houses: p.houses.filter(at), specials: p.specials.filter(at), solids: p.solids.filter(at), trees: p.trees.filter(at),
+      rocks: p.rocks.filter(at), piers: p.piers, ships: p.ships,
+    };
+  }
+
+  /** alles ab CLOSE für die Aufnahme des Rundblicks (panorama.js entsorgt es danach) */
+  farGroup() {
+    const g = new THREE.Group();
+    const part = this._part((x, z) => Math.hypot(x, z) >= CLOSE);
+    this._buildings(part, g);
+    this._plants(part, g);
+    this._things(KIND[this.kind], part, g);
+    this._freeze(g);
+    return g;
+  }
+
+  // Boden rings um die Karte bis dorthin, wo die Aufnahme beginnt (unter der Karte liegt er tiefer als ihr Boden)
+  _nearGround() {
+    const [mw, md] = MAP.size || [66, 46];
+    const R = Math.hypot(mw, md) / 2;
+    const r0 = Math.min(mw, md) / 2 - 2, rings = 9, segs = 64;
+    const pos = [], col = [], idx = [];
+    const K = KIND[this.kind];
+    for (let j = 0; j <= rings; j++) {
+      const r = r0 + (Math.max(CLOSE + 10, R + 25) - r0) * (j / rings);
+      for (let k = 0; k <= segs; k++) {
+        const a = (k / segs) * Math.PI * 2;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r, h = this.height(x, z);
+        pos.push(x, h, z);
+        col.push(...this.groundColor(K, x, z, h, 0));
+        if (j < rings && k < segs) {
+          const i = j * (segs + 1) + k, n = i + segs + 1;
+          idx.push(i, i + 1, n, i + 1, n + 1, n);
+        }
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, this.mats.land);
+    m.name = 'Nachbarboden';
+    this.near.add(m);
+  }
+
+  /** Farbe des Geländes an einer Stelle (h: Höhe, steep: Steigung) */
+  groundColor(K, x, z, h, steep) {
+    let c = mix3(K.low, K.high, clamp01(fbm(x / 120, z / 120, K.seed + 9)));
+    // Fels an steilen Hängen und oben auf den Bergen
+    const [s0, s1] = K.steepAt || [0.22, 0.6];
+    c = mix3(c, K.rock, smooth(s0, s1, steep));
+    const [r0, r1] = K.rockAt || [60, 180];
+    c = mix3(c, K.rock, 0.55 * smooth(r0, r1, h));
+    // Bergwald (grün): dunkler Boden, wo der Plan Bäume setzt (gleiche Regel wie in landplan.js), nur an
+    // Felswänden nicht
+    if (K.woods) {
+      const m = this._mount(x, z, K);
+      const wood = smooth(WOOD - 0.03, WOOD + 0.03, woodAt(x, z, K)) * smooth(3, 12, m) * (1 - smooth(100, 135, m));
+      c = mix3(c, K.woods, wood * (1 - smooth(1.1, 1.6, steep)));
+    }
+    if (K.beach) c = mix3(c, K.beach, 1 - smooth(-1.2, 2.6, h));
+    const shade = (0.8 + 0.4 * noise(x / 31, z / 31, K.seed + 3)) * 1.5;
+    return [c[0] * shade, c[1] * shade, c[2] * shade];
   }
 
   /** Texturen schon beim Laden auf die Grafikkarte (sonst ruckelt es beim Einsteigen) */
@@ -592,22 +687,7 @@ export class Landscape {
         const hz = hs[Math.min(N, j + 1) * (N + 1) + i] - hs[Math.max(0, j - 1) * (N + 1) + i];
         const w = at(Math.min(N, i + 1)) - at(Math.max(0, i - 1)) || 1;
         const steep = Math.hypot(hx, hz) / w;
-        let c = mix3(K.low, K.high, clamp01(fbm(x / 120, z / 120, K.seed + 9)));
-        // Fels an steilen Hängen und oben auf den Bergen
-        const [s0, s1] = K.steepAt || [0.22, 0.6];
-        c = mix3(c, K.rock, smooth(s0, s1, steep));
-        const [r0, r1] = K.rockAt || [60, 180];
-        c = mix3(c, K.rock, 0.55 * smooth(r0, r1, h));
-        // Bergwald (grün): dunkler Boden, wo der Plan Bäume setzt (gleiche Regel wie in landplan.js), nur an
-        // Felswänden nicht
-        if (K.woods) {
-          const m = this._mount(x, z, K);
-          const wood = smooth(WOOD - 0.03, WOOD + 0.03, woodAt(x, z, K)) * smooth(3, 12, m) * (1 - smooth(100, 135, m));
-          c = mix3(c, K.woods, wood * (1 - smooth(1.1, 1.6, steep)));
-        }
-        if (K.beach) c = mix3(c, K.beach, 1 - smooth(-1.2, 2.6, h));
-        const shade = (0.8 + 0.4 * noise(x / 31, z / 31, K.seed + 3)) * 1.5;
-        col.push(c[0] * shade, c[1] * shade, c[2] * shade);
+        col.push(...this.groundColor(K, x, z, h, steep));
       }
     }
     for (let j = 0; j < N; j++) {
@@ -695,7 +775,7 @@ export class Landscape {
   }
 
   // ---------- Häuser, besondere Bauten, Kästen, Mole und die aufgemalten Schatten ----------
-  _buildings(plan) {
+  _buildings(plan, into) {
     const B = { walls: new Builder(), roofs: new Builder(), solid: new Builder(), shade: new Builder() };
     const sy = Math.max(0.3, this.sun.y);
     this._sx = -this.sun.x / sy;
@@ -724,7 +804,7 @@ export class Landscape {
       const o = new THREE.Mesh(b.geometry(), mat);
       o.name = name;
       o.frustumCulled = false;
-      this.group.add(o);
+      into.add(o);
     };
     add(B.walls, this.mats.walls, 'Wände');
     add(B.roofs, this.mats.roofs, 'Dächer');
@@ -912,7 +992,7 @@ export class Landscape {
   }
 
   // ---------- Bäume und Palmen: je Art eine Instanz-Gruppe ----------
-  _plants(plan) {
+  _plants(plan, into) {
     const byKind = {};
     for (const t of plan.trees) (byKind[t.k] ||= []).push(t);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -928,12 +1008,12 @@ export class Landscape {
         mesh.setMatrixAt(i, m);
         mesh.setColorAt(i, color.setRGB(t.tint, t.tint * (0.95 + 0.1 * ((i * 7) % 3) / 2), t.tint));
       });
-      this.group.add(mesh);
+      into.add(mesh);
     }
   }
 
   // ---------- Felsen und Schiffe ----------
-  _things(K, plan) {
+  _things(K, plan, into) {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const up = new THREE.Vector3(0, 1, 0);
@@ -952,7 +1032,7 @@ export class Landscape {
         mesh.setMatrixAt(i, m);
         mesh.setColorAt(i, color.setRGB(t.c[0], t.c[1], t.c[2]));
       });
-      this.group.add(mesh);
+      into.add(mesh);
     };
     const rocks = plan.rocks.map((r) => ({
       x: r.x, y: this.meshY(r.x, r.z) - r.h * 0.3, z: r.z, w: r.w, h: r.h, d: r.d, yaw: r.rot,
@@ -988,11 +1068,7 @@ export class Landscape {
   clearAll() {
     if (this.key === 'meer') return;
     this.key = 'meer';
-    for (const o of [...this.group.children]) {
-      this.group.remove(o);
-      o.geometry.dispose();
-      o.dispose?.();
-    }
+    this._empty();
     this.over?.dispose();
     this.over = null;
     this.plan = null;
@@ -1003,6 +1079,7 @@ export class Landscape {
   show(on) {
     if (on) this.build();
     this.group.visible = on && MAP.land !== 'meer';
+    this.near.visible = !on;
     if (!on) this.blast(0, 0, -1);
   }
 }

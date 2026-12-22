@@ -5,6 +5,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { QUALITY } from '../settings.js';
 import { GpuTimer } from './leistung.js';
+import { installLook } from '../world/look.js';
 
 const _size = new THREE.Vector2();
 
@@ -36,7 +37,9 @@ export class Renderer {
     this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, powerPreference: 'high-performance', stencil: false });
     const r = this.renderer;
     // Neutral (Khronos PBR Neutral) hält die Farben satter als ACES, passend zum Wüstenlook
-    r.toneMapping = THREE.NeutralToneMapping;
+    // (mit etwas mehr Farbe und Nebel vor der Belichtung: world/look.js)
+    installLook();
+    r.toneMapping = THREE.CustomToneMapping;
     r.toneMappingExposure = 0.9;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -71,8 +74,10 @@ export class Renderer {
     this.viewCamera = viewCamera;
   }
 
-  applyQuality(key, sun, renderScale = 1) {
-    const q = QUALITY[key];
+  /** msaa: Kantenglättung zusätzlich zur Grafikstufe (starke Grafikkarten auf "Automatisch") */
+  applyQuality(key, sun, renderScale = 1, msaa = 0) {
+    const q = msaa > QUALITY[key].msaa ? { ...QUALITY[key], msaa } : QUALITY[key];
+    this.extraMsaa = msaa;
     this.quality = q;
     this.qualityKey = key;
     this.renderScale = renderScale;

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { KNIFE_SKINS, MOVE, STREAKS, STREAK_IDS, TEAM_KNIFE, TICK, WEAPONS } from '../config.js';
 import { mergeByMaterial } from '../engine/merge.js';
 import { setupEnvironment } from '../world/environment.js';
+import { Panorama } from '../world/panorama.js';
+import { WATER_TIME } from '../world/water.js';
 import { Landscape } from '../world/landscape.js';
 import { Arena, MAP, MAPS, SPAWN, setMap } from '../world/map.js';
 import { setClockSource } from '../world/clocktower.js';
@@ -128,6 +130,8 @@ export class Game {
     // Abschussserien: Spähdrohne, Atombombe (Flug im Bomber, Fall und Explosion) und die Umgebung, die
     // man nur aus der Luft sieht
     this.landscape = new Landscape(this.scene, this.env.sunDir);
+    // dieselbe Umgebung als Rundblick für die Sicht am Boden
+    this.panorama = new Panorama(renderer.renderer, this.scene, this.env, this.landscape);
     this.drones = new Drones(this);
     this.flight = new Flight(this);
     // Kampfhubschrauber: selbst fliegen und mit dem MG schießen
@@ -230,6 +234,7 @@ export class Game {
     // die Umgebung für die Luftansicht: gleich mit bauen, sonst hinge das Spiel beim Einsteigen
     this.landscape.build();
     this.landscape.prepare(r);
+    this.panorama.build();
     for (const t of Object.values(this.grenades.templates)) moved.push([t, extra]);
     // die laufenden Ketten der Panzer (Kettenglieder und Räder als InstancedMesh, auch ausgebrannt)
     const tankProbe = this.tanks.probe;
@@ -264,7 +269,7 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.audio.setVolume(s.volume);
     this.hud.setCrosshairColor(s.crosshairColor);
-    if (this.renderer.qualityKey !== this._quality()) this._changeQuality();
+    if (this.renderer.qualityKey !== this._quality() || this.renderer.extraMsaa !== this._extraMsaa()) this._changeQuality();
     else if (this.renderer.renderScale !== this._renderScale()) this.renderer.setScale(this._renderScale());
     this.onResize();
   }
@@ -275,11 +280,16 @@ export class Game {
     return this.settings.quality === 'auto' ? this.autoQuality : this.settings.quality;
   }
 
+  /** glatte Kanten auf "Automatisch": Eine starke Grafikkarte merkt davon nichts, das Bild wird viel ruhiger */
+  _extraMsaa() {
+    return this.settings.quality === 'auto' && strongName(this.gpu || '') ? 4 : 0;
+  }
+
   /** Grafikstufe einstellen: Schatten, Zwischenbilder, Oberflächen der Arena, Effekte, Klang */
   _applyQuality() {
     const key = this._quality();
     const simple = !!QUALITY[key].simple;
-    this.renderer.applyQuality(key, this.env.sun, this._renderScale());
+    this.renderer.applyQuality(key, this.env.sun, this._renderScale(), this._extraMsaa());
     this.arena.setSimple(simple);
     this.effects.setSimple(simple);
     this.audio.hrtf = !simple;
@@ -442,6 +452,7 @@ export class Game {
     this.drops.clear();
     this.tanks.build();
     this.env.fitShadow(MAP.shadow);
+    this.env.setGround(MAP.bounce);
     this._shadowAt = null;
     this._groundFog();
     this.bombSites.show(null);
@@ -1118,6 +1129,9 @@ export class Game {
     if (this.compiling && performance.now() < this.compilingUntil) return;
     this._followShadow();
     if (this.renderer.needsShadowBake) this._bakeShadows();
+    // Wellen und der Rundblick im Himmel (verschiebt sich, wenn die Kamera von der Mitte der Karte weggeht)
+    WATER_TIME.value = (now / 1000) % 2000;
+    this.env.sky.material.uniforms.uPanoAt.value.set(this.camera.position.x, this.camera.position.y - 3, this.camera.position.z);
     this.renderer.render(showVm || showcase || optic);
   }
 

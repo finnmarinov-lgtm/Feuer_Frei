@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SHADE, SHADE_FRAG_PARS, SHADE_VERT_PARS } from './shade.js';
 
 // Sparsame Oberfläche der Arena für die Grafikstufe "Sehr niedrig": Farbe aus der Textur, Sonne mit
 // Schatten und das Umgebungslicht als grobe Näherung. Sonne und Umgebungslicht rechnet schon der
@@ -21,6 +22,9 @@ export const LIGHT = {
 
 const VERT = /* glsl */ `
 #include <common>
+#ifdef SIMPLE_SHADE
+${SHADE_VERT_PARS}
+#endif
 #include <fog_pars_vertex>
 #include <shadowmap_pars_vertex>
 uniform vec3 uColor;
@@ -34,9 +38,6 @@ uniform vec3 uGlare;
 varying vec2 vUvS;
 varying vec3 vAmb;
 varying vec3 vSun;
-#ifdef SIMPLE_WATER
-varying vec3 vToEye;
-#endif
 #ifdef SIMPLE_BLEND
 attribute float blend;
 varying float vBlend;
@@ -64,8 +65,8 @@ void main() {
   float toSun = max(0.0, dot(n, uSunDir));
   vAmb = max(vec3(0.0), uAmb0 + uAmbX * n.x + uAmbY * n.y + uAmbZ * n.z + uGlare * toSun) * base;
   vSun = uSunColor * toSun * base;
-  #ifdef SIMPLE_WATER
-  vToEye = cameraPosition - worldPosition.xyz;
+  #ifdef SIMPLE_SHADE
+  shadeVertex(worldPosition.xyz, n);
   #endif
 }`;
 
@@ -83,8 +84,8 @@ varying float vBlend;
 varying vec2 vUvS;
 varying vec3 vAmb;
 varying vec3 vSun;
-#ifdef SIMPLE_WATER
-varying vec3 vToEye;
+#ifdef SIMPLE_SHADE
+${SHADE_FRAG_PARS}
 #endif
 void main() {
   #ifdef SIMPLE_MAP
@@ -100,7 +101,7 @@ void main() {
   #endif
   #ifdef SIMPLE_LUMA
   // Kalkputz: nur die Helligkeit der Textur, die Farbe kommt vom Eckpunkt
-  tex.rgb = vec3(mix(0.85, dot(tex.rgb, vec3(0.299, 0.587, 0.114)) * SIMPLE_LUMA, 0.6));
+  tex.rgb = vec3(mix(0.74, dot(tex.rgb, vec3(0.299, 0.587, 0.114)) * SIMPLE_LUMA, 0.6));
   #endif
   #endif
   float sh = 1.0;
@@ -110,14 +111,15 @@ void main() {
   // außerhalb der Schattenkarte ist Sonne
   if (c.x > 0.0 && c.x < 1.0 && c.y > 0.0 && c.y < 1.0 && c.z < 1.0) sh = texture(directionalShadowMap[0], c);
   #endif
+  #ifdef SIMPLE_SHADE
+  vec3 shadeTint;
+  float ao = shadeOf(shadeTint);
+  vec3 col = (vAmb * ao + vSun * (sh * (0.6 + 0.4 * ao))) * shadeTint;
+  #else
   vec3 col = vAmb + vSun * sh;
+  #endif
   #ifdef SIMPLE_MAP
   col *= tex.rgb;
-  #endif
-  #ifdef SIMPLE_WATER
-  // flach gesehen spiegelt das Wasser den Himmel
-  float f = 1.0 - max(0.0, normalize(vToEye).y);
-  col = mix(col, vec3(0.5, 0.6, 0.68), 0.06 + 0.8 * f * f * f * f);
   #endif
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -132,12 +134,12 @@ export function simpleMaterial(full) {
   if (!full?.isMeshStandardMaterial) return null;
   let m = cache.get(full);
   if (m) return m;
-  const water = full.name === 'water';
   const defines = {};
   // Zusätze einzelner Materialien (map.js): map2 = Kies unter dem Gras, luma = Kalkputz
   const extra = full.userData.simple || {};
   if (full.map) defines.SIMPLE_MAP = '';
-  if (water) defines.SIMPLE_WATER = '';
+  // Arena: Schattierung aus der Karte von oben (shade.js)
+  if (full.userData.shaded) defines.SIMPLE_SHADE = '';
   if (full.map && full.alphaTest > 0) defines.SIMPLE_ALPHA = '';
   if (full.map && extra.map2) defines.SIMPLE_BLEND = '';
   if (full.map && extra.luma) defines.SIMPLE_LUMA = extra.luma.toFixed(3);
@@ -148,6 +150,7 @@ export function simpleMaterial(full) {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       ...LIGHT,
+      ...SHADE,
       uColor: { value: new THREE.Vector3(full.color.r, full.color.g, full.color.b) },
       map: { value: full.map },
       map2: { value: extra.map2 || null },

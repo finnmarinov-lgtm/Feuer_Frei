@@ -948,7 +948,10 @@ export const INSEL = {
   shadow: 46,
   shadowFollow: true,
   // Nebel weiter weg als auf den kleinen Karten (von, bis in Metern): man sieht über die halbe Insel
-  fog: [80, 300],
+  fog: [90, 420],
+  // Ufer: ab hier ist das Wasser hell und wird nach außen tief (Radius, Breite)
+  shore: [112, 34],
+  bounce: 0x9c9a5e,
   water: -1.0,
   waterSize: 16000,
   spawns: spawns(8),

@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import { readSky } from '../engine/assets.js';
 import { LIGHT } from './simple.js';
+import { HAZE } from './water.js';
+import { PANO_MAX } from './panorama.js';
 
 // Dreht den Himmel so, dass die Sonne schräg über die Arena scheint und lange Schatten wirft.
 const SKY_ROTATION = 0.9;
-const FOG_COLOR = 0xb9c6cf;
+const FOG_COLOR = HAZE.value.getHex();
+// Himmelslicht in der Welt: weniger Blau, sonst sind Schatten auf Beton marineblau (22.12.2026)
+const GREY = 0.42;
 
 /** Kopie des Himmels mit weniger Farbe (amount 1 = grau), einmal auf der Grafikkarte gerechnet */
 function desaturated(renderer, sky, amount) {
@@ -47,8 +51,13 @@ function skyMesh(renderer, sky, rot) {
       uRot: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(rot)).transpose() },
       uIntensity: { value: 1 },
       // Dunst am Horizont und darunter (nur von weit oben zu sehen): Farbe und Stärke
-      uHaze: { value: new THREE.Color(FOG_COLOR) },
+      uHaze: HAZE,
       uHazeAmount: { value: 0 },
+      // Sicht am Boden: Aufnahme der Landschaft (panorama.js), wo die Kamera zu ihrer Mitte steht, ihr Radius
+      uPano: { value: null },
+      uPanoAt: { value: new THREE.Vector3() },
+      uPanoReach: { value: 500 },
+      uFloor: { value: new THREE.Color(FOG_COLOR) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -63,15 +72,27 @@ function skyMesh(renderer, sky, rot) {
       uniform float uIntensity;
       uniform vec3 uHaze;
       uniform float uHazeAmount;
+      uniform samplerCube uPano;
+      uniform vec3 uPanoAt;
+      uniform float uPanoReach;
+      uniform vec3 uFloor;
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = textureCube(envMap, uRot * d).rgb * uIntensity;
-        float h = uHazeAmount * smoothstep(0.16, -0.005, d.y);
+        // Dunst: aus der Luft hoch hinauf, am Boden ein schmaler Streifen über dem Horizont
+        c = mix(c, uHaze, max(uHazeAmount * smoothstep(0.16, -0.005, d.y), 0.85 * smoothstep(0.1, 0.0, d.y)));
+        // am Boden: unter dem Horizont die Gegend im Dunst, davor die Aufnahme der Landschaft. Der Blickstrahl
+        // trifft eine Kugel um die Mitte der Karte, so verschiebt sich der Hintergrund beim Laufen
+        float ground = 1.0 - uHazeAmount;
+        c = mix(c, mix(uHaze, uFloor, 0.5), ground * smoothstep(0.0, -0.05, d.y));
+        vec3 o = uPanoAt / uPanoReach;
+        float b = dot(o, d);
+        vec4 p = textureCube(uPano, o + d * (sqrt(max(0.0, b * b - dot(o, o) + 1.0)) - b));
+        c = mix(c, p.rgb * p.rgb * ${PANO_MAX.toFixed(1)} * uIntensity, p.a * ground);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, h);
       }`,
     side: THREE.BackSide,
     depthWrite: false,
@@ -90,7 +111,9 @@ function skyMesh(renderer, sky, rot) {
 
 export function setupEnvironment(renderer, scene, viewScene, sky) {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envMap = pmrem.fromEquirectangular(sky).texture;
+  const softSky = desaturated(renderer, sky, GREY);
+  const envMap = pmrem.fromEquirectangular(softSky.texture).texture;
+  softSky.dispose();
   // Waffe in der Hand: gleicher Himmel, aber fast ohne Blaustich, sonst wirkt Schwarz dunkelblau
   const neutralSky = desaturated(renderer, sky, 0.7);
   const viewEnv = pmrem.fromEquirectangular(neutralSky.texture).texture;
@@ -112,6 +135,15 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
   // Sonne aus der hellsten Stelle des Himmels, passend zur Drehung; dazu grob, wie hell der Himmel aus
   // welcher Richtung ist (Umgebungslicht der sparsamen Grafikstufe)
   const info = readSky(sky);
+  // gleiche Entfärbung wie beim Umgebungslicht oben (dir: je Farbkanal eine Richtung)
+  const LUM = [0.2126, 0.7152, 0.0722];
+  const grey = (r, g, b) => LUM[0] * r + LUM[1] * g + LUM[2] * b;
+  for (const v of [info.mean, info.glare]) {
+    const l = grey(v.x, v.y, v.z);
+    v.lerp(new THREE.Vector3(l, l, l), GREY);
+  }
+  const flat = new THREE.Vector3(...['x', 'y', 'z'].map((a) => grey(...info.dir.map((d) => d[a]))));
+  for (const d of info.dir) d.lerp(flat, GREY);
   const sunDir = info.sun.applyEuler(rot);
   if (sunDir.y < 0.35) {
     sunDir.y = 0.35;
@@ -167,7 +199,7 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
 
   // Der Himmel enthält keinen Boden, also fehlt das warme Streulicht vom sonnigen Sand.
   // Das Halbkugellicht ersetzt es, vor allem für die Schattenseiten der Wände.
-  const bounce = new THREE.HemisphereLight(0x9fb4cc, 0xb88a58, 1.1);
+  const bounce = new THREE.HemisphereLight(0xb4bcc4, 0xc4935c, 1.3);
   scene.add(bounce);
 
   // Licht für die Waffe in der Hand: gleiche Richtung, wird im Schatten gedimmt. Das Himmelslicht ist
@@ -197,5 +229,11 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
   };
   syncSimple();
 
-  return { sun, viewSun, sunDir, envMap, fitShadow, followShadow, sky: skyBox, bounce, syncSimple };
+  /** Streulicht vom Boden der Karte: sandig, betongrau oder grün */
+  const setGround = (hex) => {
+    bounce.groundColor.setHex(hex ?? 0xc4935c);
+    syncSimple();
+  };
+
+  return { setGround, sun, viewSun, sunDir, envMap, fitShadow, followShadow, sky: skyBox, bounce, syncSimple };
 }

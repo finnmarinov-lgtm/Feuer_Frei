@@ -6,6 +6,8 @@ import { INSEL } from './insel.js';
 import { clockTowerLayout, buildClockTower } from './clocktower.js';
 import { dropSimple, simpleMaterial } from './simple.js';
 import { Breakables } from './breakables.js';
+import { buildShade, shadeMaterial } from './shade.js';
+import { waterMaterial } from './water.js';
 
 // Drei Arenen, alle punktsymmetrisch um die Mitte: der Host startet im Westen, der Gast gespiegelt
 // im Osten (im Training startet man im Westen). Alle Angaben in Metern, y = Höhe.
@@ -335,6 +337,9 @@ const HALLE = {
   // in der Halle: unter den Lampen, über den Regalen
   drone: { rx: 11.5, rz: 12, y: 5.7 },
   land: 'gruen',
+  bounce: 0xa39c8e,
+  // ringsum überdacht: unter dem Dach nur wenig dunkler
+  shadeCover: 0.22,
   menu: { rx: 11, rz: 9, y: 5.2, look: [0, 1.8, 0] },
   bot: {
     lanes: [[0, 13], [0, -13], [0, 4.2], [0, -4.2], [-6, 9]],
@@ -423,14 +428,10 @@ function makeMaterial(assets, key) {
     return new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.35, 2.15) });
   }
   if (key === 'paint') {
-    return new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0.2, vertexColors: true });
+    return new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.06, vertexColors: true });
   }
   if (key === 'rail') {
     return new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...T.yellow), roughness: 0.55, metalness: 0.25 });
-  }
-  if (key === 'water') {
-    // glatt: spiegelt den Himmel, in der Ferne verschwimmt es im Dunst
-    return new THREE.MeshStandardMaterial({ name: 'water', color: 0x0f3440, roughness: 0.12, metalness: 0.1 });
   }
   if (key === 'gras') {
     // Gras, an Wegen, auf Plätzen und am Strand mit Kies gemischt: Anteil pro Eckpunkt (blend), der
@@ -468,11 +469,11 @@ function makeMaterial(assets, key) {
     m.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
   float lum = dot(texture2D(map, vMapUv).rgb, vec3(0.299, 0.587, 0.114));
-  diffuseColor.rgb *= mix(0.85, lum * 2.8, 0.6);
+  diffuseColor.rgb *= mix(0.74, lum * 2.44, 0.6);
 #endif`);
     };
     m.customProgramCacheKey = () => 'kalk';
-    m.userData.simple = { luma: 2.8 };
+    m.userData.simple = { luma: 2.44 };
     return m;
   }
   if (key === 'sheet') {
@@ -482,7 +483,8 @@ function makeMaterial(assets, key) {
   const t = assets.textures[MATS[key].tex];
   return new THREE.MeshStandardMaterial({
     map: t.diff, normalMap: t.nor, roughnessMap: t.arm, metalnessMap: t.arm, aoMap: t.arm,
-    roughness: 1, metalness: 1, vertexColors: true,
+    // Rost ist stumpf: als reines Metall spiegelte das Blech nur den Himmel und wurde fast schwarz
+    roughness: 1, metalness: key === 'metal' ? 0.35 : 1, vertexColors: true,
   });
 }
 
@@ -526,6 +528,9 @@ export class Arena {
     this.map = MAP;
     this._buildGeometry();
     this._placeProps();
+    // Schattierung in Ecken und unter Dächern (shade.js); das Laub bleibt, wie es ist
+    this.textures.push(buildShade(this));
+    for (const o of this.group.children) if (o.isMesh && !o.material.alphaTest) shadeMaterial(o.material);
     if (this.simple) this.setSimple(true);
     // nichts davon bewegt sich: die Lage nicht in jedem Bild neu rechnen (Zeiger und Glocke des Uhrturms
     // stellen sich selbst, siehe clocktower.js)
@@ -570,7 +575,7 @@ export class Arena {
   }
 
   _material(key) {
-    const m = makeMaterial(this.assets, key);
+    const m = key === 'water' ? waterMaterial(this.map) : makeMaterial(this.assets, key);
     this.materials.push(m);
     return m;
   }
@@ -704,7 +709,6 @@ export class Arena {
     const size = this.map.waterSize || 4000;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), this._material('water'));
     mesh.position.y = this.map.water;
-    mesh.receiveShadow = true;
     mesh.name = 'Arena_water';
     this.group.add(mesh);
   }

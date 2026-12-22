@@ -15,13 +15,14 @@ import { BOX, T, container, forklift, spawns } from './parts.js';
 
 // Farben (Tönung der Texturen bzw. Anstrich)
 const H = {
-  brick: [1.0, 0.64, 0.52], plaster: [1.0, 0.95, 0.86], crane: [0.95, 0.66, 0.08],
+  brick: [1.0, 0.64, 0.52], plaster: [1.0, 0.95, 0.86], crane: [0.72, 0.46, 0.06],
   dark: [0.08, 0.08, 0.09], steel: [0.33, 0.35, 0.37], cab: [0.7, 0.1, 0.07], gate: [0.2, 0.3, 0.26],
 };
 // Containerfarben, der Reihe nach vergeben
 const PAINT = [
-  [0.58, 0.12, 0.08], [0.1, 0.23, 0.48], [0.13, 0.36, 0.2], [0.86, 0.4, 0.08],
-  [0.78, 0.78, 0.75], [0.08, 0.38, 0.42], [0.4, 0.42, 0.44], [0.38, 0.58, 0.78], [0.55, 0.1, 0.28],
+  // (echte Containerfarben: verwittert statt bonbonbunt, 22.12.2026)
+  [0.4, 0.105, 0.07], [0.085, 0.17, 0.32], [0.11, 0.24, 0.155], [0.58, 0.27, 0.08],
+  [0.6, 0.59, 0.55], [0.1, 0.27, 0.29], [0.3, 0.315, 0.33], [0.26, 0.38, 0.5], [0.27, 0.075, 0.07],
 ];
 const { long: L, short: S, tiny: S10, w: W, level: LV } = BOX;
 
@@ -247,6 +248,7 @@ export const HAFEN = {
   // Bahn der Spähdrohne (über den Lichtmasten, um den Kran herum), Umgebung aus der Luft
   drone: { rx: 27, rz: 17, y: 14.8 },
   land: 'kueste',
+  bounce: 0xa89f90,
   // Rundflug hinter dem Hauptmenü
   menu: { rx: 36, rz: 24, y: 17, look: [0, 3, 0] },
   // KI: Stellen zwischen den Hälften (Kranbahn, beide Seiten, beide Kaiwege) und wohin sie beim
