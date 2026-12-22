@@ -194,6 +194,15 @@ Seit 12.12.2026 (Finns Wunsch: „vielleicht auch ein oder zwei Panzer, die man 
 - Damit der Panzer aus der Militärbasis herauskommt, stehen die Betonsperren vor beiden Toren jetzt neben der Ausfahrt. Die Trockenmauer vor dem Westtor beginnt erst 10 m dahinter, und der Kistenstapel mit der Munitionskiste steht in der hinteren Ecke der Halle.
 - **Technik:** `src/game/tank.js` (Klasse `Tanks`), Werte in `TANK`, die Granate als Typ `panzer` in `ROCKETS` und `KILLERS.panzer` (alles in `src/config.js`), das Modell aus `blender/fahrzeuge.py` (`npm run models -- panzer`), die Plätze in `MAP.tanks` (`src/world/insel.js`). Der Panzer ist ein kinematischer Körper mit zwei Quadern als Hülle (Gruppe `TANK`, Fläche `tank`). Beim Fahren prüft ein etwas kleinerer Quader ab 0,5 m über dem Boden, der sich mit der Wanne neigt, ob er an die feste Welt (`STATIC`) stößt; Höhe und Neigung kommen aus vier Strahlen nach unten. Der eigene Körper sitzt ohne Kollision in der Mitte, so finden ihn Radar, Zone und KI. `game.piloting` gilt auch im Panzer, `game.airborne` nur in Bomber und Hubschrauber. Explosionen laufen über `game.blast` (Panzer und KI), Kugeln der KI auf den Panzer als Zone `tank` (`bot.js`, `teams.js`). Nichts davon geht übers Netz.
 
+### Leopard 2: Ketten und Umfahren (seit 22.12.2026)
+
+Finns Wunsch vom 14.12.: „die Ketten sollen sich richtig drehen“ und „Bäume und Mauern gleich umfahren können“.
+
+- **Ketten:** einzelne Glieder und Räder, die sich nach dem Tempo jeder Seite bewegen; beim Drehen auf der Stelle laufen sie gegeneinander.
+- **Umfahren:** Bäume kippen in Fahrtrichtung um und bleiben liegen, Mauerstücke, Sandsäcke, Zäune und Heuballen fallen zusammen, Kisten und Fässer werden platt, Büsche niedergewalzt (danach verstecken sie niemanden mehr). Ein Baum bremst den Panzer kurz ab. Starke Explosionen werfen dieselben Dinge um. Vor jeder Partie steht alles wieder.
+- **Häuser** bleiben stehen: Man kann hineingehen, auf den Dächern liegt Beute, und die Wege der KI führen hindurch.
+- **Technik:** `src/world/breakables.js`. Bäume und Mauern stecken in wenigen großen Meshes; jedes Ding merkt sich seine Ecken darin, umfahren heißt nur, diese Ecken zu verschieben. Ein gefällter Wald kostet beim Zeichnen deshalb nicht mehr als ein stehender.
+
 ## Karten
 
 Im Hauptmenü wählt man die Karte für das Training (und für den Hintergrund des Menüs), bei **Gegen KI** und in der Lobby jeweils extra. Hof, Lagerhalle und Hafen sind punktsymmetrisch: Der Host startet im Westen, der Gast gespiegelt im Osten. Die **Insel** ist die große Karte fürs Battle Royale (siehe dort) und nicht gespiegelt (siehe unten).
@@ -268,6 +277,14 @@ Unter **Kisten** im Hauptmenü gibt es Skins, die es nur dort gibt, dazu die Ato
 - **Öffnen:** Eine Rolle mit Karten läuft durch und bleibt auf dem Gewinn stehen (Klick überspringt). Gewürfelt und gespeichert wird schon beim Klick auf „Kiste öffnen“, die Rolle zeigt nur das Ergebnis. Danach dreht sich der Skin rechts im Bild, „Ausrüsten“ legt ihn an.
 - **Technik:** Werte in `CASE`, `TIERS`, `CASE_SKINS` und `COIN_FOR` in `src/game/cosmetics.js`, Bildschirm in `src/ui/kisten.js`. Gespeichert wird im Fortschritt (`feuer-frei-aufgaben`): Zähler `m:plus` (verdient), `m:minus` (ausgegeben), `kisten` (geöffnet) und die Skins als `k:<waffe>:<skin>` in `done`. Die freigeschaltete Atombombe steht als `s:atombombe` in `done` (ein alter Gutschein-Zähler `g:atombombe` zählt ebenfalls als freigeschaltet), die Waffe als `w:hornisse`. Das Konto führt das ohne Änderung an der Datenbank zusammen. In der Waffenkammer stehen Kisten-Skins mit „Nur aus Kisten“ und ihrer Stufe.
 
+## Tagesaufgaben
+
+Seit 23.12.2026. Jeden Tag gibt es drei neue Aufgaben, eine leichte (60 Münzen), eine mittlere (80) und eine schwere (110), zusammen genau eine Kiste. Sie stehen im Hauptmenü oben rechts, im Spiel kurz links oben, und geschafft kommen die Münzen sofort dazu.
+
+- Alle haben am selben Tag dieselben drei: Das Datum legt sie fest, ein Server ist nicht nötig. Zwei Aufgaben zum selben Zähler gibt es nie am selben Tag.
+- Der Stand liegt in drei Zählern des Fortschritts (`tag:0` bis `tag:2` = Tagesnummer × 1000 + geschafft). Er wächst nur, darum führt das Konto ihn wie jeden Zähler zusammen (der größere gilt), ohne Änderung an der Datenbank.
+- **Technik:** `src/game/tagesaufgaben.js` (Listen, Auswahl, Zählen), eingehängt in `count()` in `cosmetics.js`. Eine neue Aufgabe braucht nur eine Zeile dort und ihren englischen Text in `i18n.js`.
+
 ## Konto
 
 Mit Benutzername und Passwort (ohne E-Mail) lassen sich Aufgaben-Fortschritt, getragene Skins und die Notizen vom Notizblock auf jedem Gerät nutzen. Der Konto-Knopf oben rechts im Hauptmenü erscheint erst, wenn die Datenbank eingerichtet ist.
@@ -340,6 +357,15 @@ Seit 12.12.2026 (Finns Wunsch: „eine große vierte Map als Battle Royale Map�
 - **Ende:** Wer zuletzt steht, gewinnt. Nach dem eigenen Aus zeigt die Kill-Cam kurz, wer einen erwischt hat, danach schaut man den anderen zu. Nach 7 s kommt die Auswertung mit dem Platz (etwa „Platz 4 von 15“), Abschüssen, Treffergenauigkeit, Kopfschüssen, Schaden, geöffneten Kisten und der Zeit, die man überlebt hat, darunter die Tabelle aller Spieler nach Platz. **Nochmal** startet sofort eine neue Partie. Mit Tab sieht man dieselbe Tabelle schon im Spiel.
 - **Münzen** wie gegen die KI: je Abschuss nach der Stärke der KI, dazu der Sieg.
 - Technisch ist es ein Team-Spiel, in dem jeder sein eigenes Team ist (`src/game/royale.js`: `RoyaleMatch` erbt von `TeamMatch`, `teamOf(k)` gibt einfach `k` zurück; im `Squad` hat jede KI alle anderen als Gegner). Es läuft nur im eigenen Browser über ein Netz, das nichts verschickt (`OfflineNet`), deshalb hält die Pause das Spiel an. Die Kisten stehen in `src/game/loot.js`, was in ihnen steckt und wie die Zone schrumpft, in `ROYALE` (`src/config.js`). Die Beute am Boden steht in `src/game/drops.js`, die Seltenheit in `RARITY`, die fünf Plätze in `src/weapons/inventory.js` (`ROYALE_KEYS`, `setRoyale`, `fit`, `put`). Heilitems und Schutzplatten stehen in `ITEMS` (`src/config.js`), ihre Modelle in `src/weapons/items.js`, das Benutzen in `src/weapons/weapons.js` (`_tickUse`). In der Hand nimmt die Ich-Ansicht Hand und Ärmel aus dem Modell der Splittergranate (`_itemModel` in `viewmodel.js`).
+
+### Versorgungsabwurf (seit 23.12.2026)
+
+Zweimal pro Partie (38 und 150 Sekunden nach dem Start der Zone) kommt die C-130 noch einmal in 105 m Höhe über die Insel und wirft eine verschnürte Lastenpalette am runden Lastenschirm ab. Sie landet immer im nächsten sicheren Kreis auf freiem Boden, steht orange auf dem Radar und raucht orange, bis sie jemand öffnet.
+
+- **Inhalt:** Adler, Wolf, Luchs oder Nashorn, dazu eine zweite starke Waffe, Weste mit Helm, drei Schutzplatten, ein Erste-Hilfe-Set, zwei Granaten und Munition.
+- **Die KI** will sie auch: Jede entscheidet einmal, ob sie hingeht (Jäger meistens, Verstecker selten, höchstens vier, nur aus der Nähe). Dort sichert sie erst 5 bis 14 Sekunden die Umgebung, so hat man eine Chance, vor ihr da zu sein. War sie schneller, sagt das Spiel, wer.
+- **Test vom 23.12.2026:** vier ganze Partien im Schnelldurchlauf, alle acht Abwürfe landeten auf freiem Boden, vier holte sich die KI, frühestens 13 Sekunden nach der Landung.
+- **Technik:** `src/game/supply.js`, Werte in `ROYALE.supply`; gelandet ist sie eine Beutekiste in `loot.js`, die KI steuert `_supplyGoal` in `bot.js`.
 
 ## Auf dem Handy
 
@@ -571,6 +597,22 @@ Damit das Spiel sparsam bleibt: Teile, die sich gemeinsam bewegen und dasselbe M
 - Die Geometrie teilen sich alle Figuren. Gemessen im 4 gegen 4 auf dem Hof: 87 statt 245 Zeichenaufrufe pro Bild, 312 statt 1.688 Knoten im Szenengraph, das Zeichnen selbst dauert etwa halb so lang.
 
 Die Leinwand ist auf geringe Verzögerung eingestellt (`desynchronized`). Dabei kann der Browser Zwischenstände anzeigen, deshalb wird jedes Bild erst im Hintergrund fertig zusammengesetzt und dann in einem Zug ausgegeben. Direkt in mehreren Durchgängen ins sichtbare Bild zu zeichnen führt zu Flackern.
+
+### Umgebung, Wasser und Licht (seit 22.12.2026)
+
+- **Rundblick** (`src/world/panorama.js`): Berge, Orte, Wälder und Inseln sieht man jetzt auch vom Boden aus. Die Landschaft wird beim Laden der Karte einmal in alle vier Richtungen aufgenommen, und der Himmel zeigt diese Aufnahme. Beim Spielen kostet das nur einen Blick in eine weitere Textur. Beim Laufen verschiebt sich der Hintergrund mit. Was näher als 95 m steht (Häuser, Palmen hinter den Mauern), ist echt gebaut (`landscape.js`, Gruppe `near`).
+- **Wasser** (`water.js`): Wellen, Spiegelung des Himmels, Glitzern der Sonne, helleres Ufer.
+- **Schatten in Ecken** (`shade.js`): Beim Bau der Karte entsteht ein Plan von oben (wo stehen Wände, wo ist ein Dach). Daraus dunkeln alle Wände und Böden dort ab, wo sie sich treffen, dazu etwas Schmutz am Sockel.
+- **Farben** (`look.js`): Schatten etwas kühler, Licht etwas wärmer, und der Nebel wird vor der Farbkurve verrechnet (vorher gab es auf schwachen Geräten einen dunklen Streifen am Horizont).
+- **Kantenglättung:** Steht die Grafik auf „Automatisch“ und die Grafikkarte ist stark, kommt 4-fache Kantenglättung dazu (auf der RTX 4060 gut 1 ms).
+- **Leistung**, alte und neue Fassung abwechselnd auf dem Intel-Chip bei 1920 × 1080 gemessen (Zeit der Grafikkarte pro Bild in ms, zwei Durchläufe, Abweichung höchstens 0,2):
+
+| Karte | Niedrig vorher | Niedrig jetzt | Sehr niedrig vorher | Sehr niedrig jetzt |
+| --- | --- | --- | --- | --- |
+| Hof | 7,8 | 8,2 | 3,6 | 4,2 |
+| Lagerhalle | 8,6 | 9,3 | 3,1 | 3,9 |
+| Hafen | 9,3 | 8,6 | 3,8 | 4,2 |
+| Insel | 9,8 | 9,2 | 4,3 | 4,7 |
 
 ## Datenschutz und Nutzungsbedingungen
 
