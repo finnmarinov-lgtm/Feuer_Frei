@@ -364,7 +364,7 @@ Zweimal pro Partie (38 und 150 Sekunden nach dem Start der Zone) kommt die C-130
 
 - **Inhalt:** Adler, Wolf, Luchs oder Nashorn, dazu eine zweite starke Waffe, Weste mit Helm, drei Schutzplatten, ein Erste-Hilfe-Set, zwei Granaten und Munition.
 - **Die KI** will sie auch: Jede entscheidet einmal, ob sie hingeht (Jäger meistens, Verstecker selten, höchstens vier, nur aus der Nähe). Dort sichert sie erst 5 bis 14 Sekunden die Umgebung, so hat man eine Chance, vor ihr da zu sein. War sie schneller, sagt das Spiel, wer.
-- **Test vom 23.12.2026:** vier ganze Partien im Schnelldurchlauf, alle acht Abwürfe landeten auf freiem Boden, vier holte sich die KI, frühestens 13 Sekunden nach der Landung.
+- **Test vom 23.12.2026:** vier ganze Partien im Schnelldurchlauf, alle acht Abwürfe landeten auf freiem Boden, drei holte sich die KI, frühestens 13 Sekunden nach der Landung.
 - **Technik:** `src/game/supply.js`, Werte in `ROYALE.supply`; gelandet ist sie eine Beutekiste in `loot.js`, die KI steuert `_supplyGoal` in `bot.js`.
 
 ## Auf dem Handy
@@ -605,7 +605,7 @@ Die Leinwand ist auf geringe Verzögerung eingestellt (`desynchronized`). Dabei 
 - **Schatten in Ecken** (`shade.js`): Beim Bau der Karte entsteht ein Plan von oben (wo stehen Wände, wo ist ein Dach). Daraus dunkeln alle Wände und Böden dort ab, wo sie sich treffen, dazu etwas Schmutz am Sockel.
 - **Farben** (`look.js`): Schatten etwas kühler, Licht etwas wärmer, und der Nebel wird vor der Farbkurve verrechnet (vorher gab es auf schwachen Geräten einen dunklen Streifen am Horizont).
 - **Kantenglättung:** Steht die Grafik auf „Automatisch“ und die Grafikkarte ist stark, kommt 4-fache Kantenglättung dazu (auf der RTX 4060 gut 1 ms).
-- **Leistung**, alte und neue Fassung abwechselnd auf dem Intel-Chip bei 1920 × 1080 gemessen (Zeit der Grafikkarte pro Bild in ms, zwei Durchläufe, Abweichung höchstens 0,2):
+- **Leistung**, alte und neue Fassung abwechselnd auf dem Intel-Chip bei 1920 × 1080 gemessen (Zeit der Grafikkarte pro Bild in ms, zwei Durchläufe, Mittelwert):
 
 | Karte | Niedrig vorher | Niedrig jetzt | Sehr niedrig vorher | Sehr niedrig jetzt |
 | --- | --- | --- | --- | --- |
