@@ -1,3 +1,4 @@
+import { heute, zaehle } from './tagesaufgaben.js';
 import { FINISHES } from '../weapons/finishes.js';
 import { LOADOUT, PISTOLS, STREAKS } from '../config.js';
 
@@ -239,6 +240,15 @@ export function resetProgress() {
   save();
 }
 
+// Tagesaufgaben (tagesaufgaben.js): fn(aufgabe) bei jedem Fortschritt
+const dailyListeners = new Set();
+export function onDaily(fn) {
+  dailyListeners.add(fn);
+  return () => dailyListeners.delete(fn);
+}
+/** heutige Aufgaben mit Stand */
+export const dailyTasks = () => heute(state.stats);
+
 /** Zuhören: fn({ task, value, done }) bei jedem Fortschritt einer Aufgabe */
 export function onProgress(fn) {
   listeners.add(fn);
@@ -259,6 +269,13 @@ export function count(key, n = 1, rate = 1) {
   if (c) {
     state.stats[PLUS] = (state.stats[PLUS] || 0) + c;
     gain += c;
+  }
+  for (const a of zaehle(state.stats, key, n)) {
+    if (a.fresh) {
+      state.stats[PLUS] = (state.stats[PLUS] || 0) + a.coins;
+      gain += a.coins;
+    }
+    for (const fn of dailyListeners) fn(a);
   }
   const fresh = [];
   for (const t of TASKS) {

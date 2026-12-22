@@ -1024,6 +1024,22 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 .kisten-btn em { font-style: normal; font-size: 0.85em; display: flex; align-items: center; gap: 6px; color: var(--accent); font-variant-numeric: tabular-nums; }
 .buttons button.kisten-btn.ready { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px rgba(242, 179, 61, 0.22); }
 /* Auswertung: Münzen aus der Partie */
+/* Tagesaufgaben: oben in der rechten Spalte des Hauptmenüs, im Spiel links oben (.trk.tag), nach der Partie #res-tag */
+.tagesaufgaben { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.tag-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.about .tag-kopf b { font-size: 18px; font-weight: 700; color: var(--accent); }
+.tag-kopf span { font-size: 13px; text-align: right; }
+.about .tagesaufgaben ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.about .tagesaufgaben li { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; column-gap: 6px; row-gap: 4px; margin: 0; color: var(--text); font-weight: 600; }
+.tagesaufgaben em { font-style: normal; font-size: 13px; color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.about .tagesaufgaben li b { color: var(--accent); font-weight: 700; min-width: 26px; text-align: right; }
+.tagesaufgaben .prog { grid-column: 1 / -1; }
+.tagesaufgaben li.done span { opacity: 0.6; }
+.tagesaufgaben li.done em { color: var(--money); }
+.trk.tag b { color: #8fd0ff; }
+#res-tag { display: flex; flex-direction: column; gap: 4px; font-size: 18px; font-weight: 600; }
+#res-tag div { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
+#res-tag b, #res-tag em { color: var(--accent); font-style: normal; }
 #res-coins { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 600; }
 #res-coins b { font-size: 24px; color: var(--accent); }
 #res-coins small { font-size: 16px; color: var(--money); margin-left: 6px; }

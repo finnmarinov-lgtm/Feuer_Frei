@@ -130,6 +130,10 @@ export const ROYALE = {
   // Granaten passen auf einen Platz
   pick: 2.2,
   stack: 3,
+  // Versorgungsabwurf (supply.js, seit 22.12.2026): at = Sekunden nach dem Start der Zone; das Flugzeug kommt in alt
+  // Metern Höhe mit speed m/s, taucht lead Meter vor dem Ziel auf und verschwindet after Meter dahinter; die Last fällt
+  // carry Meter vorher heraus und sinkt mit sink m/s; der Rauch hält smoke Sekunden
+  supply: { at: [38, 150], alt: 105, speed: 55, lead: 420, after: 480, carry: 46, sink: 7.5, smoke: 60 },
 };
 
 // Seltenheit der Beute im Battle Royale (14.12.2026, Finns Wunsch: mehr wie Warzone und Fortnite): Farbe des

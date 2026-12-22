@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BOMB, DROP, HELI, NUKE, QUICK_CHAT, RARITY, ROCKETS, STREAKS, STREAK_IDS, TANK, WEAPONS, rarityOf } from '../config.js';
 import { HEADSHOT_ICON, slotIcon, streakIcon, weaponIcon } from './icons.js';
-import { LOCKER, isDone, nextTaskFor, onProgress, stat, TASKS } from '../game/cosmetics.js';
+import { LOCKER, isDone, nextTaskFor, onDaily, onProgress, stat, TASKS } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
 import { TEAM_NAMES, otherTeam } from '../game/sides.js';
 import { Radar } from './radar.js';
@@ -105,6 +105,13 @@ export class Hud {
       this.recent = { task, t: 4, flash: 0.6 };
       this.tasksT = 0;
       if (done) this._toast(task);
+    });
+    // Tagesaufgaben: ebenso kurz links oben, geschafft als Einblendung mit den Münzen
+    this.daily = null;
+    onDaily((a) => {
+      this.daily = { a, t: a.fresh ? 5 : 4, flash: 0.6 };
+      this.tasksT = 0;
+      if (a.fresh) this._toastText('Tagesaufgabe geschafft!', `${a.text} · +${a.coins} Münzen`);
     });
     // Abschussserien: je ein Symbol mit Ring (Fortschritt), das leuchtet, wenn sie bereit ist
     this.el.specialList.innerHTML = STREAK_IDS.map((id) => `<span class="sk" data-id="${id}" title="${STREAKS[id].name}">${streakIcon(id)}<em data-roh></em></span>`).join('');
@@ -327,9 +334,14 @@ export class Hud {
 
   // neuer Skin: Einblendung oben mit Klang
   _toast(task) {
+    this._toastText(task.weapon ? 'Waffe freigeschaltet!' : 'Skin freigeschaltet!',
+      `${task.weapon ? WEAPONS[task.weapon].name : skinName(task)} · ${task.text}`);
+  }
+
+  _toastText(title, sub) {
     const el = this.el.toast;
-    el.querySelector('.title').textContent = task.weapon ? 'Waffe freigeschaltet!' : 'Skin freigeschaltet!';
-    el.querySelector('.sub').textContent = `${task.weapon ? WEAPONS[task.weapon].name : skinName(task)} · ${task.text}`;
+    el.querySelector('.title').textContent = title;
+    el.querySelector('.sub').textContent = sub;
     el.hidden = false;
     el.classList.remove('show');
     void el.offsetWidth;
@@ -353,6 +365,11 @@ export class Hud {
       this.recent.flash -= dt;
       if (this.recent.t <= 0) this.recent = null;
     }
+    if (this.daily) {
+      this.daily.t -= dt;
+      this.daily.flash -= dt;
+      if (this.daily.t <= 0) this.daily = null;
+    }
     this.tasksT -= dt;
     if (this.tasksT > 0) return;
     this.tasksT = 0.25;
@@ -372,7 +389,11 @@ export class Hud {
     // die Aufgabe der Waffe in der Hand
     const r = this.recent?.task;
     if (r && r.reward[0] !== focus && !list.includes(r)) list.push(r);
-    const html = list.map((t) => {
+    const day = this.daily?.a;
+    const dayHtml = day ? `<div class="trk tag${this.daily.flash > 0 ? ' hot' : ''}${day.done ? ' done' : ''}"><b>Tagesaufgabe</b>`
+      + `<span>${escapeHtml(day.text)}</span><div class="prog"><i style="width:${Math.round((day.value / day.goal) * 100)}%"></i></div>`
+      + `<em>${day.done ? '✓' : `${day.value} / ${day.goal}`}</em></div>` : '';
+    const html = dayHtml + list.map((t) => {
       const v = Math.min(t.goal, stat(t.stat));
       const done = isDone(t);
       const pct = Math.round((v / t.goal) * 100);

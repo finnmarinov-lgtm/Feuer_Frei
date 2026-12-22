@@ -27,6 +27,7 @@ import { FreeLook } from './freelook.js';
 import { Banana } from './banana.js';
 import { AmmoCrates } from './ammo.js';
 import { LootCrates } from './loot.js';
+import { SupplyDrops } from './supply.js';
 import { Drops } from './drops.js';
 import { Tanks } from './tank.js';
 import { Player } from '../player/player.js';
@@ -149,6 +150,7 @@ export class Game {
     this.ammo.build();
     // Beutekisten im Battle Royale (stellt royale.js auf)
     this.loot = new LootCrates(this);
+    this.supply = new SupplyDrops(this);
     this.drops = new Drops(this);
     this.tanks = new Tanks(this);
     // Training oder 1 gegen 1: match ist die gerade laufende Partie
@@ -230,7 +232,7 @@ export class Game {
     const extra = new THREE.Group();
     this._smokeProbe ||= new THREE.Mesh(this.grenades.smokeQuad, this.grenades._smokeMaterial());
     moved.push([remote.flash, extra], [this._smokeProbe, extra], [this.airstrikes.planeTemplate, extra]);
-    moved.push([this.drones.template, extra], [this.flight.template, extra], [this.heli.template, extra], [this.drop.template, extra], [this.drop.chuteTemplate, extra], [this.grenades.fireGlow, extra], [this.grenades.fireProbe, extra], [this.flares.template, extra]);
+    moved.push([this.drones.template, extra], [this.flight.template, extra], [this.heli.template, extra], [this.drop.template, extra], [this.drop.chuteTemplate, extra], [this.supply.template, extra], [this.supply.chute, extra], [this.grenades.fireGlow, extra], [this.grenades.fireProbe, extra], [this.flares.template, extra]);
     // die Umgebung für die Luftansicht: gleich mit bauen, sonst hinge das Spiel beim Einsteigen
     this.landscape.build();
     this.landscape.prepare(r);
@@ -448,6 +450,7 @@ export class Game {
     this.arena.clear();
     this.arena.build();
     this.ammo.build();
+    this.supply.clear();
     this.loot.clear();
     this.drops.clear();
     this.tanks.build();
@@ -1085,6 +1088,7 @@ export class Game {
       this.nuke.update(dt);
     }
     this.banana.update(dt);
+    if (simulate) this.supply.update(dt);
     this.loot.update(dt);
     this.drops.update(dt);
     this.ammo.update(dt);

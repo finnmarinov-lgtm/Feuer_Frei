@@ -297,6 +297,7 @@ export class Radar {
     this._drones(c);
     this._ammo(c);
     this._loot(c);
+    this._supply(c);
     this._tanks(c);
     if (m.duel) {
       this.spotT -= passed;
@@ -501,11 +502,31 @@ export class Radar {
     c.fillStyle = '#c99a2e';
     c.strokeStyle = '#ffe28a';
     for (const l of list) {
-      if (l.looted) continue;
+      if (l.looted || l.supply) continue;
       const x = this._sx(l.pos.x) - s / 2;
       const y = this._sy(l.pos.z) - s / 2;
       c.fillRect(x, y, s, s);
       c.strokeRect(x, y, s, s);
+    }
+  }
+
+  /** Versorgungsabwurf: oranger Punkt mit Welle, schon während er am Fallschirm hängt */
+  _supply(c) {
+    const u = this.u;
+    for (const d of this.g.supply.open) {
+      const x = this._sx(d.target.x), y = this._sy(d.target.z);
+      const k = (performance.now() / 1400) % 1;
+      c.lineWidth = 1.6 * u;
+      c.strokeStyle = `rgba(255, 130, 40, ${0.9 * (1 - k)})`;
+      c.beginPath();
+      c.arc(x, y, (4 + 9 * k) * u, 0, Math.PI * 2);
+      c.stroke();
+      c.fillStyle = '#ff7a1f';
+      c.strokeStyle = '#fff1e0';
+      c.beginPath();
+      c.arc(x, y, 3.8 * u, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
     }
   }
 

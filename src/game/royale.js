@@ -251,7 +251,7 @@ export class RoyaleMatch extends TeamMatch {
     return {
       ffa: true,
       spawn: (bot) => this._spotOf(bot.key),
-      royale: { zone: () => this.zoneInfo, crates: this.g.loot },
+      royale: { zone: () => this.zoneInfo, crates: this.g.loot, supply: this.g.supply },
     };
   }
 
@@ -316,11 +316,19 @@ export class RoyaleMatch extends TeamMatch {
     const p = this.g.player;
     const z = this.zone;
     if (this.phase !== 'live' || !p.alive) return null;
-    if (z.state === 'wait' && z.t > 25 && !z.outside(p.feet)) return null;
+    if (z.state === 'wait' && z.t > 25 && !z.outside(p.feet)) return this._supplyMark();
     const s = z.safe;
-    if (Math.hypot(p.feet.x - s.x, p.feet.z - s.z) < s.r - 1) return null;
+    if (Math.hypot(p.feet.x - s.x, p.feet.z - s.z) < s.r - 1) return this._supplyMark();
     _w.set(s.x, p.feet.y, s.z);
     return { pos: _w, label: 'Sichere Zone' };
+  }
+
+  /** eilt es nicht, zeigt die Wegmarke zum letzten Versorgungsabwurf, den noch niemand geöffnet hat */
+  _supplyMark() {
+    const d = this.g.supply.open.at(-1);
+    if (!d || this.g.airborne) return null;
+    _w.copy(d.pos);
+    return { pos: _w, label: 'Versorgung' };
   }
 
   // ---------- Startpunkte: über die ganze Insel verteilt ----------
@@ -411,6 +419,7 @@ export class RoyaleMatch extends TeamMatch {
     this._placeSpots(nav);
     this.zone.reset(nav);
     this.zone.show();
+    g.supply.clear();
     g.loot.build(nav);
     document.body.classList.add('royale');
     this.timer = ROYALE.freeze;
@@ -445,6 +454,7 @@ export class RoyaleMatch extends TeamMatch {
     this.liveT += dt;
     // die Zone wartet, bis alle aus dem Flugzeug unten sind (game/drop.js, höchstens eine Minute)
     if (!this.g.drop.holding) this.zone.tick(dt);
+    this.g.supply.tick(dt, this.zone);
     this.zone.show();
     this._burn(dt);
     if (this.outT > 0) {
@@ -595,8 +605,18 @@ export class RoyaleMatch extends TeamMatch {
   }
 
   /** eigene Kiste geöffnet (loot.js) */
-  onLoot() {
+  onLoot(c) {
     this.stats.crates = (this.stats.crates || 0) + 1;
+    count('br:kiste');
+    if (!c?.supply) return;
+    count('br:abwurf');
+    this.g.audio.play('specialReady');
+    this.g.hud.message('Versorgung gesichert', 'Nimm dir, was du brauchst', 1.8);
+  }
+
+  /** eine KI war schneller am Versorgungsabwurf */
+  onSupplyLost(key) {
+    if (this.g.player.alive) this.g.hud.message('Versorgung geplündert', `${this.name(key)} war schneller`, 1.8);
   }
 
   /**
@@ -637,6 +657,7 @@ export class RoyaleMatch extends TeamMatch {
     const place = this.place || 1;
     const won = place === 1;
     if (won) count('wins', 1, this.coinRate());
+    if (place <= 3) count('br:top');
     const s = this.stats;
     g.onMatchOver({
       duel: true, team: true, royale: true, won, place, players: this.roster.size,
@@ -650,6 +671,7 @@ export class RoyaleMatch extends TeamMatch {
   dispose() {
     super.dispose();
     this.zone?.dispose();
+    this.g.supply.clear();
     this.g.loot.clear();
     this.g.drops.clear();
     this.g.ammo.build();

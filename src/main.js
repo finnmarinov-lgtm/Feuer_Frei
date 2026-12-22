@@ -13,7 +13,7 @@ import { parseCode } from './net/net.js';
 import { maskUrl, session, setUrlLobby } from './net/session.js';
 import { loadSettings, saveSettings, QUALITY, SENSITIVITY } from './settings.js';
 import {
-  CASE, COIN_RATE, LOCKER, cleanLoadout, cleanLooks, coins, coinsFor, emptyLooks, mergeProgress, onProgress, onProgressSaved, progressSnapshot,
+  CASE, COIN_RATE, LOCKER, cleanLoadout, cleanLooks, coins, coinsFor, dailyTasks, emptyLooks, mergeProgress, onDaily, onProgress, onProgressSaved, progressSnapshot,
   resetProgress, setAccountBonus, skinOf, takeCoinGain, withPistol,
 } from './game/cosmetics.js';
 import { Konto } from './net/konto.js';
@@ -357,6 +357,31 @@ function setupMenus(game, input, audio) {
   };
   syncCoins();
   onProgressSaved(syncCoins);
+
+  // ---------- Tagesaufgaben: jeden Tag drei neue, zusammen so viele Münzen wie eine Kiste ----------
+  let dailyDone = [];
+  onDaily((a) => {
+    if (a.fresh) dailyDone.push(a);
+  });
+  let dailyKey = '';
+  const syncDaily = () => {
+    const list = dailyTasks();
+    const key = JSON.stringify(list.map((a) => [a.text, a.value]));
+    if (key === dailyKey) return;
+    dailyKey = key;
+    const all = list.every((a) => a.done);
+    $('menu-tag-info').textContent = all ? 'Alle geschafft, morgen gibt es neue' : 'Alle drei zusammen: eine Kiste';
+    $('menu-tag').classList.toggle('fertig', all);
+    $('menu-tag-list').innerHTML = list.map((a) => `<li class="${a.done ? 'done' : ''}"><span>${a.text}</span>`
+      + `<em data-roh>${a.done ? '✓' : `${a.value} / ${a.goal}`}</em><i class="coin"></i><b data-roh>${a.coins}</b>`
+      + `<div class="prog"><i style="width:${Math.round((a.value / a.goal) * 100)}%"></i></div></li>`).join('');
+  };
+  syncDaily();
+  onProgressSaved(syncDaily);
+  // nach Mitternacht stehen die neuen da, auch wenn die Seite offen geblieben ist
+  setInterval(() => {
+    if (!$('menu').hidden) syncDaily();
+  }, 30000);
   if (import.meta.env.DEV) window.__kisten = kisten;
 
   // neue Skins aus Aufgaben: sofort anlegen, wo noch der Standard getragen wird, und in der
@@ -424,6 +449,9 @@ function setupMenus(game, input, audio) {
     $('res-coins').hidden = !gain;
     $('res-coins-n').textContent = `+${gain.toLocaleString(locale())}`;
     $('res-coins-hint').textContent = coins() >= CASE.price ? 'Das reicht für eine Kiste!' : '';
+    $('res-tag').hidden = !dailyDone.length;
+    $('res-tag').innerHTML = dailyDone.map((a) => `<div><b>Tagesaufgabe geschafft!</b> <span>${a.text}</span> <em data-roh>+${a.coins}</em><i class="coin"></i></div>`).join('');
+    dailyDone = [];
     const list = freshSkins;
     freshSkins = [];
     $('res-gift').hidden = !list.length;

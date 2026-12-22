@@ -260,6 +260,11 @@
 
     <!-- rechts: Beschreibung für Besucher und Suchmaschinen -->
     <section class="about">
+      <!-- Tagesaufgaben: jeden Tag drei neue (game/tagesaufgaben.js) -->
+      <div class="tagesaufgaben" id="menu-tag">
+        <div class="tag-kopf"><b>Tagesaufgaben</b><span id="menu-tag-info"></span></div>
+        <ul id="menu-tag-list"></ul>
+      </div>
       <h1>Feuer Frei – 3D-Shooter im Browser</h1>
       <p>Ein kostenloses Browserspiel: Der Shooter läuft ohne Installation und ohne Konto direkt im Browser, am PC mit Maus und Tastatur, am Handy und Tablet mit Touch-Steuerung.</p>
       <ul>
@@ -533,6 +538,7 @@
     </div>
     <!-- beim Spielen verdiente Münzen (für Kisten) -->
     <div id="res-coins" hidden><i class="coin"></i><b id="res-coins-n" data-roh></b><span>Münzen verdient</span><small id="res-coins-hint"></small></div>
+    <div id="res-tag" hidden></div>
     <div class="res-grid" id="res-grid"></div>
     <!-- Team-Spiel: alle Spieler mit Abschüssen und Toden -->
     <div class="res-board" id="res-board" hidden></div>

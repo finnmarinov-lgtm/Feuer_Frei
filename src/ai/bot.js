@@ -1161,6 +1161,8 @@ export class Bot {
     // ohne Gewehr oder Weste (höchstens fünf Kisten) zur nächsten vollen Kiste; Jäger holen sich auch mit
     // allem noch eine dritte Kiste in der Nähe, bevor sie losziehen
     const crates = R.crates;
+    const supply = this._supplyGoal(R, lootable);
+    if (supply) return supply;
     const want = !this.inv.primary || b.armor <= 0 || (this.style === 'hunt' && this.crates < 3);
     if (crates?.active && this.crates < 5 && want) {
       if (!plan.crate || plan.crate.looted || plan.crateT < this.time) {
@@ -1233,6 +1235,38 @@ export class Bot {
       plan.watch = { x: f.x + Math.cos(a) * 12, y: f.y + 1.2, z: f.z + Math.sin(a) * 12 };
     }
     return { wish: null, look: plan.watch, sprint: false };
+  }
+
+  /**
+   * Versorgungsabwurf (game/supply.js): Jede KI entscheidet einmal, ob sie hingeht (Jäger meistens, Verstecker
+   * selten, alle nur aus der Nähe). Hängt die Last noch am Schirm, wartet sie ein Stück daneben.
+   */
+  _supplyGoal(R, lootable) {
+    const f = this.body.feet;
+    const plan = this.plan;
+    for (const d of R.supply?.open || []) {
+      if (!d.asked.has(this.key)) {
+        d.asked.add(this.key);
+        const p = this.style === 'hunt' ? 0.75 : this.style === 'camp' ? 0.15 : 0.45;
+        // höchstens vier gehen hin, sonst wäre die halbe Partie an einer Stelle vorbei
+        if (d.wanted.size < 4 && Math.hypot(d.target.x - f.x, d.target.z - f.z) < 65 && Math.random() < p) d.wanted.add(this.key);
+        // erst sichert sie die Umgebung (Hinterhalt), so hat man eine Chance, vor ihr da zu sein
+        plan.supplyT = rand(5, 14);
+      }
+      if (!d.wanted.has(this.key) || !lootable(d.target.x, d.target.z)) continue;
+      const dist = Math.hypot(d.target.x - f.x, d.target.z - f.z);
+      if (d.crate && dist < 1.45 && d.t - d.landT > (plan.supplyT ?? 8)) {
+        this._loot(R.crates.openBy(d.crate, this.key));
+        return { wish: null, look: null };
+      }
+      const ready = d.landed && d.t - d.landT > (plan.supplyT ?? 8);
+      if (!ready && dist < 11) return { wish: null, look: { x: d.target.x, y: d.target.y + 1.2, z: d.target.z }, crouch: true };
+      const w = this._follow(d.target.x, d.target.z);
+      if (w) return { wish: w, sprint: dist > 6 };
+      // kein Weg (oder schon davor und trotzdem nicht nah genug): sein lassen
+      d.wanted.delete(this.key);
+    }
+    return null;
   }
 
   /** Busch im Gebiet area ({x, z, r} oder null), möglichst in der Nähe (Insel: arena.bushes) */

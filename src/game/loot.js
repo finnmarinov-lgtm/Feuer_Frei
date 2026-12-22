@@ -57,6 +57,22 @@ export function rollLoot(rockets = true) {
   return out;
 }
 
+/** Inhalt des Versorgungsabwurfs (supply.js): nur das Beste; bot: für die KI (ohne Raketenwerfer) */
+export function rollSupply(bot = false) {
+  const best = bot ? ['adler', 'wolf'] : ['adler', 'wolf', 'luchs', 'nashorn'];
+  return { weapon: best[Math.floor(Math.random() * best.length)], pistol: 'kobra', armor: 'helmet' };
+}
+
+/** dasselbe für den Boden: dazu eine zweite Waffe, Schutzplatten, ein Erste-Hilfe-Set und Granaten */
+function supplyList() {
+  const a = rollSupply();
+  const second = a.weapon === 'wolf' ? 'habicht' : 'wolf';
+  return [
+    { id: a.weapon }, { id: second }, { id: 'helmet' }, { id: 'platte', count: 3 }, { id: 'ifak', count: 1 },
+    { id: Math.random() < 0.5 ? 'he' : 'brand', count: 2 }, { id: 'ammo' },
+  ];
+}
+
 /** Inhalt als einzelne Stücke für den Boden (drops.js): Waffe, Pistole, Weste, Granaten, Heilitem, Platten, Munitionsdose */
 function lootList(items) {
   const out = [];
@@ -230,6 +246,25 @@ export class LootCrates {
     this.glows.instanceMatrix.needsUpdate = true;
   }
 
+  /** gelandeter Versorgungsabwurf (supply.js): eine Kiste mit eigenem Modell, Ring und Stern wie die anderen */
+  addSupply(drop) {
+    this._ensure();
+    const pos = drop.pos.clone();
+    const ring = new THREE.Mesh(this.ringGeo, this.ringMat);
+    ring.scale.setScalar(1.6);
+    ring.position.set(pos.x, pos.y + 0.035, pos.z);
+    ring.renderOrder = 2;
+    ring.visible = false;
+    const icon = new THREE.Sprite(this.iconMat);
+    icon.scale.setScalar(0.7);
+    icon.visible = false;
+    icon.position.set(pos.x, pos.y + 1.75, pos.z);
+    this.group.add(ring, icon);
+    const c = { i: -1, pos, yaw: drop.yaw, ring, icon, looted: false, open: 0, shown: -1, phase: 0, supply: drop, high: 1.75 };
+    this.list.push(c);
+    return c;
+  }
+
   clear() {
     this.group.clear();
     for (const im of [this.bodies, this.lids, this.glows]) im?.dispose();
@@ -244,7 +279,7 @@ export class LootCrates {
 
   /** Deckel einer Kiste nach c.open stellen (nur wenn er sich bewegt hat) */
   _lid(c) {
-    if (Math.abs(c.shown - c.open) < 0.001) return;
+    if (c.supply || Math.abs(c.shown - c.open) < 0.001) return;
     c.shown = c.open;
     _m.makeTranslation(0, H, -D / 2 - 0.02);
     _m2.makeRotationAxis(_x, -c.open * OPEN);
@@ -270,17 +305,21 @@ export class LootCrates {
   /** Kiste ist auf: leer für alle; liefert den Inhalt (rockets: auch Raketenwerfer, die KI kann sie nicht) */
   _take(c, rockets) {
     c.looted = true;
-    this.glows.setMatrixAt(c.i, _m.makeScale(0, 0, 0));
-    this.glows.instanceMatrix.needsUpdate = true;
+    if (c.supply) this.g.supply.opened(c.supply);
+    else {
+      this.glows.setMatrixAt(c.i, _m.makeScale(0, 0, 0));
+      this.glows.instanceMatrix.needsUpdate = true;
+    }
     const p = this.g.player;
     const d = p.feet.distanceTo(c.pos);
     if (d < 26) this.g.audio.play('ammoLid', { position: c.pos });
-    return rollLoot(rockets);
+    return c.supply ? rollSupply(!rockets) : rollLoot(rockets);
   }
 
-  /** eine KI öffnet die Kiste (bot.js): Inhalt für sie */
-  openBy(c) {
+  /** eine KI öffnet die Kiste (bot.js): Inhalt für sie; beim Versorgungsabwurf erfährt man, wer ihn hat */
+  openBy(c, key = null) {
     if (c.looted) return null;
+    if (c.supply && key) this.g.match.onSupplyLost?.(key);
     return this._take(c, false);
   }
 
@@ -310,9 +349,13 @@ export class LootCrates {
     const g = this.g;
     const items = this._take(c, true);
     this.near = null;
-    g.match.onLoot?.();
+    g.match.onLoot?.(c);
     _p.set(c.pos.x, c.pos.y + H + 0.1, c.pos.z);
-    g.drops.spill(lootList(items), _p, g.player.feet);
+    if (c.supply) {
+      // aus dem großen Block heraus: höher und weiter weg, sonst läge alles in der Palette
+      _p.y = c.pos.y + 1.2;
+      g.drops.spill(supplyList(), _p, g.player.feet, 1.25);
+    } else g.drops.spill(lootList(items), _p, g.player.feet);
   }
 
   /** pro Bild: Deckel, Ring, Stern */
@@ -337,7 +380,7 @@ export class LootCrates {
       if (c.ring.visible !== ring) c.ring.visible = ring;
       const icon = !c.looted && d < ICON_NEAR && d > 3;
       if (c.icon.visible !== icon) c.icon.visible = icon;
-      if (icon) c.icon.position.y = c.pos.y + 1.15 + Math.sin(this.time * 2.2 + c.phase) * 0.06;
+      if (icon) c.icon.position.y = c.pos.y + (c.high || 1.15) + Math.sin(this.time * 2.2 + c.phase) * 0.06;
     }
     const u = this.ringMat.uniforms;
     u.pulse.value = 0.6 + 0.4 * Math.sin(this.time * 3.2);
