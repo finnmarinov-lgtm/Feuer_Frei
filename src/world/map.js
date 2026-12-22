@@ -5,6 +5,7 @@ import { HAFEN } from './hafen.js';
 import { INSEL } from './insel.js';
 import { clockTowerLayout, buildClockTower } from './clocktower.js';
 import { dropSimple, simpleMaterial } from './simple.js';
+import { Breakables } from './breakables.js';
 
 // Drei Arenen, alle punktsymmetrisch um die Mitte: der Host startet im Westen, der Gast gespiegelt
 // im Osten (im Training startet man im Westen). Alle Angaben in Metern, y = Höhe.
@@ -505,6 +506,9 @@ export class Arena {
     // ({ x, z, hx, hz, yaw, top, round }: Mitte, halbe Größe, Drehung, Oberkante, rund = Fass)
     this.boxes = [];
     this.props = [];
+    // was Panzer und Granaten umwerfen können (breakables.js), nur auf der Insel gefüllt
+    this.breakables = new Breakables();
+    scene.add(this.breakables.group);
     // Grafikstufe "Sehr niedrig": sparsame Oberflächen (simple.js)
     this.simple = false;
   }
@@ -537,6 +541,7 @@ export class Arena {
   /** alles der alten Karte entfernen: Meshes, Materialien, Kollision */
   clear() {
     const { world, surfaces } = this.physics;
+    this.breakables.clear();
     for (const c of this.colliders) {
       surfaces.delete(c.handle);
       world.removeCollider(c, false);
@@ -580,20 +585,36 @@ export class Arena {
     let seed = 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     this.boxes = defineLayout(this.map);
+    // umwerfbare Stücke: grp -> { Maße, Ecken je Material, Kollision }
+    const groups = new Map();
+    const groupOf = (b) => {
+      let g = groups.get(b.grp);
+      if (!g) groups.set(b.grp, (g = { kind: b.brk, min: [...b.min], max: [...b.max], parts: [], colliders: [] }));
+      for (let i = 0; i < 3; i++) {
+        g.min[i] = Math.min(g.min[i], b.min[i]);
+        g.max[i] = Math.max(g.max[i], b.max[i]);
+      }
+      return g;
+    };
     for (const b of this.boxes) {
+      const grp = b.brk ? groupOf(b) : null;
       if (b.mat && b.mat !== 'ground') {
         const acc = (byMat[b.mat] ||= { pos: [], nrm: [], uv: [], col: [], idx: [] });
         // leichte Unterschiede von Bauteil zu Bauteil, beim Anstrich weniger
-        const k = b.mat === 'paint' ? 0.96 + rand() * 0.05 : 0.9 + rand() * 0.14;
+        // (Stücke einer Mauer, even, unterscheiden sich kaum, sonst sähe man die Nähte)
+        const k = b.even ? 0.96 + rand() * 0.02 : b.mat === 'paint' ? 0.96 + rand() * 0.05 : 0.9 + rand() * 0.14;
         const t = b.tint || [1, 1, 1];
+        const from = acc.pos.length / 3;
         pushBox(acc, b.min, b.max, MATS[b.mat]?.tile ?? 1, [t[0] * k, t[1] * k, t[2] * k]);
+        if (grp) grp.parts.push({ mat: b.mat, from, to: acc.pos.length / 3 });
       }
       if (b.collider === 'none') continue;
       const half = { x: (b.max[0] - b.min[0]) / 2, y: (b.max[1] - b.min[1]) / 2, z: (b.max[2] - b.min[2]) / 2 };
       const center = { x: b.min[0] + half.x, y: b.min[1] + half.y, z: b.min[2] + half.z };
       const member = b.collider === 'stair' ? GROUP.STAIR : b.collider === 'clip' ? GROUP.CLIP : GROUP.WORLD;
       const surface = MATS[b.mat]?.surface ?? b.surface ?? 'stone';
-      this._collider(this.physics.addBox(center, half, surface, null, member));
+      const c = this._collider(this.physics.addBox(center, half, surface, null, member));
+      if (grp) grp.colliders.push(c);
     }
     this._addRamps();
     this._buildRails();
@@ -613,6 +634,13 @@ export class Arena {
       mesh.castShadow = key !== 'lamp';
       mesh.receiveShadow = key !== 'lamp';
       this.group.add(mesh);
+      for (const g of groups.values()) for (const p of g.parts) if (p.mat === key) p.mesh = mesh;
+    }
+    for (const { kind, min, max, parts, colliders } of groups.values()) {
+      this.breakables.add({
+        kind, parts, colliders, y: min[1], h: max[1] - min[1],
+        x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2,
+      });
     }
     this._buildGround();
   }
@@ -769,6 +797,7 @@ export class Arena {
     for (const [name, list] of Object.entries(placements)) {
       const { src, box } = this._template(name);
       const parts = [];
+      const meshes = [];
       src.traverse((o) => { if (o.isMesh) parts.push(o); });
       for (const part of parts) {
         const inst = new THREE.InstancedMesh(part.geometry, part.material, list.length);
@@ -781,19 +810,25 @@ export class Arena {
         inst.instanceMatrix.needsUpdate = true;
         inst.computeBoundingSphere();
         this.group.add(inst);
+        meshes.push(inst);
       }
       const size = box.getSize(new THREE.Vector3());
       const localCenter = box.getCenter(new THREE.Vector3());
       const surface = PROP_SURFACE[name] || 'stone';
-      for (const [x, z, yaw, y] of list) {
+      for (const [i, [x, z, yaw, y]] of list.entries()) {
         q.setFromAxisAngle(up, yaw);
         const center = localCenter.clone().applyQuaternion(q).add(p.set(x, y, z));
         const round = /^barrel/i.test(name);
         this.props.push({ x: center.x, z: center.z, hx: size.x / 2, hz: size.z / 2, yaw, top: center.y + size.y / 2, round });
-        if (round) {
-          this._collider(this.physics.addCylinder(center, size.y / 2, Math.max(size.x, size.z) / 2, surface));
-        } else {
-          this._collider(this.physics.addBox(center, { x: size.x / 2, y: size.y / 2, z: size.z / 2 }, surface, q.clone()));
+        const c = this._collider(round
+          ? this.physics.addCylinder(center, size.y / 2, Math.max(size.x, size.z) / 2, surface)
+          : this.physics.addBox(center, { x: size.x / 2, y: size.y / 2, z: size.z / 2 }, surface, q.clone()));
+        if (this.map.tanks) {
+          const r = (size.x + size.z) / 4;
+          this.breakables.add({
+            kind: 'prop', surface, x: center.x, z: center.z, hx: r, hz: r, y, h: size.y, colliders: [c],
+            parts: meshes.map((mesh) => ({ mesh, index: i })),
+          });
         }
       }
     }

@@ -344,12 +344,23 @@ export function buildFlora(arena, spec, seed = 5) {
     return o;
   };
   const bushes = [];
+  // Für breakables.js: welche Ecken (und Dreiecke) gehören zu diesem Baum oder Busch? mark() vor dem Bauen,
+  // ranges() danach; die Meshes dazu gibt es erst am Ende (o.mesh)
+  const breakables = arena.map?.tanks ? arena.breakables : null;
+  const mark = (x, z, kinds) => kinds.map((kind) => {
+    const o = at(x, z, kind);
+    return { o, from: o.pos.length / 3, i0: o.idx.length };
+  });
+  const ranges = (marks) => marks.map((m) => ({ ...m, to: m.o.pos.length / 3, i1: m.o.idx.length })).filter((m) => m.to > m.from);
+  const pending = [];
 
   // Büsche: rund, breit (Hecke) oder hoch. Seit 14.12.2026 aus mehreren Ballen mit Zweigen (Finn: „Die Büsche …
   // sehen noch ein bisschen komisch aus“; vorher war jeder eine glatte Ellipse aus großen Blattkarten und wirkte wie
   // ein grüner Ball): unten breit, oben unregelmäßig, kleinere Karten, darunter ein paar Stämmchen. Mal sattgrün
   // (Myrte, Lorbeer), mal graugrün (Mastix, Zistrose), wie in der Macchia der Mittelmeerinseln
   for (const [x, z, s = 1, kind = 0] of spec.bushes || []) {
+    const marks = mark(x, z, ['bush', 'bark']);
+    const first = bushes.length;
     const w = (kind === 1 ? 1.6 : kind === 2 ? 0.85 : 1.05) * s;
     const h = (kind === 2 ? 1.75 : kind === 1 ? 1.15 : 1.25) * s;
     const d = (kind === 1 ? 0.9 : kind === 2 ? 0.85 : 1.05) * s;
@@ -409,10 +420,12 @@ export function buildFlora(arena, spec, seed = 5) {
       const rx = parts > 1 ? w * 0.62 : w;
       bushes.push({ x: px, y: h * 0.5, z: pz, r: Math.max(rx, d) * 0.92, h });
     }
+    pending.push({ kind: 'bush', x, z, hx: d * 0.6, hz: d * 0.6, h, parts: ranges(marks), bush: bushes.slice(first) });
   }
 
   // Bäume
   for (const [x, z, s = 1, kind = 'olive'] of spec.trees || []) {
+    const marks = mark(x, z, ['bark', kind === 'olive' ? 'olive' : 'pine']);
     const ob = at(x, z, 'bark');
     const yaw = r() * Math.PI * 2;
     const dx = Math.cos(yaw), dz = Math.sin(yaw);
@@ -465,7 +478,10 @@ export function buildFlora(arena, spec, seed = 5) {
         leaves(pl, r, Math.round(22 * s), x, y, z, w, 1.15 * s, w, 0.9 * s, tint, 0.3);
       }
     }
-    arena._collider(physics.addCylinder({ x, y: trunkH / 2, z }, trunkH / 2, trunkR, 'wood'));
+    const c = arena._collider(physics.addCylinder({ x, y: trunkH / 2, z }, trunkH / 2, trunkR, 'wood'));
+    pending.push({
+      kind: 'tree', tree: kind, x, z, hx: trunkR, hz: trunkR, h: (kind === 'olive' ? 4 : 8.6) * s, colliders: [c], parts: ranges(marks),
+    });
   }
 
   // Felsen
@@ -492,6 +508,10 @@ export function buildFlora(arena, spec, seed = 5) {
       arena.materials.push(mesh.customDepthMaterial);
     }
     arena.group.add(mesh);
+    o.mesh = mesh;
+  }
+  if (breakables) {
+    for (const b of pending) breakables.add({ ...b, parts: b.parts.map(({ o, from, to, i0, i1 }) => ({ mesh: o.mesh, from, to, i0, i1 })) });
   }
 
   // Büsche fürs Raster der Sichtprüfung
@@ -533,6 +553,8 @@ export function throughBush(arena, a, b) {
     const list = grid.get(k);
     if (!list) continue;
     for (const bu of list) {
+      // vom Panzer niedergewalzt: versteckt niemanden mehr
+      if (bu.flat) continue;
       // aus dem eigenen Busch heraus sieht man
       if (Math.hypot(bu.x - a.x, bu.z - a.z) < bu.r + 0.3) continue;
       const d = segDist(a, b, bu);

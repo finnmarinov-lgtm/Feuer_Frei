@@ -1274,6 +1274,40 @@ export class Audio {
         this._noise(o, t, { type: 'bandpass', freq: 2300, q: 6, gain: 0.35, decay: 0.08 });
         break;
       }
+      // Baum bricht: Knacken im Stamm, Rauschen der Krone, dumpfer Aufschlag
+      case 'treeFall': {
+        const o = this._out(pos, 1.1 * vol, 0.5, 9);
+        for (const d of [0, 0.07, 0.19, 0.3]) this._noise(o, t + d, { type: 'bandpass', freq: 1300 + Math.random() * 900, q: 3, gain: 0.8, decay: 0.05 });
+        this._tone(o, t, { type: 'triangle', freq: 180, freqEnd: 90, gain: 0.35, decay: 0.2 });
+        this._noise(o, t + 0.25, { type: 'highpass', freq: 2200, q: 0.4, gain: 0.32, attack: 0.55, decay: 0.7 });
+        break;
+      }
+      case 'treeLand': {
+        const o = this._out(pos, 1.1 * vol, 0.5, 9);
+        this._noise(o, t, { type: 'lowpass', freq: 420, freqEnd: 90, q: 0.7, gain: 1.1, decay: 0.32 });
+        this._noise(o, t, { type: 'highpass', freq: 2600, q: 0.4, gain: 0.35, decay: 0.45 });
+        break;
+      }
+      // Mauer bricht: Krachen, dann rieselnde Steine
+      case 'wallBreak': {
+        const o = this._out(pos, 1.1 * vol, 0.5, 9);
+        this._noise(o, t, { type: 'bandpass', freq: 700, q: 0.6, gain: 1, decay: 0.14 });
+        this._noise(o, t, { type: 'lowpass', freq: 380, freqEnd: 100, q: 0.8, gain: 1, decay: 0.35 });
+        for (let i = 0; i < 7; i++) this._noise(o, t + 0.12 + Math.random() * 0.55, { type: 'bandpass', freq: 900 + Math.random() * 1500, q: 4, gain: 0.35, decay: 0.05 });
+        break;
+      }
+      // Holz splittert: Zaun, Kiste
+      case 'woodBreak': {
+        const o = this._out(pos, 0.8 * vol, 0.35, 6);
+        for (const d of [0, 0.05, 0.13]) this._noise(o, t + d, { type: 'bandpass', freq: 1100 + Math.random() * 1200, q: 2.5, gain: 0.9, decay: 0.07 });
+        this._tone(o, t, { type: 'triangle', freq: 240, freqEnd: 120, gain: 0.4, decay: 0.12 });
+        break;
+      }
+      case 'bushCrush': {
+        const o = this._out(pos, 0.45 * vol, 0.2, 5);
+        this._noise(o, t, { type: 'highpass', freq: 1900, q: 0.5, gain: 0.6, attack: 0.05, decay: 0.3 });
+        break;
+      }
       // ---------- Spähdrohne ----------
       case 'droneUp': {
         const o = this._out(pos, 0.6 * vol, 0.2, 5);

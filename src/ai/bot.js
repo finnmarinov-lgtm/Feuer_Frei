@@ -1243,6 +1243,7 @@ export class Bot {
     let best = null, bestD = Infinity;
     for (let k = 0; k < 30; k++) {
       const bu = bushes[Math.floor(Math.random() * bushes.length)];
+      if (bu.flat) continue;
       if (area && Math.hypot(bu.x - area.x, bu.z - area.z) > area.r) continue;
       const d = Math.hypot(bu.x - f.x, bu.z - f.z);
       if (d < bestD && this.nav.walkableAt(bu.x, bu.z)) {

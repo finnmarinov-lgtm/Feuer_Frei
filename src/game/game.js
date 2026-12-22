@@ -231,6 +231,9 @@ export class Game {
     this.landscape.build();
     this.landscape.prepare(r);
     for (const t of Object.values(this.grenades.templates)) moved.push([t, extra]);
+    // die laufenden Ketten der Panzer (Kettenglieder und Räder als InstancedMesh, auch ausgebrannt)
+    const tankProbe = this.tanks.probe;
+    if (tankProbe) moved.push([tankProbe, extra]);
     for (const t of Object.values(this.rockets.templates)) moved.push([t, extra]);
     // alle Waffen der Ego-Ansicht: an der Kamera hängt sonst nur die in der Hand
     for (const m of Object.values(this.viewmodel.models)) moved.push([m.model, this.viewmodel.root]);
@@ -404,6 +407,8 @@ export class Game {
     for (const gr of this.grenades.list) if (gr.mesh.visible) hide.push(gr.mesh);
     if (this.bombSites.bomb.visible) hide.push(this.bombSites.bomb);
     for (const s of this.airstrikes.list) hide.push(s.plane);
+    // fallende Bäume werfen erst liegend wieder Schatten
+    hide.push(this.arena.breakables.group);
     for (const d of this.drones.list) hide.push(d.root);
     for (const o of hide) o.visible = false;
     this.renderer.bakeShadows();

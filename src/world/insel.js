@@ -217,11 +217,30 @@ function stairsX(B, xLow, xHigh, top, z0, z1, tint = C.grey) {
   RAMPS.push([xLow, xHigh, top, z0, z1]);
 }
 
+// Was der Panzer umfahren kann (breakables.js), steht in Stücken: Jedes hat eine Nummer (grp) und fällt für sich
+let GROUPS = 0;
+/** lange Mauer in Stücke von etwa step Metern teilen; put(x0, x1, z0, z1, { brk, grp }) */
+function pieces(kind, x0, x1, z0, z1, step, put) {
+  const alongX = x1 - x0 >= z1 - z0;
+  const len = alongX ? x1 - x0 : z1 - z0;
+  const n = Math.max(1, Math.round(len / step));
+  for (let k = 0; k < n; k++) {
+    const a = (len * k) / n, b = (len * (k + 1)) / n;
+    const o = { brk: kind, grp: ++GROUPS, even: true };
+    if (alongX) put(x0 + a, x0 + b, z0, z1, o);
+    else put(x0, x1, z0 + a, z0 + b, o);
+  }
+}
+
 /** Sandsäcke: zwei Lagen, die obere etwas schmaler */
 function sandbags(B, x0, x1, z0, z1, h = 1.05) {
-  B(x0, x1, 0, h * 0.55, z0, z1, 'paint', { tint: C.khaki });
-  const ix = x1 - x0 > z1 - z0 ? 0 : 0.06, iz = ix ? 0 : 0.06;
-  B(x0 + ix + 0.05, x1 - ix - 0.05, h * 0.55, h, z0 + iz + 0.05 * (ix ? 0 : 1), z1 - iz - 0.05 * (ix ? 0 : 1), 'paint', { tint: [C.khaki[0] * 0.92, C.khaki[1] * 0.92, C.khaki[2] * 0.9] });
+  const alongX = x1 - x0 > z1 - z0;
+  const top = [C.khaki[0] * 0.92, C.khaki[1] * 0.92, C.khaki[2] * 0.9];
+  pieces('sand', x0, x1, z0, z1, 1.5, (a0, a1, b0, b1, o) => {
+    B(a0, a1, 0, h * 0.55, b0, b1, 'paint', { ...o, tint: C.khaki });
+    if (alongX) B(a0 + (a0 === x0 ? 0.05 : 0), a1 - (a1 === x1 ? 0.05 : 0), h * 0.55, h, b0 + 0.06, b1 - 0.06, 'paint', { ...o, tint: top });
+    else B(a0 + 0.06, a1 - 0.06, h * 0.55, h, b0 + (b0 === z0 ? 0.05 : 0), b1 - (b1 === z1 ? 0.05 : 0), 'paint', { ...o, tint: top });
+  });
 }
 
 /** Holzzaun entlang x oder z: Pfosten und zwei Latten zum Ansehen, dazu eine Wand nur für Spieler */
@@ -229,23 +248,28 @@ function fence(B, x0, z0, x1, z1) {
   const alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
   const len = alongX ? Math.abs(x1 - x0) : Math.abs(z1 - z0);
   const n = Math.max(1, Math.round(len / 2.4));
+  // Feld für Feld (Pfosten am Anfang, zwei Latten, unsichtbare Wand), am Ende noch ein Pfosten
   for (let k = 0; k <= n; k++) {
-    const f = k / n;
+    const f = k / n, e = (k + 1) / n;
     const x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f;
-    B(x - 0.06, x + 0.06, 0, 1.15, z - 0.06, z + 0.06, 'paint', { collider: 'none', tint: C.wood });
+    if (k < n) GROUPS++;
+    const g = { brk: 'fence', grp: GROUPS };
+    B(x - 0.06, x + 0.06, 0, 1.15, z - 0.06, z + 0.06, 'paint', { ...g, collider: 'none', tint: C.wood });
+    if (k === n) break;
+    const xe = x0 + (x1 - x0) * e, ze = z0 + (z1 - z0) * e;
+    const lo = { ...g, collider: 'none', tint: [C.wood[0] * 1.15, C.wood[1] * 1.15, C.wood[2] * 1.1] };
+    for (const y of [0.45, 0.9]) {
+      if (alongX) B(Math.min(x, xe), Math.max(x, xe), y, y + 0.1, z0 - 0.03, z0 + 0.03, 'paint', lo);
+      else B(x0 - 0.03, x0 + 0.03, y, y + 0.1, Math.min(z, ze), Math.max(z, ze), 'paint', lo);
+    }
+    if (alongX) B(Math.min(x, xe), Math.max(x, xe), 0, 1.2, z0 - 0.08, z0 + 0.08, null, { ...g, collider: 'clip' });
+    else B(x0 - 0.08, x0 + 0.08, 0, 1.2, Math.min(z, ze), Math.max(z, ze), null, { ...g, collider: 'clip' });
   }
-  const lo = { collider: 'none', tint: [C.wood[0] * 1.15, C.wood[1] * 1.15, C.wood[2] * 1.1] };
-  for (const y of [0.45, 0.9]) {
-    if (alongX) B(Math.min(x0, x1), Math.max(x0, x1), y, y + 0.1, z0 - 0.03, z0 + 0.03, 'paint', lo);
-    else B(x0 - 0.03, x0 + 0.03, y, y + 0.1, Math.min(z0, z1), Math.max(z0, z1), 'paint', lo);
-  }
-  if (alongX) B(Math.min(x0, x1), Math.max(x0, x1), 0, 1.2, z0 - 0.08, z0 + 0.08, null, { collider: 'clip' });
-  else B(x0 - 0.08, x0 + 0.08, 0, 1.2, Math.min(z0, z1), Math.max(z0, z1), null, { collider: 'clip' });
 }
 
 /** Trockenmauer aus Naturstein, kniehoch bis hüfthoch */
 function drywall(B, x0, x1, z0, z1, h = 1.0) {
-  B(x0, x1, 0, h, z0, z1, 'sandstone', { tint: C.stone });
+  pieces('wall', x0, x1, z0, z1, 1.6, (a0, a1, b0, b1, o) => B(a0, a1, 0, h, b0, b1, 'sandstone', { ...o, tint: C.stone }));
 }
 
 /** zerfallene Mauer: Stücke mit verschiedener Höhe entlang x oder z (heights je 2 m) */
@@ -253,8 +277,10 @@ function ruinWall(B, axis, a0, c0, c1, heights) {
   heights.forEach((h, i) => {
     if (h <= 0) return;
     const u0 = a0 + i * 2, u1 = u0 + 2;
-    if (axis === 'x') B(u0, u1, 0, h, c0, c1, 'sandstone', { tint: C.stone });
-    else B(c0, c1, 0, h, u0, u1, 'sandstone', { tint: C.stone });
+    // niedrige Reste fallen unter dem Panzer, die hohen Burgmauern halten
+    const o = h < 3 ? { brk: 'wall', grp: ++GROUPS, tint: C.stone } : { tint: C.stone };
+    if (axis === 'x') B(u0, u1, 0, h, c0, c1, 'sandstone', o);
+    else B(c0, c1, 0, h, u0, u1, 'sandstone', o);
   });
 }
 
@@ -266,6 +292,7 @@ function inselLayout({ B }) {
   HEATERS = [];
   RAMPS.length = 0;
   LOOT.length = 0;
+  GROUPS = 0;
 
   // Boden (Kollision; zu sehen ist das Gelände aus _buildGround)
   B(-150, 150, -1, 0, -150, 150, 'ground');
@@ -328,12 +355,10 @@ function inselLayout({ B }) {
 
   // ===== Militärbasis (Nordosten): Mauer mit zwei Toren, Unterkünfte, Halle mit Panzer, Wachturm =====
   const BW = { tint: C.base };
-  B(32, 72, 0, 2.6, -70, -69.6, 'kalk', BW);
-  B(32, 49, 0, 2.6, -30.4, -30, 'kalk', BW);
-  B(55, 72, 0, 2.6, -30.4, -30, 'kalk', BW);
-  B(32, 32.4, 0, 2.6, -69.6, -52, 'kalk', BW);
-  B(32, 32.4, 0, 2.6, -46, -30.4, 'kalk', BW);
-  B(71.6, 72, 0, 2.6, -69.6, -30.4, 'kalk', BW);
+  for (const [x0, x1, z0, z1] of [[32, 72, -70, -69.6], [32, 49, -30.4, -30], [55, 72, -30.4, -30],
+    [32, 32.4, -69.6, -52], [32, 32.4, -46, -30.4], [71.6, 72, -69.6, -30.4]]) {
+    pieces('wall', x0, x1, z0, z1, 2, (a0, a1, b0, b1, o) => B(a0, a1, 0, 2.6, b0, b1, 'kalk', { ...o, tint: C.base }));
+  }
   // Torpfosten
   for (const [x, z] of [[48.6, -30.2], [55.4, -30.2], [32.2, -52.4], [32.2, -45.6]]) B(x - 0.4, x + 0.4, 0, 3.1, z - 0.4, z + 0.4, 'kalk', BW);
   house(B, 36, 56, -66, -58, 3.4, { s: [[5, 1.2, 'door'], [15, 1.2, 'door']], n: [[3, 1.2], [8, 1.2], [12, 1.2], [17, 1.2]], e: [[4, 1.1]] },
@@ -423,8 +448,9 @@ function inselLayout({ B }) {
   sandbags(B, -56.6, -56, 52, 60.6);
   sandbags(B, -44, -40, 47.4, 48);
   house(B, -62, -58, 50, 54, 2.6, { e: [[2, 1.0, 'door']], n: [[2, 1.0, 'slit']], s: [[2, 1.0, 'slit']] }, { mat: 'sheet', tint: C.olive, roof: C.olive, sheet: 0.35 });
-  B(-49.2, -48.8, 0, 1.1, 48.6, 49, 'paint', { tint: T.dark });
-  B(-48.8, -40.5, 1.0, 1.12, 48.72, 48.88, 'paint', { collider: 'none', tint: C.red });
+  const bar = { brk: 'fence', grp: ++GROUPS };
+  B(-49.2, -48.8, 0, 1.1, 48.6, 49, 'paint', { ...bar, tint: T.dark });
+  B(-48.8, -40.5, 1.0, 1.12, 48.72, 48.88, 'paint', { ...bar, collider: 'none', tint: C.red });
 
   // ===== Bauernhof (Westen): Wohnhaus, Scheune, Heu, Felder mit Zaun =====
   house(B, -86, -76, -4, 6, 3.4, { e: [[5, 1.1, 'door']], s: [[3, 1.1, 'door']], n: [[3, 1.2], [7, 1.2]], w: [[5, 1.2]] },
@@ -435,7 +461,7 @@ function inselLayout({ B }) {
   // Heu: in der Scheune gestapelt und draußen
   for (const [x, z, y] of [[-68, 14.5, 0], [-66.6, 14.5, 0], [-68, 14.5, 0.8], [-58, 23.2, 0], [-56.6, 23.2, 0], [-57.3, 23.2, 0.8],
     [-74, 30, 0], [-72.6, 30, 0], [-50, 8, 0], [-50, 9.4, 0], [-50, 8.7, 0.8]]) {
-    B(x - 0.65, x + 0.65, y, y + 0.8, z - 0.4, z + 0.4, 'paint', { tint: C.straw });
+    B(x - 0.65, x + 0.65, y, y + 0.8, z - 0.4, z + 0.4, 'paint', { tint: C.straw, brk: 'straw', grp: ++GROUPS });
   }
   fence(B, -76, 13, -76, 43);
   fence(B, -96, 43, -76, 43);

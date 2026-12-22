@@ -18,14 +18,19 @@ import { MAP } from '../world/map.js';
 // davon geht übers Netz. Der eigene Körper sitzt so lange im Panzer (Füße in seiner Mitte, ohne Kollision): Radar,
 // Zone und KI finden einen dort. Die KI sieht den Panzer selbst (bot.js _canSee), ihre Kugeln treffen seine Hülle
 // und gehen in der Zone 'tank' an den Fahrer (teams.js _onHit), Explosionen kommen über game.blast hierher.
+//
+// Das Modell ist dem Leopard 2A6 nachgebaut (blender/fahrzeuge.py, seit 14.12.2026). Die Ketten laufen richtig:
+// Je Seite liegen etwa 84 Kettenglieder auf dem Weg um Antriebsrad, Laufrollen, Leitrad und Stützrollen und
+// wandern mit der wirklichen Fahrt weiter, die Räder drehen sich mit. Beim Lenken läuft die äußere Kette
+// schneller, auf der Stelle laufen beide gegeneinander (Finns Wunsch: „die Ketten sollen sich richtig drehen“).
 
 const DEG = Math.PI / 180;
 // Hülle für Kugeln, Granaten und Figuren (halbe Maße): Wanne mit Ketten und darüber der Turm (dreht sich nicht
 // mit, er ist ungefähr so lang wie breit)
-const HULL = { x: 1.8, y: 0.72, z: 3.62, cy: 0.85 };
-const TOP = { x: 1.3, y: 0.42, z: 1.95, cy: 1.92 };
+const HULL = { x: 1.85, y: 0.74, z: 3.8, cy: 0.86 };
+const TOP = { x: 1.6, y: 0.45, z: 2.3, cy: 2.05 };
 // für das eigene Fahren etwas kleiner und erst ab 0,5 m über dem Boden (über Kanten und Steine fährt er drüber)
-const BODY = { x: 1.62, y: 0.55, z: 3.42, cy: 1.05 };
+const BODY = { x: 1.66, y: 0.55, z: 3.6, cy: 1.05 };
 // Abstand von der Hülle, aus dem man einsteigen kann
 const REACH = 1.6;
 const PIVOT = 2.7;
@@ -47,6 +52,20 @@ const _p = new THREE.Vector3();
 const _ao = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
+const _mat = new THREE.Matrix4();
+const _hits = [];
+
+// Laufwerk: Mitte der Kettenglieder 3 cm außerhalb der Räder, Teilung wie beim Leopard 2 (18,4 cm); der Weg der
+// Kette ist in Schritten von etwa 1 cm vorberechnet. Weiter weg als GEAR_FAR stehen die Glieder still (man sähe
+// sie dort ohnehin nicht laufen), der Weg wird trotzdem mitgezählt.
+const TRACK_OUT = 0.03;
+const PITCH = 0.184;
+const STEP = 0.01;
+const GEAR_FAR = 140;
+// Die Lage der Glieder und Räder steht in drei Puffern, die sich Bild für Bild abwechseln: Schreibt man in den
+// Puffer, den die Grafikkarte gerade noch liest, wartet der Browser auf sie (auf einem Intel-Chip kostete das
+// beim Fahren ein Viertel der Bilder pro Sekunde, gemessen am 14.12.2026).
+const GEAR_BUFFERS = 3;
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -58,9 +77,132 @@ const dirOf = (out, pitch, yaw) => out.set(-Math.sin(yaw) * Math.cos(pitch), Mat
 // höchstens step weiter in Richtung want (Winkel)
 const turnTo = (a, want, step) => a + clamp(wrap(want - a), -step, step);
 
-/** Modell: Wanne, Turm und Kanone je ein Zeichenaufruf; Turm und Kanone bleiben beweglich */
+/** Vorlage des Laufwerks: ein Knoten des Modells (im Ursprung) wird eine Geometrie mit einem Material */
+function bakeTemplate(model, name) {
+  const o = model.getObjectByName(name);
+  if (!o) return null;
+  _mat.copy(model.matrixWorld).invert().multiply(o.matrixWorld);
+  o.removeFromParent();
+  _mat.decompose(o.position, o.quaternion, o.scale);
+  const grp = new THREE.Group();
+  grp.add(o);
+  flattenParts(grp);
+  const mesh = grp.children.find((k) => k.isMesh);
+  return mesh ? { geometry: mesh.geometry, material: mesh.material } : null;
+}
+
+/**
+ * Laufwerk aus dem Modell holen, bevor der Rest zusammengefasst wird: die Vorlagen (Kettenglied, Laufrolle,
+ * Leitrad, Antriebsrad) und wo die Räder der rechten Seite sitzen (Platzhalter, Größe = Radius). Im Raum des
+ * Modells: x nach rechts, y nach oben, z nach hinten. Ohne Laufwerk im Modell: null.
+ */
+function gearOf(model) {
+  model.updateWorldMatrix(true, true);
+  const inv = model.matrixWorld.clone().invert();
+  const mark = (name) => {
+    const o = model.getObjectByName(name);
+    if (!o) return null;
+    _mat.multiplyMatrices(inv, o.matrixWorld).decompose(_p, _q, _v);
+    o.removeFromParent();
+    return { x: _p.x, y: _p.y, z: _p.z, r: _v.x };
+  };
+  const list = (prefix) => {
+    const out = [];
+    for (;;) {
+      const w = mark(prefix + out.length);
+      if (!w) return out;
+      out.push(w);
+    }
+  };
+  const road = list('GearRoad');
+  const back = list('GearReturn');
+  const idler = mark('GearIdler');
+  const sprocket = mark('GearSprocket');
+  const tpl = {
+    link: bakeTemplate(model, 'TplLink'),
+    road: bakeTemplate(model, 'TplRoad'),
+    idler: bakeTemplate(model, 'TplIdler'),
+    sprocket: bakeTemplate(model, 'TplSprocket'),
+  };
+  if (!road.length || !idler || !sprocket || Object.values(tpl).some((v) => !v)) return null;
+  const path = beltPath([...road, ...back, idler, sprocket].map((w) => ({ z: w.z, y: w.y, r: w.r + TRACK_OUT })));
+  return { x: road[0].x, road, idler, sprocket, tpl, path, n: Math.round(path.length / PITCH) };
+}
+
+/**
+ * Weg der Kette außen um die Räder (Kreise mit z, y, r), in der Seitenansicht gegen den Uhrzeigersinn mit z nach
+ * rechts und y nach oben: unten läuft er nach hinten, so wie die Kette bei Vorwärtsfahrt unter dem Panzer. Liefert
+ * Punkte im gleichen Abstand (step): Lage (z, y) und die Drehung um x, die ein Kettenglied mit der Außenseite nach
+ * außen legt (als Kosinus c und Sinus s).
+ */
+function beltPath(circles) {
+  // die Kreise als dichte Punkte, darum die konvexe Hülle (Andrew): erst die untere Hälfte, dann die obere zurück
+  const pts = [];
+  for (const c of circles) {
+    for (let i = 0; i < 180; i++) {
+      const a = (i / 180) * Math.PI * 2;
+      pts.push([c.z + c.r * Math.cos(a), c.y + c.r * Math.sin(a)]);
+    }
+  }
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list) => {
+    const h = [];
+    for (const p of list) {
+      while (h.length >= 2 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+      h.push(p);
+    }
+    h.pop();
+    return h;
+  };
+  const hull = [...half(pts), ...half([...pts].reverse())];
+  const m = hull.length;
+  const acc = new Float64Array(m + 1);
+  for (let i = 0; i < m; i++) {
+    const a = hull[i], b = hull[(i + 1) % m];
+    acc[i + 1] = acc[i] + Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+  const length = acc[m];
+  const count = Math.ceil(length / STEP);
+  const step = length / count;
+  const z = new Float32Array(count), y = new Float32Array(count);
+  for (let i = 0, j = 0; i < count; i++) {
+    const u = i * step;
+    while (acc[j + 1] < u) j++;
+    const a = hull[j], b = hull[(j + 1) % m];
+    const f = (u - acc[j]) / Math.max(1e-9, acc[j + 1] - acc[j]);
+    z[i] = a[0] + (b[0] - a[0]) * f;
+    y[i] = a[1] + (b[1] - a[1]) * f;
+  }
+  // Richtung aus den Nachbarn 4 cm davor und dahinter (glättet die Ecken der Hülle); außen liegt rechts der
+  // Laufrichtung, und die Drehung um x bringt die Außenseite des Glieds (+y) dorthin
+  const c = new Float32Array(count), s = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    const a = (i - 4 + count) % count, b = (i + 4) % count;
+    const tz = z[b] - z[a], ty = y[b] - y[a];
+    const l = Math.hypot(tz, ty) || 1;
+    c[i] = -tz / l;
+    s[i] = ty / l;
+  }
+  return { length, count, step, z, y, c, s };
+}
+
+// Lage mit einer Drehung um x (Kettenglieder und Räder) direkt in die Matrix eines Exemplars
+function setRotX(arr, i, x, y, z, c, s) {
+  const o = i * 16;
+  arr[o] = 1; arr[o + 1] = 0; arr[o + 2] = 0; arr[o + 3] = 0;
+  arr[o + 4] = 0; arr[o + 5] = c; arr[o + 6] = s; arr[o + 7] = 0;
+  arr[o + 8] = 0; arr[o + 9] = -s; arr[o + 10] = c; arr[o + 11] = 0;
+  arr[o + 12] = x; arr[o + 13] = y; arr[o + 14] = z; arr[o + 15] = 1;
+}
+
+/**
+ * Modell: Wanne, Turm und Kanone je ein Zeichenaufruf; Turm und Kanone bleiben beweglich. Das Laufwerk (gear)
+ * kommt vorher heraus, jeder Panzer bekommt dafür eigene InstancedMeshes (siehe Tanks._tracks).
+ */
 function tankModel(src) {
   const model = src.clone();
+  const gear = gearOf(model);
   const turret = model.getObjectByName('Turret');
   const gun = model.getObjectByName('Gun');
   // Teile eines Gelenks zu einem Mesh zusammenfassen (in seinem eigenen Raum), die Gelenke darin bleiben
@@ -88,7 +230,7 @@ function tankModel(src) {
   root.name = 'Panzer';
   root.rotation.order = 'YXZ';
   root.add(model);
-  return root;
+  return { root, gear };
 }
 
 /** bewegliche Teile eines Exemplars */
@@ -115,6 +257,8 @@ export class Tanks {
   constructor(game) {
     this.g = game;
     this.template = null;
+    this.gear = null;
+    this._probe = null;
     this.list = [];
     // der Panzer, den man fährt, und der, in den man einsteigen könnte
     this.mine = null;
@@ -143,12 +287,42 @@ export class Tanks {
   }
 
   // ---------- Karte ----------
+  /** Modell und Laufwerk einmal vorbereiten */
+  _prepare() {
+    if (this.template || !this.g.assets.models.panzer) return;
+    const { root, gear } = tankModel(this.g.assets.models.panzer);
+    this.template = root;
+    this.gear = gear;
+  }
+
+  /** für die Shader-Vorübersetzung (game.precompile): Kettenglieder als InstancedMesh, heil und ausgebrannt */
+  get probe() {
+    this._prepare();
+    if (!this.gear) return null;
+    if (!this._probe) {
+      const { geometry, material } = this.gear.tpl.link;
+      this._probe = new THREE.Group();
+      for (const m of [material, burnt()]) {
+        const mesh = new THREE.InstancedMesh(geometry, m, 1);
+        mesh.castShadow = mesh.receiveShadow = true;
+        this._probe.add(mesh);
+      }
+    }
+    return this._probe;
+  }
+
   /** neue Karte: Panzer auf ihre Plätze (MAP.tanks), sonst keine */
   build() {
     this.clear();
-    if (!MAP.tanks?.length || !this.g.assets.models.panzer) return;
+    if (!MAP.tanks?.length) return;
+    // der gefällte Baum schlägt auf
+    this.g.arena.breakables.onLand = (b) => {
+      this.g.audio.play('treeLand', { position: _c.set(b.x + b.dx * b.h * 0.6, 0.5, b.z + b.dz * b.h * 0.6) });
+      this.g.shake(Math.max(0, 0.25 - this.g.camera.position.distanceTo(_c) / 120));
+    };
+    this._prepare();
+    if (!this.template) return;
     const R = this.g.physics.R;
-    this.template ||= tankModel(this.g.assets.models.panzer);
     this.moveShape ||= new R.Cuboid(BODY.x, BODY.y, BODY.z);
     this.exitShape ||= new R.Capsule(0.5, 0.42);
     for (const [x, z, yaw] of MAP.tanks) this.list.push(this._make(x, z, yaw));
@@ -165,7 +339,7 @@ export class Tanks {
       root, parts: partsOf(root), home: { x, z, yaw }, body, colliders: [],
       pos: new THREE.Vector3(x, 0, z), prev: new THREE.Vector3(x, 0, z), yaw, prevYaw: yaw, pitch: 0, roll: 0,
       speed: 0, turret: 0, gun: 0, hp: TANK.hp, wreck: false, respawnT: 0, reload: 0, driver: null,
-      smokeT: 0, dustT: 0, fire: null, kick: 0,
+      smokeT: 0, dustT: 0, fire: null, kick: 0, gear: this._tracks(root),
     };
     for (const h of [HULL, TOP]) {
       const c = physics.world.createCollider(R.ColliderDesc.cuboid(h.x, h.y, h.z).setTranslation(0, h.cy, 0)
@@ -186,6 +360,7 @@ export class Tanks {
     const physics = this.g.physics;
     for (const t of this.list) {
       this.g.scene.remove(t.root);
+      if (t.gear) for (const m of t.gear.meshes) m.dispose();
       for (const c of t.colliders) {
         physics.surfaces.delete(c.handle);
         physics.vehicles.delete(c.handle);
@@ -200,6 +375,8 @@ export class Tanks {
   /** neue Partie, Ende der Partie: aussteigen, alle wieder heil an ihren Plätzen */
   reset() {
     this.leave(true);
+    // umgefahrene Bäume und Mauern stehen wieder
+    this.g.arena.breakables.restore();
     for (const t of this.list) this._respawn(t);
   }
 
@@ -222,6 +399,101 @@ export class Tanks {
     this._settle(t, 0);
     this._sync(t, true);
     this._place(t, t.pos, t.yaw);
+  }
+
+  // ---------- Laufwerk ----------
+  /** Kettenglieder und Räder eines Panzers: je Vorlage ein InstancedMesh für beide Seiten */
+  _tracks(root) {
+    const gear = this.gear;
+    if (!gear) return null;
+    const bufs = [];
+    const make = (name, tpl, count, shadow) => {
+      const m = new THREE.InstancedMesh(tpl.geometry, tpl.material, count);
+      m.name = name;
+      const list = [m.instanceMatrix];
+      for (let i = 1; i < GEAR_BUFFERS; i++) list.push(new THREE.InstancedBufferAttribute(new Float32Array(count * 16), 16));
+      for (const b of list) b.setUsage(THREE.DynamicDrawUsage);
+      bufs.push(list);
+      // die Räder werfen keinen eigenen Schatten (sie liegen im Schatten der Wanne)
+      m.castShadow = shadow;
+      m.receiveShadow = true;
+      root.add(m);
+      return m;
+    };
+    const gr = {
+      links: make('Kette', gear.tpl.link, gear.n * 2, true),
+      road: make('Laufrollen', gear.tpl.road, gear.road.length * 2, false),
+      idler: make('Leitraeder', gear.tpl.idler, 2, false),
+      sprocket: make('Antriebsraeder', gear.tpl.sprocket, 2, false),
+      // Weg der linken und der rechten Kette (m), bei Vorwärtsfahrt wachsend
+      off: [0, 0],
+      dirty: false,
+      bufs,
+      buf: 0,
+    };
+    gr.meshes = [gr.links, gr.road, gr.idler, gr.sprocket];
+    this._placeGear(gr);
+    for (const m of gr.meshes) m.computeBoundingSphere();
+    return gr;
+  }
+
+  /**
+   * Ketten und Räder laufen mit der wirklichen Fahrt aus dem letzten Simulationsschritt (steht er an einer Wand,
+   * stehen sie auch): beim Drehen die äußere Kette schneller, auf der Stelle beide gegeneinander.
+   */
+  _runGear(t, dt) {
+    const gr = t.gear;
+    if (!gr) return;
+    const sy = Math.sin(t.yaw), cy = Math.cos(t.yaw);
+    const v = (-(t.pos.x - t.prev.x) * sy - (t.pos.z - t.prev.z) * cy) / TICK;
+    // positiv: links herum, dann läuft die rechte Kette (x > 0) schneller
+    const w = wrap(t.yaw - t.prevYaw) / TICK;
+    if (Math.abs(v) > 0.01 || Math.abs(w) > 0.002) {
+      gr.off[0] += (v - w * this.gear.x) * dt;
+      gr.off[1] += (v + w * this.gear.x) * dt;
+      gr.dirty = true;
+    }
+    if (!gr.dirty || t.root.position.distanceToSquared(this.g.camera.position) > GEAR_FAR * GEAR_FAR) return;
+    gr.dirty = false;
+    this._placeGear(gr);
+  }
+
+  /** Kettenglieder auf ihren Weg und die Räder in ihre Drehung (Abrollen: Winkel = Weg / Radius) */
+  _placeGear(gr) {
+    const gear = this.gear;
+    const { path, n } = gear;
+    const L = path.length, pitch = L / n, step = path.step, count = path.count;
+    // in den nächsten der drei Puffer schreiben und ihn den Meshes geben
+    gr.buf = (gr.buf + 1) % GEAR_BUFFERS;
+    gr.meshes.forEach((m, k) => {
+      m.instanceMatrix = gr.bufs[k][gr.buf];
+      m.instanceMatrix.needsUpdate = true;
+    });
+    const links = gr.links.instanceMatrix.array;
+    const road = gr.road.instanceMatrix.array;
+    let li = 0, ri = 0;
+    for (let side = 0; side < 2; side++) {
+      const x = side ? gear.x : -gear.x;
+      const off = gr.off[side];
+      const base = ((off % L) + L) % L;
+      for (let i = 0; i < n; i++) {
+        let u = base + i * pitch;
+        if (u >= L) u -= L;
+        const k = u / step;
+        let i0 = Math.floor(k);
+        const f = k - i0;
+        if (i0 >= count) i0 -= count;
+        const i1 = i0 + 1 < count ? i0 + 1 : 0;
+        setRotX(links, li++, x,
+          path.y[i0] + (path.y[i1] - path.y[i0]) * f, path.z[i0] + (path.z[i1] - path.z[i0]) * f,
+          path.c[i0] + (path.c[i1] - path.c[i0]) * f, path.s[i0] + (path.s[i1] - path.s[i0]) * f);
+      }
+      // unten läuft die Kette nach hinten: die Räder drehen sich dabei rückwärts um x
+      for (const w of gear.road) setRotX(road, ri++, x, w.y, w.z, Math.cos(-off / w.r), Math.sin(-off / w.r));
+      const { idler, sprocket } = gear;
+      setRotX(gr.idler.instanceMatrix.array, side, x, idler.y, idler.z, Math.cos(-off / idler.r), Math.sin(-off / idler.r));
+      setRotX(gr.sprocket.instanceMatrix.array, side, x, sprocket.y, sprocket.z, Math.cos(-off / sprocket.r), Math.sin(-off / sprocket.r));
+    }
   }
 
   // ---------- Einsteigen und Aussteigen ----------
@@ -380,6 +652,8 @@ export class Tanks {
     // im Stand dreht er auf der Stelle, schnell etwas langsamer; der Turm hält dabei seine Richtung (stabilisiert)
     const rate = TANK.turn * (1 - 0.35 * clamp(Math.abs(t.speed) / TANK.speed, 0, 1));
     const yaw = t.yaw + turn * rate * dt;
+    // was dabei im Weg steht, wird umgefahren (Bäume, Mauern, Kisten, Zäune, Büsche)
+    if (turn) this._plow(t, t.pos.x, t.pos.z, yaw, 0);
     if (turn && this._free(t, t.pos.x, t.pos.z, yaw)) {
       t.turret = wrap(t.turret - (yaw - t.yaw));
       t.yaw = wrap(yaw);
@@ -387,6 +661,7 @@ export class Tanks {
     const step = t.speed * dt;
     if (step) {
       const fx = -Math.sin(t.yaw) * step, fz = -Math.cos(t.yaw) * step;
+      this._plow(t, t.pos.x + fx, t.pos.z + fz, t.yaw, Math.sign(step));
       if (this._free(t, t.pos.x + fx, t.pos.z + fz, t.yaw)) {
         t.pos.x += fx;
         t.pos.z += fz;
@@ -405,6 +680,76 @@ export class Tanks {
       }
     }
     this._settle(t, dt);
+  }
+
+  /** Umfahren: alles Umwerfbare an dieser Stelle fällt in Fahrtrichtung (dir: 1 vor, -1 zurück, 0 beim Drehen) */
+  _plow(t, x, z, yaw, dir) {
+    const br = this.g.arena.breakables;
+    for (const b of br.touching(x, z, yaw, BODY.x + 0.14, BODY.z + 0.14, _hits)) {
+      if (b.kind === 'prop' && this._carries(b)) continue;
+      // beim Drehen und im Rückwärtsgang vom Panzer weg, sonst nach vorne
+      let dx = -Math.sin(yaw) * dir, dz = -Math.cos(yaw) * dir;
+      if (!dir) {
+        dx = b.x - x;
+        dz = b.z - z;
+      }
+      this._topple(b, dx, dz);
+      const heavy = { tree: 0.72, wall: 0.8, sand: 0.88, prop: 0.94 }[b.kind] ?? 1;
+      t.speed *= heavy;
+      if (heavy < 0.9) this.g.shake(0.22);
+    }
+  }
+
+  // liegt auf der Kiste eine Munitions- oder Beutekiste? Dann bleibt sie stehen
+  _carries(b) {
+    for (const l of [this.g.ammo.list, this.g.loot.list]) {
+      for (const c of l || []) {
+        const p = c.root?.position || c.pos || c;
+        if (Math.abs(p.x - b.x) < b.hx + 0.3 && Math.abs(p.z - b.z) < b.hz + 0.3) return true;
+      }
+    }
+    return false;
+  }
+
+  /** ein Ding umwerfen, mit Klang, Staub und Splittern */
+  _topple(b, dx, dz) {
+    const g = this.g;
+    const br = g.arena.breakables;
+    if (b.down) return;
+    br.knock(b, dx, dz);
+    // was darauf steht, geht mit (Kistenstapel)
+    if (b.kind === 'prop') for (const o of br.list) if (!o.down && o.kind === 'prop' && o.y > b.y && Math.hypot(o.x - b.x, o.z - b.z) < 0.9) br.knock(o, dx, dz);
+    const fx = g.effects;
+    _c.set(b.x, (b.y || 0) + Math.min(1, b.h * 0.5), b.z);
+    const near = g.camera.position.distanceTo(_c) < 90;
+    if (b.kind === 'bush') {
+      if (near) this._bits(_c, b, 8, [0.1, 0.16, 0.05]);
+      g.audio.play('bushCrush', { position: _c });
+      return;
+    }
+    const wood = b.kind === 'tree' || b.kind === 'fence' || b.surface === 'wood';
+    g.audio.play(b.kind === 'tree' ? 'treeFall' : wood || b.kind === 'straw' ? 'woodBreak' : b.surface === 'metal' ? 'tankHatch' : 'wallBreak', { position: _c });
+    if (!near) return;
+    const col = wood ? [0.3, 0.2, 0.11] : b.kind === 'straw' ? [0.6, 0.48, 0.22] : b.kind === 'sand' ? [0.45, 0.38, 0.25] : [0.62, 0.55, 0.44];
+    this._bits(_c, b, wood ? 12 : 18, col);
+    if (b.kind === 'tree') return;
+    for (let i = 0; i < 7; i++) {
+      _o.set(b.x + (Math.random() - 0.5) * 2 * b.hx, 0.3 + Math.random() * 0.6, b.z + (Math.random() - 0.5) * 2 * b.hz);
+      const k = 0.5 + Math.random() * 0.15;
+      fx.dust.spawn(_o, _v.set((Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.7, (Math.random() - 0.5) * 1.6), {
+        color: [k * 1.06, k, k * 0.88], life: 1.6, size0: 0.7, size1: 2.6, alpha: 0.4, drag: 1.6, gravity: -0.05,
+      });
+    }
+  }
+
+  // Splitter aus der Mitte, in Umfallrichtung geschleudert
+  _bits(p, b, n, color) {
+    for (let i = 0; i < n; i++) {
+      _o.set(p.x + (Math.random() - 0.5) * 2 * b.hx, p.y + (Math.random() - 0.5) * 0.6, p.z + (Math.random() - 0.5) * 2 * b.hz);
+      _v.set(b.dx * 2.5 + (Math.random() - 0.5) * 4, 1.5 + Math.random() * 3, b.dz * 2.5 + (Math.random() - 0.5) * 4);
+      const k = 0.7 + Math.random() * 0.5;
+      this.g.effects.chips.spawn(_o, _v, { color: [color[0] * k, color[1] * k, color[2] * k], life: 0.9 + Math.random() * 0.5, size0: 0.09 + Math.random() * 0.12, gravity: 9.8, drag: 0.4, spin: 9 });
+    }
   }
 
   /** passt der Panzer an diese Stelle (feste Welt, der andere Panzer, nicht über den Rand der Insel)? */
@@ -545,6 +890,13 @@ export class Tanks {
    */
   blast(center, radius, damage, armorPen, falloff, owner, weapon) {
     const g = this.g;
+    // schwere Treffer (Raketen, Panzergranaten, Luftschlag) reißen auch Mauern und Bäume um, vom Einschlag weg
+    if (weapon !== 'brand' && weapon !== 'he' && damage >= 80) {
+      for (const b of g.arena.breakables.near(center, Math.min(2.2, radius * 0.35), _hits)) {
+        if (b.kind === 'prop' && this._carries(b)) continue;
+        this._topple(b, b.x - center.x || 0.01, b.z - center.z);
+      }
+    }
     for (const t of this.list) {
       if (t.wreck) continue;
       const d = this._box(t, center);
@@ -584,9 +936,16 @@ export class Tanks {
   // ---------- Bild für Bild ----------
   update(dt) {
     if (!this.list.length) return;
+    const br = this.g.arena.breakables;
+    br.update(dt);
+    if (br.shadowDirty) {
+      br.shadowDirty = false;
+      if (this.g.renderer.quality?.staticShadows) this.g.renderer.needsShadowBake = true;
+    }
     for (const t of this.list) {
       t.kick = Math.max(0, t.kick - dt * 2.2);
       this._interp(t);
+      this._runGear(t, dt);
       this._fx(t, dt);
     }
     const t = this.mine;
@@ -703,9 +1062,9 @@ export class Tanks {
     if (hit) _w.copy(_c).addScaledVector(_v, Math.max(1.5, hit.distance - 0.4));
     _w.y = Math.max(_w.y, base.y + 0.9);
     if (s <= 0) return out.copy(_w);
-    // Zielfernrohr des Richtschützen: links vorne auf dem Turm
-    _m.set(-0.75, 0, -1.05).applyAxisAngle(UP, t.yaw + t.turret).add(base);
-    _m.y += 2.62;
+    // Zielgerät des Richtschützen: rechts vorne auf dem Turm (wie beim Leopard 2), knapp hinter seinem Glas
+    _m.set(0.84, 0, -1.25).applyAxisAngle(UP, t.yaw + t.turret).add(base);
+    _m.y += 2.66;
     return out.lerpVectors(_w, _m, s);
   }
 
