@@ -26,7 +26,7 @@ export const ACTIONS = [
   { id: 'inspect', label: 'Waffe begutachten · im Hubschrauber: Flares', keys: ['KeyF'] },
   { id: 'scores', label: 'Statistik (halten)', keys: ['Tab'] },
   { id: 'chat', label: 'Schnellnachrichten öffnen (1 gegen 1)', keys: ['KeyT'] },
-  { id: 'ping', label: 'Markieren fürs Team (Stelle oder Gegner im Fadenkreuz)', keys: ['Mouse3', 'KeyV'] },
+  { id: 'ping', label: 'Markieren (fürs Team, im Battle Royale eigenes Ziel)', keys: ['Mouse3', 'KeyV'] },
 ];
 
 // Tasten, mit denen der Browser zusammen mit Strg zoomt (deutsche Tastatur: + ist BracketRight, - ist Slash)

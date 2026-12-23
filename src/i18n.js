@@ -920,7 +920,8 @@ const EN = {
   'Mit dem Anlegen eines Kontos stimmst du den Nutzungsbedingungen zu.': 'By creating an account you agree to the terms of use.',
 
   // Markieren fürs Team
-  'Markieren fürs Team (Stelle oder Gegner im Fadenkreuz)': 'Mark for your team (spot or opponent in the crosshair)',
+  'Markieren (fürs Team, im Battle Royale eigenes Ziel)': 'Mark (for your team, own waypoint in Battle Royale)',
+  'Dein Ziel': 'Your waypoint',
   'Markieren': 'Mark',
   'Geht im Team-Spiel': 'Works in team matches',
   'Gegner gesichtet!': 'Opponent spotted!',
@@ -1017,6 +1018,8 @@ const EN = {
   'Sichere Zone': 'Safe zone',
   'Außerhalb der Zone': 'Outside the zone',
   'zurück in den Kreis!': 'get back into the circle!',
+  'Sieg!': 'Victory!',
+  'Du bist der Letzte auf der Insel': 'You are the last one on the island',
   'Sieg! Du bist der Letzte auf der Insel': 'Victory! You are the last one on the island',
   'Deine Atombombe hat alle ausgelöscht': 'Your nuke wiped out everyone',
   'Alle anderen sind raus': 'Everyone else is out',

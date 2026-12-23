@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMOR, ARMS, BOMB, DRONE, DUEL, ECONOMY, GRENADES, KILLERS, MOVE, NUKE, SPECIAL, STREAKS, WEAPONS, WEAPON_IDS } from '../config.js';
+import { ARMOR, ARMS, BOMB, DRONE, DUEL, ECONOMY, GRENADES, ITEMS, KILLERS, MOVE, NUKE, SPECIAL, STREAKS, WEAPONS, WEAPON_IDS } from '../config.js';
 import { BOMB_SITES, MAP, SPAWNS } from '../world/map.js';
 import { Player, vestInfo } from '../player/player.js';
 import { FLAG } from '../game/remote.js';
@@ -433,6 +433,10 @@ export class Bot {
     this.style = Math.random() < 0.35 ? 'camp' : 'hunt';
     this.jitter = Math.random();
     this.crates = 0;
+    // Battle Royale: Verbandpäckchen und Mobile Deckungen aus Kisten (_care)
+    this.heals = 0;
+    this.covers = 0;
+    this.care = null;
     this.respawnT = 0;
     this.protectT = 0;
     this.plan = null;
@@ -813,7 +817,11 @@ export class Bot {
     const finishing = (this.plantT > BOMB.plantTime - 0.6) || (this.defuseT > BOMB.defuseTime - 1.2);
     let wish = null, look = null, sprint = false, crouch = false;
     const sky = fight || flee || this.plantT > 0 || this.defuseT > 0 ? null : this._skyTarget(dt);
-    if (fight && !finishing) {
+    const care = flee || sky ? null : this._care(dt, fight);
+    if (care) {
+      wish = care.wish;
+      crouch = care.crouch;
+    } else if (fight && !finishing) {
       this.plantT = this.defuseT = 0;
       const r = this._fight(dt);
       wish = r.wish;
@@ -833,7 +841,7 @@ export class Bot {
       crouch = !!o.crouch;
       this._idleWeapon();
     }
-    if ((!fight || finishing) && !sky) {
+    if ((!fight || finishing) && !sky && !care) {
       // Blick: frischer Treffer > Beobachtungspunkt > Laufrichtung
       let yaw = null, pitch = 0;
       const eye = this._eye(_e);
@@ -1315,6 +1323,52 @@ export class Bot {
       x.mag = x.def.mag;
       x.reserve = x.def.reserve;
     }
+    if (Math.random() < 0.55) this.heals = Math.min(3, this.heals + 1);
+    if (Math.random() < (this.level === 'leicht' ? 0.12 : 0.3)) this.covers = 1;
+  }
+
+  /**
+   * Battle Royale: Wer angeschlagen ist und beschossen wird, stellt eine Mobile Deckung zwischen sich und den Schützen
+   * und verbindet sich dahinter; ohne Deckung erst, wenn eine Weile Ruhe war. null = nichts zu tun
+   */
+  _care(dt, fight) {
+    const R = this.world.royale;
+    const b = this.body;
+    if (!R || !b.onGround || this.drop) return (this.care = null);
+    const now = this.time;
+    const still = { wish: null, crouch: true };
+    const c = this.care;
+    if (c?.kind === 'cover') {
+      c.t -= dt;
+      this._turn(dt, yawTo(c.x - b.feet.x, c.z - b.feet.z), 0, this.L.turn * 1.5);
+      if (c.t > 0) return still;
+      this.care = null;
+      if (!this.g.covers.build(b)) return null;
+      this.covers--;
+      this.g.audio.play('coverUp', { position: b.feet });
+      if (this.heals > 0) this.care = { kind: 'heal', t: 3, behind: true, since: now };
+      return still;
+    }
+    if (c?.kind === 'heal') {
+      // getroffen oder ohne Deckung entdeckt: abbrechen
+      if (this.alertAt > c.since + 0.1 || (fight && !c.behind)) return (this.care = null);
+      c.t -= dt;
+      if (c.t > 0) return still;
+      b.health = Math.max(b.health, Math.min(ITEMS.verband.max, b.health + ITEMS.verband.heal));
+      this.heals--;
+      this.care = this.heals > 0 && b.health < ITEMS.verband.max ? { ...c, t: ITEMS.verband.time, since: now } : null;
+      return still;
+    }
+    const z = R.zone();
+    if (z && Math.hypot(b.feet.x - z.x, b.feet.z - z.z) > z.r - 2) return null;
+    const hit = now - this.alertAt;
+    if (this.covers > 0 && hit < 1 && b.health < 70) {
+      const d = this._dist(this.alertPos);
+      if (d > 7 && d < 60) this.care = { kind: 'cover', t: ITEMS.barriere.time, x: this.alertPos.x, z: this.alertPos.z };
+    } else if (this.heals > 0 && b.health < 60 && !fight && hit > 4 && now - this.seenAt > 3) {
+      this.care = { kind: 'heal', t: ITEMS.verband.time, behind: false, since: now };
+    }
+    return this.care ? still : null;
   }
 
   _plant() {

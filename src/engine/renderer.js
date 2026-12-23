@@ -176,7 +176,7 @@ export class Renderer {
       g._overrideVisibility = function hideEffects() {
         const cache = this._visibilityCache;
         this.scene.traverse((o) => {
-          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.name === 'Himmel' || o.name === 'Gras')) {
+          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.name === 'Himmel' || o.name === 'Gras' || o.name === 'Möwen')) {
             o.visible = false;
             cache.push(o);
           }

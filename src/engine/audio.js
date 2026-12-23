@@ -919,6 +919,14 @@ export class Audio {
         this._noise(o, t + 0.15, { type: 'highpass', freq: 2500, q: 0.5, gain: 0.15, attack: 0.1, decay: 0.8 });
         break;
       }
+      // Feuerwerk nach dem Sieg: dumpfer Knall, danach Knistern
+      case 'firework': {
+        const o = this._out(pos, 0.55 * vol, 1, 30);
+        this._noise(o, t, { type: 'lowpass', freq: 900, freqEnd: 150, q: 0.7, gain: 1.1, decay: 0.5 });
+        this._tone(o, t, { freq: 95, freqEnd: 40, gain: 0.8, decay: 0.3 });
+        for (let i = 0; i < 9; i++) this._noise(o, t + 0.25 + Math.random() * 0.8, { type: 'highpass', freq: 3500 + Math.random() * 2500, q: 0.7, gain: 0.16, decay: 0.03 });
+        break;
+      }
       // Abschuss einer Rakete: Fauchen, das sich entfernt
       case 'rocketLaunch': {
         const o = this._out(pos, 0.9 * vol, 0.6, 14);

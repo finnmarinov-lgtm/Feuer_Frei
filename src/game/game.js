@@ -30,6 +30,7 @@ import { LootCrates } from './loot.js';
 import { SupplyDrops } from './supply.js';
 import { Covers } from './deckung.js';
 import { Grass } from '../world/gras.js';
+import { Gulls } from '../world/moewen.js';
 import { Drops } from './drops.js';
 import { Tanks } from './tank.js';
 import { Medals } from './medaillen.js';
@@ -51,6 +52,8 @@ const MAX_TICKS = 10;
 // Markieren: so weit reicht der Strahl, so oft darf man (Sekunden)
 const PING_RANGE = 150;
 const PING_EVERY = 0.5;
+// eigenes Ziel im Battle Royale: auch aus dem Flugzeug bis zum anderen Ende der Insel
+const MARK_RANGE = 700;
 // Kamera und Nebel am Boden und in der Luftansicht (Bomber, Atombombe von weitem): [nah, fern, Nebel ab, Nebel bis]
 // (am Boden reicht die Sicht weit in den Himmel: ein feindlicher Bomber kommt aus über einem Kilometer)
 const VIEW_GROUND = [0.03, 1600, 60, 220];
@@ -113,6 +116,7 @@ export class Game {
     this.viewCamera.add(fill, fill.target);
     this.arena = new Arena(assets, physics, this.scene);
     this.grass = new Grass(this);
+    this.gulls = new Gulls(this);
     // Uhrturm im Hof: Zeiger und Glocke laufen in der Zeit des Spieltakts
     setClockSource(() => this.frameTime ?? performance.now());
     this.arena.build();
@@ -302,6 +306,7 @@ export class Game {
     this.renderer.applyQuality(key, this.env.sun, this._renderScale(), this._extraMsaa());
     this.arena.setSimple(simple);
     this.grass.refresh(key);
+    this.gulls.refresh(key);
     this.effects.setSimple(simple);
     this.audio.hrtf = !simple;
     this.hud.radar.every = simple ? 1 / 20 : 1 / 30;
@@ -459,6 +464,7 @@ export class Game {
     this.arena.clear();
     this.arena.build();
     this.grass.refresh(this.renderer.qualityKey);
+    this.gulls.refresh(this.renderer.qualityKey);
     this.ammo.build();
     this.supply.clear();
     this.covers.clear();
@@ -998,6 +1004,11 @@ export class Game {
       this._h = window.innerHeight;
       if (this._w > 0 && this._h > 0) this.onResize();
     }
+    // Zeitlupe (letzter Treffer im Battle Royale): läuft in echter Zeit ab und geht weich in normales Tempo über
+    if (this.slowT > 0) {
+      this.slowT = this.state === 'playing' ? Math.max(0, this.slowT - dt) : 0;
+      dt *= 0.22 + 0.78 * Math.max(0, 1 - this.slowT / 0.6) ** 2;
+    }
     const input = this.input;
     let mouse = { x: 0, y: 0 };
     const playing = this.state === 'playing' && !this.renderPaused;
@@ -1109,6 +1120,7 @@ export class Game {
     this.tanks.update(dt);
     this.effects.update(dt);
     this.grass.update(dt, this.camera);
+    this.gulls.update(dt);
 
     // Kill-Cam und Gegner-Sicht: seine Waffe in der Hand statt der eigenen
     const kc = this.killcam;
@@ -1217,6 +1229,10 @@ export class Game {
     if (!input.consume('ping')) return;
     const m = this.match;
     if (m.spectator) return;
+    if (m.royale) {
+      this._mark();
+      return;
+    }
     if (!m.teamMode) {
       this.hud.message('Markieren', 'Geht im Team-Spiel', 1.5);
       return;
@@ -1239,6 +1255,25 @@ export class Game {
     if (!world && !foe) return;
     this.pingAt = now;
     m.sendPing(foe ? foe.point : _eye.clone().addScaledVector(_fwd, dist), foe ? 'gegner' : 'ort');
+  }
+
+  /**
+   * Battle Royale: eigenes Ziel setzen, auch schon im Flugzeug (Landeplatz). Es bleibt auf Bildschirm und Radar, bis
+   * man da ist; nochmal darauf gezeigt nimmt es weg.
+   */
+  _mark() {
+    const old = this.hud.pings.get('ziel');
+    this.camera.getWorldPosition(_eye);
+    this.camera.getWorldDirection(_fwd);
+    if (!this.player.alive) return;
+    if (old && old.pos.clone().sub(_eye).angleTo(_fwd) < 0.05) {
+      this.hud.unmark();
+      return;
+    }
+    const world = this.physics.raycast(_eye, _fwd, MARK_RANGE);
+    if (!world || world.distance < 2) return;
+    this.hud.mark(_eye.clone().addScaledVector(_fwd, world.distance));
+    this.audio.play('beep', { freq: 990 });
   }
 
   /**

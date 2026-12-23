@@ -591,7 +591,22 @@ export class Radar {
   // Markierungen der Mitspieler (hud.ping): Punkt mit Ring, der sich immer wieder ausbreitet
   _pings(c) {
     for (const mk of this.g.hud.pings.values()) {
-      const sx = this._sx(mk.pos.x), sy = this._sy(mk.pos.z);
+      let sx = this._sx(mk.pos.x), sy = this._sy(mk.pos.z);
+      if (mk.own) {
+        // eigenes Ziel: gestrichelte Linie dorthin, außerhalb des Ausschnitts am Rand
+        const g = this.g;
+        const f = g.drop.busy ? g.drop.mapPos : g.heli.flying ? g.heli.rpos : g.player.feet;
+        c.beginPath();
+        c.moveTo(this._sx(f.x), this._sy(f.z));
+        c.lineTo(sx, sy);
+        c.setLineDash([3 * this.u, 3 * this.u]);
+        c.lineWidth = 1.2 * this.u;
+        c.strokeStyle = 'rgba(242, 179, 61, 0.8)';
+        c.stroke();
+        c.setLineDash([]);
+        sx = Math.max(6, Math.min(this.w - 6, sx));
+        sy = Math.max(6, Math.min(this.h - 6, sy));
+      }
       const color = mk.foe ? '255, 80, 60' : '242, 179, 61';
       const k = (this.time * 1.4) % 1;
       c.beginPath();

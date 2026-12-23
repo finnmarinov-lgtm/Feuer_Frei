@@ -866,11 +866,30 @@ export class Hud {
     this.chatLine(name, foe ? 'Gegner gesichtet!' : 'Hier hin!', mine);
   }
 
+  /** eigenes Ziel im Battle Royale (game._mark): bleibt, bis man da ist */
+  mark(pos) {
+    this.unmark();
+    const el = document.createElement('div');
+    el.className = 'ping ziel pulse';
+    el.dataset.roh = '';
+    el.innerHTML = '<i></i><span></span>';
+    this.el.pings.appendChild(el);
+    this.pings.set('ziel', { el, text: el.lastChild, pos: pos.clone(), foe: false, own: true, t: Infinity, label: t('Dein Ziel') });
+  }
+
+  unmark() {
+    this.pings.get('ziel')?.el.remove();
+    this.pings.delete('ziel');
+  }
+
   // Markierungen auf dem Bildschirm (am Rand, wenn sie außerhalb liegen), zum Schluss verblassend
   _pings(dt, camera) {
     const w = window.innerWidth, h = window.innerHeight;
     for (const [key, mk] of this.pings) {
       mk.t -= dt;
+      // eigenes Ziel erreicht (nicht im Flug darüber)
+      const p = this.g.player;
+      if (mk.own && (!p.alive || (!this.g.airborne && Math.hypot(p.feet.x - mk.pos.x, p.feet.z - mk.pos.z) < 4))) mk.t = 0;
       if (mk.t <= 0) {
         mk.el.remove();
         this.pings.delete(key);
@@ -1076,9 +1095,9 @@ export class Hud {
   /** Ende im Battle Royale: Sieg oder Platz statt Runde gewonnen/verloren, ohne Prämie */
   royaleEnd(won, title, sub, wait = 0) {
     const r = this.el.roundEnd;
-    r.className = won ? 'win' : 'loss';
+    r.className = won ? 'win gross' : 'loss';
     r.querySelector('.title').textContent = title;
-    r.querySelector('.sub').textContent = `${sub} · Gleich kommt die Auswertung`;
+    r.querySelector('.sub').textContent = won ? sub : `${sub} · Gleich kommt die Auswertung`;
     r.querySelector('.bonus').textContent = '';
     this.roundEndT = wait;
     r.hidden = wait > 0;

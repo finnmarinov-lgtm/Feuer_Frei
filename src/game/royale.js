@@ -111,6 +111,8 @@ void main() {
 
 // Höhe der Wand (von 4 m unter dem Boden an, darüber ist sie ausgeblendet)
 const WALL_H = 35;
+// so lange dauert die Zeitlupe nach dem Sieg (echte Sekunden)
+const SLOW_END = 1.5;
 
 class Zone {
   constructor(game) {
@@ -455,6 +457,7 @@ export class RoyaleMatch extends TeamMatch {
     super.tick(dt);
     if (this.phase !== 'live') {
       this.zoneOut = false;
+      if (this.phase === 'end') this._party(dt);
       return;
     }
     this.liveT += dt;
@@ -523,7 +526,8 @@ export class RoyaleMatch extends TeamMatch {
   }
 
   _hostEndRound(win, why, lv = this.lives, by = undefined, tm = DUEL.roundEndTime) {
-    const patch = { ph: 'end', tm: Math.max(4, tm), w: [win === this.me ? 1 : 0, win === this.me ? 0 : 1], lv: { ...lv }, win, why };
+    // der Sieg bekommt etwas mehr Zeit (Zeitlupe, Feuerwerk)
+    const patch = { ph: 'end', tm: Math.max(win === this.me ? 5.5 : 4, tm), w: [win === this.me ? 1 : 0, win === this.me ? 0 : 1], lv: { ...lv }, win, why };
     if (by) patch.by = by;
     this._hostPhase(patch);
   }
@@ -549,11 +553,33 @@ export class RoyaleMatch extends TeamMatch {
     if (won) this.place = 1;
     else if (!this.place) this.place = 2;
     this.rounds.push({ won, draw: false, why: msg.why, kills: this.roundStats.kills, deaths: this.roundStats.deaths });
-    const wait = nuke ? 5.5 : 0;
-    g.hud.royaleEnd(won, won ? 'Sieg! Du bist der Letzte auf der Insel' : `Platz ${this.place} von ${this.roster.size}`, this._reason(msg), wait);
+    // beim Sieg erst nach der Zeitlupe (die Anzeige läuft mit ihr langsamer)
+    const wait = nuke ? 5.5 : won ? 0.4 : 0;
+    g.hud.royaleEnd(won, won ? 'Sieg!' : `Platz ${this.place} von ${this.roster.size}`, won && !nuke ? 'Du bist der Letzte auf der Insel' : this._reason(msg), wait);
     g.audio.play(won ? 'roundWin' : 'roundLose', { delay: wait });
     g.player.frozen = true;
     this.respawnT = 0;
+    // der letzte Treffer in Zeitlupe, dann Feuerwerk über der Insel
+    if (won && !nuke) {
+      g.slowT = SLOW_END;
+      this.partyT = 0.5;
+      this.partyN = 14;
+    }
+  }
+
+  /** Feuerwerk nach dem Sieg: Raketen rund um einen herum, möglichst im Blickfeld */
+  _party(dt) {
+    if (!(this.partyN > 0)) return;
+    this.partyT -= dt;
+    if (this.partyT > 0) return;
+    this.partyT = 0.16 + Math.random() * 0.28;
+    this.partyN--;
+    const p = this.g.player;
+    const a = p.yaw + (Math.random() - 0.5) * 1.5;
+    const r = 26 + Math.random() * 22;
+    _w.set(p.feet.x - Math.sin(a) * r, p.feet.y + 12 + Math.random() * 13, p.feet.z - Math.cos(a) * r);
+    this.g.effects.firework(_w);
+    this.g.audio.play('firework', { position: _w });
   }
 
   _reason(msg) {
@@ -689,7 +715,10 @@ export class RoyaleMatch extends TeamMatch {
       if (w && !(w.id === 'natter' && list.length)) list.push({ id: w.id, mag: w.mag, reserve: w.reserve });
     }
     if (bot.roundArmor?.armor > 0) list.push({ id: bot.roundArmor.helmet ? 'helmet' : 'vest' });
-    if (Math.random() < 0.6) list.push({ id: Math.random() < 0.65 ? 'verband' : 'platte' });
+    // was sie aus Kisten hatte und nicht mehr gebraucht hat
+    if (bot.heals > 0) list.push({ id: 'verband' });
+    else if (Math.random() < 0.4) list.push({ id: Math.random() < 0.4 ? 'verband' : 'platte' });
+    if (bot.covers > 0) list.push({ id: 'barriere' });
     list.push({ id: 'ammo' });
     this.g.drops.spill(list, new THREE.Vector3(b.feet.x, b.feet.y + 0.8, b.feet.z));
   }

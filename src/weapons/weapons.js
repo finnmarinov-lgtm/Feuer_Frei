@@ -170,7 +170,20 @@ export class WeaponSystem {
     return def.pelletSpread * k;
   }
 
+  /** nach längeren Salven steigt kurz Rauch aus der Mündung, sobald man aufhört (nicht vor dem Visier) */
+  _barrelSmoke(dt) {
+    if (!(this.heat > 0)) return;
+    this.heat = Math.max(0, this.heat - dt * 0.45);
+    this.heatWait -= dt;
+    if (this.heat < 0.35 || this.heatWait > 0 || this.ads > 0.4 || !this.g.player.alive || this.active?.def.item) return;
+    this.heatWait = 0.05;
+    this.g.player.eyePosition(_eye);
+    this.g.viewmodel.muzzleWorld(_muzzle, _eye);
+    this.g.effects.barrelSmoke(_muzzle, Math.min(1, this.heat));
+  }
+
   tick(dt, input) {
+    this._barrelSmoke(dt);
     this.time += dt;
     const inv = this.inv;
     const p = this.g.player;
@@ -415,6 +428,9 @@ export class WeaponSystem {
     this.g.audio.shot(def.sound);
     this.g.viewmodel.muzzleWorld(_muzzle, _eye);
     this.g.effects.muzzleFlash(_muzzle);
+    // der Lauf wird warm (smoke)
+    this.heat = Math.min(1.6, (this.heat || 0) + (def.pellets || def.scope ? 0.7 : 0.09));
+    this.heatWait = 0.12;
     // Endpunkte für das Spiel des Gegners (Leuchtspur, Einschläge)
     const ends = [];
     let tracer = false;

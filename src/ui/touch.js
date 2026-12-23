@@ -333,8 +333,8 @@ export class TouchControls {
     }
     this._toggle(this.el.buy, m.canBuy);
     this._toggle(this.el.chat, g.mode === 'duel');
-    // Markieren gibt es nur im Team-Spiel (Stelle in der Bildmitte, wie mit der Taste)
-    this._toggle(this.el.ping, !!m.teamMode && !m.spectator);
+    // Markieren gibt es im Team-Spiel und als eigenes Ziel im Battle Royale (Stelle in der Bildmitte)
+    this._toggle(this.el.ping, (!!m.teamMode || !!m.royale) && !m.spectator);
     // Abschussserie: zeigt die nächste (Ring füllt sich mit den Abschüssen) bzw. die beste, die bereit ist
     const opts = m.streakOptions();
     const ids = m.streakIds();

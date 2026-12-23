@@ -173,6 +173,8 @@ function randomDir(out, normal, spread) {
   return out.add(normal).normalize();
 }
 
+const FIREWORK = [[3, 0.12, 0.06], [0.08, 0.5, 3.2], [3.4, 1.5, 0.05], [0.08, 1.9, 0.18], [2.4, 0.12, 1.7]];
+
 const SURFACE_DUST = {
   sand: [0.52, 0.42, 0.3],
   stone: [0.64, 0.6, 0.54],
@@ -184,11 +186,11 @@ const SURFACE_DUST = {
 export class Effects {
   constructor(scene) {
     this.scene = scene;
-    this.sparks = new Particles(500, sparkTexture(), true);
+    this.sparks = new Particles(600, sparkTexture(), true);
     this.dust = new Particles(800, puffTexture(3), false, 0.55);
     // Feuerball und Qualm von Explosionen
     this.fire = new Particles(320, billowTexture(), false, 0.8);
-    this.chips = new Particles(400, sparkTexture(), false);
+    this.chips = new Particles(700, sparkTexture(), false);
     scene.add(this.fire.points, this.sparks.points, this.dust.points, this.chips.points);
 
     // Einschusslöcher als kleine Decals, die ältesten werden wiederverwendet
@@ -479,6 +481,26 @@ export class Effects {
       m.scale.setScalar(3.2 * scale);
       m.visible = true;
     }
+  }
+
+  /** Feuerwerk (Sieg im Battle Royale): eine Kugel aus fallenden Funken, dazu ein heller Kern */
+  firework(pos) {
+    const c = FIREWORK[Math.floor(Math.random() * FIREWORK.length)];
+    _v.set(0, 0, 0);
+    this.sparks.spawn(pos, _v, { color: [6, 5.4, 4.4], life: 0.18, size0: 2, size1: 5 });
+    const power = 9 + Math.random() * 4;
+    for (let i = 0; i < 70; i++) {
+      _v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(power * (0.85 + Math.random() * 0.2));
+      // satte Farben: deckend statt aufgehellt, sonst wären sie vor dem hellen Himmel blass
+      const p = i % 5 ? this.chips : this.sparks;
+      p.spawn(pos, _v, { color: i % 5 ? c : [5, 4.6, 3.8], life: 1.2 + Math.random() * 0.8, size0: 0.75, size1: 0.28, gravity: 2.6, drag: 1.7 });
+    }
+  }
+
+  /** ein Hauch Rauch aus dem heißen Lauf (weapons.js) */
+  barrelSmoke(pos, k) {
+    _v.set((Math.random() - 0.5) * 0.12, 0.25 + Math.random() * 0.15, (Math.random() - 0.5) * 0.12);
+    this.dust.spawn(pos, _v, { color: [0.62, 0.62, 0.64], life: 0.7 + Math.random() * 0.5, size0: 0.02, size1: 0.2, alpha: 0.26 * k, gravity: -0.25, drag: 1.2 });
   }
 
   update(dt) {
