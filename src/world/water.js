@@ -27,7 +27,14 @@ uniform vec3 uAmb0;
 uniform vec3 uAmbY;
 // Ufer einer runden Insel: Radius und Breite des hellen Streifens (0 = keiner)
 uniform vec2 uShore;
+// Insel: Grundradius der Küste (0 = keine). Dieselbe Formel wie coast() und groundY() in insel.js
+uniform float uCoast;
 varying vec3 vW;
+// Abstand zur Wasserlinie (Meter, nach außen positiv)
+float offshore(vec2 p) {
+  float a = atan(p.y, p.x);
+  return length(p) - uCoast - 5.0 * (1.0 + sin(3.0 * a + 0.7)) - 3.0 * (1.0 + sin(7.0 * a + 2.1)) - 5.5;
+}
 void main() {
   vec3 V = cameraPosition - vW;
   float dist = length(V);
@@ -44,6 +51,21 @@ void main() {
   float shore = uShore.x > 0.0 ? 1.0 - smoothstep(uShore.x, uShore.x + uShore.y, length(vW.xz) + (a.x - 0.5) * 9.0) : 0.0;
   vec3 body = mix(vec3(0.012, 0.07, 0.092), vec3(0.075, 0.24, 0.225), shore) * light;
   vec3 col = mix(body, sky, F);
+  if (uCoast > 0.0) {
+    float d = offshore(vW.xz);
+    if (d < 14.0) {
+      // seicht: der Sand scheint durch
+      float shallow = 1.0 - smoothstep(-0.5, 5.0, d);
+      col = mix(col, vec3(0.3, 0.26, 0.17) * light, shallow * 0.72 * (1.0 - F));
+      // Brandung: schmale Schaumkämme laufen auf den Strand zu, dazu ein Saum, der auf und ab leckt
+      float rough = (a.x - 0.5) * 2.4 + (b.y - 0.5) * 3.4;
+      float roll = fract((d + rough) / 5.2 + uTime * 0.13);
+      float crest = smoothstep(0.8, 0.93, roll) * (1.0 - smoothstep(0.96, 1.0, roll)) * (1.0 - smoothstep(4.0, 12.0, d));
+      float edge = 1.0 - smoothstep(0.1, 1.0, d + rough * 0.5 - 0.55 * sin(uTime * 0.82) - 0.1);
+      float holes = smoothstep(0.32, 0.62, texture2D(uWaves, vW.xz / 2.3 + uTime * 0.02).x + 0.12);
+      col = mix(col, vec3(0.8, 0.85, 0.86) * light, clamp((crest * 0.6 + edge * 0.85) * (0.45 + 0.55 * holes), 0.0, 0.92));
+    }
+  }
   col += uSunColor * 5.0 * pow(max(0.0, dot(R, uSunDir)), 260.0);
   col = mix(col, uHaze, 1.0 - exp(-dist * dist / 2400000.0));
   gl_FragColor = vec4(col, 1.0);
@@ -102,6 +124,7 @@ export function waterMaterial(map) {
     uniforms: {
       uWaves: { value: waveTexture() }, uTime: WATER_TIME, uHaze: HAZE,
       uSunDir: LIGHT.uSunDir, uSunColor: LIGHT.uSunColor, uAmb0: LIGHT.uAmb0, uAmbY: LIGHT.uAmbY,
+      uCoast: { value: map.coast || 0 },
       uShore: { value: new THREE.Vector2(map.shore?.[0] || 0, map.shore?.[1] || 1) },
     },
     vertexShader: VERT,

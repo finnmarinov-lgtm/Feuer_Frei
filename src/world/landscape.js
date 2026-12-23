@@ -59,6 +59,9 @@ void main() {
   vXZ = position.xz;
   vSteep = 1.0 - n.y;
 }`;
+// durchsichtig: kein Luftbild
+const CLEAR = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+CLEAR.needsUpdate = true;
 const GROUND_FRAG = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
@@ -420,7 +423,7 @@ export class Landscape {
           ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
           ...LIGHT,
           uGrain: { value: this.grain },
-          uOver: { value: null },
+          uOver: { value: CLEAR },
           uOverRect: { value: new THREE.Vector4(-PAINT.half, -PAINT.half, 1 / (2 * PAINT.half), 1 / (2 * PAINT.half)) },
         },
         vertexShader: GROUND_VERT,
@@ -1071,6 +1074,8 @@ export class Landscape {
     this._empty();
     this.over?.dispose();
     this.over = null;
+    // sonst lägen Felder und Straßen der vorigen Karte auf den Inseln am Horizont (panorama.js)
+    this.mats.land.uniforms.uOver.value = CLEAR;
     this.plan = null;
     this.vales = null;
     this.hs = null;

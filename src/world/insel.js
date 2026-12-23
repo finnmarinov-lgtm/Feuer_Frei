@@ -731,7 +731,9 @@ const smooth = (a, b, v) => {
   return t * t * (3 - 2 * t);
 };
 /** Abstand der Küste (wo das Gelände abfällt) je Richtung: unregelmäßig, nie innerhalb der Grenze */
-const coast = (a) => R_WALL + 2 + 5 * (1 + Math.sin(3 * a + 0.7)) + 3 * (1 + Math.sin(7 * a + 2.1));
+// (dieselbe Formel steht in water.js für die Brandung)
+const COAST = R_WALL + 2;
+const coast = (a) => COAST + 5 * (1 + Math.sin(3 * a + 0.7)) + 3 * (1 + Math.sin(7 * a + 2.1));
 
 // Feldwege vom Dorf zu den Orten am Rand
 const ROADS = [
@@ -810,6 +812,9 @@ function groundColor(x, z) {
     blend = Math.max(blend, beach);
     col = col.map((v, i) => v * (1 - beach) + [1.5, 1.62, 1.85][i] * beach);
   }
+  // nasser Sand an der Wasserlinie
+  const wet = smooth(c + 1.8, c + 4.8, r);
+  if (wet > 0) col = col.map((v) => v * (1 - wet * 0.42));
   const deep = smooth(c + 4, c + 16, r);
   if (deep > 0) col = col.map((v) => v * (1 - deep * 0.45));
   return [col[0], col[1], col[2], blend];
@@ -957,6 +962,7 @@ export const INSEL = {
   fog: [90, 420],
   // Ufer: ab hier ist das Wasser hell und wird nach außen tief (Radius, Breite)
   shore: [112, 34],
+  coast: COAST,
   bounce: 0x9c9a5e,
   water: -1.0,
   waterSize: 16000,
