@@ -1024,12 +1024,19 @@ export class Game {
       if (this.buyMenu.open && (!this.match.canBuy || !this.player.alive)) this.closeBuyMenu();
       this._quickChat(input);
       this._ping(input);
+      this._map(input);
       this._special(input);
       if (duel) this.killcam.handleInput(input);
       this.hud.showStats(input.isDown('scores'));
       mouse = input.takeMouse();
       const look = input.takeLook();
-      if (this.piloting || this.nuke.cine) {
+      if (this.mapView) {
+        // große Karte: die Maus schiebt das Zielkreuz, laufen kann man weiter
+        const k = this.hud.radar.k || 1, b = MAP.bounds;
+        this.mapView.x = Math.min(b.x1, Math.max(b.x0, this.mapView.x + (mouse.x + look.x * 4) / k));
+        this.mapView.z = Math.min(b.z1, Math.max(b.z0, this.mapView.z + (mouse.y + look.y * 4) / k));
+        mouse = { x: 0, y: 0 };
+      } else if (this.piloting || this.nuke.cine) {
         // im Bomber lenkt die Maus das Flugzeug, im Hubschrauber zielt sie; mit gehaltener Ducken-Taste (C)
         // sieht man sich stattdessen um
         const fl = this.freeLook;
@@ -1054,6 +1061,7 @@ export class Game {
       input.takeLook();
       this.freeLook.held = false;
       if (this.airstrikes.targeting) this.airstrikes.cancel();
+      this.mapView = null;
       if (simulate) input.releaseAll();
     }
     if (simulate) {
@@ -1255,6 +1263,47 @@ export class Game {
     if (!world && !foe) return;
     this.pingAt = now;
     m.sendPing(foe ? foe.point : _eye.clone().addScaledVector(_fwd, dist), foe ? 'gegner' : 'ort');
+  }
+
+  /** Battle Royale: große Karte auf und zu (Taste M, am Handy das Radar antippen); Klick setzt das Ziel, Rechtsklick nimmt es weg */
+  _map(input) {
+    const may = this._mapOk();
+    if (input.consume('map') && may) this.toggleMap();
+    if (!this.mapView) return;
+    if (!may) this.mapView = null;
+    else if (input.firePressed) {
+      input.firePressed = false;
+      // die noch gehaltene Maustaste ist kein Schuss
+      this.weapons.holdFire = true;
+      this.markMap(this.mapView.x, this.mapView.z);
+    } else if (input.altPressed) {
+      input.altPressed = false;
+      this.hud.unmark();
+      this.mapView = null;
+    }
+  }
+
+  _mapOk() {
+    const m = this.match;
+    return !!m?.royale && !m.spectator && this.player.alive && m.phase !== 'end' && m.phase !== 'over' && !this.airstrikes.targeting && !this.nuke.cine;
+  }
+
+  toggleMap() {
+    if (this.mapView) {
+      this.mapView = null;
+      return;
+    }
+    if (!this._mapOk()) return;
+    const p = this.hud.pings.get('ziel')?.pos || (this.drop.busy ? this.drop.mapPos : this.heli.flying ? this.heli.rpos : this.player.feet);
+    this.mapView = { x: p.x, z: p.z };
+  }
+
+  /** Ziel auf der Karte: das Oberste an dieser Stelle */
+  markMap(x, z) {
+    this.mapView = null;
+    const hit = this.physics.raycast(_eye.set(x, 60, z), _fwd.set(0, -1, 0), 80);
+    this.hud.mark(new THREE.Vector3(x, hit ? 60 - hit.distance : 0, z));
+    this.audio.play('beep', { freq: 990 });
   }
 
   /**

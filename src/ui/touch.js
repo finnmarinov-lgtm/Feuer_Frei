@@ -81,7 +81,17 @@ export class TouchControls {
     // anderen Fingern, die Karte liegt über Stick und Blickfläche)
     this.root.addEventListener('pointerdown', (e) => {
       const as = this.g.airstrikes;
-      if (!as.targeting) return;
+      if (!as.targeting) {
+        // Battle Royale: Radar antippen öffnet die große Karte, darauf tippen setzt das Ziel, daneben schließt
+        const g = this.g;
+        const p = g._mapOk?.() ? g.hud.radar.toWorld(e.clientX, e.clientY) : null;
+        if (!g.mapView && !p) return;
+        e.stopPropagation();
+        e.preventDefault();
+        if (g.mapView && p) g.markMap(p.x, p.z);
+        else g.toggleMap();
+        return;
+      }
       const radar = this.g.hud.radar;
       const at = (ev) => radar.toWorld(ev.clientX, ev.clientY);
       if (!at(e)) return;

@@ -26,6 +26,7 @@ export const ACTIONS = [
   { id: 'inspect', label: 'Waffe begutachten · im Hubschrauber: Flares', keys: ['KeyF'] },
   { id: 'scores', label: 'Statistik (halten)', keys: ['Tab'] },
   { id: 'chat', label: 'Schnellnachrichten öffnen (1 gegen 1)', keys: ['KeyT'] },
+  { id: 'map', label: 'Große Karte mit Zielwahl (Battle Royale)', keys: ['KeyM'] },
   { id: 'ping', label: 'Markieren (fürs Team, im Battle Royale eigenes Ziel)', keys: ['Mouse3', 'KeyV'] },
 ];
 

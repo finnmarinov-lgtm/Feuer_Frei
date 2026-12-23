@@ -943,6 +943,12 @@ export const INSEL = {
   // Radar: Ausschnitt von 80 m Breite um den Spieler, die Insel rund mit Meer drumherum
   radarSpan: 80,
   radarRound: R_WALL,
+  // Orte: Namen auf der großen Karte und unten im Radar (Mitte, Umkreis)
+  places: [
+    { name: 'Dorf', x: 0, z: -2, r: 32 }, { name: 'Militärbasis', x: 52, z: -50, r: 27 }, { name: 'Funkstation', x: 84, z: 14, r: 16 },
+    { name: 'Leuchtturm', x: 66, z: 70, r: 15 }, { name: 'Hafen', x: 0, z: 85, r: 29 }, { name: 'Kontrollposten', x: -51, z: 54, r: 15 },
+    { name: 'Bauernhof', x: -70, z: 11, r: 26 }, { name: 'Burgruine', x: -35, z: -78, r: 18 },
+  ],
   size: [300, 300],
   // Schatten nur um den Spieler (wandern mit), sonst wären sie auf 200 m viel zu grob
   shadow: 46,

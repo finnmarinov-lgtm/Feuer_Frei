@@ -1378,11 +1378,15 @@ export class Hud {
       el.special.classList.toggle('ready', any);
     }
     const targeting = this.g.airstrikes.targeting;
-    this._show(el.specialHint, targeting);
+    // dieselbe Zeile erklärt auch die große Karte im Battle Royale
+    const map = !targeting && !!this.g.mapView;
+    this._show(el.specialHint, targeting || map);
     const touch = this.g.input.touch;
-    if (targeting && el.specialHint._touch !== touch) {
-      el.specialHint._touch = touch;
-      el.specialHint.innerHTML = touch
+    const kind = `${touch}${map}`;
+    if ((targeting || map) && el.specialHint._touch !== kind) {
+      el.specialHint._touch = kind;
+      el.specialHint.innerHTML = map ? (touch ? 'Karte: Ziel antippen · daneben tippen schließt'
+        : `<kbd>Linksklick</kbd> Ziel setzen · <kbd>Rechtsklick</kbd> Ziel löschen · <kbd>${escapeHtml(this.g.input.label('map'))}</kbd> schließen`) : touch
         ? 'Luftschlag: Ziel auf der Karte antippen · roter Knopf bestätigt · Flugzeug bricht ab'
         : `Luftschlag: Ziel mit der Maus auf der Karte wählen · <kbd>Linksklick</kbd> bestätigen · <kbd>Rechtsklick</kbd> oder <kbd>${escapeHtml(this.g.input.label('special'))}</kbd> abbrechen`;
     }

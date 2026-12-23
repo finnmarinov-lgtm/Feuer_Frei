@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BOMB, GRENADES, SPECIAL } from '../config.js';
 import { BUY_ZONES, MAP } from '../world/map.js';
 import { otherTeam } from '../game/sides.js';
+import { t } from '../i18n.js';
 
 // Radar oben links wie in CS: die Karte von oben (Boden hell, Wände dunkel, Kisten und halbhohe
 // Mauern dazwischen), darauf man selbst als Pfeil in Blickrichtung, die Mitspieler als Punkte und
@@ -21,6 +22,9 @@ const FLOOR = 'rgba(190, 185, 172, 0.78)';
 const LOW = 'rgba(96, 98, 104, 0.92)';
 const STAIR = 'rgba(152, 148, 138, 0.92)';
 const WALL = 'rgba(24, 26, 31, 0.96)';
+// Insel von oben: Wiese und Erde (mal der Tönung aus MAP.groundColor)
+const MEADOW = [118, 140, 96];
+const EARTH = [186, 158, 122];
 const SEA = 'rgba(58, 96, 128, 0.82)';
 const BUSH = 'rgba(92, 128, 70, 0.75)';
 const TREE = 'rgba(48, 82, 40, 0.9)';
@@ -140,6 +144,29 @@ export class Radar {
     return this.oz + z * this.k;
   }
 
+  /** Boden der Insel von oben, ein Bildpunkt pro Meter (einmal pro Karte berechnet) */
+  _ground() {
+    if (this.groundId === MAP.id) return this.ground;
+    const n = Math.ceil(MAP.radarRound * 2);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = n;
+    const g = cv.getContext('2d');
+    const img = g.createImageData(n, n);
+    const s = [0, 0, 0, 0];
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const c = MAP.groundColor(i + 0.5 - n / 2, j + 0.5 - n / 2, s) || s;
+        const q = Math.min(1, c[3] * 1.15);
+        const o = (j * n + i) * 4;
+        for (let a = 0; a < 3; a++) img.data[o + a] = Math.min(235, (MEADOW[a] * (1 - q) + EARTH[a] * q) * c[a]);
+        img.data[o + 3] = 235;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    this.groundId = MAP.id;
+    return (this.ground = cv);
+  }
+
   // Grundriss der Karte: Boden, dann niedrige Teile, Treppen, zuletzt die hohen Wände obendrauf
   _paintMap() {
     const a = this.g.arena;
@@ -158,11 +185,21 @@ export class Radar {
     if (MAP.radarRound) {
       // runde Insel: ringsum Meer
       c.fillStyle = SEA;
-      rect(b.x0 - PAD, b.z0 - PAD, b.x1 + PAD, b.z1 + PAD);
+      // (auch neben der Karte, wenn sie groß ist)
+      c.fillRect(-4096, -4096, 8192, 8192);
       c.beginPath();
       c.arc(this._sx(0), this._sy(0), MAP.radarRound * k, 0, Math.PI * 2);
       c.fillStyle = FLOOR;
       c.fill();
+      if (MAP.groundColor) {
+        // Wiese, Wege, Felder und Strand in den Farben des Bodens
+        const R = MAP.radarRound;
+        c.save();
+        c.clip();
+        c.imageSmoothingEnabled = true;
+        c.drawImage(this._ground(), this._sx(-R), this._sy(-R), 2 * R * k, 2 * R * k);
+        c.restore();
+      }
     } else {
       c.fillStyle = FLOOR;
       rect(b.x0, b.z0, b.x1, b.z1);
@@ -263,7 +300,7 @@ export class Radar {
     const g = this.g;
     const as = g.airstrikes;
     // beim Luftschlag gibt es die Karte auch, wenn das Radar abgeschaltet ist
-    const big = as.targeting;
+    const big = as.targeting || !!g.mapView;
     const on = g.settings.radar !== false;
     if (this.el.hidden !== !(on || big)) this.el.hidden = !(on || big);
     if (document.body.classList.contains('radar') !== on) document.body.classList.toggle('radar', on);
@@ -318,7 +355,9 @@ export class Radar {
     if (g.drop.active) this._drop(c, g.drop);
     if (g.player.alive && !g.airborne) this._arrow(c, g.player.feet.x, g.player.feet.z, g.player.yaw, ME, 6.5 * this.u);
     if (g.heli.flying) this._heli(c, g.heli.rpos, g.heli.aimYaw);
-    if (big) this._cursor(c, as);
+    if (MAP.places) this._places(c, big);
+    if (as.targeting) this._cursor(c, as);
+    else if (big) this._pointer(c, g.mapView);
   }
 
   // laufende Luftschläge: roter Kreis, solange er auch in der Welt zu sehen ist
@@ -397,6 +436,44 @@ export class Radar {
     c.arc(sx, sy, 2.2, 0, Math.PI * 2);
     c.fillStyle = `rgb(${color})`;
     c.fill();
+  }
+
+  // Ortsnamen: groß alle, klein der, an dem man gerade ist
+  _places(c, big) {
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    c.font = `700 ${big ? Math.round(9.5 * this.u) : 12}px Rajdhani, sans-serif`;
+    const write = (text, x, y) => {
+      c.lineWidth = 3.5;
+      c.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+      c.strokeText(text, x, y);
+      c.fillStyle = '#fff';
+      c.fillText(text, x, y);
+    };
+    if (big) {
+      for (const p of MAP.places) write(t(p.name), this._sx(p.x), this._sy(p.z));
+      return;
+    }
+    const g = this.g;
+    const f = g.drop.busy ? g.drop.mapPos : g.heli.flying ? g.heli.rpos : g.player.feet;
+    const at = MAP.places.find((p) => Math.hypot(p.x - f.x, p.z - f.z) < p.r);
+    if (at) write(t(at.name), this.w / 2, this.h - 10);
+  }
+
+  // Zielkreuz auf der großen Karte
+  _pointer(c, at) {
+    const sx = this._sx(at.x), sy = this._sy(at.z);
+    for (const [w, color] of [[4.5, 'rgba(0, 0, 0, 0.7)'], [2, '#f2b33d']]) {
+      c.beginPath();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        c.moveTo(sx + dx * 4, sy + dy * 4);
+        c.lineTo(sx + dx * 12, sy + dy * 12);
+      }
+      c.lineWidth = w;
+      c.strokeStyle = color;
+      c.stroke();
+    }
   }
 
   // Startbereiche: der eigene in der eigenen Teamfarbe, der andere in der des Gegners
