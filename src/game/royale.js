@@ -244,6 +244,9 @@ export class RoyaleMatch extends TeamMatch {
     this.liveT = 0;
     this.burnT = 0;
     this.zoneOut = false;
+    // Zweite Chance: schon verbraucht, Sekunden bis zum erneuten Absprung
+    this.againUsed = false;
+    this.againT = 0;
   }
 
   // jeder gegen jeden (Startpunkte und Zone für die KI, siehe squad.js und bot.js)
@@ -414,12 +417,15 @@ export class RoyaleMatch extends TeamMatch {
     this.winner = null;
     this.outT = 0;
     this.liveT = 0;
+    this.againUsed = false;
+    this.againT = 0;
     this.stats.crates = 0;
     const nav = g.navs?.[MAP.id] || null;
     this._placeSpots(nav);
     this.zone.reset(nav);
     this.zone.show();
     g.supply.clear();
+    g.covers.clear();
     g.loot.build(nav);
     document.body.classList.add('royale');
     this.timer = ROYALE.freeze;
@@ -453,10 +459,16 @@ export class RoyaleMatch extends TeamMatch {
     }
     this.liveT += dt;
     // die Zone wartet, bis alle aus dem Flugzeug unten sind (game/drop.js, höchstens eine Minute)
-    if (!this.g.drop.holding) this.zone.tick(dt);
+    if (!this.g.drop.holding) {
+      const before = this.zone.i;
+      this.zone.tick(dt);
+      if (this.zone.i !== before && this.zone.i === ROYALE.again.phases && !this.againUsed) this.g.hud.message('Letztes Leben', 'Ab jetzt gibt es keine Zweite Chance mehr', 2.6);
+    }
     this.g.supply.tick(dt, this.zone);
     this.zone.show();
+    this.g.covers.tick();
     this._burn(dt);
+    this._tickAgain(dt);
     if (this.outT > 0) {
       this.outT -= dt;
       if (this.outT <= 0) this._hostPhase({ ph: 'over', tm: 0 });
@@ -559,6 +571,10 @@ export class RoyaleMatch extends TeamMatch {
     this.stats.deaths++;
     if (this.roundStats) this.roundStats.deaths++;
     this.respawnT = 0;
+    if (this._canReturn) {
+      this._secondChance({ by, w, head });
+      return;
+    }
     // Platz: alle, die jetzt noch leben, und man selbst
     this.place = 1 + this.aliveKeys().filter((k) => k !== this.me).length;
     this._queue({ t: 'dead', by, w, h: head ? 1 : 0 }, true);
@@ -570,6 +586,78 @@ export class RoyaleMatch extends TeamMatch {
     // gleich vorbei, wenn nur noch einer übrig ist (sonst kurz zuschauen, dann die Auswertung)
     if (this.place > 2) this.outT = ROYALE.outTime;
     this._hostDeath(this.me);
+  }
+
+  // ---------- Zweite Chance (ROYALE.again) ----------
+  /** gibt es für diesen Tod noch eine? */
+  get _canReturn() {
+    const A = ROYALE.again;
+    return !this.againUsed && this.phase === 'live' && this.zone.i < A.phases
+      && this.aliveKeys().filter((k) => k !== this.me && this.isAlive(k)).length >= A.left;
+  }
+
+  /** Anzeige oben (hud.js): solange man sie noch hat */
+  get againReady() {
+    return !this.againUsed && this.zone.i < ROYALE.again.phases;
+  }
+
+  /** Tod mit Zweiter Chance: Man bleibt im Spiel, die eigenen Sachen bleiben liegen, gleich geht es zurück */
+  _secondChance({ by, w, head }) {
+    const g = this.g;
+    this.againUsed = true;
+    this.againT = ROYALE.again.time;
+    this._queue({ t: 'dead', by, w, h: head ? 1 : 0 }, true);
+    this._score(this.me, by);
+    this._feed(by, this.me, w, head);
+    this._spillOwn();
+    const who = by === this.me ? 'Selbst erwischt' : by === 'zone' ? 'Die Zone hat dich erwischt' : `${this.name(by)} hat dich erwischt`;
+    g.hud.message('Zweite Chance', `${who} · Du springst gleich noch einmal ab`, 3.2);
+    g.killcam.start(by === 'zone' ? null : by, w, true);
+  }
+
+  /** alles, was man dabeihatte, liegt dort, wo man lag (so weit es dort Boden gibt) */
+  _spillOwn() {
+    const g = this.g;
+    const inv = g.weapons.inv;
+    const f = g.player.feet;
+    const list = [];
+    for (const k of inv.keys) {
+      const s = inv.slots[k];
+      if (s && k !== 'knife' && s.id !== 'natter') list.push({ id: s.id, count: s.count ?? 1, mag: s.mag, reserve: s.reserve });
+    }
+    if (g.player.armor > 0) list.push({ id: g.player.helmet ? 'helmet' : 'vest' });
+    if (list.length && !g.airborne) g.drops.spill(list, new THREE.Vector3(f.x, f.y + 0.8, f.z));
+    inv.reset();
+    g.player.armor = 0;
+    g.player.helmet = false;
+  }
+
+  _tickAgain(dt) {
+    if (this.againT <= 0) return;
+    this.againT -= dt;
+    const g = this.g;
+    // der abgeschossene Hubschrauber fällt noch: erst danach
+    if (this.againT > 0) return;
+    if (g.heli.crashing) {
+      this.againT = 0.2;
+      return;
+    }
+    g.killcam.stop();
+    const s = this.zone.safe;
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.min(s.r * 0.7, 40) * Math.sqrt(Math.random());
+    const p = g.player;
+    _w.set(s.x + Math.cos(a) * r, 0, s.z + Math.sin(a) * r);
+    p.spawn(_w, Math.atan2(_w.x - s.x, _w.z - s.z));
+    p.health = 100;
+    p.frozen = false;
+    g.weapons.inv.reset();
+    g.weapons.resetForRound();
+    g.viewmodel.root.visible = true;
+    this.protectT = DUEL.spawnProtect;
+    g.drop.again(_w, p.yaw, ROYALE.again.alt);
+    g.audio.play('roundStart');
+    g.hud.message('Zweite Chance', `Such dir einen Landeplatz · Fallschirm mit ${g.hint('jump')}`, 3);
   }
 
   _feed(killer, victim, w, head) {
@@ -674,6 +762,7 @@ export class RoyaleMatch extends TeamMatch {
     super.dispose();
     this.zone?.dispose();
     this.g.supply.clear();
+    this.g.covers.clear();
     this.g.loot.clear();
     this.g.drops.clear();
     this.g.ammo.build();

@@ -84,7 +84,7 @@ export class Hud {
       heli: $('heli-hud'), hcCross: $('hc-cross'), hcState: $('hc-state'), hcSpeed: $('hc-speed'), hcAlt: $('hc-alt'),
       hcHp: $('hc-hp'), hcTime: $('hc-time'), hcHint: $('hc-hint'), hcSight: $('hc-sight'), hcRk: $('hc-rk'),
       hcGun: $('hc-gun'), hcFx: $('hc-fx'),
-      drop: $('drop-hud'), drState: $('dr-state'), drSpeed: $('dr-speed'), drSpeedLabel: $('dr-speed-label'), drAlt: $('dr-alt'),
+      drop: $('drop-hud'), drTitle: $('dr-title'), drState: $('dr-state'), drSpeed: $('dr-speed'), drSpeedLabel: $('dr-speed-label'), drAlt: $('dr-alt'),
       drWarn: $('dr-warn'), drHint: $('dr-hint'),
       tank: $('tank-hud'), tkCross: $('tk-cross'), tkGun: $('tk-gun'), tkState: $('tk-state'), tkSpeed: $('tk-speed'),
       tkLoad: $('tk-load'), tkHp: $('tk-hp'), tkHint: $('tk-hint'), tkSight: $('tk-sight'),
@@ -780,6 +780,7 @@ export class Hud {
       el.drHint.innerHTML = hints[state];
     }
     const left = Math.ceil(d.leftInPlane);
+    this._text(el.drTitle, d.second ? 'Zweite Chance' : 'C-130 Hercules');
     this._text(el.drState, {
       red: 'Rotes Licht', green: `Grünes Licht – noch ${left} s`, sky: 'Freifall', pull: 'Fallschirm ziehen!', chute: 'Fallschirm offen',
     }[state]);
@@ -1279,7 +1280,7 @@ export class Hud {
       this._set(el.usebarFill.style, 'width', `${Math.min(100, (use.t / use.def.time) * 100).toFixed(1)}%`);
       el.usebar.classList.remove('defuse');
       el.usebar.classList.toggle('heal', use.def.use === 'heal');
-      el.usebar.classList.toggle('plate', use.def.use === 'armor');
+      el.usebar.classList.toggle('plate', use.def.use !== 'heal');
     }
     const action = on && !busy ? m.useAction : null;
     const note = !action && !busy && !use && this.noteUntil > performance.now() ? this.noteText : null;

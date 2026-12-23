@@ -314,7 +314,7 @@ export function choose(res, measured, wish) {
   // Kosten pro Bild bei voller Auflösung auf Niedrig bzw. Sehr niedrig (nur der Teil der Grafikkarte)
   const simple = QUALITY[measured]?.simple;
   const low = (simple ? res.full / SIMPLE_FACTOR : res.full) * PLAY_FACTOR;
-  const cost = { sehrniedrig: low * SIMPLE_FACTOR, niedrig: low, mittel: low * 1.9, hoch: low * 4.2 };
+  const cost = { sehrniedrig: low * SIMPLE_FACTOR, niedrig: low, mittel: low * 1.9, hoch: low * 4.6, ultra: low * 8 };
   // ohne die festen Kosten: die stecken zum großen Teil im Prozessor und ändern sich nicht mit der Auflösung
   const budget = Math.max(5, TARGET - Math.min(4, res.fix * 0.5));
   const scaleOf = (q) => STEPS[stepFor(budget / Math.max(0.01, cost[q]))];

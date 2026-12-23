@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { QUALITY } from '../settings.js';
 import { GpuTimer } from './leistung.js';
@@ -163,9 +164,11 @@ export class Renderer {
     this.gtao = null;
     if (q.ao) {
       // Verdeckung in halber Auflösung: sieht fast gleich aus, kostet ein Viertel
-      const g = new GTAOPass(this.scene, this.camera, Math.ceil(size.x / 2), Math.ceil(size.y / 2));
+      // (auf Ultra in voller)
+      const part = q.fineAo ? 1 : 2;
+      const g = new GTAOPass(this.scene, this.camera, Math.ceil(size.x / part), Math.ceil(size.y / part));
       const setSize = g.setSize.bind(g);
-      g.setSize = (w, h) => setSize(Math.max(1, Math.ceil(w / 2)), Math.max(1, Math.ceil(h / 2)));
+      g.setSize = (w, h) => setSize(Math.max(1, Math.ceil(w / part)), Math.max(1, Math.ceil(h / part)));
       g.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
       g.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       g.blendIntensity = 0.9;
@@ -173,7 +176,7 @@ export class Renderer {
       g._overrideVisibility = function hideEffects() {
         const cache = this._visibilityCache;
         this.scene.traverse((o) => {
-          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.name === 'Himmel')) {
+          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.name === 'Himmel' || o.name === 'Gras')) {
             o.visible = false;
             cache.push(o);
           }
@@ -187,6 +190,16 @@ export class Renderer {
     vp.clearDepth = true;
     c.addPass(vp);
     this.viewPass = vp;
+    if (q.bloom) {
+      // nur was heller ist als eine weiße Wand in der Sonne leuchtet: Feuer, Mündungsfeuer, Funken, Sonne
+      const b = new UnrealBloomPass(new THREE.Vector2(size.x * q.bloom, size.y * q.bloom), 0.32, 0.55, 2.2);
+      // die Sonne ist um ein Vielfaches heller als jedes Feuer: begrenzen, sonst überstrahlt sie das halbe Bild
+      const hp = b.materialHighPassFilter;
+      hp.fragmentShader = hp.fragmentShader.replace('texture2D( tDiffuse, vUv )', 'min( texture2D( tDiffuse, vUv ), vec4( 5.0 ) )');
+      const setSize = b.setSize.bind(b);
+      b.setSize = (w, h) => setSize(Math.max(2, Math.ceil(w * q.bloom)), Math.max(2, Math.ceil(h * q.bloom)));
+      c.addPass(b);
+    }
     // Das fertige Bild deckt die ganze Leinwand ab: vorher nicht schwarz löschen. Sonst kann der
     // Bildschirm mit "desynchronized" (siehe oben) genau den gelöschten Zustand zeigen. Eine neue
     // Größe bekommt die Leinwand erst hier, direkt vor dem fertigen Bild (siehe _applyCanvas).

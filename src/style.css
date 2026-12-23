@@ -1306,5 +1306,6 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 #res-medals .medal:has(em) svg { width: 15px; height: 15px; margin-top: -8px; }
 #res-medals .medal em { font-size: 9px; bottom: 4px; }
 #res-medals b { color: var(--accent); }
-body.touch #kill-note { top: calc(50% + 46px); transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+body.touch #kill-note { top: calc(50% + 28px); transform: translateX(-50%) scale(0.72); transform-origin: top center; gap: 3px; }
+body.touch #kill-note .row span { display: none; }
 body.flying #kill-note, body.flying #vest-crack, body.aerial #vest-crack, #hud.spectating #vest-crack { display: none; }

@@ -106,11 +106,16 @@ export const AMMO = { reach: 1.7, cooldown: 30, training: 10 };
 // der Kreis, dann zieht er sich in shrink Sekunden auf den Radius r zusammen (Mitte zufällig, immer im alten
 // Kreis); wer draußen steht, verliert dps Lebenspunkte pro Sekunde (Weste und Helm helfen nicht).
 // outTime: so lange schaut man nach dem eigenen Aus noch zu, dann kommt die Auswertung.
+// again: Zweite Chance (seit 23.12.2026), einmal pro Partie und nur für den Menschen: Wer ausscheidet, bevor die
+// Zone zum phases-ten Mal fertig geschrumpft ist und solange noch mindestens left Gegner leben, springt nach time
+// Sekunden noch einmal ab, mit Pistole und Messer, alt Meter über dem sicheren Kreis. Die eigenen Sachen liegen
+// noch dort, wo man lag.
 export const ROYALE = {
   bots: [5, 9, 14],
   freeze: 6,
   start: 112,
   outTime: 7,
+  again: { phases: 2, left: 2, time: 5, alt: 220 },
   phases: [
     { wait: 50, shrink: 40, r: 70, dps: 2 },
     { wait: 40, shrink: 35, r: 45, dps: 4 },
@@ -128,8 +133,8 @@ export const ROYALE = {
   // (Finn: „Heilgegenstände … für die normalen Leben und nicht nur fürs Schild“), vorher Verband, Platte oder
   // Erste-Hilfe-Set aus einem Topf
   heals: [['verband', 3], ['ifak', 1]],
-  // Wahrscheinlichkeiten: Pistole, Weste, Helm (zur Weste), Granate, Heilitem, Schutzplatte
-  chance: { pistol: 0.35, vest: 0.6, helmet: 0.35, grenade: 0.6, heal: 0.7, plate: 0.45 },
+  // Wahrscheinlichkeiten: Pistole, Weste, Helm (zur Weste), Granate, Heilitem, Schutzplatte, mobile Deckung
+  chance: { pistol: 0.35, vest: 0.6, helmet: 0.35, grenade: 0.6, heal: 0.7, plate: 0.45, cover: 0.3 },
   // Beute am Boden (drops.js, seit 14.12.2026): so nah (waagerecht, m) hebt man etwas auf; so viele gleiche
   // Granaten passen auf einen Platz
   pick: 2.2,
@@ -156,7 +161,7 @@ const RARITY_OF = {
   falke: 'blau', keiler: 'blau', brand: 'blau', helmet: 'blau',
   wolf: 'lila', luchs: 'lila', habicht: 'lila',
   adler: 'gold', nashorn: 'gold',
-  verband: 'grau', platte: 'gruen', ifak: 'blau',
+  verband: 'grau', platte: 'gruen', ifak: 'blau', barriere: 'blau',
 };
 /** Seltenheit eines Stücks (Waffe, Granate, 'ammo', 'vest' oder 'helmet') */
 export const rarityOf = (id) => RARITY_OF[id] || 'grau';
@@ -636,8 +641,18 @@ export const ITEMS = {
     draw: 0.4, speed: 6.0, sprint: 8.0, sprintOut: 0.1,
     view: { pos: [0.27, -0.27, -0.62], rot: [-0.45, 0.8, 0.2] }, hold: { pos: [0, 0.15, 0], rot: [0, 0, 0] },
   },
+  barriere: {
+    id: 'barriere', item: true, name: 'Mobile Deckung', short: 'Deckung', slot: 'item', use: 'cover',
+    time: 0.9, stack: 2, doing: 'Deckung wird aufgestellt …',
+    draw: 0.45, speed: 5.6, sprint: 7.4, sprintOut: 0.12,
+    view: { pos: [0.3, -0.36, -0.68], rot: [-0.2, 0.75, 0.1] }, hold: { pos: [0, 0.17, 0], rot: [0, 0, 0] },
+  },
 };
 export const ITEM_USE = { slow: 0.55 };
+
+// Mobile Deckung (game/deckung.js): so hoch (m; geduckt ist man 1,37 m groß, stehend schaut man aus 1,64 m darüber),
+// so weit vor einem, so viele Trefferpunkte (gut 20 Treffer mit dem Wolf), höchstens so viele gleichzeitig
+export const COVER = { height: 1.3, ahead: 1.15, hp: 520, most: 5 };
 
 /** Waffe oder Gegenstand (Heilitem, Schutzplatte) zu einer Id */
 export const itemDef = (id) => WEAPONS[id] || ITEMS[id];

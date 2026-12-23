@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { sparkTexture, puffTexture, bulletHoleTexture, scorchTexture } from './textures.js';
+import { sparkTexture, puffTexture, billowTexture, bulletHoleTexture, scorchTexture } from './textures.js';
 import { ringBell } from '../world/clocktower.js';
 
 const VERT = /* glsl */ `
@@ -22,6 +22,7 @@ void main() {
 
 const FRAG = /* glsl */ `
 uniform sampler2D map;
+uniform float uLit;
 varying float vAlpha;
 varying float vRot;
 varying vec3 vColor;
@@ -30,14 +31,15 @@ void main() {
   float c = cos(vRot), s = sin(vRot);
   uv = mat2(c, -s, s, c) * uv + 0.5;
   vec4 t = texture2D(map, uv);
-  gl_FragColor = vec4(vColor * t.rgb, t.a * vAlpha);
+  // Rauch oben heller als unten: wirkt rund statt flach
+  gl_FragColor = vec4(vColor * t.rgb * (1.0 + uLit * (0.5 - gl_PointCoord.y)), t.a * vAlpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
 // Punktpartikel mit Schwerkraft, Luftwiderstand, Größen- und Alphaverlauf. Ein Draw-Call pro System.
 class Particles {
-  constructor(max, texture, additive) {
+  constructor(max, texture, additive, lit = 0) {
     this.max = max;
     this.n = 0;
     // Anteil der Partikel, die wirklich entstehen (Grafikstufe "Sehr niedrig": weniger)
@@ -45,6 +47,10 @@ class Particles {
     this.pos = new Float32Array(max * 3);
     this.vel = new Float32Array(max * 3);
     this.col = new Float32Array(max * 3);
+    // Farbe am Anfang und am Ende, wie schnell sie wechselt (0 = bleibt): Feuer kühlt zu Rauch ab
+    this.c0 = new Float32Array(max * 3);
+    this.c1 = new Float32Array(max * 3);
+    this.cool = new Float32Array(max);
     this.size = new Float32Array(max);
     this.alpha = new Float32Array(max);
     this.rot = new Float32Array(max);
@@ -64,7 +70,7 @@ class Particles {
     g.setAttribute('rot', new THREE.BufferAttribute(this.rot, 1).setUsage(THREE.DynamicDrawUsage));
     g.setDrawRange(0, 0);
     this.material = new THREE.ShaderMaterial({
-      uniforms: { map: { value: texture }, uScale: { value: 600 } },
+      uniforms: { map: { value: texture }, uScale: { value: 600 }, uLit: { value: lit } },
       vertexShader: VERT,
       fragmentShader: FRAG,
       transparent: true,
@@ -84,7 +90,13 @@ class Particles {
     this.pos.set([p.x, p.y, p.z], i * 3);
     this.vel.set([v.x, v.y, v.z], i * 3);
     this.col.set(o.color, i * 3);
-    this.life[i] = 0;
+    this.cool[i] = o.cool ?? 0;
+    if (o.cool) {
+      this.c0.set(o.color, i * 3);
+      this.c1.set(o.color2, i * 3);
+    }
+    // delay: erst später zu sehen
+    this.life[i] = -(o.delay ?? 0);
     this.maxLife[i] = o.life;
     this.s0[i] = o.size0;
     this.s1[i] = o.size1 ?? o.size0;
@@ -94,7 +106,7 @@ class Particles {
     this.rot[i] = Math.random() * Math.PI * 2;
     this.spin[i] = (Math.random() - 0.5) * (o.spin ?? 1);
     this.size[i] = this.s0[i];
-    this.alpha[i] = this.a0[i];
+    this.alpha[i] = o.delay ? 0 : this.a0[i];
   }
 
   _kill(i) {
@@ -103,7 +115,9 @@ class Particles {
     this.pos.copyWithin(i * 3, last * 3, last * 3 + 3);
     this.vel.copyWithin(i * 3, last * 3, last * 3 + 3);
     this.col.copyWithin(i * 3, last * 3, last * 3 + 3);
-    for (const a of [this.size, this.alpha, this.rot, this.life, this.maxLife, this.s0, this.s1, this.a0, this.grav, this.drag, this.spin]) {
+    this.c0.copyWithin(i * 3, last * 3, last * 3 + 3);
+    this.c1.copyWithin(i * 3, last * 3, last * 3 + 3);
+    for (const a of [this.size, this.alpha, this.rot, this.life, this.maxLife, this.s0, this.s1, this.a0, this.grav, this.drag, this.spin, this.cool]) {
       a[i] = a[last];
     }
   }
@@ -111,6 +125,7 @@ class Particles {
   update(dt) {
     for (let i = this.n - 1; i >= 0; i--) {
       this.life[i] += dt;
+      if (this.life[i] < 0) continue;
       const t = this.life[i] / this.maxLife[i];
       if (t >= 1) {
         this._kill(i);
@@ -127,6 +142,11 @@ class Particles {
       this.size[i] = this.s0[i] + (this.s1[i] - this.s0[i]) * Math.sqrt(t);
       this.alpha[i] = this.a0[i] * (1 - t) * Math.min(1, t * 12 + 0.3);
       this.rot[i] += this.spin[i] * dt;
+      if (this.cool[i] > 0) {
+        const h = Math.min(1, t * this.cool[i]);
+        const q = h * (2 - h);
+        for (let a = j; a < j + 3; a++) this.col[a] = this.c0[a] + (this.c1[a] - this.c0[a]) * q;
+      }
     }
     // ohne Partikel nichts hochladen und nichts zeichnen, sonst nur den belegten Teil hochladen
     this.points.visible = this.n > 0;
@@ -165,9 +185,11 @@ export class Effects {
   constructor(scene) {
     this.scene = scene;
     this.sparks = new Particles(500, sparkTexture(), true);
-    this.dust = new Particles(700, puffTexture(3), false);
+    this.dust = new Particles(800, puffTexture(3), false, 0.55);
+    // Feuerball und Qualm von Explosionen
+    this.fire = new Particles(320, billowTexture(), false, 0.8);
     this.chips = new Particles(400, sparkTexture(), false);
-    scene.add(this.sparks.points, this.dust.points, this.chips.points);
+    scene.add(this.fire.points, this.sparks.points, this.dust.points, this.chips.points);
 
     // Einschusslöcher als kleine Decals, die ältesten werden wiederverwendet
     const holeMat = new THREE.MeshStandardMaterial({
@@ -228,7 +250,7 @@ export class Effects {
   /** sparsam (Grafikstufe "Sehr niedrig"): kein Licht von Mündungsfeuer und Explosionen, weniger Partikel */
   setSimple(on) {
     this.muzzleLight.visible = this.boomLight.visible = !on;
-    for (const p of [this.sparks, this.dust, this.chips]) p.share = on ? 0.6 : 1;
+    for (const p of [this.sparks, this.dust, this.chips, this.fire]) p.share = on ? 0.6 : 1;
   }
 
   /** Einschusslöcher und Brandflecken entfernen (neue Karte) */
@@ -240,7 +262,7 @@ export class Effects {
 
   setViewport(heightPx, fovDeg) {
     const scale = heightPx / (2 * Math.tan((fovDeg * Math.PI) / 360));
-    for (const p of [this.sparks, this.dust, this.chips]) p.material.uniforms.uScale.value = scale;
+    for (const p of [this.sparks, this.dust, this.chips, this.fire]) p.material.uniforms.uScale.value = scale;
   }
 
   _decal(point, normal, size) {
@@ -406,20 +428,50 @@ export class Effects {
     // größere Explosionen leuchten länger, aber kaum heller (sonst glühen die Wände orange)
     this.boomPeak = 900 * Math.sqrt(Math.sqrt(scale));
     const more = Math.min(2, scale);
-    for (let i = 0; i < 26 * more; i++) {
+    // Blitz im ersten Augenblick
+    _v.set(0, 0, 0);
+    this.sparks.spawn(pos, _v, { color: [7, 5, 2.6], life: 0.11, size0: 2.6 * scale, size1: 4.6 * scale });
+    for (let i = 0; i < 10 * more; i++) {
       _v.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).normalize().multiplyScalar((2 + Math.random() * 4) * scale);
-      this.sparks.spawn(pos, _v, { color: [4, 1.8, 0.6], life: 0.25 + Math.random() * 0.25 * scale, size0: (0.5 + Math.random() * 0.5) * scale, size1: 1.4 * scale, gravity: -1, drag: 5, alpha: 0.8 });
+      this.sparks.spawn(pos, _v, { color: [4, 1.8, 0.6], life: 0.25 + Math.random() * 0.25 * scale, size0: (0.5 + Math.random() * 0.5) * scale, size1: 1.4 * scale, gravity: -1, drag: 5, alpha: 0.7 });
+    }
+    // Feuerball: glühende Ballen, die nach außen quellen und dabei zu dunklem Qualm abkühlen
+    for (let i = 0; i < 15 * more; i++) {
+      _v.set(Math.random() - 0.5, Math.random() * 0.75 + 0.05, Math.random() - 0.5).normalize().multiplyScalar((3 + Math.random() * 11) * scale);
+      const s = 0.05 + Math.random() * 0.12;
+      const hot = 0.7 + Math.random() * 0.6;
+      this.fire.spawn(pos, _v, {
+        color: [6 * hot, 2.1 * hot, 0.4 * hot], color2: [s, s * 0.95, s * 0.9], cool: 2.6 + Math.random() * 1.6,
+        life: (1.1 + Math.random() * 0.9) * Math.sqrt(scale), size0: 0.9 * scale, size1: (2.2 + Math.random() * 1.4) * scale, alpha: 1, gravity: -1.1, drag: 4,
+      });
     }
     for (let i = 0; i < 40 * more; i++) {
       _v.set(Math.random() - 0.5, Math.random() * 0.9 + 0.1, Math.random() - 0.5).normalize().multiplyScalar((6 + Math.random() * 12) * Math.sqrt(scale));
       this.sparks.spawn(pos, _v, { color: [4, 2.5, 1.2], life: 0.4 + Math.random() * 0.5, size0: 0.05, size1: 0.02, gravity: 9.8, drag: 0.8 });
     }
-    for (let i = 0; i < 30 * more; i++) {
-      _v.set(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5).normalize().multiplyScalar((1.5 + Math.random() * 4) * scale);
-      const g = 0.25 + Math.random() * 0.15;
-      this.dust.spawn(pos, _v, { color: [g, g * 0.95, g * 0.9], life: (1.8 + Math.random() * 1.5) * Math.sqrt(scale), size0: 0.8 * scale, size1: (3.2 + Math.random() * 1.5) * scale, alpha: 0.7, gravity: -0.4, drag: 2.2 });
+    // Rauchsäule: steigt erst nach dem Feuer auf und wird oben heller
+    for (let i = 0; i < 13 * more; i++) {
+      _v.set((Math.random() - 0.5) * 5, 1 + Math.random() * 4.5, (Math.random() - 0.5) * 5).multiplyScalar(scale);
+      const g = 0.08 + Math.random() * 0.14;
+      this.fire.spawn(pos, _v, {
+        color: [g, g * 0.95, g * 0.9], color2: [g * 2.1, g * 2.05, g * 2], cool: 1, delay: 0.22 + Math.random() * 0.35,
+        life: (1.8 + Math.random() * 1.6) * Math.sqrt(scale), size0: 0.9 * scale, size1: (2.4 + Math.random() * 1.6) * scale, alpha: 0.95, gravity: -0.5, drag: 1.5,
+      });
     }
     if (ground !== null && ground !== undefined) {
+      // Druckwelle am Boden: ein Ring aus Staub, dazu Erdbrocken
+      _p.set(pos.x, ground + 0.15, pos.z);
+      for (let i = 0; i < 16; i++) {
+        const a = ((i + Math.random()) / 16) * Math.PI * 2;
+        const sp = (9 + Math.random() * 3) * Math.sqrt(scale);
+        _v.set(Math.cos(a) * sp, 0.5, Math.sin(a) * sp);
+        this.dust.spawn(_p, _v, { color: [0.46, 0.39, 0.29], life: 0.7 + Math.random() * 0.5, size0: 0.35 * scale, size1: 1.7 * scale, alpha: 0.45, drag: 4.5, gravity: -0.1 });
+      }
+      for (let i = 0; i < 22 * more; i++) {
+        _v.set(Math.random() - 0.5, 0.7 + Math.random() * 1.3, Math.random() - 0.5).normalize().multiplyScalar((4 + Math.random() * 8) * Math.sqrt(scale));
+        const d = 0.05 + Math.random() * 0.08;
+        this.chips.spawn(_p, _v, { color: [d * 1.3, d, d * 0.7], life: 0.9 + Math.random() * 0.7, size0: 0.05 + Math.random() * 0.1, size1: 0.04, gravity: 11, drag: 0.4 });
+      }
       const m = this.scorches[this.scorchIndex];
       this.scorchIndex = (this.scorchIndex + 1) % this.scorches.length;
       m.position.set(pos.x, ground + 0.01, pos.z);
@@ -432,6 +484,7 @@ export class Effects {
   update(dt) {
     this.sparks.update(dt);
     this.dust.update(dt);
+    this.fire.update(dt);
     this.chips.update(dt);
     for (const tr of this.tracers) {
       if (!tr.active) continue;

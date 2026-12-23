@@ -8,13 +8,17 @@ const VERSION = 4;
 // aniso: Texturfilterung für schräg gesehene Flächen (Boden)
 // simple: sparsame Oberflächen der Arena (nur Farbe, Sonne und Schatten, siehe world/simple.js), kein
 // Licht von Mündungsfeuer und Explosionen, weniger Partikel: gut halb so teuer wie Niedrig
+// bloom: Leuchten um sehr helle Stellen (Feuer, Mündungsfeuer, Explosionen), in diesem Anteil der Auflösung
 // Jede Stufe setzt das Bild erst im Hintergrund zusammen und gibt es dann in einem Stück aus:
 // die Leinwand zeigt Zwischenstände sonst sichtbar an (Flackern, siehe renderer.js).
 export const QUALITY = {
   sehrniedrig: { label: 'Sehr niedrig', pixelRatio: 1, shadowSize: 1024, ao: false, msaa: 0, staticShadows: true, aniso: 1, simple: true },
   niedrig: { label: 'Niedrig', pixelRatio: 1, shadowSize: 2048, ao: false, msaa: 0, staticShadows: true, aniso: 2 },
   mittel: { label: 'Mittel', pixelRatio: 1, shadowSize: 2048, ao: false, msaa: 4, staticShadows: false, aniso: 4 },
-  hoch: { label: 'Hoch', pixelRatio: 1.5, shadowSize: 4096, ao: true, msaa: 4, staticShadows: false, aniso: 8 },
+  hoch: { label: 'Hoch', pixelRatio: 1.5, shadowSize: 4096, ao: true, msaa: 4, staticShadows: false, aniso: 8, bloom: 0.5 },
+  // für starke Grafikkarten (Wunsch eines Zuschauers, 04.11.2026): volle Auflösung auch auf 4K-Bildschirmen, feinere
+  // Schatten und Verdeckung, dichteres Gras
+  ultra: { label: 'Ultra', pixelRatio: 2, shadowSize: 8192, ao: true, fineAo: true, msaa: 4, staticShadows: false, aniso: 16, bloom: 0.5 },
 };
 
 // Anteil der Bildschirmauflösung, in dem gezeichnet wird (hilft schwachen Grafikchips am meisten);

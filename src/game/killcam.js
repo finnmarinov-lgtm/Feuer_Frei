@@ -577,7 +577,7 @@ export class KillCam {
     }
     let left = '';
     const lives = m.lives[m.me] ?? 0;
-    if (m.royale) left = m.phase === 'live' && m.outT > 0 ? `Platz ${m.place} · Auswertung in ${Math.ceil(m.outT)} s` : '';
+    if (m.royale) left = m.phase === 'live' && m.outT > 0 ? `Platz ${m.place} · Auswertung in ${Math.ceil(m.outT)} s` : m.againT > 0 ? `Absprung in ${Math.ceil(m.againT)} s` : '';
     else if (m.phase === 'live' && m.respawnT > 0 && lives > 0) left = `Zurück in ${Math.ceil(m.respawnT)} s`;
     else if (m.phase === 'live' && lives <= 0) left = 'Keine Leben mehr in dieser Runde';
     g.hud.spectate({ view, tag, who, hint, left, info });

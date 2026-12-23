@@ -184,6 +184,7 @@ export class Drop {
     this.agl = DROP.alt;
     this.root.visible = true;
     this.active = true;
+    this.second = false;
     this.state = 'plane';
     this.t = 0;
     // zu Beginn schräg von hinten, eher von der Seite (54° neben der Längsachse, vorher 34°: Da wirkte der Rumpf kurz,
@@ -310,6 +311,28 @@ export class Drop {
     g.audio.play('jumpOut');
     this.wind = g.audio.loop('wind');
     if (forced) g.hud.message('Raus mit dir!', 'Das Flugzeug ist über die Insel hinweg', 1.8);
+  }
+
+  /** Zweite Chance im Battle Royale: noch einmal vom Himmel, ohne Flugzeug (über x und z von at, alt Meter hoch) */
+  again(at, yaw, alt) {
+    const g = this.g;
+    this.active = true;
+    this.second = true;
+    this.state = 'sky';
+    this.pos.set(at.x, alt + MOVE.eyeStand, at.z);
+    this.prev.copy(this.pos);
+    this.rpos.copy(this.pos);
+    this.agl = Math.max(0, alt - this._ground(this.pos));
+    this.vel.set(0, -12, 0);
+    this.yaw = yaw;
+    this.pitch = -0.75;
+    this.roll = 0;
+    this.open = 0;
+    this.edgeT = 0;
+    g.player.collider.setEnabled(false);
+    g.audio.play('jumpOut');
+    this.wind?.stop();
+    this.wind = g.audio.loop('wind');
   }
 
   _fly(dt, input) {

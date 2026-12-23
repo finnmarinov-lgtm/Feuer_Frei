@@ -28,6 +28,8 @@ import { Banana } from './banana.js';
 import { AmmoCrates } from './ammo.js';
 import { LootCrates } from './loot.js';
 import { SupplyDrops } from './supply.js';
+import { Covers } from './deckung.js';
+import { Grass } from '../world/gras.js';
 import { Drops } from './drops.js';
 import { Tanks } from './tank.js';
 import { Medals } from './medaillen.js';
@@ -110,6 +112,7 @@ export class Game {
     fill.target.position.set(0, 0, -1);
     this.viewCamera.add(fill, fill.target);
     this.arena = new Arena(assets, physics, this.scene);
+    this.grass = new Grass(this);
     // Uhrturm im Hof: Zeiger und Glocke laufen in der Zeit des Spieltakts
     setClockSource(() => this.frameTime ?? performance.now());
     this.arena.build();
@@ -154,6 +157,8 @@ export class Game {
     // Beutekisten im Battle Royale (stellt royale.js auf)
     this.loot = new LootCrates(this);
     this.supply = new SupplyDrops(this);
+    this.covers = new Covers(this);
+    this.physics.covers = this.covers.byHandle;
     this.drops = new Drops(this);
     this.tanks = new Tanks(this);
     // Training oder 1 gegen 1: match ist die gerade laufende Partie
@@ -235,7 +240,7 @@ export class Game {
     const extra = new THREE.Group();
     this._smokeProbe ||= new THREE.Mesh(this.grenades.smokeQuad, this.grenades._smokeMaterial());
     moved.push([remote.flash, extra], [this._smokeProbe, extra], [this.airstrikes.planeTemplate, extra]);
-    moved.push([this.drones.template, extra], [this.flight.template, extra], [this.heli.template, extra], [this.drop.template, extra], [this.drop.chuteTemplate, extra], [this.supply.template, extra], [this.supply.chute, extra], [this.grenades.fireGlow, extra], [this.grenades.fireProbe, extra], [this.flares.template, extra]);
+    moved.push([this.drones.template, extra], [this.flight.template, extra], [this.heli.template, extra], [this.drop.template, extra], [this.drop.chuteTemplate, extra], [this.supply.template, extra], [this.supply.chute, extra], [this.covers.template, extra], [this.covers.ghost, extra], [this.grenades.fireGlow, extra], [this.grenades.fireProbe, extra], [this.flares.template, extra]);
     // die Umgebung für die Luftansicht: gleich mit bauen, sonst hinge das Spiel beim Einsteigen
     this.landscape.build();
     this.landscape.prepare(r);
@@ -296,6 +301,7 @@ export class Game {
     const simple = !!QUALITY[key].simple;
     this.renderer.applyQuality(key, this.env.sun, this._renderScale(), this._extraMsaa());
     this.arena.setSimple(simple);
+    this.grass.refresh(key);
     this.effects.setSimple(simple);
     this.audio.hrtf = !simple;
     this.hud.radar.every = simple ? 1 / 20 : 1 / 30;
@@ -452,8 +458,10 @@ export class Game {
     this.effects.clearMarks();
     this.arena.clear();
     this.arena.build();
+    this.grass.refresh(this.renderer.qualityKey);
     this.ammo.build();
     this.supply.clear();
+    this.covers.clear();
     this.loot.clear();
     this.drops.clear();
     this.tanks.build();
@@ -821,6 +829,7 @@ export class Game {
    */
   blast(center, radius, damage, armorPen, falloff, owner, weapon, kind) {
     this.tanks.blast(center, radius, damage, armorPen, falloff, owner, weapon);
+    this.covers.blast(center, radius, damage, falloff);
     this.onBlast?.(center, radius, damage, armorPen, falloff, owner, weapon, kind);
   }
 
@@ -1093,11 +1102,13 @@ export class Game {
     }
     this.banana.update(dt);
     if (simulate) this.supply.update(dt);
+    this.covers.update(dt);
     this.loot.update(dt);
     this.drops.update(dt);
     this.ammo.update(dt);
     this.tanks.update(dt);
     this.effects.update(dt);
+    this.grass.update(dt, this.camera);
 
     // Kill-Cam und Gegner-Sicht: seine Waffe in der Hand statt der eigenen
     const kc = this.killcam;

@@ -54,6 +54,7 @@ export function rollLoot(rockets = true) {
   if (Math.random() < c.grenade) out.grenade = pickWeighted(ROYALE.grenades);
   if (Math.random() < c.heal) out.heal = pickWeighted(ROYALE.heals);
   if (Math.random() < c.plate) out.plate = 'platte';
+  if (rockets && Math.random() < c.cover) out.cover = 'barriere';
   return out;
 }
 
@@ -69,7 +70,7 @@ function supplyList() {
   const second = a.weapon === 'wolf' ? 'habicht' : 'wolf';
   return [
     { id: a.weapon }, { id: second }, { id: 'helmet' }, { id: 'platte', count: 3 }, { id: 'ifak', count: 1 },
-    { id: Math.random() < 0.5 ? 'he' : 'brand', count: 2 }, { id: 'ammo' },
+    { id: Math.random() < 0.5 ? 'he' : 'brand', count: 2 }, { id: 'barriere', count: 2 }, { id: 'ammo' },
   ];
 }
 
@@ -82,6 +83,7 @@ function lootList(items) {
   if (items.grenade) out.push({ id: items.grenade, count: Math.random() < 0.4 ? 2 : 1 });
   if (items.heal) out.push({ id: items.heal, count: items.heal === 'ifak' ? 1 : Math.random() < 0.5 ? 2 : 1 });
   if (items.plate) out.push({ id: 'platte', count: Math.random() < 0.4 ? 2 : 1 });
+  if (items.cover) out.push({ id: items.cover, count: 1 });
   out.push({ id: 'ammo' });
   return out;
 }

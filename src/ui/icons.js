@@ -29,6 +29,8 @@ const PATHS = {
   bandage: 'M17 5h14a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H17a1.5 1.5 0 0 1-1.5-1.5v-7A1.5 1.5 0 0 1 17 5zM22.6 6.8h2.8v2.3h2.3v2.8h-2.3v2.3h-2.8v-2.3h-2.3V9.1h2.3z',
   ifak: 'M14 4h20a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H14a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM21.5 1h5v3h-1.4V2.4h-2.2V4h-1.4zM22.4 7.4h3.2v2.7h2.7v3.2h-2.7V16h-3.2v-2.7h-2.7v-3.2h2.7z',
   plate: 'M18.5 1h11l4 4v12.2c-3 1.2-6.3 1.8-9.5 1.8s-6.5-.6-9.5-1.8V5zM19.5 11.5h9v1.4h-9zM19.5 14h6v1.2h-6z',
+  // mobile Deckung: drei Paneele mit Sichtfenster in der Mitte
+  barrier: 'M17.500 2h13v16h-13zM20 4.500h8v2.600h-8zM8 4l8.300-1.800v15.600L8 16.500zM40 4l-8.300-1.800v15.600L40 16.500z',
   bomb: 'M7 7h34v10H7zM11 4h7v3h-7zM36 9h3v2h-3z',
   hornet: 'M6 4h27l5 1v4H29l-1 2h-4l-1 8h-5l1-8h-3l-3 6H9l3-6H7zM36 6h7v2h-7z',
   flame: 'M24 1c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 1-5 1-8z',
@@ -52,7 +54,7 @@ export const streakIcon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true"><
 const WEAPON_ICON = {
   natter: 'pistol', kobra: 'heavy', falke: 'smg', keiler: 'shotgun', wolf: 'rifle', luchs: 'rifle',
   adler: 'sniper', he: 'grenade', flash: 'stun', smoke: 'smokecan', luftschlag: 'plane', bombe: 'bomb', hornisse: 'hornet', brand: 'flame', drohne: 'drone', atombombe: 'nuke', hubschrauber: 'heli',
-  nashorn: 'launcher', habicht: 'missile', zone: 'zone', panzer: 'tank', verband: 'bandage', ifak: 'ifak', platte: 'plate',
+  nashorn: 'launcher', habicht: 'missile', zone: 'zone', panzer: 'tank', verband: 'bandage', ifak: 'ifak', platte: 'plate', barriere: 'barrier',
   karambit: 'karambit', butterfly: 'butterfly',
 };
 

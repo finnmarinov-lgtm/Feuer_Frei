@@ -177,10 +177,15 @@ export class Player {
     if (max <= min) return false;
     const p = this.feet;
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
-    const reach = this.radius + 0.3;
     const top = p.y + max + 0.05;
-    // von oben auf die Kante; steckt der Strahl schon in der Wand, ist sie zu hoch
-    const down = this.physics.raycast({ x: p.x + fx * reach, y: top, z: p.z + fz * reach }, DOWN, max - min + 0.05, STATIC);
+    // von oben auf die Kante, bei schmalen Hindernissen (Zaun, mobile Deckung) dicht davor noch einmal; steckt der
+    // Strahl schon in der Wand, ist sie zu hoch
+    let reach = 0, down = null;
+    for (const o of [0.3, 0.07]) {
+      reach = this.radius + o;
+      down = this.physics.raycast({ x: p.x + fx * reach, y: top, z: p.z + fz * reach }, DOWN, max - min + 0.05, STATIC);
+      if (down) break;
+    }
     if (!down || down.distance < 0.01 || down.normal.y < 0.7) return false;
     const y = top - down.distance;
     // davor muss wirklich etwas stehen (kein Vordach, unter dem man durchläuft)

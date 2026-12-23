@@ -598,6 +598,7 @@ export class WeaponSystem {
     _end.copy(eye).addScaledVector(dir, worldDist);
     if (world) {
       this.g.effects.impact(_end, world.normal, world.surface);
+      if (world.cover) this.g.covers.hit(world.cover, def.damage);
       this.g.audio.play('impact', { position: _end, surface: world.surface, volume: 0.8 });
     }
     ends.push(shotEnd(_end, world?.surface, world?.normal));
@@ -653,6 +654,7 @@ export class WeaponSystem {
       } else if (world) {
         const point = eye.clone().addScaledVector(_pdir, worldDist);
         this.g.effects.impact(point, world.normal, world.surface);
+        if (world.cover) this.g.covers.hit(world.cover, def.damage);
         ends.push(shotEnd(point, world.surface, world.normal));
         if (!firstImpact) firstImpact = { point, surface: world.surface };
       }
@@ -804,6 +806,7 @@ export class WeaponSystem {
   /** warum das Stück gerade nichts bringt (oder null) */
   _useless(def) {
     const p = this.g.player;
+    if (def.use === 'cover') return this.g.covers.place(p) ? null : 'Hier ist kein Platz für die Deckung';
     if (def.use === 'armor') return p.armor >= ARMOR.points ? 'Die Weste ist schon voll' : null;
     if (p.health >= 100) return 'Lebenspunkte sind schon voll';
     if (p.health >= def.max) return `Ein ${def.short} heilt nur bis ${def.max} Lebenspunkte`;
@@ -826,7 +829,7 @@ export class WeaponSystem {
       }
       this.using = { def, t: 0 };
       this.g.viewmodel.setUse(0);
-      this.g.audio.play(def.use === 'armor' ? 'plateStart' : 'healStart');
+      this.g.audio.play(def.use === 'heal' ? 'healStart' : 'plateStart');
       return;
     }
     // loslassen oder etwas anderes (Pause, Fahrzeug …) bricht ab
@@ -844,9 +847,18 @@ export class WeaponSystem {
     const def = w.def;
     const p = this.g.player;
     const inv = this.inv;
+    if (def.use === 'cover' && !this.g.covers.build(p)) {
+      // inzwischen steht etwas im Weg: behalten, der Hinweis sagt warum
+      this.using = null;
+      this.holdFire = true;
+      this.g.viewmodel.setUse(null);
+      this.g.audio.play('deny');
+      this.g.hud.useNote(this._useless(def) || '');
+      return;
+    }
     if (def.use === 'armor') p.armor = Math.min(ARMOR.points, p.armor + def.armor);
-    else p.health = Math.max(p.health, Math.min(def.max, p.health + def.heal));
-    this.g.audio.play(def.use === 'armor' ? 'plateIn' : 'healDone');
+    else if (def.use === 'heal') p.health = Math.max(p.health, Math.min(def.max, p.health + def.heal));
+    this.g.audio.play(def.use === 'cover' ? 'coverUp' : def.use === 'armor' ? 'plateIn' : 'healDone');
     this.using = null;
     this.g.viewmodel.setUse(null);
     if ((w.count ?? 1) > 1) w.count--;

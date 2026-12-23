@@ -114,7 +114,7 @@
 
     <!-- Absprung im Battle Royale (game/drop.js, ui/hud.js drop) -->
     <div id="drop-hud" hidden>
-      <div class="fl-top"><i class="dr-lamp"></i><b>C-130 Hercules</b><span id="dr-state"></span></div>
+      <div class="fl-top"><i class="dr-lamp"></i><b id="dr-title">C-130 Hercules</b><span id="dr-state"></span></div>
       <div class="hc-state" id="dr-warn"></div>
       <div class="fl-box left"><small id="dr-speed-label">Tempo</small><b id="dr-speed" data-roh></b></div>
       <div class="fl-box right"><small>Höhe</small><b id="dr-alt" data-roh></b></div>
@@ -364,7 +364,7 @@
   <!-- Battle Royale: jeder gegen jeden mit der KI auf der Insel (game/royale.js) -->
   <div id="royale" class="screen dim" hidden>
     <h1>Battle Royale</h1>
-    <div class="hint">Jeder gegen jeden auf der Insel. Waffen und Westen findest du in Kisten, die Zone wird immer kleiner. Wer zuletzt steht, gewinnt.</div>
+    <div class="hint">Jeder gegen jeden auf der Insel. Waffen und Westen findest du in Kisten, die Zone wird immer kleiner. Erwischt es dich früh, springst du einmal neu ab. Wer zuletzt steht, gewinnt.</div>
     <div class="opts" id="royale-opts">
       <div class="opt">KI-Gegner <div class="seg" data-opt="bots"><button data-v="5">5</button><button data-v="9">9</button><button data-v="14">14</button></div>
         <small id="royale-bots-info"></small></div>
@@ -465,6 +465,7 @@
           <option value="niedrig">Niedrig</option>
           <option value="mittel">Mittel</option>
           <option value="hoch">Hoch</option>
+          <option value="ultra">Ultra</option>
         </select>
       </label>
       <label><span>Auflösung <small>(weniger = flüssiger, aber unschärfer)</small></span>

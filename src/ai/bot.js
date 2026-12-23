@@ -912,6 +912,8 @@ export class Bot {
         if (this.stuckPos.distanceTo(b.feet) < 0.3) {
           this.stuckCount++;
           this.path = null;
+          // eine mobile Deckung im Weg wird umgeworfen (das Wegenetz kennt sie nicht)
+          if (this.g?.covers?.shove(b.feet)) this.stuckCount = 0;
           if (this.stuckCount >= 2) {
             inp.jumpQ = true;
             this.stuckCount = 0;
@@ -1756,6 +1758,7 @@ export class Bot {
       } else {
         _end.copy(eye).addScaledVector(dir, wd);
         ends.push(shotEnd(_end, world?.surface, world?.normal));
+        if (world?.cover) this.g.covers.hit(world.cover, def.damage);
         // Kugel auf einen Panzer, in dem ein Gegner sitzt: geht an den Fahrer (game/tank.js schluckt das meiste)
         const tk = world?.tank;
         if (tk?.driver && foes.some((f) => f.key === tk.driver && f.alive)) {

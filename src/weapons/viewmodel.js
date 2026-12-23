@@ -828,7 +828,14 @@ export class Viewmodel {
     this.useK += ((this.useP != null ? 1 : 0) - this.useK) * Math.min(1, dt * 8);
     if (this.useK > 0.001 && def.item) {
       const k = smooth(this.useK);
-      if (def.use === 'armor') {
+      if (def.use === 'cover') {
+        // nach vorn auf den Boden stellen
+        const push = smooth(this.useP ?? 1);
+        pos.x -= 0.16 * k * push;
+        pos.y -= 0.16 * k * push;
+        pos.z -= 0.18 * k * push;
+        rot.y -= 0.6 * k * push;
+      } else if (def.use === 'armor') {
         const push = smooth(this.useP ?? 1);
         pos.x -= 0.05 * k;
         pos.y -= (0.02 + 0.14 * push) * k;

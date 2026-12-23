@@ -1155,6 +1155,21 @@ export class Audio {
         break;
       }
       // Weste zerbricht: harte Platte knackt, Splitter rieseln nach
+      // mobile Deckung: aufklappen und einrasten, umfallen
+      case 'coverUp': {
+        const o = this._out(null, 0.6 * vol, 0.15);
+        for (const [d, f] of [[0, 900], [0.09, 1250]]) this._noise(o, t + d, { type: 'bandpass', freq: f, q: 2.5, gain: 0.8, decay: 0.05 });
+        this._noise(o, t + 0.17, { type: 'lowpass', freq: 380, q: 1, gain: 1, decay: 0.12 });
+        this._tone(o, t + 0.17, { type: 'triangle', freq: 210, freqEnd: 120, gain: 0.4, decay: 0.14 });
+        break;
+      }
+      case 'coverFall': {
+        const o = this._out(opt.position, 0.9 * vol, 0.25);
+        this._noise(o, t, { type: 'bandpass', freq: 1500, freqEnd: 600, q: 1, gain: 0.6, decay: 0.12 });
+        this._noise(o, t + 0.42, { type: 'lowpass', freq: 420, q: 0.8, gain: 1.2, decay: 0.22 });
+        this._tone(o, t + 0.42, { type: 'triangle', freq: 260, freqEnd: 90, gain: 0.5, decay: 0.2 });
+        break;
+      }
       case 'vestBreak': {
         const o = this._out(null, 0.42 * vol, 0.12);
         this._noise(o, t, { type: 'bandpass', freq: 1700, freqEnd: 700, q: 1.2, gain: 1, decay: 0.09 });

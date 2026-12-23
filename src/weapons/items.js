@@ -100,7 +100,20 @@ function plate() {
   return g;
 }
 
-const BUILD = { verband: bandage, ifak, platte: plate };
+// Mobile Deckung zusammengeklappt: flaches Paket mit Tragegriff und Gurten (aufgestellt: game/deckung.js)
+function coverPack() {
+  const g = new THREE.Group();
+  const steel = mat(0x23272b, 0.5, 0.6);
+  g.add(box(0.27, 0.4, 0.05, mat(0x3d4236, 0.92)));
+  for (const s of [-1, 1]) g.add(box(0.014, 0.41, 0.056, steel, s * 0.133, 0, 0), box(0.28, 0.014, 0.056, steel, 0, s * 0.2, 0));
+  for (const y of [-0.07, 0.06]) g.add(box(0.272, 0.022, 0.054, steel, 0, y, 0));
+  g.add(box(0.1, 0.014, 0.02, steel, 0, 0.232, 0));
+  for (const s of [-1, 1]) g.add(box(0.012, 0.03, 0.02, steel, s * 0.046, 0.215, 0));
+  g.add(box(0.12, 0.024, 0.002, mat(0xc9ccc4, 0.8), 0, 0.125, 0.0275));
+  return g;
+}
+
+const BUILD = { verband: bandage, ifak, platte: plate, barriere: coverPack };
 
 /** Modell eines Stücks (Gruppe aus einzelnen Teilen, Mitte etwa im Ursprung, Vorderseite nach +z) */
 export function itemMesh(id) {

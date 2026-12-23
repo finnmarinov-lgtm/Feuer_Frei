@@ -58,6 +58,45 @@ export function puffTexture(seed = 3, size = 128, density = 0.34) {
   });
 }
 
+/** Ballen aus Feuer und Qualm (Explosionen): wulstig wie Blumenkohl, mit dunklen Furchen und ausgefranstem Rand */
+export function billowTexture(seed = 5, size = 128) {
+  return canvas(size, (g, n) => {
+    const rand = rng(seed);
+    const G = 32;
+    const grid = Array.from({ length: G * G }, () => rand());
+    const noise = (x, y) => {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      const fx = x - xi, fy = y - yi;
+      const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+      const at = (i, j) => grid[((j % G) + G) % G * G + (((i % G) + G) % G)];
+      return (at(xi, yi) * (1 - u) + at(xi + 1, yi) * u) * (1 - v) + (at(xi, yi + 1) * (1 - u) + at(xi + 1, yi + 1) * u) * v;
+    };
+    const img = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const px = (x / n) * 4.5, py = (y / n) * 4.5;
+        // Wülste: Beträge statt Mittelwerte, dadurch scharfe Furchen zwischen runden Kuppen
+        let b = 0, w = 0.55, f = 1, s = 0;
+        for (let o = 0; o < 4; o++) {
+          b += Math.abs(noise(px * f + o * 7.3, py * f + o * 3.1) * 2 - 1) * w;
+          s += w;
+          w *= 0.5;
+          f *= 2.1;
+        }
+        b = Math.min(1, (b / s) * 1.9);
+        const dx = (x + 0.5) / n * 2 - 1, dy = (y + 0.5) / n * 2 - 1;
+        const r = Math.sqrt(dx * dx + dy * dy);
+        const e = Math.max(0, Math.min(1, (0.93 - r + (b - 0.55) * 0.45) / 0.34)) * Math.max(0, Math.min(1, (1 - r) * 8));
+        const k = (y * n + x) * 4;
+        const v = 255 * (0.42 + 0.58 * b);
+        img.data[k] = img.data[k + 1] = img.data[k + 2] = v;
+        img.data[k + 3] = 255 * e * e * (3 - 2 * e);
+      }
+    }
+    g.putImageData(img, 0, 0);
+  });
+}
+
 export function bulletHoleTexture() {
   return canvas(64, (g, n) => {
     const rand = rng(11);

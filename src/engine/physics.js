@@ -33,6 +33,8 @@ export class Physics {
     this.surfaces = new Map();
     // Collider der Panzer -> Panzer (game/tank.js)
     this.vehicles = new Map();
+    // Collider der mobilen Deckungen -> Deckung (game/deckung.js)
+    this.covers = null;
     this._ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
   }
 
@@ -72,6 +74,7 @@ export class Physics {
       normal: hit.normal,
       surface: this.surfaces.get(hit.collider.handle) || 'stone',
       tank: this.vehicles.get(hit.collider.handle) || null,
+      cover: this.covers?.get(hit.collider.handle) || null,
     };
   }
 
