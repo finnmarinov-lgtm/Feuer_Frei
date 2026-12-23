@@ -39,6 +39,7 @@ export class Match {
   }
 
   reset() {
+    this.g.medals?.reset();
     this.round = 0;
     this.money = ECONOMY.startMoney;
     this.lossStreak = 0;
@@ -443,6 +444,7 @@ export class Training extends Match {
       this.roundStats.kills++;
       if (head) this.roundStats.heads++;
     }
+    this.g.medals.kill({ def, head });
     const knife = def.slot === 'knife';
     this.g.hud.killfeed({
       weapon: knife ? this.g.viewmodel.knifeSkin : def.id, label: def.slot ? this.g.weaponName(def) : def.name, head,

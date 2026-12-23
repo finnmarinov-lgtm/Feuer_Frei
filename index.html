@@ -40,6 +40,9 @@
     <div id="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
     <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
     <div id="damage-layer"></div>
+    <!-- Weste des Gegners zerbrochen; eigener Abschuss mit Medaillen (game/medaillen.js) -->
+    <div id="vest-crack"><svg viewBox="0 0 24 24"><path d="M5 3l3.500-1c.6 1.600 1.900 2.500 3.500 2.500S14.900 3.600 15.500 2L19 3v5l2 2v11l-7 1-1.500-4 2-3-3-3 1.500-3-2.500 3.500 2.500 3-2 3L12 22l-9-1V10l2-2z"/></svg></div>
+    <div id="kill-note"></div>
     <!-- Team-Spiel: Namen über den Mitspielern -->
     <div id="name-tags"></div>
     <!-- Markierungen der Mitspieler (hud.ping) -->
@@ -539,6 +542,8 @@
     <!-- beim Spielen verdiente Münzen (für Kisten) -->
     <div id="res-coins" hidden><i class="coin"></i><b id="res-coins-n" data-roh></b><span>Münzen verdient</span><small id="res-coins-hint"></small></div>
     <div id="res-tag" hidden></div>
+    <!-- in der Partie verdiente Medaillen -->
+    <div id="res-medals" hidden></div>
     <div class="res-grid" id="res-grid"></div>
     <!-- Team-Spiel: alle Spieler mit Abschüssen und Toden -->
     <div class="res-board" id="res-board" hidden></div>

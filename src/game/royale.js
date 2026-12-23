@@ -573,6 +573,8 @@ export class RoyaleMatch extends TeamMatch {
   }
 
   _feed(killer, victim, w, head) {
+    this.g.medals.any();
+    if (victim === this.me) this.g.medals.died(killer);
     const def = WEAPONS[w] || KILLERS[w];
     const knife = def?.slot === 'knife' ? (killer === this.me ? this.g.viewmodel.knifeSkin : 'butterfly') : null;
     const team = (k) => (k === this.me ? 'rot' : k === 'zone' ? null : 'blau');

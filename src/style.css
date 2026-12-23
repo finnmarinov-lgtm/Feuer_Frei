@@ -1273,3 +1273,38 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
   .menu-play .buttons .primary { grid-column: 1 / -1; }
   #menu .about { justify-self: center; align-self: start; margin: 12px 0 0; max-width: none; max-height: none; overflow: visible; }
 }
+
+/* Eigener Abschuss: Name und Medaillen unter dem Fadenkreuz (hud.killNote, game/medaillen.js) */
+#kill-note { position: absolute; left: 50%; top: calc(50% + 132px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; opacity: 0; transition: opacity 0.35s; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); pointer-events: none; }
+#kill-note.show { opacity: 1; transition: none; }
+#kill-note.show .who { animation: noteIn 0.18s ease-out; }
+#kill-note .who { font-size: 21px; font-weight: 600; white-space: nowrap; }
+#kill-note .who b { color: #ff7a4f; font-weight: 700; }
+#kill-note .row { display: flex; gap: 18px; }
+#kill-note .row div { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 14px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
+#kill-note.show .row div { animation: medalIn 0.32s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+#kill-note.show .row div:nth-child(2) { animation-delay: 0.09s; }
+#kill-note.show .row div:nth-child(3) { animation-delay: 0.18s; }
+@keyframes noteIn { from { transform: scale(1.18); opacity: 0; } }
+@keyframes medalIn { from { transform: scale(1.9); opacity: 0; } }
+.medal { position: relative; width: 44px; height: 44px; display: grid; place-items: center; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); background: linear-gradient(160deg, #8d99a8, #4b5664); color: #fff; font-style: normal; }
+.medal svg { width: 25px; height: 25px; fill: currentColor; }
+.medal em { position: absolute; bottom: 5px; font-size: 12px; font-weight: 800; font-style: normal; line-height: 1; }
+.medal:has(em) svg { margin-top: -10px; width: 22px; height: 22px; }
+.medal.m1 { background: linear-gradient(160deg, #d39a4a, #7e4f1d); }
+.medal.m2 { background: linear-gradient(160deg, #ffd25e, #b87a10); color: #2b1c02; }
+.medal.m3 { background: linear-gradient(160deg, #ff7d5a, #a81f1f); }
+#vest-crack { position: absolute; left: calc(50% + 34px); top: calc(50% - 40px); width: 30px; height: 30px; opacity: 0; color: #8fc4ff; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8)); pointer-events: none; }
+#vest-crack svg { width: 100%; height: 100%; fill: currentColor; }
+.dmg.vest { color: #8fc4ff; }
+.vital.broke { animation: vestBroke 0.9s ease-out; }
+@keyframes vestBroke { 0%, 40% { background: rgba(90, 160, 255, 0.85); } 20%, 60% { background: rgba(10, 20, 40, 0.7); } }
+#res-medals { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; max-width: 760px; }
+#res-medals div { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; }
+#res-medals .medal { width: 32px; height: 32px; }
+#res-medals .medal svg { width: 18px; height: 18px; }
+#res-medals .medal:has(em) svg { width: 15px; height: 15px; margin-top: -8px; }
+#res-medals .medal em { font-size: 9px; bottom: 4px; }
+#res-medals b { color: var(--accent); }
+body.touch #kill-note { top: calc(50% + 46px); transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+body.flying #kill-note, body.flying #vest-crack, body.aerial #vest-crack, #hud.spectating #vest-crack { display: none; }

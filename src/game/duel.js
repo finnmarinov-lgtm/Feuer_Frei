@@ -7,6 +7,7 @@ import { Match } from './match.js';
 import { COIN_RATE, cleanLooks, coinsFor, count, isDone, taskFor } from './cosmetics.js';
 import { bananaNav, findBananaSpot } from './banana.js';
 import { FLAG } from './remote.js';
+import { vestInfo } from '../player/player.js';
 import { HELI_TRACER } from './heli.js';
 import { cleanName } from '../names.js';
 import { locale } from '../i18n.js';
@@ -320,6 +321,7 @@ export class Duel extends Match {
     this.phase = 'freeze';
     this.purchases = [];
     this.roundStats = { kills: 0, heads: 0, shots: 0, hits: 0, deaths: 0, reward: 0 };
+    g.medals.round();
     g.killcam.stop();
     g.grenades.clear();
     g.drones.clear();
@@ -828,6 +830,8 @@ export class Duel extends Match {
   }
 
   _feed(killer, victim, w, head) {
+    this.g.medals.any();
+    if (victim === this.me) this.g.medals.died(killer);
     const def = WEAPONS[w] || KILLERS[w];
     // Messer: Karambit (Rot) oder Butterfly (Blau), je nach Team des Schützen
     const knife = def?.slot === 'knife' ? TEAM_KNIFE[this.teamOf(killer)] : null;
@@ -848,6 +852,8 @@ export class Duel extends Match {
 
   // Geld und Statistik für einen eigenen Abschuss (die Meldung kommt vom Gegner)
   onKill(def, head, victim) {
+    const r = this.remoteOf(victim);
+    this.g.medals.kill({ def, head, victim, name: this.name(victim), far: r ? r.position.distanceTo(this.g.player.feet) : 0 });
     this.stats.kills++;
     if (head) this.stats.heads++;
     if (this.roundStats) {
@@ -1169,12 +1175,13 @@ export class Duel extends Match {
         g.hud.hurt(dealt);
         g.hud.hitFrom(g.remote.position);
         g.audio.play('hurt');
+        if (p.armorBroke) g.hud.vestBroke();
         // wie in CS: Treffer bremsen
         p.vel.x *= 0.55;
         p.vel.z *= 0.55;
       }
     }
-    this._queue({ t: 'ack', id: ev.id, n: dealt, z: ev.z, k: p.alive ? 0 : 1 }, true);
+    this._queue({ t: 'ack', id: ev.id, n: dealt, z: ev.z, k: p.alive ? 0 : 1, ...vestInfo(p, dealt) }, true);
     if (dealt > 0 && !p.alive) this.onLocalDeath({ by: this.them, w: ev.w, head: ev.z === 'head' });
   }
 
@@ -1183,7 +1190,12 @@ export class Duel extends Match {
     this.hitPoints.delete(ev.id);
     // erst die Rückmeldung sagt, wie viel Schaden ankam
     this.stats.damage += ev.n;
-    if (point && ev.n > 0) this.g.hud.damageNumber(point, ev.n, ev.z === 'head');
+    if (point && ev.n > 0) this.g.hud.damageNumber(point, ev.n, ev.z === 'head', !!ev.a);
+    // Weste des Gegners gerade zerbrochen (Feld fehlt bei älteren Fassungen)
+    if (ev.a === 2 && !ev.k) {
+      this.g.hud.vestCracked(point);
+      this.g.audio.play('vestBreak');
+    }
   }
 
   /** Schuss eines anderen (r: seine Figur, im 1 gegen 1 der Gegner) */

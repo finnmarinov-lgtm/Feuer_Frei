@@ -815,6 +815,14 @@ export class Audio {
         this._noise(o, t, { type: 'lowpass', freq: 300, q: 1, gain: 0.5, decay: 0.1 });
         break;
       }
+      // Hochziehen: Griff an die Kante, Stoff scheuert, Stiefel setzen auf
+      case 'mantle': {
+        const o = this._out(pos, 0.45 * vol, 0.12);
+        this._noise(o, t, { type: 'lowpass', freq: 900, q: 0.8, gain: 0.8, decay: 0.07 });
+        this._noise(o, t + 0.08, { type: 'bandpass', freq: 1500, freqEnd: 700, q: 0.8, gain: 0.45, attack: 0.05, decay: 0.24 });
+        this._noise(o, t + 0.4, { type: 'lowpass', freq: 420, q: 1, gain: 0.8, decay: 0.09 });
+        break;
+      }
       case 'land': {
         const o = this._out(pos, 0.5 * vol, 0.15);
         this._noise(o, t, { type: 'lowpass', freq: 350, q: 1, gain: 1, decay: 0.12 });
@@ -1144,6 +1152,23 @@ export class Audio {
         const o = this._out(null, 0.3 * vol, 0.1);
         this._tone(o, t, { type: 'triangle', freq: 1900, freqEnd: 1300, gain: 0.6, decay: 0.12 });
         this._noise(o, t, { type: 'highpass', freq: 5000, q: 1, gain: 0.3, decay: 0.03 });
+        break;
+      }
+      // Weste zerbricht: harte Platte knackt, Splitter rieseln nach
+      case 'vestBreak': {
+        const o = this._out(null, 0.42 * vol, 0.12);
+        this._noise(o, t, { type: 'bandpass', freq: 1700, freqEnd: 700, q: 1.2, gain: 1, decay: 0.09 });
+        this._tone(o, t, { type: 'triangle', freq: 620, freqEnd: 240, gain: 0.5, decay: 0.1 });
+        for (let i = 0; i < 4; i++) this._noise(o, t + 0.05 + i * 0.035, { type: 'highpass', freq: 3800 + i * 500, q: 1, gain: 0.32 - i * 0.05, decay: 0.03 });
+        break;
+      }
+      // Mehrfachschlag: kurzer Aufstieg, mit jedem weiteren Abschuss (n) ein Ton höher
+      case 'medal': {
+        const o = this._out(null, 0.26 * vol, 0.2);
+        const n = opt.n || 2;
+        for (let i = 0; i < n; i++) {
+          this._tone(o, t + i * 0.055, { type: 'triangle', freq: 660 * Math.pow(2, [0, 4, 7, 12, 16][i] / 12), gain: 0.55, decay: i === n - 1 ? 0.35 : 0.09 });
+        }
         break;
       }
       case 'kill': {

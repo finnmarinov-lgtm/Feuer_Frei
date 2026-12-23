@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ARMOR, ARMS, BOMB, DRONE, DUEL, ECONOMY, GRENADES, KILLERS, MOVE, NUKE, SPECIAL, STREAKS, WEAPONS, WEAPON_IDS } from '../config.js';
 import { BOMB_SITES, MAP, SPAWNS } from '../world/map.js';
-import { Player } from '../player/player.js';
+import { Player, vestInfo } from '../player/player.js';
 import { FLAG } from '../game/remote.js';
 import { shotEnd } from '../game/duel.js';
 import { hitPlane } from '../game/flight.js';
@@ -531,7 +531,7 @@ export class Bot {
         }
       }
     }
-    this._event({ t: 'ack', to: from, id: ev.id, n: dealt, z: ev.z, k: b.alive ? 0 : 1 });
+    this._event({ t: 'ack', to: from, id: ev.id, n: dealt, z: ev.z, k: b.alive ? 0 : 1, ...vestInfo(b, dealt) });
     if (dealt > 0 && !b.alive) this._die(from, ev.w, ev.z === 'head');
   }
 

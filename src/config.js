@@ -31,6 +31,10 @@ export const MOVE = {
   slideDrag: 0.75,
   slideEnd: 3.2,
   slideCooldown: 1.0,
+  // Hochziehen (seit 23.12.2026): Springen vor einer Kante bis mantleMax über dem Boden, auf dem man abgesprungen
+  // ist; unter mantleMin springt man einfach. In der Luft zieht man sich mit gehaltener Sprungtaste hoch.
+  mantleMin: 1.12,
+  mantleMax: 2.15,
 };
 
 export const ECONOMY = {

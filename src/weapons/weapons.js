@@ -222,7 +222,7 @@ export class WeaponSystem {
     // im Duell ist in der Kaufzeit Feuerpause; beim Legen, Entschärfen und Zielen für den
     // Luftschlag ist die Waffe unten
     if (this.holdFire && !input.fire) this.holdFire = false;
-    const blocked = this.g.match.fireBlocked || p.busy || this.holdFire;
+    const blocked = this.g.match.fireBlocked || p.busy || p.mantle || this.holdFire;
     if (p.busy) this.shotBuffer = 0;
     if (def.use) {
       this._tickUse(dt, input, w, blocked);
@@ -320,7 +320,7 @@ export class WeaponSystem {
       this.adsToggled = false;
     }
     if (this.g.player.busy) this.adsToggled = false;
-    if (this.time < this.adsBlockUntil || this.sprintBlock || this.g.player.busy) want = false;
+    if (this.time < this.adsBlockUntil || this.sprintBlock || this.g.player.busy || this.g.player.mantle) want = false;
     const wasScoped = this.scoped;
     const step = dt / def.ads.time;
     this.ads = want ? Math.min(1, this.ads + step) : Math.max(0, this.ads - step);

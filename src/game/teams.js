@@ -4,6 +4,7 @@ import { SPAWNS } from '../world/map.js';
 import { PROTOCOL } from '../net/net.js';
 import { session } from '../net/session.js';
 import { Duel, nextSend } from './duel.js';
+import { vestInfo } from '../player/player.js';
 import { COIN_RATE, cleanLooks, count } from './cosmetics.js';
 import { SIDE, TEAM_IDS, TEAM_NAMES, otherTeam, slotSpawn, teamAttacker } from './sides.js';
 import { Squad } from '../ai/squad.js';
@@ -747,11 +748,12 @@ export class TeamMatch extends Duel {
         const r = this.remoteOf(from);
         if (r) g.hud.hitFrom(r.position);
         g.audio.play('hurt');
+        if (p.armorBroke) g.hud.vestBroke();
         p.vel.x *= 0.55;
         p.vel.z *= 0.55;
       }
     }
-    this._queue({ t: 'ack', to: from, id: ev.id, n: dealt, z: ev.z, k: p.alive ? 0 : 1 }, true);
+    this._queue({ t: 'ack', to: from, id: ev.id, n: dealt, z: ev.z, k: p.alive ? 0 : 1, ...vestInfo(p, dealt) }, true);
     if (dealt > 0 && !p.alive) this.onLocalDeath({ by: from, w: ev.w, head: ev.z === 'head' });
   }
 

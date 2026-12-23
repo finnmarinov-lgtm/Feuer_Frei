@@ -1,3 +1,4 @@
+import { medalIcon, medalName } from './game/medaillen.js';
 import { Renderer } from './engine/renderer.js';
 import { preferSimpleContext } from './engine/leistung.js';
 import { Physics } from './engine/physics.js';
@@ -1195,6 +1196,9 @@ function setupMenus(game, input, audio) {
     $('res-board').hidden = true;
     $('res-grid').hidden = false;
     $('res-rounds').hidden = false;
+    const won = Object.entries(game.medals.won);
+    $('res-medals').hidden = !won.length || !!r.spectator;
+    $('res-medals').innerHTML = won.sort((a, b) => b[1] - a[1]).map(([id, n]) => `<div>${medalIcon(id)}<span>${medalName(id)}</span>${n > 1 ? `<b data-roh>×${n}</b>` : ''}</div>`).join('');
     if (r.royale) {
       royaleResults(r);
       return;

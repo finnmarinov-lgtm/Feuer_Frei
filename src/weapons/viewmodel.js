@@ -621,7 +621,7 @@ export class Viewmodel {
       rot.z += Math.sin(this.bobPhase) * 0.03 * sp;
     }
     // Bombe legen, entschärfen, Luftschlag anfordern: Waffe nach unten aus dem Bild
-    this.lowerT += ((player.busy ? 1 : 0) - this.lowerT) * Math.min(1, dt * 9);
+    this.lowerT += ((player.busy || player.mantle ? 1 : 0) - this.lowerT) * Math.min(1, dt * (player.mantle ? 16 : 9));
     if (this.lowerT > 0.001) {
       const lw = smooth(this.lowerT);
       pos.y -= 0.24 * lw;

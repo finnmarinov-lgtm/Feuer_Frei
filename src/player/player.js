@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { MOVE, PLAYER } from '../config.js';
-import { GROUP, groups } from '../engine/physics.js';
+import { GROUP, STATIC, groups } from '../engine/physics.js';
 
 const JUMP_VEL = Math.sqrt(2 * MOVE.gravity * MOVE.jumpHeight);
 const DUCK_DELTA = MOVE.standHeight - MOVE.crouchHeight;
@@ -15,6 +15,9 @@ const DOWN = { x: 0, y: -1, z: 0 };
 const _wish = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
+
+/** Zusatz zur Trefferantwort (ack): a = 1, wenn die Weste etwas abfing, 2, wenn sie dabei zerbrach */
+export const vestInfo = (body, dealt) => (dealt > 0 && body.armorHit > 0 ? { a: body.armorBroke ? 2 : 1 } : null);
 
 // Bewegung nach dem Vorbild der Source-Engine: Beschleunigung, Reibung, Luftsteuerung.
 export class Player {
@@ -39,6 +42,13 @@ export class Player {
     c.setApplyImpulsesToDynamicBodies(false);
     this.controller = c;
     this.standShape = new R.Capsule(this.halfStand, this.radius - 0.02);
+    this.duckShape = new R.Capsule(this.halfCrouch, this.radius - 0.03);
+    // Hochziehen an Kanten: nur Menschen, das Wegenetz der KI kennt es nicht
+    this.climbs = !opts.bot;
+    this.mantle = null;
+    this.mantleAmount = 0;
+    // Höhe, in der man zuletzt stand (so hoch darüber darf eine Kante liegen)
+    this.standY = 0;
 
     this.feet = new THREE.Vector3();
     this.prevFeet = new THREE.Vector3();
@@ -92,6 +102,9 @@ export class Player {
     this.slideLeft = this.slideCool = this.slideAmount = 0;
     this.busy = false;
     this.landImpact = 0;
+    this.mantle = null;
+    this.mantleAmount = 0;
+    this.standY = pos.y;
     this._syncCollider();
   }
 
@@ -156,6 +169,62 @@ export class Player {
     this._syncCollider();
   }
 
+  /**
+   * Kante direkt vor einem, min bis max über den Füßen, mit Platz darüber und dahinter? Dann hochziehen (über
+   * schmale Mauern hinweg). Gibt true zurück, wenn es losgeht.
+   */
+  _tryMantle(min, max) {
+    if (max <= min) return false;
+    const p = this.feet;
+    const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw);
+    const reach = this.radius + 0.3;
+    const top = p.y + max + 0.05;
+    // von oben auf die Kante; steckt der Strahl schon in der Wand, ist sie zu hoch
+    const down = this.physics.raycast({ x: p.x + fx * reach, y: top, z: p.z + fz * reach }, DOWN, max - min + 0.05, STATIC);
+    if (!down || down.distance < 0.01 || down.normal.y < 0.7) return false;
+    const y = top - down.distance;
+    // davor muss wirklich etwas stehen (kein Vordach, unter dem man durchläuft)
+    const front = this.physics.raycast({ x: p.x, y: y - 0.12, z: p.z }, { x: fx, y: 0, z: fz }, reach + 0.05, STATIC);
+    if (!front || Math.abs(front.normal.y) > 0.5) return false;
+    // nur wer ungefähr gerade davor steht
+    if (-(front.normal.x * fx + front.normal.z * fz) < 0.5) return false;
+    const mid = this.radius + this.halfCrouch + 0.04;
+    const free = (x, z) => !this.physics.overlaps(this.duckShape, { x, y: y + mid, z }, this.moveGroups);
+    if (!free(p.x, p.z)) return false;
+    for (const d of [0.72, 0.5]) {
+      const x = p.x + fx * d, z = p.z + fz * d;
+      if (!free(x, z)) continue;
+      const h = y - p.y;
+      this.mantle = { t: 0, dur: 0.24 + 0.15 * h, x0: p.x, y0: p.y, z0: p.z, x, y: y + 0.02, z, fx, fz };
+      this.sliding = false;
+      this.jumpBuffer = 0;
+      this.sprinting = false;
+      this.audio.play('mantle', { position: p, surface: down.surface });
+      return true;
+    }
+    return false;
+  }
+
+  /** hochziehen: erst die Arme, dann über die Kante; danach steht man oben (geduckt, wenn die Decke niedrig ist) */
+  _tickMantle(dt, still) {
+    const m = this.mantle;
+    m.t = Math.min(1, m.t + dt / m.dur);
+    const up = Math.min(1, m.t / 0.72);
+    const over = Math.max(0, (m.t - 0.5) / 0.5);
+    const e = (k) => k * k * (3 - 2 * k);
+    this.feet.set(m.x0 + (m.x - m.x0) * e(over), m.y0 + (m.y - m.y0) * e(up), m.z0 + (m.z - m.z0) * e(over));
+    this.vel.set(0, 0, 0);
+    this.mantleAmount += (1 - this.mantleAmount) * Math.min(1, dt * 14);
+    if (m.t >= 1) {
+      this.mantle = null;
+      this.standY = this.feet.y;
+      this.onGround = true;
+      if (!this.ducked && !this._standFree(this.feet.y)) this._duck();
+      if (!still) this.vel.set(m.fx * this.maxSpeed * 0.7, 0, m.fz * this.maxSpeed * 0.7);
+    }
+    this._syncCollider();
+  }
+
   _endSlide() {
     this.sliding = false;
     this.slideLeft = 0;
@@ -200,6 +269,12 @@ export class Player {
     }
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
 
+    if (this.mantle) {
+      this._tickMantle(dt, still);
+      return;
+    }
+    this.mantleAmount *= Math.exp(-dt * 9);
+
     const wantDuck = input.isDown('crouch');
     this.slideCool = Math.max(0, this.slideCool - dt);
     // Rutschen: Ducken neu gedrückt, während man (im letzten Takt) am Boden sprintet
@@ -241,6 +316,12 @@ export class Player {
     if (amount > 0) _wish.normalize();
     const wishspeed = maxSpeed * amount;
 
+    if (this.climbs && !still && f > 0 && !this.ducked) {
+      if (this.onGround) {
+        if (this.jumpBuffer > 0 && this._tryMantle(MOVE.mantleMin, MOVE.mantleMax)) return;
+      } else if (this.vel.y < 3 && input.isDown('jump')
+        && this._tryMantle(0.3, Math.min(1.6, this.standY + MOVE.mantleMax - this.feet.y))) return;
+    }
     if (this.onGround && this.jumpBuffer > 0) {
       this.vel.y = JUMP_VEL;
       this.onGround = false;
@@ -278,6 +359,7 @@ export class Player {
 
     const wasGround = this.onGround;
     this.onGround = grounded && this.vel.y <= 0.01;
+    if (this.onGround) this.standY = this.feet.y;
     if (this.onGround && !wasGround) {
       const fall = -this.vel.y;
       if (fall > 4) {
@@ -347,6 +429,9 @@ export class Player {
 
   // Weste schützt den Körper, den Kopf nur mit Helm, die Beine nie (wie in CS)
   applyDamage(amount, { armorPen = 0.5, head = false, legs = false } = {}) {
+    // was die Weste beim letzten Treffer abbekam und ob sie dabei zerbrach (Rückmeldung an den Schützen)
+    this.armorHit = 0;
+    this.armorBroke = false;
     if (!this.alive) return 0;
     let dmg = amount;
     if (this.armor > 0 && !legs && (!head || this.helmet)) {
@@ -356,7 +441,9 @@ export class Player {
         armorDmg = this.armor;
         healthDmg = dmg - armorDmg * 2;
       }
+      this.armorHit = Math.round(armorDmg);
       this.armor = Math.max(0, Math.round(this.armor - armorDmg));
+      this.armorBroke = this.armor <= 0;
       dmg = healthDmg;
     }
     // zurück kommt nur, was wirklich abgezogen wurde (kein Überschuss beim letzten Treffer)

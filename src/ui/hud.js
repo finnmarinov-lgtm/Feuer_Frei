@@ -4,6 +4,7 @@ import { HEADSHOT_ICON, slotIcon, streakIcon, weaponIcon } from './icons.js';
 import { LOCKER, isDone, nextTaskFor, onDaily, onProgress, stat, TASKS } from '../game/cosmetics.js';
 import { FINISHES } from '../weapons/finishes.js';
 import { TEAM_NAMES, otherTeam } from '../game/sides.js';
+import { medalIcon, medalName } from '../game/medaillen.js';
 import { Radar } from './radar.js';
 import { opticSvg } from './optik.js';
 import { geld, t } from '../i18n.js';
@@ -89,6 +90,7 @@ export class Hud {
       tkLoad: $('tk-load'), tkHp: $('tk-hp'), tkHint: $('tk-hint'), tkSight: $('tk-sight'),
       spectate: $('spectate'), specTag: $('spec-tag'), specWho: $('spec-who'), specHint: $('spec-hint'),
       specLeft: $('spec-left'), specInfo: $('spec-info'), killbars: $('killbars'),
+      killNote: $('kill-note'), crack: $('vest-crack'),
       tasks: $('tasks-hud'), toast: $('task-toast'), tags: $('name-tags'), pings: $('pings'),
     };
     // Team-Spiel: Namensschild pro Mitspieler (Kennung -> Element), Markierungen pro Spieler
@@ -138,6 +140,8 @@ export class Hud {
     this.sounds = [];
     this.soundBox = null;
     this.hitT = 0;
+    this.noteT = 0;
+    this.crackT = 0;
     this.centerT = 0;
     this.moneyT = 0;
     this.flashT = 0;
@@ -422,6 +426,8 @@ export class Hud {
     for (const n of this.numbers) n.el.remove();
     this.numbers = [];
     this.el.killfeed.innerHTML = '';
+    this.noteT = this.crackT = 0;
+    this.el.killNote.classList.remove('show');
     this.kills = [];
     this.el.chatLog.innerHTML = '';
     this.chats = [];
@@ -985,10 +991,36 @@ export class Hud {
     this.hitT = kill ? 0.35 : 0.22;
   }
 
-  damageNumber(point, amount, head) {
+  /** eigener Abschuss: Name unter dem Fadenkreuz (ohne Namen beim Klappziel), darunter die Medaillen (game/medaillen.js) */
+  killNote(name, medals) {
+    const el = this.el.killNote;
+    el.innerHTML = (name ? `<div class="who"><b data-roh>${escapeHtml(name)}</b> <span>ausgeschaltet</span></div>` : '')
+      + (medals.length ? `<div class="row">${medals.map((id) => `<div>${medalIcon(id)}<span>${medalName(id)}</span></div>`).join('')}</div>` : '');
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    this.noteT = medals.length ? 2.6 : 1.8;
+  }
+
+  /** Weste des Gegners zerbrochen: Zeichen neben dem Fadenkreuz */
+  vestCracked() {
+    this.crackT = 0.9;
+  }
+
+  /** eigene Weste zerbrochen: Klang und das Feld der Weste blinkt */
+  vestBroke() {
+    this.g.audio.play('vestBreak');
+    const box = this.el.armor.parentElement;
+    box.classList.remove('broke');
+    void box.offsetWidth;
+    box.classList.add('broke');
+  }
+
+  /** vest: ein Teil ging in die Weste (blaue Zahl) */
+  damageNumber(point, amount, head, vest = false) {
     if (amount <= 0) return;
     const el = document.createElement('div');
-    el.className = 'dmg' + (head ? ' head' : '');
+    el.className = 'dmg' + (head ? ' head' : vest ? ' vest' : '');
     el.textContent = amount;
     this.el.dmgLayer.appendChild(el);
     this.numbers.push({ el, pos: point.clone(), t: 0, dx: (Math.random() - 0.5) * 30 });
@@ -1420,6 +1452,12 @@ export class Hud {
     el.scope.classList.toggle('on', scoped && !opticDef);
     this._optic(opticDef);
 
+    if (this.noteT > 0) {
+      this.noteT -= dt;
+      if (this.noteT <= 0) el.killNote.classList.toggle('show', false);
+    }
+    this.crackT = Math.max(0, this.crackT - dt);
+    this._set(el.crack.style, 'opacity', this.crackT > 0 ? Math.min(1, this.crackT * 3).toFixed(2) : '0');
     this.hitT -= dt;
     this._set(el.hit.style, 'opacity', this.hitT > 0 ? String(Math.min(1, this.hitT * 6)) : '0');
 

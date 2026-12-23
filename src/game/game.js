@@ -30,6 +30,7 @@ import { LootCrates } from './loot.js';
 import { SupplyDrops } from './supply.js';
 import { Drops } from './drops.js';
 import { Tanks } from './tank.js';
+import { Medals } from './medaillen.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../weapons/viewmodel.js';
 import { WeaponSystem } from '../weapons/weapons.js';
@@ -116,6 +117,8 @@ export class Game {
     this.effects = new Effects(this.scene);
     this.targets = new Targets(this.scene, assets.models.target, audio, this.effects, this.physics);
     this.player = new Player(physics, audio);
+    // Medaillen für besondere Abschüsse (Anzeige unter dem Fadenkreuz)
+    this.medals = new Medals(this);
     this.player.spawn(SPAWN.pos, SPAWN.yaw);
     this.viewmodel = new Viewmodel(assets, this.viewScene, this.viewCamera);
     this.viewmodel.worldCamera = this.camera;
@@ -794,6 +797,7 @@ export class Game {
     if (dealt > 0) {
       this.hud.hurt(dealt);
       this.audio.play('hurt');
+      if (p.armorBroke) this.hud.vestBroke();
       if (from) this.hud.hitFrom(from);
     }
     if (!p.alive) {
@@ -1167,10 +1171,10 @@ export class Game {
     cam.position.copy(_eye);
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 1.5);
     const sh = this.shakeAmt * this.shakeAmt;
-    const pitch = p.pitch + (ws.recoil.pitch * 0.5 + ws.kick.pitch) * DEG + (Math.random() - 0.5) * sh * 0.05;
+    const pitch = p.pitch + (ws.recoil.pitch * 0.5 + ws.kick.pitch) * DEG - p.mantleAmount * 0.09 + (Math.random() - 0.5) * sh * 0.05;
     const yaw = p.yaw + (ws.recoil.yaw * 0.5 + ws.kick.yaw) * DEG + (Math.random() - 0.5) * sh * 0.05;
     // beim Rutschen kippt die Kamera leicht zur Seite
-    cam.rotation.set(pitch, yaw, (Math.random() - 0.5) * sh * 0.03 - p.slideAmount * 0.06);
+    cam.rotation.set(pitch, yaw, (Math.random() - 0.5) * sh * 0.03 - p.slideAmount * 0.06 + p.mantleAmount * 0.045);
     this.setFov(this._targetFov());
     cam.updateMatrixWorld();
     this.viewCamera.quaternion.copy(cam.quaternion);
