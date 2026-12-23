@@ -745,7 +745,51 @@ def triangle_count(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
 
 
-def export(filename, jpeg=False):
+def _compact(path):
+    """GLB kleiner machen: Normalen als Bytes, Texturkoordinaten als 16-Bit-Zahlen (KHR_mesh_quantization, kann
+    three.js von sich aus). Halbiert große Modelle fast, zu sehen ist davon nichts."""
+    import json
+    import struct
+    import numpy as np
+    b = open(path, 'rb').read()
+    n = struct.unpack('<I', b[12:16])[0]
+    j = json.loads(b[20:20 + n])
+    raw = b[28 + n:]
+    use = {}
+    for m in j['meshes']:
+        for p in m['primitives']:
+            for k, a in p['attributes'].items():
+                use[j['accessors'][a]['bufferView']] = (k, j['accessors'][a])
+    out = bytearray()
+    for i, v in enumerate(j['bufferViews']):
+        o = v.get('byteOffset', 0)
+        d = raw[o:o + v['byteLength']]
+        k, a = use.get(i, ('', None))
+        if k == 'NORMAL':
+            q = np.frombuffer(d, '<f4').reshape(-1, 3)
+            d = np.pad(np.round(np.clip(q, -1, 1) * 127).astype('i1'), ((0, 0), (0, 1))).tobytes()
+            a.update(componentType=5120, normalized=True)
+            v['byteStride'] = 4
+        elif k.startswith('TEXCOORD'):
+            q = np.frombuffer(d, '<f4')
+            if q.min() >= 0 and q.max() <= 1:
+                d = np.round(q * 65535).astype('<u2').tobytes()
+                a.update(componentType=5123, normalized=True)
+                a.pop('min', None)
+                a.pop('max', None)
+        v['byteOffset'], v['byteLength'] = len(out), len(d)
+        out += d + b'\0' * (-len(d) % 4)
+    j['buffers'][0]['byteLength'] = len(out)
+    for key in ('extensionsUsed', 'extensionsRequired'):
+        j[key] = sorted({*j.get(key, []), 'KHR_mesh_quantization'})
+    js = json.dumps(j, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(out)))
+        f.write(struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(out), b'BIN\0') + bytes(out))
+
+
+def export(filename, jpeg=False, compact=False):
     os.makedirs(OUT_DIR, exist_ok=True)
     path = os.path.join(OUT_DIR, filename)
     for o in bpy.context.scene.objects:
@@ -754,6 +798,8 @@ def export(filename, jpeg=False):
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True,
                               export_apply=True, export_yup=True, export_cameras=False,
                               export_lights=False, **extra)
+    if compact:
+        _compact(path)
     size = os.path.getsize(path)
     print(f'EXPORT {filename} {size / 1024:.0f} KB')
     return path

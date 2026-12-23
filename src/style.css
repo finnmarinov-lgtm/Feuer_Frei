@@ -365,8 +365,10 @@ body.radar #tasks-hud { top: 328px; }
 
 #center-msg { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.4s; }
 #center-msg.show { opacity: 1; transition: opacity 0.15s; }
+/* helle Schrift mit dunklem Saum: Grau war vor Holz und hellem Himmel kaum zu lesen */
+#center-msg .title, #center-msg .sub { text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.75), 0 0 22px rgba(0,0,0,0.5); }
 #center-msg .title { font-size: 46px; font-weight: 700; letter-spacing: 1px; }
-#center-msg .sub { font-size: 20px; color: var(--muted); font-weight: 600; }
+#center-msg .sub { font-size: 21px; color: #eceae4; font-weight: 700; }
 
 #round-end { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); text-align: center; background: var(--panel-strong); padding: 18px 40px 20px; border-radius: 8px; min-width: 380px; }
 #round-end .title { font-size: 40px; font-weight: 700; }
@@ -597,6 +599,16 @@ body.royale #money, body.royale #buyhint { display: none !important; }
 .opt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .opt small { flex-basis: 100%; color: var(--muted); font-size: 15px; font-weight: 600; margin-top: -2px; }
 .seg { display: inline-flex; gap: 4px; }
+/* Gegen KI und Battle Royale: Beschriftung links in einer Spalte, die Knöpfe untereinander bündig */
+#bot-opts, #royale-opts { width: min(680px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px 20px; gap: 12px; }
+#bot-opts .opt, #royale-opts .opt { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 4px 14px; }
+#bot-opts .seg, #royale-opts .seg { flex-wrap: wrap; }
+#bot-opts .opt small, #royale-opts .opt small { grid-column: 2; margin: 0; }
+.screen > .hint { max-width: min(720px, calc(100vw - 48px)); text-align: center; line-height: 1.4; }
+@media (max-width: 520px) {
+  #bot-opts .opt, #royale-opts .opt { grid-template-columns: minmax(0, 1fr); }
+  #bot-opts .opt small, #royale-opts .opt small { grid-column: 1; }
+}
 .seg button { padding: 4px 14px; font-size: 17px; }
 .seg button.on { background: var(--accent); color: #1a1407; border-color: var(--accent); }
 .bew-form { max-width: 460px; width: 100%; display: flex; flex-direction: column; gap: 12px; }
@@ -983,6 +995,12 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
    Tastenbelegung erst nach langem Scrollen) */
 #results .buttons, #settings .buttons { position: sticky; bottom: 0; z-index: 2; padding: 10px 14px; margin-bottom: -4px; border-radius: 10px 10px 0 0; background: var(--panel-strong); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35); }
 #results .buttons, #settings .buttons { flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; max-width: calc(100vw - 24px); box-sizing: border-box; }
+@media (max-height: 620px) {
+  /* niedrige Bildschirme (Handy quer): „Los geht’s“ und „Zurück“ bleiben unten im Bild */
+  #bots .buttons, #royale .buttons { position: sticky; bottom: -12px; z-index: 2; flex-direction: row; justify-content: center; width: 100%; box-sizing: border-box; padding: 8px 14px; background: var(--panel-strong); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35); }
+  #bots .buttons button, #royale .buttons button { min-width: 150px; }
+  #bot-opts, #royale-opts { gap: 8px; padding: 10px 16px; }
+}
 /* Auswertung auf schmalen Bildschirmen (Handy hochkant): Kacheln umbrechen, Rundentabelle passt sich an */
 .res-grid { max-width: calc(100vw - 24px); }
 .res-rounds { min-width: min(620px, calc(100vw - 24px)); }

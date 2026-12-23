@@ -44,7 +44,7 @@ export function clockTowerLayout(B) {
   // Uhrgeschoss, Gesims und Glockenstube mit vier Eckpfeilern
   B(-FACE, FACE, 12.9, 16.1, -FACE, FACE, 'plaster', { tint: CREAM });
   // Gesims schmal und ohne Brüstung, Glocke hoch aufgehängt: vom Boden aus sieht man sie ab gut
-  // 18 m Abstand (näher dran verdeckt das Gesims sie). Spitze bei 23,4 m, der Jet fliegt über 24 m.
+  // 18 m Abstand (näher dran verdeckt das Gesims sie). Spitze bei 23,4 m, die F-22 fliegt 29 m hoch.
   B(-2.45, 2.45, 16.1, 16.4, -2.45, 2.45, 'concrete');
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {

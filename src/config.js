@@ -182,7 +182,7 @@ export const BANANA = {
 // danach für immer (Finn, 11.12.2026; vorher gab es Serien in Kisten als Gutschein zum einmaligen Einsetzen).
 export const STREAKS = {
   drohne: { id: 'drohne', name: 'Spähdrohne', kills: 2, info: 'Zeigt deinem Team 20 Sekunden lang alle Gegner auf der Karte' },
-  luftschlag: { id: 'luftschlag', name: 'Luftschlag', kills: 3, info: 'Ein Jet feuert mit der Bordkanone in den Kreis' },
+  luftschlag: { id: 'luftschlag', name: 'Luftschlag', kills: 3, info: 'Eine F-22 feuert mit der Bordkanone in den Kreis' },
   hubschrauber: {
     id: 'hubschrauber', name: 'Kampfhubschrauber', kills: 4,
     info: 'Du fliegst ihn selbst und schießt mit MG und Raketen genau dorthin, wohin du zielst',
@@ -301,7 +301,7 @@ export const NUKE = {
   trainTime: 8,
 };
 
-// Luftschlag (Abschussserie): Ziel wählen, nach kurzer Warnung feuert ein Jet mit der Bordkanone in den
+// Luftschlag (Abschussserie): Ziel wählen, nach kurzer Warnung feuert eine F-22 mit der Bordkanone in den
 // roten Kreis. In der Mitte tödlich, am Rand kaum noch Schaden.
 export const SPECIAL = {
   maxRange: 90,

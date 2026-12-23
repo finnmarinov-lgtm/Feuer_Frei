@@ -6,7 +6,7 @@ import { INSEL } from './insel.js';
 import { clockTowerLayout, buildClockTower } from './clocktower.js';
 import { dropSimple, simpleMaterial } from './simple.js';
 import { Breakables } from './breakables.js';
-import { buildShade, shadeMaterial } from './shade.js';
+import { buildShade, shadeMaterial, snowLeaves } from './shade.js';
 import { waterMaterial } from './water.js';
 
 // Drei Arenen, alle punktsymmetrisch um die Mitte: der Host startet im Westen, der Gast gespiegelt
@@ -530,7 +530,7 @@ export class Arena {
     this._placeProps();
     // Schattierung in Ecken und unter Dächern (shade.js); das Laub bleibt, wie es ist
     this.textures.push(buildShade(this));
-    for (const o of this.group.children) if (o.isMesh && !o.material.alphaTest) shadeMaterial(o.material);
+    for (const o of this.group.children) if (o.isMesh) (o.material.alphaTest ? snowLeaves : shadeMaterial)(o.material);
     if (this.simple) this.setSimple(true);
     // nichts davon bewegt sich: die Lage nicht in jedem Bild neu rechnen (Zeiger und Glocke des Uhrturms
     // stellen sich selbst, siehe clocktower.js)

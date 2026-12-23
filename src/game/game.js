@@ -31,6 +31,7 @@ import { SupplyDrops } from './supply.js';
 import { Covers } from './deckung.js';
 import { Grass } from '../world/gras.js';
 import { Gulls } from '../world/moewen.js';
+import { Winter } from '../world/winter.js';
 import { Drops } from './drops.js';
 import { Tanks } from './tank.js';
 import { Medals } from './medaillen.js';
@@ -117,6 +118,7 @@ export class Game {
     this.arena = new Arena(assets, physics, this.scene);
     this.grass = new Grass(this);
     this.gulls = new Gulls(this);
+    this.winter = new Winter(this);
     // Uhrturm im Hof: Zeiger und Glocke laufen in der Zeit des Spieltakts
     setClockSource(() => this.frameTime ?? performance.now());
     this.arena.build();
@@ -285,6 +287,8 @@ export class Game {
     this.hud.setCrosshairColor(s.crosshairColor);
     if (this.renderer.qualityKey !== this._quality() || this.renderer.extraMsaa !== this._extraMsaa()) this._changeQuality();
     else if (this.renderer.renderScale !== this._renderScale()) this.renderer.setScale(this._renderScale());
+    // Schnee an- oder ausgeschaltet: die Berge ringsum gleich mit
+    if (this.winter.refresh(this.renderer.qualityKey) && this.panorama.key) this.panorama.build();
     this.onResize();
   }
 
@@ -307,6 +311,7 @@ export class Game {
     this.arena.setSimple(simple);
     this.grass.refresh(key);
     this.gulls.refresh(key);
+    this.winter.refresh(key);
     this.effects.setSimple(simple);
     this.audio.hrtf = !simple;
     this.hud.radar.every = simple ? 1 / 20 : 1 / 30;
@@ -472,7 +477,7 @@ export class Game {
     this.drops.clear();
     this.tanks.build();
     this.env.fitShadow(MAP.shadow);
-    this.env.setGround(MAP.bounce);
+    this.winter.refresh(this.renderer.qualityKey);
     this._shadowAt = null;
     this._groundFog();
     this.bombSites.show(null);
@@ -1129,6 +1134,7 @@ export class Game {
     this.effects.update(dt);
     this.grass.update(dt, this.camera);
     this.gulls.update(dt);
+    this.winter.update(dt, this.camera, this.renderer.renderer.domElement.height);
 
     // Kill-Cam und Gegner-Sicht: seine Waffe in der Hand statt der eigenen
     const kc = this.killcam;
@@ -1425,8 +1431,8 @@ export class Game {
       add('butterfly', PAINT.butterfly, 40, 0.34, 0.2);
       holder.position.set(0.5, 0, -1.15);
     } else if (STREAKS[target]) {
-      // Abschussserien: Drohne, Jet, Kampfhubschrauber, Atombombe
-      const model = { drohne: 'drohne', luftschlag: 'jet', hubschrauber: 'heli', atombombe: 'atombombe' }[target];
+      // Abschussserien: Drohne, F-22, Kampfhubschrauber, Atombombe
+      const model = { drohne: 'drohne', luftschlag: 'f22', hubschrauber: 'heli', atombombe: 'atombombe' }[target];
       add(model, [], 1, target === 'drohne' ? 0.72 : 0.95, 0);
       holder.position.set(0.55, 0, -1.5);
       holder.userData.spin = 0.45;

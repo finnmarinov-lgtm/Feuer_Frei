@@ -858,6 +858,7 @@ function setupMenus(game, input, audio) {
     bind('set-adstoggle', 'adsToggle', () => ''),
     bind('set-fullscreen', 'fullscreen', () => ''),
     bind('set-radar', 'radar', () => ''),
+    bind('set-winter', 'winter', () => ''),
     bind('set-sounds', 'sounds', () => ''),
     bind('set-fps', 'showFps', () => ''),
     bind('set-touch', 'touch', (v) => v, String),

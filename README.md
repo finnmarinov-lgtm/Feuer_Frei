@@ -97,7 +97,7 @@ Wer mehrere Gegner hintereinander ausschaltet, ohne selbst zu sterben (im Traini
 | Serie | Abschüsse | Was sie macht |
 |---|---|---|
 | **Spähdrohne** | 2 | steigt bei einem auf, kreist 20 Sekunden über der Karte und sucht alle 2,4 Sekunden nach Gegnern. Das eigene Team sieht sie dann auf dem Radar und als rotes Zeichen, auch durch Wände. Wer erfasst wird, bekommt eine Warnung. Gegner können sie abschießen (70 Trefferpunkte), das bringt 200 $ |
-| **Luftschlag** | 3 | ein Jet (einer F-16 nachempfunden) feuert mit der Bordkanone in einen Kreis. Auf der Karte Lagerhalle gibt es ihn nicht |
+| **Luftschlag** | 3 | eine F-22 feuert mit der Bordkanone in einen Kreis. Auf der Karte Lagerhalle gibt es ihn nicht |
 | **Kampfhubschrauber** | 4 | im Stil des Apache: Er fliegt von allein heran, dann steuert man ihn 40 Sekunden lang selbst (auch im Schwebeflug) und schießt mit MG und 16 Raketen genau dorthin, wohin man zielt. Ein Treffer mit einem Raketenwerfer holt ihn herunter. Auf der Karte Lagerhalle gibt es ihn nicht |
 | **Atombombe** | 5 (Team-Spiel: 7) | man steigt selbst in den Bomber, fliegt über die Karte und wirft die Bombe ab. Trifft sie, ist das gegnerische Team ausgelöscht und die Runde gewonnen |
 
@@ -125,7 +125,7 @@ Wer mehrere Gegner hintereinander ausschaltet, ohne selbst zu sterben (im Traini
       - **Battle Royale mit 9 KI-Spielern auf Schwer:** Eine Lenkrakete ohne Flares löste die Warnung aus und traf mit 230. Mit Flares kurz danach flog sie ihnen hinterher, ebenso, wenn die Flares schon brannten (dann ohne Warnung). In 32 Sekunden über einer Gruppe nahmen drei KI-Spieler von selbst die Fliegerfaust, im Abstand von je 9 Sekunden. Die erste und die dritte trafen, die zweite flog den Flares nach.
       - **Handy:** Der Flare-Knopf war beim Anflug ausgeblendet, danach warf ein Tipp eine Salve. Es gab keine Fehler.
 - **Freischalten wie eine Waffe** (seit 11.12.2026, vorher gab es Serien aus Kisten als Gutschein zum einmaligen Einsetzen): Spähdrohne und Luftschlag hat jeder von Anfang an. Die Atombombe gibt es nur aus einer **Kiste** (Stufe Spezial), danach für immer. In der Ausrüstung steht sie bis dahin als „Gesperrt: nur aus Kisten“. Wer früher einen Atombomben-Gutschein gezogen hatte, hat sie schon frei (`streakUnlocked` in `cosmetics.js`).
-- **Luftschlag:** Das Ziel wählt man auf der großen Karte. **Linksklick** bestätigt, **Rechtsklick** oder **X** bricht ab. Es muss unter freiem Himmel liegen. Man darf es auch direkt neben sich setzen, muss dann aber rechtzeitig aus dem Kreis laufen. Am Ziel steigt roter Rauch auf, alle hören eine Warnung. Der Warnkreis hat keinen Rand: in der Mitte ist er kräftig rot, nach außen immer blasser, genau so verteilt sich auch der Schaden. Nach 3,2 Sekunden kommt der Jet im Sturzflug und feuert („Drrrrrt“, 48 Granaten in 1,2 Sekunden). In der Mitte ist das fast immer tödlich, 3 m daneben kostet es im Schnitt gut 90 Lebenspunkte, am Rand kaum noch etwas. Deckung schützt. Auch der eigene Luftschlag trifft einen selbst, der eines Mitspielers nicht. Ein Abschuss bringt 300 $.
+- **Luftschlag:** Das Ziel wählt man auf der großen Karte. **Linksklick** bestätigt, **Rechtsklick** oder **X** bricht ab. Es muss unter freiem Himmel liegen. Man darf es auch direkt neben sich setzen, muss dann aber rechtzeitig aus dem Kreis laufen. Am Ziel steigt roter Rauch auf, alle hören eine Warnung. Der Warnkreis hat keinen Rand: in der Mitte ist er kräftig rot, nach außen immer blasser, genau so verteilt sich auch der Schaden. Nach 3,2 Sekunden kommt die F-22 im Sturzflug und feuert („Drrrrrt“, 48 Granaten in 1,2 Sekunden). In der Mitte ist das fast immer tödlich, 3 m daneben kostet es im Schnitt gut 90 Lebenspunkte, am Rand kaum noch etwas. Deckung schützt. Auch der eigene Luftschlag trifft einen selbst, der eines Mitspielers nicht. Ein Abschuss bringt 300 $.
 - **Atombombe, der Flug:** Man startet 1,25 km entfernt in 300 m Höhe (über den Bergen etwas höher), der Anflug dauert mindestens 7 Sekunden. Die Maus (am Handy Wischen) verschiebt den Zielkreis, der Bomber legt sich in die Kurve und folgt. `W`/`S` geben Schub und bremsen, `A`/`D` drehen, **Rechtsklick** zeigt das Bombenvisier, **Linksklick** oder **Leertaste** wirft ab. **Umsehen:** `C` (die Ducken-Taste) halten und die Maus bewegen, dann kreist die Kamera um den Bomber (im Visier dreht sich der Blick), solange lenkt die Maus nicht. Loslassen schwenkt die Kamera zurück. Das geht genauso beim Fall der Bombe (um die Bombe herum) und bei der Explosion (um den Pilz herum, für alle). Am Handy gibt es das nicht. Beim Start heult für alle der Atomalarm (Funkknistern, dann die Sirene), und zwar so lange, bis die Bombe einschlägt oder der Bomber abgeschossen wird: Wer länger fliegt, hört ihn länger. Seit 11.12.2026 heult die Sirene dabei wie eine echte immer wieder hoch und runter: Nach dem Funkknistern läuft sie hoch, hält kurz den hohen Ton, sinkt ab und läuft wieder hoch, etwa alle 4,6 Sekunden (zwischen rund 295 und 510 Hz, die Lautstärke geht mit). Sirene und Grollen liegen dafür als zwei Spuren vor (`atom-sirene.mp3`, `atom-grollen.mp3`): Nur die Sirene läuft schneller und langsamer, das Grollen und Knistern darunter läuft gleichmäßig weiter, beide wiederholen ein Stück als Schleife ohne Naht (`SIREN_LOOP`, `RUMBLE_LOOP` und `WAIL` in `src/engine/audio.js`). In der ersten Fassung lief die fertige Mischung schneller und langsamer, und das Grollen war in der Schleife weggefiltert. Nach dem ersten Aufheulen klang der Alarm dann wie ein anderer, dünner Pfeifton (Finn, 11.12.2026).
 - **Abstürzen** (seit 11.12.2026; vorher zog der Bomber von selbst hoch): Fliegt man unter 110 m in den Sinkflug oder tiefer als 45 m, leuchtet oben rot „Zu tief! Zieh hoch“, dazu piept es. Wer mit Rumpf oder Flügelspitze einen Berg, den Boden oder das Wasser berührt oder in ein Haus der Karte fliegt, stürzt ab: Feuerball und Staub an der Stelle, die Kamera schaut noch 1,8 Sekunden hin, dann ist man ausgeschaltet wie nach einem Abschuss, die Bombe ist weg. Nur der Autopilot und die Pause (online fliegt der Bomber weiter) ziehen noch selbst hoch (`_impactPoint`, `_crash`, `_warnLow` in `src/game/flight.js`). Der gelbe Ring am Boden zeigt, wo die Bombe einschlagen würde; liegt er im roten Kreis, wird er grün und man darf abwerfen. Nach 45 Sekunden übernimmt der Autopilot und wirft selbst ab. Endet die Runde vorher, steht man wieder am Boden und behält die Bombe.
 - **Abschießen:** Solange man fliegt, ist der Körper nicht am Boden (unsichtbar und nicht zu treffen). Die Gegner sehen den Bomber am Himmel mit Entfernung und Trefferpunkten (420) und können ihn abschießen, am besten mit Gewehren (Kugeln reichen dafür bis 800 m, der Schaden lässt nur bis 160 m nach). Dann ist man ausgeschaltet. Bis zum 01.12.2026 war das kaum möglich: Wer geradeaus flog, warf schon nach 4,6 Sekunden aus über 400 m Entfernung ab. Deshalb startet der Bomber seitdem weiter weg, ist langsamer, und der Kreis fürs Abwerfen ist enger (90 statt 110 m).
@@ -306,7 +306,7 @@ Die KI spielt nach denselben Regeln wie ein Freund im 1 gegen 1 (sie ist dabei d
 - Sie sieht nur, was in ihrem Blickfeld und nicht hinter Wänden oder im Rauch liegt, hört rennende Schritte und Schüsse und dreht sich um, wenn sie getroffen wird. Blendgranaten blenden auch sie.
 - Sie zielt mit Reaktionszeit und Zielfehler, schießt Feuerstöße, lädt nach, wechselt im Notfall zur Pistole und setzt nach 2 bzw. 3 Abschüssen in Folge (wie man selbst) Spähdrohne und Luftschlag ein. Aus Luftschlag-Kreisen, aus dem Feuer und von der Bombe kurz vor der Explosion läuft sie weg.
 - Auf feindliche Spähdrohnen (bis 45 m) und Bomber (bis 760 m) schießt sie auch, mit derselben Waffe, demselben Zielfehler und echten Treffern am Modell. Anfänger lassen es, Leicht macht es selten und spät, Schwer oft. Auf eine Drohne schießt sie höchstens 3 Sekunden am Stück. Gemessen am 01.12.2026 mit vier KI-Spielern, die Gewehre und nichts anderes zu tun hatten, Bomber mit Vollgas geradeaus: auf Leicht 0 von 8 abgeschossen, auf Mittel 0 von 18 (meist 80 bis 310 von 420 Trefferpunkten übrig), auf Schwer 3 von 10. Drohnen schafften auf Mittel meist 2 bis 5 von 8 Suchläufen.
-- Im Kampf-Modus zieht sie sich nach einem Abschuss ein paar Sekunden zurück und sucht dich nicht direkt an deinem Startpunkt. Solange du Spawn-Schutz hast, schießt sie nicht (außer auf Leicht).
+- Im Kampf-Modus zieht sie sich nach einem Abschuss ein paar Sekunden zurück und sucht dich nicht direkt an deinem Startpunkt. Hat sie dich 45 Sekunden lang weder gesehen noch gehört, sucht sie überall und genauer (seit 24.12.2026, vorher konnte eine Partie minutenlang stehen, wenn man sich am Start nicht bewegte). Solange du Spawn-Schutz hast, schießt sie nicht (außer auf Leicht).
 - Im Bombenmodus legt sie die Bombe auf deinem Platz und bewacht sie, oder sie hält ihren eigenen Platz und entschärft deine Bombe.
 
 | Stufe | Reaktion | Zielfehler | Besonderheiten |
@@ -366,6 +366,10 @@ Zweimal pro Partie (38 und 150 Sekunden nach dem Start der Zone) kommt die C-130
 - **Die KI** will sie auch: Jede entscheidet einmal, ob sie hingeht (Jäger meistens, Verstecker selten, höchstens vier, nur aus der Nähe). Dort sichert sie erst 5 bis 14 Sekunden die Umgebung, so hat man eine Chance, vor ihr da zu sein. War sie schneller, sagt das Spiel, wer.
 - **Test vom 23.12.2026:** vier ganze Partien im Schnelldurchlauf, alle acht Abwürfe landeten auf freiem Boden, drei holte sich die KI, frühestens 13 Sekunden nach der Landung.
 - **Technik:** `src/game/supply.js`, Werte in `ROYALE.supply`; gelandet ist sie eine Beutekiste in `loot.js`, die KI steuert `_supplyGoal` in `bot.js`.
+
+### Begleitschutz beim Anflug (seit 24.12.2026)
+
+Zwei F-22 schließen zur C-130 auf, eine davon dicht an der Kamera vorbei. Sie bleiben in Formation und drehen bei Grün mit Nachbrenner ab (`ESCORT` in `src/game/drop.js`). Nur zum Ansehen, sie greifen nicht ein.
 
 ### Zweite Chance, Deckung, Karte (seit 23.12.2026)
 
@@ -562,7 +566,7 @@ Alle Werte (Waffen, Rückstoßmuster, Streuung, Preise, Rundenzeiten, Training) 
 
 ## 3D-Modelle und Texturen
 
-- **Eigene Modelle** (Waffen mit Händen, Granaten, Kisten, Klappziel, Soldat, dazu Jet, Bomber, Atombombe, Drohne, Kampfhubschrauber, Transportflugzeug C-130 und Fallschirm in `blender/fluggeraet.py`) entstehen per Skript in Blender:
+- **Eigene Modelle** (Waffen mit Händen, Granaten, Kisten, Klappziel, Soldat, dazu Bomber, Atombombe, Drohne, Kampfhubschrauber, Transportflugzeug C-130 und Fallschirm in `blender/fluggeraet.py`) entstehen per Skript in Blender:
 
   ```
   npm run models
@@ -578,6 +582,10 @@ Alle Werte (Waffen, Rückstoßmuster, Streuung, Preise, Rundenzeiten, Training) 
   **Gemeinsame Oberflächen aller Waffen** (seit 02.10.2026): Sechs kachelbare Texturen rechnet `npm run models -- texturen` aus (`weapon_surfaces` in `blender/lib.py`) und legt sie unter `public/assets/textures/waffen/` ab, zusammen rund 350 KB: *Abnutzung* (Waffenstahl mit feinem Korn, Fingerabdrücken, Ölflecken und Kratzern), *gebürstet* (Stahl), *Korn* (Kunststoff, Gummi, Handschuh), *Holz* (Maserung mit Spätholz und Poren), *Narbung* (Schaft des Adler) und *Stoff* (Ärmel). Jede hat drei Bilder: `col` und `arm` enthalten nur Faktoren knapp unter 1 auf Farbe und Rauheit, Grundfarbe, Rauheit und Metall bleiben im Material aus Blender. So reicht ein Satz für alle Waffen (einmal geladen, einmal im Grafikspeicher), und eine Waffe in fremder Hand, die ohne Texturen zu einem Mesh zusammengefasst wird (`flattenParts`), sieht fast gleich aus und braucht nicht mehr Zeichenaufrufe. Welches Material welche Oberfläche bekommt, steht in `src/weapons/surfaces.js`. Dazu kommen **abgegriffene Kanten**: Der Shader erkennt gerundete Kanten an ihrer Krümmung (Änderung der Flächenrichtung je Meter, gilt auf jede Entfernung gleich) und lässt dort fleckig blanken Stahl, helleres Holz oder abgewetzten Kunststoff durchscheinen (Flecken aus dem roten Kanal von `arm`). Dafür bekommen alle Teile der Waffen Textur-Koordinaten (Box-Projektion, 10 cm pro Kachel, längs zur Waffe), die Modelldateien sind dadurch zusammen etwa 0,9 MB größer. Skins ersetzen Farbe und Rauheit, das Relief bleibt.
 
   Die Waffe in der Hand wird mit einer entsättigten Kopie des Himmels beleuchtet, damit schwarze Waffen schwarz und nicht dunkelblau wirken.
+
+- **Die F-22 ist ein fremdes Modell** (seit 24.12.2026, Finns Wunsch: dieselbe wie in den Kurzvideos): „F-22 Raptor - Fighter Jet - Free“ von bohmerang auf [Sketchfab](https://sketchfab.com/3d-models/f-22-raptor-fighter-jet-free-508de5c48845456bb033fb267ebe1d1e), Lizenz [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Das heißt: **nur solange das Spiel nichts einbringt** (keine Werbung, kein Verkauf). Der Name steht im Hauptmenü und in `public/lizenzen/f22.txt`.
+  - `blender/f22.py` macht daraus `f22.glb` (18,92 m lang, 28.680 Dreiecke, 1,3 MB). Die Ausgangsdatei liegt nicht im Projekt, ihr Ort steht oben im Skript (`F22_QUELLE`).
+  - **Ersatz ohne Einschränkung:** `blender/f22_eigen.py` baut eine eigene F-22. Soll das Spiel einmal Geld einbringen, in `blender/fluggeraet.py` `build_f22` von dort laden und das Modell neu bauen.
 
 - **Texturen, Himmel und Requisiten** kommen von [Poly Haven](https://polyhaven.com) (CC0, frei nutzbar). `npm run assets` lädt alles herunter, danach verkleinert `npm run textures` die Texturen (JPEG-Qualität 85, gleiche Auflösung, rund ein Viertel der Dateigröße). Die Requisiten landen als Quelle in `assets-src/` (nicht im Repo). `npm run models` macht daraus die optimierte `public/assets/models/props.glb` (etwa 1.000 Dreiecke und 512er-Texturen pro Requisit).
 
@@ -616,6 +624,24 @@ Damit das Spiel sparsam bleibt: Teile, die sich gemeinsam bewegen und dasselbe M
 - Die Geometrie teilen sich alle Figuren. Gemessen im 4 gegen 4 auf dem Hof: 87 statt 245 Zeichenaufrufe pro Bild, 312 statt 1.688 Knoten im Szenengraph, das Zeichnen selbst dauert etwa halb so lang.
 
 Die Leinwand ist auf geringe Verzögerung eingestellt (`desynchronized`). Dabei kann der Browser Zwischenstände anzeigen, deshalb wird jedes Bild erst im Hintergrund fertig zusammengesetzt und dann in einem Zug ausgegeben. Direkt in mehreren Durchgängen ins sichtbare Bild zu zeichnen führt zu Flackern.
+
+### Winter im Hof (seit 24.12.2026)
+
+Von Dezember bis Februar liegt auf der Karte Hof Schnee, und ein paar Flocken fallen. Unter Dächern bleibt es trocken. Abschalten: *Einstellungen → Schnee im Hof*. Zum Ansehen außerhalb der Zeit `?winter` an die Adresse hängen, `?sommer` für das Gegenteil.
+
+- **Nur Farbe:** Was nach oben zeigt und kein Dach über sich hat, wird weiß (`uSnow` in `shade.js`, `simple.js` und `landscape.js`, gesteuert von `winter.js`). Wege, Deckung und Treffer bleiben gleich, jeder Mitspieler sieht seine eigene Einstellung.
+- **Flocken:** ein Zeichenaufruf, auf „Sehr niedrig“ 350 Stück, auf „Niedrig“ 700, sonst 1.100.
+
+### F-22 (seit 24.12.2026)
+
+`src/game/f22.js` ergänzt das Modell um Nachbrenner mit Stoßwellen, Wirbel an den Flügelspitzen und eine Dampfwolke beim Hochziehen. Nach dem Feuerstoß legt sie sich in die Kurve und steigt weg.
+
+**Leistung mit Schnee und F-22**, alte und neue Fassung abwechselnd auf dem Intel-Chip bei 1920 × 1080 gemessen (Zeit der Grafikkarte pro Bild in ms, zwei Durchläufe, Mittelwert). Die Unterschiede liegen in der Schwankung der Messung:
+
+| Karte | Niedrig vorher | Niedrig jetzt | Sehr niedrig vorher | Sehr niedrig jetzt |
+| --- | --- | --- | --- | --- |
+| Hof (Schnee) | 8,5 | 8,4 | 4,2 | 4,0 |
+| Insel | 9,7 | 9,6 | 4,8 | 4,5 |
 
 ### Umgebung, Wasser und Licht (seit 22.12.2026)
 

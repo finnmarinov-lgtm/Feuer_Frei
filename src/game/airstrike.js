@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { KILLERS, SPECIAL } from '../config.js';
 import { muzzleTexture } from '../effects/textures.js';
-import { flattenParts } from '../engine/merge.js';
 import { MAP } from '../world/map.js';
+import { Raptor } from './f22.js';
 
 // Luftschlag (nach einer Abschussserie, Taste X): erst Ziel auf der großen Karte oben links wählen
 // (Zielkreuz mit der Maus schieben bzw. antippen, siehe ui/radar.js), dann steigt roter Rauch auf und ein
 // roter Kreis warnt alle: in der Mitte kräftig rot, nach außen immer blasser (genau so verteilt
-// sich auch der Schaden). Nach der Warnzeit kommt ein Jet im Sturzflug und feuert mit der
+// sich auch der Schaden). Nach der Warnzeit kommt eine F-22 im Sturzflug und feuert mit der
 // Bordkanone ("Brrrrrt"): die Einschläge wandern in Flugrichtung durch den Kreis, in der Mitte am
 // dichtesten. Schaden rechnet jedes Spiel für den eigenen Spieler (wie bei Granaten), die
 // Klappziele trifft nur der eigene Luftschlag. Aus derselben Zahl (seed) entstehen bei beiden
@@ -17,15 +17,18 @@ const DOWN = { x: 0, y: -1, z: 0 };
 const UP = { x: 0, y: 1, z: 0 };
 // Anflug: Tempo (m/s), Höhe beim Überflug, Sturzflug davor und Steigflug danach
 const PLANE_SPEED = 95;
-const PASS_HEIGHT = 24;
+const PASS_HEIGHT = 29;
 const DIVE = Math.tan((15 * Math.PI) / 180);
 const CLIMB = Math.tan((14 * Math.PI) / 180);
+// nach dem Überflug legt sie sich in die Kurve: Schräglage (rad), seitlicher Weg (m je m²)
+const BANK = 1.05;
+const TURN = 0.0011;
 // so lange nach der letzten Granate zieht der Jet über den Kreis hinweg
 const PASS_AFTER = 0.35;
 // Leuchtspur der Bordkanone: Tempo und Länge des Strichs
 const TRACER = { width: 9, speed: 900, streak: 14 };
-// Mündung der Kanone am Jet, links hinter dem Cockpit (Knoten "Muzzle" im Modell; Nase zeigt nach -Z)
-const NOSE = new THREE.Vector3(-0.87, 0.4, -3.6);
+// Mündung der Kanone in der rechten Flügelwurzel (Knoten "Muzzle" im Modell, siehe f22.js; Nase zeigt nach -Z)
+const NOSE = new THREE.Vector3();
 // Zielen auf der Karte: von hier oben wird nach dem Boden unter dem Zielkreuz gesucht (Meter)
 const SKY = 60;
 
@@ -80,26 +83,10 @@ function markerMesh(radius, color) {
   return mesh;
 }
 
-/**
- * Jet (Modell aus Blender, einer F-16 nachempfunden; Nase zeigt nach -Z): ein Zeichenaufruf, dazu das
- * Glühen im Triebwerk und das Mündungsfeuer der Bordkanone
- */
-function planeModel(src) {
-  const g = new THREE.Group();
-  g.name = 'Jet';
-  g.rotation.order = 'YXZ';
-  const jet = flattenParts(src.clone(), [], ['Muzzle', 'Glow']);
-  jet.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  g.add(jet);
-  const at = jet.getObjectByName('Glow');
-  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.46, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.6, 0.5) }));
-  at.add(glow);
-  // Flamme hinter dem Triebwerk: kurz und hell
-  const burn = new THREE.Mesh(
-    new THREE.ConeGeometry(0.42, 3.4, 14, 1, true).rotateX(Math.PI / 2).translate(0, 0, 1.75),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.1, 0.35), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
-  );
-  at.add(burn);
+/** F-22 mit dem Mündungsfeuer der Bordkanone */
+function strikeJet(src) {
+  const jet = new Raptor(src);
+  NOSE.copy(jet.muzzle);
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({
     map: muzzleTexture(), color: new THREE.Color(4, 2.3, 1.1), transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -108,8 +95,9 @@ function planeModel(src) {
   flash.position.copy(NOSE);
   flash.scale.setScalar(2.6);
   flash.visible = false;
-  g.add(flash);
-  return g;
+  jet.root.add(flash);
+  jet.flash = flash;
+  return jet;
 }
 
 export class Airstrikes {
@@ -123,7 +111,7 @@ export class Airstrikes {
     this.cursor = new THREE.Vector2();
     this.aim = markerMesh(SPECIAL.radius, 0xffb23d);
     game.scene.add(this.aim);
-    this.planeTemplate = planeModel(game.assets.models.jet);
+    this.planeTemplate = strikeJet(game.assets.models.f22).root;
   }
 
   // ---------- Ziel wählen (auf der Karte) ----------
@@ -242,9 +230,10 @@ export class Airstrikes {
     strike.marker.position.copy(point).y += 0.05;
     strike.marker.visible = true;
     g.scene.add(strike.marker);
-    strike.plane = this.planeTemplate.clone();
+    strike.jetModel = strikeJet(g.assets.models.f22);
+    strike.plane = strike.jetModel.root;
     strike.plane.visible = false;
-    strike.flash = strike.plane.getObjectByName('Mündungsfeuer');
+    strike.flash = strike.jetModel.flash;
     g.scene.add(strike.plane);
     this.list.push(strike);
     // Warnung: wer im oder nahe am Kreis steht, bekommt Piepen und Hinweis
@@ -269,6 +258,12 @@ export class Airstrikes {
     const d = (t - s.pass) * PLANE_SPEED;
     out.copy(s.point).addScaledVector(s.fly, d);
     out.y = s.point.y + PASS_HEIGHT + (d < 0 ? -d * DIVE : d * CLIMB);
+    // geschossen wird nur vor dem Überflug, danach zieht sie nach links weg
+    if (d > 0) {
+      const side = d * d * TURN;
+      out.x += s.fly.z * side;
+      out.z -= s.fly.x * side;
+    }
     return d;
   }
 
@@ -293,6 +288,8 @@ export class Airstrikes {
 
   _remove(s) {
     this.g.scene.remove(s.plane, s.marker);
+    s.jetModel.dispose();
+    s.flash.material.dispose();
     s.marker.geometry.dispose();
     s.marker.material.dispose();
   }
@@ -390,7 +387,13 @@ export class Airstrikes {
       const plane = s.plane;
       const d = this._planeAt(s, s.t, plane.position);
       plane.visible = d > -330 && d < 260;
-      if (plane.visible) plane.rotation.set(this._pitch(d), s.yaw, Math.sin(s.t * 2) * 0.05);
+      if (plane.visible) {
+        const turn = smooth((d - 5) / 70);
+        plane.rotation.set(this._pitch(d), s.yaw + Math.atan(2 * TURN * Math.max(0, d)), Math.sin(s.t * 2) * 0.05 * (1 - turn) + BANK * turn);
+        // beim Hochziehen steht Dampf über den Flügeln, danach zünden die Nachbrenner voll
+        const pull = smooth((d + 30) / 30) * (1 - smooth((d - 90) / 110));
+        s.jetModel.update(dt, 0.45 + 0.55 * smooth((d + 10) / 50), pull);
+      }
       // Mündungsfeuer flackert, solange die Kanone feuert
       const firing = s.fired > 0 && s.fired < s.hits.length;
       s.flash.visible = firing && plane.visible;

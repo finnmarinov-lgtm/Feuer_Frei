@@ -75,8 +75,8 @@ const EN = {
   'alle Waffen, nur Pistolen oder Scharfschützen, dazu Messer und Granaten aus dem Kaufmenü.':
     'all weapons, pistols only or snipers, plus knife and grenades from the buy menu.',
   'Abschussserien:': 'Killstreaks:',
-  'Spähdrohne, Luftschlag mit dem Jet und die Atombombe, bei der du den Bomber selbst fliegst.':
-    'recon drone, air strike with the jet, and the nuke where you fly the bomber yourself.',
+  'Spähdrohne, Luftschlag mit der F-22 und die Atombombe, bei der du den Bomber selbst fliegst.':
+    'recon drone, air strike with the F-22, and the nuke where you fly the bomber yourself.',
   'für Waffen, Messer und Figur, freigeschaltet über Aufgaben und Kisten (Münzen gibt es fürs Spielen, kein echtes Geld).':
     'for weapons, knife and character, unlocked through challenges and cases (you earn coins by playing, no real money).',
   'Gebaut mit Three.js und der Physik-Engine Rapier.': 'Built with Three.js and the Rapier physics engine.',
@@ -162,6 +162,7 @@ const EN = {
   'Zielen per Klick umschalten (statt Taste halten)': 'Toggle aiming with a click (instead of holding)',
   'Vollbild beim Start (schützt Strg+W)': 'Fullscreen on start (protects Ctrl+W)',
   'Radar anzeigen (kleine Karte oben links)': 'Show radar (small map, top left)',
+  'Schnee im Hof (von Dezember bis Februar)': 'Snow in the Yard (December to February)',
   'Geräusche anzeigen (Schüsse, Schritte und Explosionen als Zeichen um das Fadenkreuz)': 'Show sounds (gunshots, footsteps and explosions as icons around the crosshair)',
   'Bilder pro Sekunde anzeigen': 'Show frames per second',
   'Sprache': 'Language',
@@ -262,7 +263,9 @@ const EN = {
   'Spähdrohne': 'Recon drone',
   'Atombombe': 'Nuke',
   'Zeigt deinem Team 20 Sekunden lang alle Gegner auf der Karte': 'Shows your team every enemy on the map for 20 seconds',
-  'Ein Jet feuert mit der Bordkanone in den Kreis': 'A jet rakes the circle with its cannon',
+  'Eine F-22 feuert mit der Bordkanone in den Kreis': 'An F-22 rakes the circle with its cannon',
+  'Runden zum Sieg': 'Rounds to win',
+  'Modell der F-22:': 'F-22 model:',
   'Du fliegst den Bomber selbst. Wer getroffen wird, verliert die Runde': 'You fly the bomber yourself. Whoever gets hit loses the round',
   'Noch keine Abschussserie': 'No killstreak yet',
   'Gerade nicht möglich': 'Not possible right now',

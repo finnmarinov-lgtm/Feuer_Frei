@@ -1,4 +1,4 @@
-"""Fluggeräte für die Abschussserien: Jet (Luftschlag, an eine F-16 angelehnt), Bomber (Nurflügler, den man
+"""Fluggeräte für die Abschussserien: F-22 (Luftschlag, siehe f22.py), Bomber (Nurflügler, den man
 selbst fliegt), Atombombe mit Fallschirm und Spähdrohne. Vorne = +Y, oben = +Z, Einheit Meter.
 
 Alle Teile ohne Textur: Im Spiel werden sie zu einem einzigen Zeichenaufruf zusammengefasst (Farbe je
@@ -9,6 +9,7 @@ import bmesh
 from mathutils import Vector
 from lib import (_finish, mat, pbr_mat, box, cyl, cyl_between, sphere, torus, empty, loft, parent_all, profile,
                  join_meshes, triangle_count)
+from f22 import build_f22
 
 # Flügelprofil: (Anteil der Tiefe von der Vorderkante, Anteil der Dicke oben/unten)
 FOIL = ((0.0, 0.0), (0.06, 0.3), (0.22, 0.48), (0.5, 0.46), (0.78, 0.22), (1.0, 0.02))
@@ -48,101 +49,7 @@ def both(fn, name, *args, **kw):
         fn(name + tag, s, *args, **kw)
 
 
-# ---------- Jet für den Luftschlag: einstrahlig, Lufteinlauf unter dem Bauch, Kuppel-Kanzel ----------
-def build_jet():
-    grey = mat('JetGrey', (0.16, 0.175, 0.19), 0.35, 0.5)
-    light = mat('JetLight', (0.29, 0.31, 0.325), 0.3, 0.55)
-    radome = mat('JetRadome', (0.1, 0.11, 0.12), 0.1, 0.6)
-    dark = mat('JetDark', (0.02, 0.021, 0.023), 0.4, 0.6)
-    metal = mat('JetMetal', (0.11, 0.1, 0.095), 0.9, 0.4)
-    glass = mat('JetGlass', (0.1, 0.075, 0.03), 0.9, 0.08)
-    white = mat('JetWhite', (0.55, 0.56, 0.56), 0.1, 0.5)
-    mark = mat('JetMark', (0.42, 0.05, 0.035), 0.0, 0.6)
-    root = empty('Jet')
-
-    # Rumpf: von der Düse bis zur Nase, vorne leicht nach unten gezogen
-    loft('Fuselage', [
-        ((0, -6.7, 0.18), 0.66, 0.66), ((0, -5.6, 0.18), 0.8, 0.76), ((0, -4.0, 0.14), 0.98, 0.82, 2.4),
-        ((0, -2.0, 0.1), 1.12, 0.84, 2.6), ((0, 0.0, 0.1), 1.12, 0.82, 2.6), ((0, 1.5, 0.18), 0.98, 0.76, 2.3),
-        ((0, 3.0, 0.26), 0.8, 0.68), ((0, 4.3, 0.22), 0.66, 0.58), ((0, 5.1, 0.16), 0.54, 0.49),
-    ], grey, segs=20)
-    loft('Radome', [
-        ((0, 5.1, 0.16), 0.535, 0.485), ((0, 6.0, 0.09), 0.4, 0.37), ((0, 6.8, 0.03), 0.24, 0.23),
-        ((0, 7.4, -0.01), 0.1, 0.1), ((0, 7.65, -0.02), 0.03, 0.03),
-    ], radome, segs=20)
-    cyl_between('Pitot', (0, 7.6, -0.02), (0, 8.35, -0.04), 0.025, 0.012, white, segs=8, bevel=0)
-    # Bauch heller, wie bei echten Jets (nur die untere Hälfte, knapp vor dem Rumpf)
-    loft('Belly', [
-        ((0, -5.4, -0.2), 0.62, 0.46), ((0, -3.6, -0.34), 0.84, 0.5, 2.4), ((0, -1.6, -0.46), 0.94, 0.52, 2.5),
-        ((0, 0.2, -0.56), 0.84, 0.5, 2.4), ((0, 1.5, -0.6), 0.74, 0.46, 2.3), ((0, 2.55, -0.62), 0.68, 0.42, 2.3),
-    ], light, segs=18)
-    # Lufteinlauf unter dem Bauch: Lippe und dunkle Öffnung
-    loft('IntakeLip', [((0, 2.5, -0.62), 0.7, 0.44, 2.3), ((0, 2.78, -0.64), 0.66, 0.41, 2.3)], light, segs=18, caps=False)
-    loft('IntakeDark', [((0, 2.5, -0.62), 0.62, 0.36, 2.3), ((0, 2.7, -0.635), 0.6, 0.35, 2.3)], dark, segs=18)
-    # Rückenwulst hinter der Kanzel
-    loft('Spine', [
-        ((0, 1.6, 0.86), 0.4, 0.28), ((0, 0.6, 0.92), 0.42, 0.28), ((0, -1.5, 0.84), 0.38, 0.28), ((0, -4.2, 0.7), 0.3, 0.26),
-        ((0, -6.1, 0.62), 0.16, 0.16),
-    ], grey, segs=14)
-    # Kuppel-Kanzel ohne Rahmen, davor und dahinter Rumpf
-    loft('Canopy', [
-        ((0, 4.75, 0.58), 0, 0), ((0, 4.35, 0.68), 0.28, 0.2), ((0, 3.7, 0.82), 0.43, 0.36), ((0, 2.9, 0.92), 0.49, 0.45),
-        ((0, 2.1, 0.92), 0.46, 0.42), ((0, 1.5, 0.88), 0.36, 0.32), ((0, 1.1, 0.84), 0.2, 0.2),
-    ], glass, segs=18)
-
-    def strake(name, s):
-        # Vorflügelwurzel: schmal neben der Kanzel, läuft in den Flügel
-        wing(name, [((0.72 * s, 3.6, 0.24), (0.72 * s, -1.2, 0.2), 0.16), ((1.12 * s, 2.0, 0.22), (1.12 * s, -1.4, 0.18), 0.14),
-                    ((1.6 * s, 0.85, 0.2), (1.6 * s, -1.6, 0.18), 0.08)], grey)
-    both(strake, 'Strake')
-
-    def main_wing(name, s):
-        wing(name, [((0.95 * s, 1.35, 0.16), (0.95 * s, -3.35, 0.16), 0.24), ((2.6 * s, -0.1, 0.14), (2.6 * s, -3.25, 0.14), 0.17),
-                    ((4.75 * s, -2.0, 0.12), (4.75 * s, -3.1, 0.12), 0.08)], grey)
-        # Klappen etwas abgesetzt
-        box(name + 'Flap', (1.7, 0.5, 0.05), (2.1 * s, -3.15, 0.14), light, bevel=0)
-        # Lenkwaffe an der Flügelspitze
-        cyl(name + 'Rail', 0.06, 2.4, (4.82 * s, -2.1, 0.12), light, bevel=0, segs=10)
-        cyl(name + 'Missile', 0.075, 2.9, (4.93 * s, -1.9, 0.12), white, bevel=0, segs=10)
-        cyl(name + 'Seeker', 0.075, 0.32, (4.93 * s, -0.3, 0.12), dark, r2=0.02, bevel=0, segs=10)
-        for a in (0, math.pi / 2):
-            box(name + f'MFin{a:.0f}', (0.46, 0.24, 0.02), (4.93 * s, -3.2, 0.12), white, bevel=0, rot=(0, a + math.pi / 4, 0))
-            box(name + f'MCan{a:.0f}', (0.36, 0.14, 0.02), (4.93 * s, -0.75, 0.12), white, bevel=0, rot=(0, a + math.pi / 4, 0))
-        # Zusatztank unter dem Flügel
-        loft(name + 'Tank', [((2.05 * s, 1.5, -0.55), 0, 0), ((2.05 * s, 0.9, -0.55), 0.2, 0.2), ((2.05 * s, -0.3, -0.55), 0.27, 0.27),
-                             ((2.05 * s, -2.0, -0.55), 0.25, 0.25), ((2.05 * s, -3.0, -0.53), 0.1, 0.1), ((2.05 * s, -3.3, -0.52), 0, 0)], light, segs=12)
-        box(name + 'Pylon', (0.08, 1.5, 0.42), (2.05 * s, -0.7, -0.18), grey, bevel=0)
-    both(main_wing, 'Wing')
-
-    def stab(name, s):
-        wing(name, [((0.85 * s, -4.55, 0.12), (0.85 * s, -6.75, 0.12), 0.15), ((2.75 * s, -6.0, -0.2), (2.75 * s, -7.0, -0.2), 0.06)], grey)
-        # Bauchflosse, schräg nach außen
-        wing(name + 'Ventral', [((0.62 * s, -4.3, -0.42), (0.62 * s, -5.7, -0.42), 0.08), ((1.0 * s, -4.85, -1.05), (1.0 * s, -5.6, -1.05), 0.05)], light, flat=True)
-        # Luftbremse neben der Düse
-        box(name + 'Brake', (0.34, 1.1, 0.34), (0.78 * s, -6.05, 0.16), grey, bevel=0.04, segs=1)
-    both(stab, 'Stab')
-
-    # Seitenleitwerk mit Wurzelverkleidung
-    wing('Fin', [((0, -2.5, 0.95), (0, -6.4, 0.75), 0.26), ((0, -4.15, 2.1), (0, -6.75, 2.0), 0.16), ((0, -5.7, 3.35), (0, -6.95, 3.3), 0.08)], grey, flat=True)
-    box('FinTip', (0.1, 1.3, 0.2), (0, -6.25, 3.34), light, bevel=0.02, segs=1)
-    box('FinBand', (0.2, 1.3, 0.3), (0, -6.12, 2.62), mark, bevel=0, rot=(0.32, 0, 0))
-    # Düse: Ring aus Lamellen, innen dunkel (das Glühen kommt im Spiel dazu)
-    loft('Nozzle', [((0, -6.6, 0.18), 0.69, 0.69), ((0, -7.1, 0.18), 0.65, 0.65), ((0, -7.75, 0.18), 0.5, 0.5)], metal, segs=20, caps=False)
-    loft('NozzleIn', [((0, -7.74, 0.18), 0.47, 0.47), ((0, -6.9, 0.18), 0.5, 0.5)], dark, segs=20)
-    for i in range(10):
-        a = i * math.pi / 5
-        cyl_between(f'Petal{i}', (0.68 * math.cos(a), -6.75, 0.18 + 0.68 * math.sin(a)), (0.52 * math.cos(a), -7.72, 0.18 + 0.52 * math.sin(a)),
-                    0.035, 0.02, dark, segs=6, bevel=0)
-    # Kanone links an der Flügelwurzel: Verkleidung und Mündung
-    loft('GunFairing', [((-0.86, 3.05, 0.4), 0.05, 0.05), ((-0.9, 2.5, 0.4), 0.12, 0.1), ((-0.96, 1.2, 0.36), 0.16, 0.12), ((-1.0, 0.2, 0.3), 0.08, 0.06)], light, segs=10)
-    cyl('GunPort', 0.07, 0.25, (-0.87, 3.0, 0.4), dark, bevel=0, segs=10)
-    empty('Muzzle', (-0.87, 3.4, 0.4))
-    empty('Glow', (0, -7.5, 0.18))
-    parent_all(root)
-    return root
-
-
-# ---------- Bomber: Nurflügler, den man mit der Atombombe selbst fliegt ----------
+# ---------- Bomber: Nurflügler, den man selbst fliegt ----------
 def build_bomber():
     skin = mat('BomberSkin', (0.118, 0.126, 0.136), 0.3, 0.46)
     panel = mat('BomberPanel', (0.15, 0.158, 0.168), 0.3, 0.46)
@@ -904,7 +811,7 @@ def build_chute():
 
 
 FLUGGERAETE = [
-    ('jet', build_jet, (0.9, 1.0, 0.55)),
+    ('f22', build_f22, (0.8, 1.0, 0.75)),
     ('bomber', build_bomber, (0.8, 1.0, 0.9)),
     ('atombombe', build_atombombe, (1.0, 0.5, 0.35)),
     ('drohne', build_drohne, (0.8, 1.0, 0.5)),

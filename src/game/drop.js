@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DROP, MOVE, TICK } from '../config.js';
 import { flattenParts } from '../engine/merge.js';
 import { MAP } from '../world/map.js';
+import { Raptor } from './f22.js';
 import { discTexture } from './heli.js';
 
 // Absprung im Battle Royale (Finns Wunsch vom 12.12.2026: „Man soll mit dem Flugzeug reinkommen und dann so abspringen
@@ -17,6 +18,9 @@ import { discTexture } from './heli.js';
 // nächsten kommt, und gleitet hin. Ihre Körper bewegt diese Klasse (bot.js wartet so lange), die anderen sehen sie über
 // ihre Zustände mit FLAG.SKY und FLAG.CHUTE (remote.js: Bauchlage bzw. am Schirm). In der Luft ist niemand zu treffen,
 // und die Zone wartet, bis alle unten sind (holding).
+//
+// Begleitschutz (seit 23.12.2026): Zwei F-22 kommen beim Countdown von hinten heran, eine ganz nah an der Kamera vorbei,
+// fliegen ein Stück mit der C-130 und ziehen dann mit Nachbrenner nach oben weg. Nur fürs Auge, jeder sieht seine eigenen.
 
 const DEG = Math.PI / 180;
 const DOWN = { x: 0, y: -1, z: 0 };
@@ -36,6 +40,12 @@ const DOOR = new THREE.Vector3(0, -2.5, 10.6);
 const PROP_R = 2.05;
 // die Gurte des Schirms hängen an den Schultern, so weit unter den Augen
 const SHOULDER = 0.22;
+// Begleitjäger: Platz in der Formation (Meter vor, neben und über der C-130; side 1 = Seite der Kamera), Zeit bis sie dort
+// sind (Sekunden, von so weit hinten kommen sie) und wie lange nach dem grünen Licht sie noch bleiben
+const ESCORT = {
+  spots: [{ x: 21, y: 0.5, z: -27, wide: 5, side: 1, stay: 4.5 }, { x: 15, y: 7, z: -42, wide: 36, side: -1, stay: 3.4 }],
+  join: 4.2, from: 190,
+};
 // Sichtfeld im Freifall: etwas weiter, je schneller man fällt
 const FOV_FALL = 8;
 
@@ -207,6 +217,70 @@ export class Drop {
     g.player.collider.setEnabled(false);
     this._planBots(match);
     this.engine = g.audio.loop('transport', { position: this.planePos, ref: 70 });
+    this._startEscort();
+  }
+
+  /** zwei F-22 hinter der C-130 bereitstellen (die Modelle entstehen einmal und bleiben) */
+  _startEscort() {
+    const g = this.g;
+    this.escort ||= ESCORT.spots.map((spot) => ({ spot, jet: new Raptor(g.assets.models.f22, false) }));
+    // auf welcher Seite der C-130 die Kamera steht (1 = rechts)
+    this.camSide = Math.sin(this.camYaw - this.planeYaw) > 0 ? 1 : -1;
+    this.escortT = 0;
+    this.escortLive = 0;
+    for (const e of this.escort) {
+      e.gone = false;
+      e.free = null;
+      g.scene.add(e.jet.root);
+    }
+    g.audio.play('jet', { duration: 4 });
+  }
+
+  /** Begleitjäger bewegen (at: Ort der C-130 in diesem Bild) */
+  _moveEscort(dt, at) {
+    const g = this.g;
+    if (!this.escort || this.second) return;
+    this.escortT += dt;
+    if (g.match.phase === 'live') this.escortLive += dt;
+    const t = this.escortT;
+    for (const e of this.escort) {
+      if (e.gone) continue;
+      const { spot, jet } = e;
+      const root = jet.root;
+      const side = spot.side * this.camSide;
+      if (this.escortLive < spot.stay) {
+        // heranfliegen: erst weit außen (nicht durch Flügel und Leitwerk der C-130), dann an den Platz
+        const k = smooth(t / ESCORT.join);
+        const out = 1 - smooth((t - ESCORT.join * 0.62) / 1.8);
+        _d.set(side * (spot.x + spot.wide * out) + Math.sin(t * 0.7 + side) * 0.3, spot.y + 2.5 * out + Math.sin(t * 1.1 + side * 2) * 0.25, spot.z + ESCORT.from * (1 - k));
+        root.position.copy(_d.applyAxisAngle(UP, this.planeYaw)).add(at);
+        // langsamer Flug: Nase leicht angehoben
+        root.rotation.set(0.03 + 0.07 * k, this.planeYaw, side * 0.12 * out * (1 - out) * 4 + Math.sin(t * 0.9 + side) * 0.02);
+        jet.update(dt, 0.5 * (1 - smooth((t - 1.5) / 2)), 0);
+        continue;
+      }
+      // wegziehen: voller Nachbrenner, in die Schräglage und steil nach oben
+      if (!e.free) {
+        e.free = { t: 0, speed: DROP.speed, pitch: root.rotation.x, yaw: root.rotation.y };
+        if (spot.side > 0) g.audio.play('jet', { duration: 4 });
+      }
+      const f = e.free;
+      f.t += dt;
+      f.speed = Math.min(210, f.speed + 38 * dt);
+      const pull = smooth(f.t / 1.4);
+      f.pitch += (0.62 - f.pitch) * (1 - Math.exp(-dt * 0.9 * pull * 2));
+      f.yaw -= side * 0.16 * pull * dt;
+      root.rotation.set(f.pitch, f.yaw, -side * 0.95 * smooth(f.t / 1.1));
+      _d.set(-Math.sin(f.yaw) * Math.cos(f.pitch), Math.sin(f.pitch), -Math.cos(f.yaw) * Math.cos(f.pitch));
+      root.position.addScaledVector(_d, f.speed * dt);
+      jet.update(dt, smooth(f.t / 0.5), pull * (1 - smooth((f.t - 2.6) / 2)));
+      if (f.t > 9) this._dropEscort(e);
+    }
+  }
+
+  _dropEscort(e) {
+    e.gone = true;
+    this.g.scene.remove(e.jet.root);
   }
 
   /** jede KI springt dort ab, wo die Flugbahn ihrem Platz am nächsten kommt (etwas früher, der Fahrtwind trägt) */
@@ -580,6 +654,7 @@ export class Drop {
     this.root.position.copy(_v);
     this.root.rotation.set(0, this.planeYaw, 0);
     for (const p of this.props) p.rotation.z += dt * 9;
+    this._moveEscort(dt, _v);
     this.engine?.move(_v);
     // eigener Schirm über den Schultern: beim Öffnen faltet er sich auf
     const chute = this.state === 'chute';
@@ -606,6 +681,7 @@ export class Drop {
   _finish() {
     this.active = false;
     this.root.visible = false;
+    for (const e of this.escort || []) this._dropEscort(e);
     this.engine?.stop();
     this.engine = null;
     this.jumpers = [];

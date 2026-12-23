@@ -276,10 +276,10 @@
         <li><b>Battle Royale:</b> jeder gegen jeden auf der Insel gegen bis zu 14 KI-Spieler, Waffen aus Kisten, die Zone wird immer kleiner.</li>
         <li><b>Training:</b> freies Üben an Klappzielen, ohne Zeitgrenze.</li>
         <li><b>Karten:</b> Hof, Lagerhalle, Hafen und die große Insel. <b>Waffen:</b> alle Waffen, nur Pistolen oder Scharfschützen, dazu Messer und Granaten aus dem Kaufmenü.</li>
-        <li><b>Abschussserien:</b> Spähdrohne, Luftschlag mit dem Jet und die Atombombe, bei der du den Bomber selbst fliegst.</li>
+        <li><b>Abschussserien:</b> Spähdrohne, Luftschlag mit der F-22 und die Atombombe, bei der du den Bomber selbst fliegst.</li>
         <li><b>Skins</b> für Waffen, Messer und Figur, freigeschaltet über Aufgaben und Kisten (Münzen gibt es fürs Spielen, kein echtes Geld).</li>
       </ul>
-      <p class="tech">Gebaut mit Three.js und der Physik-Engine Rapier.</p>
+      <p class="tech">Gebaut mit Three.js und der Physik-Engine Rapier. <span>Modell der F-22:</span> <a href="lizenzen/f22.txt" target="_blank" rel="noopener">bohmerang (CC BY-NC-SA 4.0)</a></p>
       <p class="tech legal"><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a></p>
     </section>
   </div>
@@ -345,15 +345,15 @@
     <h1>Gegen KI</h1>
     <div class="hint">Ein Computer-Gegner spielt nach denselben Regeln wie ein Freund im 1 gegen 1.</div>
     <div class="opts" id="bot-opts">
-      <div class="opt">Schwierigkeit <div class="seg" data-opt="level"><button data-v="anfaenger">Anfänger</button><button data-v="leicht">Leicht</button><button data-v="mittel">Mittel</button><button data-v="schwer">Schwer</button></div>
+      <div class="opt"><span class="lab">Schwierigkeit</span> <div class="seg" data-opt="level"><button data-v="anfaenger">Anfänger</button><button data-v="leicht">Leicht</button><button data-v="mittel">Mittel</button><button data-v="schwer">Schwer</button></div>
         <small id="bot-level-info"></small>
         <small class="bot-coins"><i class="coin"></i><span>Münzen:</span> <span>Abschuss</span> <b id="bot-coins-kill" data-roh></b> <span>Sieg</span> <b id="bot-coins-win" data-roh></b></small></div>
-      <div class="opt">Modus <div class="seg" data-opt="mode"><button data-v="kampf">Kampf</button><button data-v="bombe">Bombe</button></div></div>
-      <div class="opt">Karte <div class="seg" data-opt="map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button></div></div>
-      <div class="opt">Waffen <div class="seg" data-opt="arms"><button data-v="alle">Alle</button><button data-v="pistolen">Nur Pistolen</button><button data-v="adler">Scharfschützen</button></div>
+      <div class="opt"><span class="lab">Modus</span> <div class="seg" data-opt="mode"><button data-v="kampf">Kampf</button><button data-v="bombe">Bombe</button></div></div>
+      <div class="opt"><span class="lab">Karte</span> <div class="seg" data-opt="map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button></div></div>
+      <div class="opt"><span class="lab">Waffen</span> <div class="seg" data-opt="arms"><button data-v="alle">Alle</button><button data-v="pistolen">Nur Pistolen</button><button data-v="adler">Scharfschützen</button></div>
         <small id="bot-arms-info"></small></div>
-      <div class="opt">Leben pro Runde <div class="seg" data-opt="lives"><button data-v="1">1</button><button data-v="3">3</button></div></div>
-      <div class="opt">Gewonnen hat, wer zuerst <div class="seg" data-opt="wins"><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div> Runden gewinnt</div>
+      <div class="opt"><span class="lab">Leben pro Runde</span> <div class="seg" data-opt="lives"><button data-v="1">1</button><button data-v="3">3</button></div></div>
+      <div class="opt"><span class="lab">Runden zum Sieg</span> <div class="seg" data-opt="wins"><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div></div>
     </div>
     <div class="buttons">
       <button class="primary" id="btn-bot-start">Los geht’s</button>
@@ -366,9 +366,9 @@
     <h1>Battle Royale</h1>
     <div class="hint">Jeder gegen jeden auf der Insel. Waffen und Westen findest du in Kisten, die Zone wird immer kleiner. Erwischt es dich früh, springst du einmal neu ab. Wer zuletzt steht, gewinnt.</div>
     <div class="opts" id="royale-opts">
-      <div class="opt">KI-Gegner <div class="seg" data-opt="bots"><button data-v="5">5</button><button data-v="9">9</button><button data-v="14">14</button></div>
+      <div class="opt"><span class="lab">KI-Gegner</span> <div class="seg" data-opt="bots"><button data-v="5">5</button><button data-v="9">9</button><button data-v="14">14</button></div>
         <small id="royale-bots-info"></small></div>
-      <div class="opt">Schwierigkeit <div class="seg" data-opt="level"><button data-v="anfaenger">Anfänger</button><button data-v="leicht">Leicht</button><button data-v="mittel">Mittel</button><button data-v="schwer">Schwer</button></div>
+      <div class="opt"><span class="lab">Schwierigkeit</span> <div class="seg" data-opt="level"><button data-v="anfaenger">Anfänger</button><button data-v="leicht">Leicht</button><button data-v="mittel">Mittel</button><button data-v="schwer">Schwer</button></div>
         <small class="bot-coins"><i class="coin"></i><span>Münzen:</span> <span>Abschuss</span> <b id="royale-coins-kill" data-roh></b> <span>Sieg</span> <b id="royale-coins-win" data-roh></b></small></div>
     </div>
     <div class="buttons">
@@ -502,6 +502,7 @@
       <label class="check"><input type="checkbox" id="set-adstoggle"> Zielen per Klick umschalten (statt Taste halten)</label>
       <label class="check"><input type="checkbox" id="set-fullscreen"> Vollbild beim Start (schützt Strg+W)</label>
       <label class="check"><input type="checkbox" id="set-radar"> Radar anzeigen (kleine Karte oben links)</label>
+      <label class="check"><input type="checkbox" id="set-winter"> Schnee im Hof (von Dezember bis Februar)</label>
       <label class="check"><input type="checkbox" id="set-sounds"> Geräusche anzeigen (Schüsse, Schritte und Explosionen als Zeichen um das Fadenkreuz)</label>
       <label class="check"><input type="checkbox" id="set-fps"> Bilder pro Sekunde anzeigen</label>
       <label><span>Sprache</span>

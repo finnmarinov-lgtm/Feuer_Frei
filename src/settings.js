@@ -41,6 +41,8 @@ const DEFAULTS = {
   showFps: false,
   // Radar oben links (kleine Karte mit Mitspielern und entdeckten Gegnern)
   radar: true,
+  // Schnee auf der Karte Hof von Dezember bis Februar (world/winter.js)
+  winter: true,
   // Geräusche anderer (Schüsse, Schritte, Explosionen) als Zeichen um das Fadenkreuz, seit 14.12.2026
   sounds: true,
   fullscreen: true,

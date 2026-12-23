@@ -269,6 +269,8 @@ export class Bot {
     this.seenAt = -99;
     this.heardAt = -99;
     this.alertAt = -99;
+    // seit wann sie sucht (Rundenbeginn oder neues Leben)
+    this.searchAt = this.time;
     this.lookT = 0;
     this.reactT = 0;
     this.reloadT = 0;
@@ -1108,18 +1110,22 @@ export class Bot {
       const p = near.feet;
       let hx = p.x, hz = p.z;
       // nicht bis an seinen Startpunkt: dort höchstens bis auf 9 m heran
+      // (außer sie sucht schon lange vergeblich: Wer im Hafen einfach an seinem Startpunkt stehen blieb, wurde sonst
+      // nie gefunden, und die Partie lief 15 Minuten ohne Ergebnis, getestet 23.12.2026)
+      const lost = now - Math.max(this.seenAt, this.heardAt, this.searchAt) > 45;
       const sp = SPAWNS[this.foeSide].pos;
       const ds = Math.hypot(hx - sp.x, hz - sp.z);
-      if (ds < 9) {
+      if (ds < 9 && !lost) {
         const l = ds || 1;
         hx = sp.x + ((hx - sp.x) / l) * 9 + (ds < 0.5 ? 9 : 0);
         hz = sp.z + ((hz - sp.z) / l) * 9;
       }
-      plan.hunt = this.nav.randomNear(hx, hz, this.L.hunt);
+      const area = this.L.hunt * (lost ? 0.35 : 1);
+      plan.hunt = this.nav.randomNear(hx, hz, area);
       plan.huntT = rand(4, 7);
       // angekommen schaut sie dorthin, wo sie ihn vermutet, nicht genau auf ihn (sonst zielte sie
       // durch Wände vor und wartete schon, wenn man um die Ecke schaut)
-      const r = this.L.hunt * 0.6;
+      const r = area * 0.6;
       plan.guess = { x: hx + rand(-r, r), y: p.y, z: hz + rand(-r, r) };
     }
     const w = this._follow(plan.hunt.x, plan.hunt.z);

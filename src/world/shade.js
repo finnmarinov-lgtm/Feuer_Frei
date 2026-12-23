@@ -9,6 +9,10 @@ import { noise } from './landplan.js';
 //
 // Kanäle: r = wie viel ringsum verstellt ist, g = Dach darüber, b = Höhe des Dachs (Meter / 16), a = Flecken
 
+/** Schnee (world/winter.js): 0 oder 1, gilt für Arena, Pflanzen und Landschaft; dazu seine Farbe */
+export const SNOW = { value: 0 };
+export const SNOW_COLOR = 'vec3(0.53, 0.575, 0.64)';
+
 /** gemeinsame Werte für alle Materialien der Arena */
 export const SHADE = {
   uShadeMap: { value: null },
@@ -16,6 +20,7 @@ export const SHADE = {
   uShadeRect: { value: new THREE.Vector4(0, 0, 1, 1) },
   // wie dunkel es unter Dächern ist
   uShadeCover: { value: 0.45 },
+  uSnow: SNOW,
 };
 
 export const SHADE_VERT_PARS = /* glsl */ `
@@ -29,7 +34,10 @@ void shadeVertex(vec3 p, vec3 n) {
 export const SHADE_FRAG_PARS = /* glsl */ `
 uniform sampler2D uShadeMap;
 uniform float uShadeCover;
+uniform float uSnow;
 varying vec4 vShade;
+// wie viel Schnee hier liegt (rechnet shadeOf mit aus)
+float shadeSnow;
 // Himmelslicht (0 bis 1); tint: Flecken und Schmutzrand für die Farbe
 float shadeOf(out vec3 tint) {
   vec4 t = texture2D(uShadeMap, vShade.xy);
@@ -39,7 +47,12 @@ float shadeOf(out vec3 tint) {
   float side = max(0.0, t.r - 0.3) * 0.9 * exp(-y * 0.2) + 0.46 * low;
   float occ = mix(vShade.w < 0.0 ? 0.35 : min(0.62, t.r * 1.2) * low, side, wall);
   float ao = 1.0 - 0.95 * occ;
-  ao *= 1.0 - uShadeCover * t.g * smoothstep(0.15, -0.1, y - t.b * 16.0);
+  float lid = t.g * smoothstep(0.15, -0.1, y - t.b * 16.0);
+  ao *= 1.0 - uShadeCover * lid;
+  // Schnee: auf allem, was nach oben zeigt und kein Dach über sich hat, mit freien Stellen; unten an Wänden ein Rand
+  float lay = smoothstep(0.5, 0.85, vShade.w) * smoothstep(0.16, 0.42, t.a + 0.16 * min(1.0, y) + 0.25 * t.r);
+  float foot = wall * smoothstep(0.17, 0.03, vShade.z - 0.2 * t.a);
+  shadeSnow = uSnow * max(lay, foot) * (1.0 - smoothstep(0.15, 0.6, lid));
   tint = vec3(0.84 + 0.32 * t.a) * mix(vec3(1.0), vec3(0.76, 0.7, 0.62), wall * exp(-y * 3.0) * (0.35 + 0.5 * t.a));
   return ao;
 }`;
@@ -70,11 +83,39 @@ export function shadeMaterial(m) {
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 shadeTint;
   float shadeAo = shadeOf(shadeTint);
-  diffuseColor.rgb *= shadeTint;`)
+  // die Körnung des Bodens scheint schwach durch, sonst wäre der Schnee eine glatte weiße Fläche
+  diffuseColor.rgb *= shadeTint;
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOR} * (0.84 + 0.45 * min(0.6, diffuseColor.g)), shadeSnow);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = mix(roughnessFactor, 0.85, shadeSnow);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+  metalnessFactor *= 1.0 - shadeSnow;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  normal = normalize(mix(normal, nonPerturbedNormal, shadeSnow * 0.25));`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
   reflectedLight.indirectDiffuse *= shadeAo;
   reflectedLight.indirectSpecular *= shadeAo;
   reflectedLight.directDiffuse *= 0.6 + 0.4 * shadeAo;`);
+  };
+  m.customProgramCacheKey = () => key;
+  m.needsUpdate = true;
+}
+
+/** Schnee auf Laub: was nach oben zeigt, wird heller (die Blätter haben keine Schattierung aus der Karte von oben) */
+export function snowLeaves(m) {
+  if (!m?.isMeshStandardMaterial || m.userData.snowy) return;
+  m.userData.snowy = true;
+  const before = m.onBeforeCompile;
+  const key = `${m.customProgramCacheKey()}/schnee`;
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    sh.uniforms.uSnow = SNOW;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uSnow;\nvarying float vSnow;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\n  vSnow = uSnow * 0.8 * smoothstep(0.1, 0.8, normalize(mat3(modelMatrix) * objectNormal).y);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vSnow;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_COLOR}, vSnow);`);
   };
   m.customProgramCacheKey = () => key;
   m.needsUpdate = true;

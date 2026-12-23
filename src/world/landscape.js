@@ -5,6 +5,7 @@ import { simpleMaterial, LIGHT } from './simple.js';
 import { KIND, planLand, ROAD, WOOD, woodAt, smooth, mix, mix3, clamp01, noise, fbm } from './landplan.js';
 import { paintLand, PAINT } from './landpaint.js';
 import { CLOSE } from './panorama.js';
+import { SNOW, SNOW_COLOR } from './shade.js';
 
 // Umgebung rund um die Karte, wie man sie aus dem Bomber und aus der Ferne sieht: Gelände bis zu den
 // Bergen am Horizont, Orte mit Straßenraster, Felder, Haine, Wälder, Wadis oder ein Fluss, Flugplatz oder
@@ -68,6 +69,7 @@ const GROUND_FRAG = /* glsl */ `
 uniform sampler2D uGrain;
 uniform sampler2D uOver;
 uniform vec4 uOverRect;
+uniform float uSnow;
 varying vec3 vBase;
 varying vec3 vLight;
 varying vec2 vXZ;
@@ -78,6 +80,8 @@ void main() {
   // an steilen Hängen wäre das Luftbild lang gezogen (Streifen): dort nur die Farbe des Geländes
   float paint = over.a * (1.0 - smoothstep(0.25, 0.45, vSteep));
   vec3 albedo = mix(vBase, over.rgb * 1.6, paint) * grain;
+  // Schnee: an steilen Felsen bleibt nichts liegen, dazwischen schaut der Boden durch, Felder und Wege bleiben aus der Luft erkennbar
+  albedo = mix(albedo, ${SNOW_COLOR} * (0.7 + 0.4 * smoothstep(0.42, 0.78, grain)), uSnow * smoothstep(0.42, 0.2, vSteep + (0.6 - grain) * 0.35) * (0.96 - 0.42 * paint));
   gl_FragColor = vec4(albedo * vLight, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -422,6 +426,7 @@ export class Landscape {
         uniforms: {
           ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
           ...LIGHT,
+          uSnow: SNOW,
           uGrain: { value: this.grain },
           uOver: { value: CLEAR },
           uOverRect: { value: new THREE.Vector4(-PAINT.half, -PAINT.half, 1 / (2 * PAINT.half), 1 / (2 * PAINT.half)) },
@@ -442,6 +447,8 @@ export class Landscape {
         polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       }),
     };
+    // im Winter geräumt (sonst findet man sich aus der Luft nicht zurecht)
+    this.mats.road.uniforms.uSnow = { value: 0 };
     this.mats.road.polygonOffset = true;
     this.mats.road.polygonOffsetFactor = -2;
     this.mats.road.polygonOffsetUnits = -2;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MAP } from './map.js';
 import { KIND, fbm, noise, smooth } from './landplan.js';
+import { SNOW } from './shade.js';
 
 // Rundblick am Boden (Finns Wunsch vom 22.12.2026: „auch die Berge und so drumherum“). Berge, Orte, Wälder und
 // Schiffe rund um die Karte gab es schon, aber nur in der Luftansicht, denn sie dauernd zu zeichnen ist für
@@ -36,7 +37,7 @@ export class Panorama {
 
   /** neue Karte: Aufnahme machen (die Landschaft muss schon gebaut sein) */
   build() {
-    const key = `${MAP.land}/${MAP.id}`;
+    const key = `${MAP.land}/${MAP.id}/${SNOW.value}`;
     if (this.key === key) return;
     this.key = key;
     const t0 = performance.now();
@@ -65,7 +66,7 @@ export class Panorama {
     u.uPanoReach.value = sea ? 1600 : 480;
     // unter dem Horizont, wo nichts gezeichnet ist: Boden der Gegend im Dunst
     const K = KIND[MAP.land];
-    u.uFloor.value.setRGB(...(K ? K.low.map((v, i) => v * [1.5, 1.45, 1.4][i]) : [0.12, 0.2, 0.25]));
+    u.uFloor.value.setRGB(...(SNOW.value ? [1.05, 1.1, 1.16] : K ? K.low.map((v, i) => v * [1.5, 1.45, 1.4][i]) : [0.12, 0.2, 0.25]));
     this.ms = Math.round(performance.now() - t0);
   }
 

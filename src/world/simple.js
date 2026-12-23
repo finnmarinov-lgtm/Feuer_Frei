@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SHADE, SHADE_FRAG_PARS, SHADE_VERT_PARS } from './shade.js';
+import { SHADE, SHADE_FRAG_PARS, SHADE_VERT_PARS, SNOW_COLOR } from './shade.js';
 
 // Sparsame Oberfläche der Arena für die Grafikstufe "Sehr niedrig": Farbe aus der Textur, Sonne mit
 // Schatten und das Umgebungslicht als grobe Näherung. Sonne und Umgebungslicht rechnet schon der
@@ -35,9 +35,12 @@ uniform vec3 uAmbX;
 uniform vec3 uAmbY;
 uniform vec3 uAmbZ;
 uniform vec3 uGlare;
+uniform float uSnow;
 varying vec2 vUvS;
 varying vec3 vAmb;
 varying vec3 vSun;
+// Farbe der Fläche, w = Schnee darauf (ohne Schattierung aus der Karte von oben)
+varying vec4 vBase;
 #ifdef SIMPLE_BLEND
 attribute float blend;
 varying float vBlend;
@@ -63,8 +66,9 @@ void main() {
   base *= instanceColor;
   #endif
   float toSun = max(0.0, dot(n, uSunDir));
-  vAmb = max(vec3(0.0), uAmb0 + uAmbX * n.x + uAmbY * n.y + uAmbZ * n.z + uGlare * toSun) * base;
-  vSun = uSunColor * toSun * base;
+  vAmb = max(vec3(0.0), uAmb0 + uAmbX * n.x + uAmbY * n.y + uAmbZ * n.z + uGlare * toSun);
+  vSun = uSunColor * toSun;
+  vBase = vec4(base, uSnow * smoothstep(0.2, 0.65, n.y));
   #ifdef SIMPLE_SHADE
   shadeVertex(worldPosition.xyz, n);
   #endif
@@ -84,6 +88,7 @@ varying float vBlend;
 varying vec2 vUvS;
 varying vec3 vAmb;
 varying vec3 vSun;
+varying vec4 vBase;
 #ifdef SIMPLE_SHADE
 ${SHADE_FRAG_PARS}
 #endif
@@ -104,6 +109,10 @@ void main() {
   tex.rgb = vec3(mix(0.74, dot(tex.rgb, vec3(0.299, 0.587, 0.114)) * SIMPLE_LUMA, 0.6));
   #endif
   #endif
+  vec3 albedo = vBase.rgb;
+  #ifdef SIMPLE_MAP
+  albedo *= tex.rgb;
+  #endif
   float sh = 1.0;
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_PCF)
   vec3 c = vDirectionalShadowCoord[0].xyz;
@@ -114,12 +123,9 @@ void main() {
   #ifdef SIMPLE_SHADE
   vec3 shadeTint;
   float ao = shadeOf(shadeTint);
-  vec3 col = (vAmb * ao + vSun * (sh * (0.6 + 0.4 * ao))) * shadeTint;
+  vec3 col = (vAmb * ao + vSun * (sh * (0.6 + 0.4 * ao))) * mix(albedo * shadeTint, ${SNOW_COLOR} * (0.76 + 0.5 * min(0.6, albedo.g)), shadeSnow);
   #else
-  vec3 col = vAmb + vSun * sh;
-  #endif
-  #ifdef SIMPLE_MAP
-  col *= tex.rgb;
+  vec3 col = (vAmb + vSun * sh) * mix(albedo, ${SNOW_COLOR}, vBase.w);
   #endif
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
