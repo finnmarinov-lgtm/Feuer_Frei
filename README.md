@@ -367,6 +367,21 @@ Zweimal pro Partie (38 und 150 Sekunden nach dem Start der Zone) kommt die C-130
 - **Test vom 23.12.2026:** vier ganze Partien im Schnelldurchlauf, alle acht Abwürfe landeten auf freiem Boden, drei holte sich die KI, frühestens 13 Sekunden nach der Landung.
 - **Technik:** `src/game/supply.js`, Werte in `ROYALE.supply`; gelandet ist sie eine Beutekiste in `loot.js`, die KI steuert `_supplyGoal` in `bot.js`.
 
+### Zweite Chance, Deckung, Karte (seit 23.12.2026)
+
+- **Zweite Chance:** Wer früh ausgeschaltet wird (bis zum zweiten Schrumpfen der Zone und solange noch mindestens zwei Gegner leben), springt nach 5 Sekunden einmal wieder ab, mit Pistole und Messer. Die eigenen Sachen bleiben am Boden liegen. Werte in `ROYALE.again`.
+- **Mobile Deckung:** eine Klappwand, wie sie die Polizei benutzt, aus Kisten und dem Versorgungsabwurf. In die Hand nehmen, die blaue Vorschau zeigt den Platz, Linksklick halten stellt sie auf. Geduckt ist man dahinter verdeckt, im Stehen schießt man darüber, drüberspringen geht auch. Sie hält gut 20 Treffer mit dem Wolf aus, Explosionen und Panzer werfen sie um (`src/game/deckung.js`, Werte in `COVER`).
+- **KI-Gegner** finden jetzt Verbandpäckchen und Deckungen, verbinden sich in Ruhe und stellen unter Beschuss eine Deckung auf (`_care` in `bot.js`). Was sie nicht gebraucht haben, lassen sie fallen.
+- **Große Karte:** `M` (am Handy das Radar antippen) zeigt die ganze Insel mit Wegen, Feldern und Ortsnamen. Die Maus schiebt das Kreuz, Linksklick setzt das eigene Ziel, Rechtsklick löscht es; laufen kann man dabei weiter. Mit `V` setzt man das Ziel im Fadenkreuz. Es geht auch schon im Flugzeug, und das Ziel verschwindet, sobald man da ist.
+- **Sieg:** Der letzte Treffer läuft kurz in Zeitlupe, danach gibt es Feuerwerk über der Insel.
+
+## Bewegung und Treffer (seit 23.12.2026)
+
+- **Hochziehen:** Springt man auf eine Kante zu, die etwas zu hoch ist (Kisten, Mauern), zieht man sich hoch. Dünne Hindernisse wie Zäune überspringt man.
+- **Medaillen:** Besondere Abschüsse (Kopfschuss, Weitschuss, mehrere kurz nacheinander und so weiter) erscheinen unter dem Fadenkreuz und in der Auswertung (`src/game/medaillen.js`).
+- **Weste des Gegners:** Solange sie hält, sind die Schadenszahlen blau, beim Zerbrechen erscheint ein Zeichen.
+- **Rauch aus dem Lauf** nach langen Salven.
+
 ## Auf dem Handy
 
 Auf Handy und Tablet schaltet sich die Touch-Steuerung von selbst ein (in den Einstellungen: Automatisch, An oder Aus; zum Testen am PC `?touch=1` an die Adresse hängen). Das Spiel läuft im Querformat, im Hochformat erscheint ein Hinweis zum Drehen.
@@ -379,7 +394,7 @@ Auf Handy und Tablet schaltet sich die Touch-Steuerung von selbst ein (in den Ei
 - **Waffenleiste unten:** Waffe antippen. **Kaufen** (oben links) in der Kaufzeit, **Sprechblase** für Schnellnachrichten, oben rechts Statistik und Pause.
 - **Knopf über dem Feuerknopf:** Abschussserie. Der Ring füllt sich mit den Abschüssen; sind mehrere bereit, öffnet sich eine Liste zum Antippen. Beim Luftschlag bestätigt der rote Knopf das Ziel, im Bomber lenkt Wischen, der Stick gibt Schub, der rote Knopf wirft ab.
 - **Bombe legen / Entschärfen:** Der Knopf erscheint auf dem Bombenplatz bzw. an der Bombe und wird gehalten.
-- **Stecknadel** (oben rechts, nur im Team-Spiel): markiert die Stelle in der Bildmitte fürs Team.
+- **Stecknadel** (oben rechts): markiert die Stelle in der Bildmitte fürs Team, im Battle Royale als eigenes Ziel. Dort öffnet Antippen des Radars die große Karte.
 
 Beim Start geht das Spiel in den Vollbildmodus und sperrt das Querformat, soweit der Browser das erlaubt (Android ja, iPhone nicht). Wechselt man die App, pausiert das Spiel.
 
@@ -429,7 +444,7 @@ Die Tabelle zeigt die Standardbelegung. **Eigene Tastenbelegung:** In den Einste
 | Maus | Umsehen |
 | Linksklick | Schießen, Messerhieb, Granate weit werfen; im Battle Royale halten: Verband, Erste-Hilfe-Set oder Schutzplatte benutzen |
 | Rechtsklick halten | Zielen über Kimme und Korn bzw. Rotpunkt (langsamer, genauer, leichter Zoom), Zielfernrohr (eine Stufe); außerdem Messerstich, Granate kurz werfen |
-| Leertaste | Springen; im Battle Royale aus dem Flugzeug abspringen und den Fallschirm ziehen |
+| Leertaste | Springen, an Kanten hochziehen; im Battle Royale aus dem Flugzeug abspringen und den Fallschirm ziehen |
 | `Strg` oder `C` | Ducken; im Bomber, beim Fall der Atombombe und bei der Explosion halten: umsehen |
 | `Shift` halten | Sprinten (nur vorwärts, siehe unten) |
 | `Alt` (links) halten | Schleichen (lautlos und genauer) |
@@ -440,7 +455,8 @@ Die Tabelle zeigt die Standardbelegung. **Eigene Tastenbelegung:** In den Einste
 | `F` | Waffe begutachten; im Kampfhubschrauber: Flares |
 | `Tab` | Statistik |
 | `T`, dann `1` – `6` | Schnellnachricht (im Mehrspieler) |
-| Mausrad drücken (`Maus 3`) oder `V` | Markieren fürs Team (Stelle oder Gegner im Fadenkreuz, im Team-Spiel) |
+| Mausrad drücken (`Maus 3`) oder `V` | Markieren fürs Team (Stelle oder Gegner im Fadenkreuz), im Battle Royale eigenes Ziel |
+| `M` | Große Karte mit Zielwahl (Battle Royale) |
 | `E` halten | Bombe legen bzw. entschärfen (Bombenmodus) |
 | `E` | Munition aus der Munitionskiste nehmen, Beutekiste öffnen, Beute aufheben oder tauschen (Battle Royale), in den Panzer einsteigen |
 | `X` | Abschussserie einsetzen (Spähdrohne, Luftschlag, Atombombe) |
@@ -567,6 +583,8 @@ Alle Werte (Waffen, Rückstoßmuster, Streuung, Preise, Rundenzeiten, Training) 
 
 ## Grafik und Leistung
 
+**Neu seit 23.12.2026:** Gras auf den Wiesen der Insel (ab „Niedrig“, je Stufe dichter, `src/world/gras.js`), Möwen (`moewen.js`), Brandung am Ufer (`water.js`), Explosionen mit Feuerball und Rauchsäule (`effects.js`). Ab „Hoch“ leuchten Feuer und Blitze nach. **Ultra** ist eine neue Stufe für starke Grafikkarten (doppelte Auflösung, sehr feine Schatten, dichtes Gras) und wird nie von selbst gewählt. Gemessen auf dem Intel-Chip in 1920 x 1080 gegen den Stand davor: „Sehr niedrig“ und „Niedrig“ unverändert (höchstens 3 % mehr auf der Insel), „Hoch“ rund 15 % langsamer.
+
 Voreingestellt ist **Automatisch** (seit 30.11.2026): Beim ersten Laden zeichnet das Spiel hinter dem Ladebildschirm ein paar Probebilder, misst, was der Rechner schafft, und wählt danach Grafikstufe und Auflösung. So ist es von der ersten Sekunde an flüssig, statt erst hoch anzufangen und dann herunterzuregeln. Das Ergebnis steht im Browser (`feuer-frei-leistung`) und gilt 21 Tage, solange Grafikchip und Bildschirmgröße passen. Starke Grafikkarten (am Namen erkannt) überspringen die Messung. In den Einstellungen gibt es:
 
 | Stufe | Was sie macht |
@@ -574,7 +592,8 @@ Voreingestellt ist **Automatisch** (seit 30.11.2026): Beim ersten Laden zeichnet
 | Sehr niedrig | für schwache Grafikchips: sparsame Oberflächen der Arena (nur Farbe, Sonne und Schatten, `src/world/simple.js`), kein Licht von Mündungsfeuer und Explosionen, weniger Partikel, einfacherer Raumklang |
 | Niedrig | ohne Kantenglättung und Umgebungsverdeckung, Schatten der Arena werden nur einmal berechnet (Bewegliches wirft keinen Schatten), wenig Texturfilterung |
 | Mittel | Schatten in jedem Bild, 4-fache Kantenglättung |
-| Hoch | dazu Umgebungsverdeckung (weiche Kontaktschatten), schärfere Schatten, höhere Auflösung auf hochauflösenden Bildschirmen |
+| Hoch | dazu Umgebungsverdeckung (weiche Kontaktschatten), schärfere Schatten, höhere Auflösung auf hochauflösenden Bildschirmen, Feuer und Blitze leuchten nach |
+| Ultra | für starke Grafikkarten: doppelte Auflösung, noch feinere Schatten, sehr dichtes Gras |
 
 Dazu die **Auflösung** (Automatisch, 100 %, 85 %, 70 %, 50 %, 35 %): weniger Pixel sind der größte Hebel für schwache Grafikchips, das Bild wird dafür etwas unschärfer. Bei **Automatisch** regelt das Spiel beim Spielen nach (`src/engine/leistung.js`): Es misst, wie lange die Grafikkarte wirklich braucht, und geht nur dann herunter, wenn weniger Pixel auch helfen.
 
