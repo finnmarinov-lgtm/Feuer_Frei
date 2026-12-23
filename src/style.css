@@ -376,7 +376,7 @@ body.radar #tasks-hud { top: 328px; }
 #round-end .sub { font-size: 20px; color: var(--muted); font-weight: 600; }
 /* Sieg im Battle Royale: groß und ohne Kasten, der Rest der Anzeige tritt zurück, damit man das Feuerwerk sieht */
 #round-end.gross { top: 30%; background: none; padding: 0; }
-#round-end.gross .title { font-size: min(128px, 15vw); line-height: 1; letter-spacing: 0.02em; color: #ffd45a; text-shadow: 0 3px 0 #9a6410, 0 6px 26px rgba(0, 0, 0, 0.55); animation: siegRein 0.55s cubic-bezier(0.2, 1.5, 0.4, 1); }
+#round-end.gross .title { font-size: min(128px, 15vw, 22vh); line-height: 1; letter-spacing: 0.02em; color: #ffd45a; text-shadow: 0 3px 0 #9a6410, 0 6px 26px rgba(0, 0, 0, 0.55); animation: siegRein 0.55s cubic-bezier(0.2, 1.5, 0.4, 1); }
 #round-end.gross .sub { margin-top: 12px; font-size: 26px; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); animation: siegSub 0.9s ease-out; }
 @keyframes siegRein { from { transform: scale(2.4); opacity: 0; } }
 @keyframes siegSub { 0%, 45% { opacity: 0; } }
