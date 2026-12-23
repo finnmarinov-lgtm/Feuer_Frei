@@ -1,0 +1,22 @@
+F-22 Raptor (Luftschlag und Begleitschutz im Battle Royale)
+
+Modell und Texturen: "F-22 Raptor - Fighter Jet - Free" von bohmerang
+https://sketchfab.com/3d-models/f-22-raptor-fighter-jet-free-508de5c48845456bb033fb267ebe1d1e
+https://sketchfab.com/bohmerang
+
+Lizenz: Creative Commons Namensnennung - Nicht kommerziell - Weitergabe unter gleichen Bedingungen 4.0
+International (CC BY-NC-SA 4.0), https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+Geändert für Feuer Frei (23.12.2026): auf 18,92 m Länge gebracht und gedreht, Teile zusammengefasst, HUD im Cockpit
+entfernt, Lack und Kanzelglas neu eingestellt, Dateigröße verringert. Die geänderte Datei (models/f22.glb) steht
+unter derselben Lizenz. Flammen, Dampf und Flugbewegung stammen vom Spiel selbst.
+
+Das heißt: nicht kommerziell benutzen. Feuer Frei ist kostenlos und ohne Werbung.
+
+---
+
+F-22 Raptor (air strike and escort in Battle Royale)
+
+Model and textures: "F-22 Raptor - Fighter Jet - Free" by bohmerang, licensed under CC BY-NC-SA 4.0 (links above).
+Changes: rescaled and rotated, parts merged, cockpit HUD removed, paint and canopy material adjusted, file size
+reduced. The modified file (models/f22.glb) is shared under the same licence. Non-commercial use only.
