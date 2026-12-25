@@ -518,6 +518,7 @@ export class Landscape {
     this._nearGround();
     this._buildings(close, this.near);
     this._plants(close, this.near);
+    this.setDetail();
     this._freeze(this.near);
     this.stats = { ms: Math.round(performance.now() - t0), houses: plan.houses.length, trees: plan.trees.length };
   }
@@ -964,7 +965,8 @@ export class Landscape {
   }
 
   /** Grafikstufe: Schwache Rechner zeigen auch die Bäume hinter den Mauern nur als Bild */
-  detail(level) {
+  setDetail(level = this.level ?? 1) {
+    this.level = level;
     for (const o of this.near.children) if (o.userData.baum) o.visible = (o.userData.baum === 'fern') === level < 2;
   }
 

@@ -252,7 +252,6 @@ export class Game {
     // die Umgebung für die Luftansicht: gleich mit bauen, sonst hinge das Spiel beim Einsteigen
     this.landscape.build();
     this.landscape.prepare(r);
-    this.arena.onDetail((level) => this.landscape.detail(level));
     this.panorama.build();
     for (const t of Object.values(this.grenades.templates)) moved.push([t, extra]);
     // die laufenden Ketten der Panzer (Kettenglieder und Räder als InstancedMesh, auch ausgebrannt)
