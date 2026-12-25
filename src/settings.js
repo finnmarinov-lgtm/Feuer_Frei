@@ -23,7 +23,7 @@ export const QUALITY = {
   hoch: { label: 'Hoch', pixelRatio: 1.5, sharp: 0.1, shadowSize: 4096, farSize: 4096, near: 34, clouds: 0.5, ao: true, msaa: 4, staticShadows: false, aniso: 8, bloom: 0.5 },
   // für starke Grafikkarten (Wunsch eines Zuschauers, 04.11.2026): volle Auflösung auch auf 4K-Bildschirmen, feinere
   // Schatten und Verdeckung, dichteres Gras
-  ultra: { label: 'Ultra', pixelRatio: 2, minRatio: 1.5, sharp: 0.16, rays: 0.5, shadowSize: 8192, farSize: 8192, near: 38, softShadows: true, clouds: 0.6, ao: true, fineAo: true, msaa: 4, staticShadows: false, aniso: 16, bloom: 0.5 },
+  ultra: { label: 'Ultra', pixelRatio: 2, minRatio: 1.5, sharp: 0.16, rays: 0.24, shadowSize: 8192, farSize: 8192, near: 38, softShadows: true, clouds: 0.6, ao: true, fineAo: true, msaa: 4, staticShadows: false, aniso: 16, bloom: 0.5 },
 };
 /** Grafikstufe als Zahl: 0 sehr niedrig, 1 niedrig, 2 mittel, 3 hoch, 4 Ultra */
 export const LEVEL = Object.fromEntries(Object.keys(QUALITY).map((k, i) => [k, i]));

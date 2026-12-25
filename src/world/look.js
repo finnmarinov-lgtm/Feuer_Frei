@@ -44,15 +44,15 @@ float weicherSchatten( sampler2DShadow karte, float texel, float breit, vec3 c, 
     vec3 q = vec3( c.xy + o, c.z + clamp( dot( o, steig ), -0.012, 0.012 ) );
     weg += 1.0 - vec3( textureLod( karte, q, 0.0 ), textureLod( karte, q - vec3( 0.0, 0.0, TIEF1 ), 0.0 ), textureLod( karte, q - vec3( 0.0, 0.0, TIEF2 ), 0.0 ) );
   }
-  if ( weg.x < 0.01 ) return 1.0;
-  float abstand = 0.25 + 2.2 * weg.y / weg.x + 6.5 * weg.z / weg.x;
+  // kein vorzeitiges return: Der Windows-Übersetzer macht daraus eine Schleife und warnt dann vor den Abtastungen
+  float abstand = 0.25 + ( 2.2 * weg.y + 6.5 * weg.z ) / max( weg.x, 0.01 );
   float r = clamp( abstand * 4.6, 1.6, breit ) * texel;
   float s = 0.0;
   for ( int i = 0; i < 14; i ++ ) {
     vec2 o = vogelDiskSample( i, 14, phi ) * r;
     s += textureLod( karte, vec3( c.xy + o, c.z + clamp( dot( o, steig ), -0.012, 0.012 ) ), 0.0 );
   }
-  return s / 14.0;
+  return weg.x < 0.01 ? 1.0 : s / 14.0;
 }
 float sonnenSchatten() {
   vec3 c = vDirectionalShadowCoord[ 0 ].xyz;
