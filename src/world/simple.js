@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SHADE, SHADE_FRAG_PARS, SHADE_VERT_PARS, SNOW_COLOR } from './shade.js';
 import { WIND, windVertex } from './wind.js';
+import { BODEN_EINFACH } from './boden.js';
 
 // Sparsame Oberfläche der Arena für die Grafikstufe "Sehr niedrig": Farbe aus der Textur, Sonne mit
 // Schatten und das Umgebungslicht als grobe Näherung. Sonne und Umgebungslicht rechnet schon der
@@ -42,15 +43,8 @@ varying vec3 vAmb;
 varying vec3 vSun;
 // Farbe der Fläche, w = Schnee darauf (ohne Schattierung aus der Karte von oben)
 varying vec4 vBase;
-#ifdef SIMPLE_BLEND
-attribute float blend;
-varying float vBlend;
-#endif
 void main() {
   vUvS = uv;
-  #ifdef SIMPLE_BLEND
-  vBlend = blend;
-  #endif
   #include <beginnormal_vertex>
   #include <defaultnormal_vertex>
   #include <begin_vertex>
@@ -86,9 +80,8 @@ const FRAG = /* glsl */ `
 #ifdef SIMPLE_MAP
 uniform sampler2D map;
 #endif
-#ifdef SIMPLE_BLEND
-uniform sampler2D map2;
-varying float vBlend;
+#ifdef SIMPLE_BODEN
+${BODEN_EINFACH}
 #endif
 varying vec2 vUvS;
 varying vec3 vAmb;
@@ -98,16 +91,14 @@ varying vec4 vBase;
 ${SHADE_FRAG_PARS}
 #endif
 void main() {
-  #ifdef SIMPLE_MAP
+  #ifdef SIMPLE_BODEN
+  // Boden der Insel: Farbe aus der Bodenkarte, Gras und Wege gemischt wie im normalen Material (boden.js)
+  vec4 tex = vec4(bodenEinfach(map, vUvS), 1.0);
+  #elif defined(SIMPLE_MAP)
   vec4 tex = texture2D(map, vUvS);
   #ifdef SIMPLE_ALPHA
   // Laub: Blätter ausgestanzt wie im normalen Material
   if (tex.a < 0.5) discard;
-  #endif
-  #ifdef SIMPLE_BLEND
-  // Gras mit Kies an Wegen und am Strand (wie das normale Material der Insel)
-  vec4 tex2 = texture2D(map2, vUvS * 0.9);
-  tex = mix(tex, tex2, smoothstep(0.0, 1.0, clamp(vBlend * 1.25 - 0.12 + (tex2.r - 0.45) * 0.6, 0.0, 1.0)));
   #endif
   #ifdef SIMPLE_LUMA
   // Kalkputz: nur die Helligkeit der Textur, die Farbe kommt vom Eckpunkt
@@ -146,13 +137,13 @@ export function simpleMaterial(full) {
   let m = cache.get(full);
   if (m) return m;
   const defines = {};
-  // Zusätze einzelner Materialien (map.js): map2 = Kies unter dem Gras, luma = Kalkputz
+  // Zusätze einzelner Materialien: boden = Werte für den Inselboden (boden.js), luma = Kalkputz
   const extra = full.userData.simple || {};
   if (full.map) defines.SIMPLE_MAP = '';
   // Arena: Schattierung aus der Karte von oben (shade.js)
   if (full.userData.shaded) defines.SIMPLE_SHADE = '';
   if (full.map && full.alphaTest > 0) defines.SIMPLE_ALPHA = '';
-  if (full.map && extra.map2) defines.SIMPLE_BLEND = '';
+  if (full.map && extra.boden) defines.SIMPLE_BODEN = '';
   if (extra.laub) defines.SIMPLE_LAUB = extra.laub.toFixed(3);
   if (full.map && extra.luma) defines.SIMPLE_LUMA = extra.luma.toFixed(3);
   m = new THREE.ShaderMaterial({
@@ -166,7 +157,7 @@ export function simpleMaterial(full) {
       ...WIND,
       uColor: { value: new THREE.Vector3(full.color.r, full.color.g, full.color.b) },
       map: { value: full.map },
-      map2: { value: extra.map2 || null },
+      ...extra.boden,
     },
     // Pflanzen bewegen sich im Wind wie im normalen Material (wind.js)
     vertexShader: full.userData.wind ? windVertex(VERT, full.userData.wind) : VERT,

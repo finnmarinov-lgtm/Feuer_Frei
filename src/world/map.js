@@ -9,6 +9,7 @@ import { Breakables } from './breakables.js';
 import { buildShade, shadeMaterial, snowLeaves } from './shade.js';
 import { waterMaterial } from './water.js';
 import { MATS, makeMaterial } from './stoffe.js';
+import { bodenAn, bodenStufe, inselNetz } from './boden.js';
 import { LEVEL } from '../settings.js';
 
 // Drei Arenen, alle punktsymmetrisch um die Mitte: der Host startet im Westen, der Gast gespiegelt
@@ -526,6 +527,7 @@ export class Arena {
     this.bushGrid = null;
     this.floraSpec = null;
     this.floraStats = null;
+    this.bodenkarte = null;
     this.mapId = null;
   }
 
@@ -670,17 +672,13 @@ export class Arena {
 
   // Boden als feines Raster mit weichen Farbflecken, damit die Kachelung nicht auffällt
   _buildGround() {
+    if (this.map.bodenkarte) return this._buildIslandGround();
     const [w, d] = this.map.size;
-    // Insel: gröberes Raster (1,5 m), Höhe (Küste fällt ins Meer ab) und Farbe samt Kiesanteil pro Eckpunkt
-    const step = this.map.groundStep || 1;
-    const nx = Math.round(w / step), nz = Math.round(d / step);
+    const nx = Math.round(w), nz = Math.round(d);
     const key = this.map.ground;
     const tile = MATS[key].tile;
     const shade = this.map.groundTint || (() => 1);
-    const height = this.map.groundY;
-    const paint = this.map.groundColor;
     const pos = [], uv = [], col = [], idx = [];
-    const mix = paint ? [] : null;
     const noise = (x, z) => 0.5
       + 0.22 * Math.sin(x * 0.19 + Math.sin(z * 0.11) * 2.3)
       + 0.18 * Math.sin(z * 0.23 + Math.cos(x * 0.09) * 2.1)
@@ -689,14 +687,8 @@ export class Arena {
       for (let i = 0; i <= nx; i++) {
         const x = -w / 2 + (w * i) / nx;
         const z = -d / 2 + (d * j) / nz;
-        pos.push(x, height ? height(x, z) : 0, z);
+        pos.push(x, 0, z);
         uv.push(x / tile, -z / tile);
-        if (paint) {
-          const c = paint(x, z);
-          col.push(c[0], c[1], c[2]);
-          mix.push(c[3]);
-          continue;
-        }
         const n = Math.min(1, Math.max(0, noise(x, z)));
         const k = (0.8 + 0.24 * n) * shade(x, z);
         col.push(k, k * (0.97 + 0.03 * n), k * (0.93 + 0.07 * n));
@@ -712,10 +704,22 @@ export class Arena {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    if (mix) g.setAttribute('blend', new THREE.Float32BufferAttribute(mix, 1));
     g.setIndex(idx);
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, this._material(key));
+    mesh.name = 'Arena_ground';
+    mesh.receiveShadow = true;
+    this.group.add(mesh);
+  }
+
+  // Insel: Netz entlang der Küste, Farben und Wege aus der gemalten Bodenkarte (bodenkarte.js, auch für gras.js)
+  _buildIslandGround() {
+    this.bodenkarte = this.map.bodenkarte(this);
+    this.textures.push(this.bodenkarte.a, this.bodenkarte.b);
+    const m = this._material(this.map.ground);
+    bodenAn(m, this.bodenkarte);
+    this.onDetail((level) => bodenStufe(m, level));
+    const mesh = new THREE.Mesh(inselNetz({ coast: this.map.coastAt, groundY: this.map.groundY }), m);
     mesh.name = 'Arena_ground';
     mesh.receiveShadow = true;
     this.group.add(mesh);
