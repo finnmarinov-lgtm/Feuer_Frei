@@ -78,14 +78,14 @@ bank = np.random.default_rng(7).random(8)[np.floor(s).astype(int) % 8]
 rand = np.minimum(s % 1, 1 - s % 1)
 fuge = np.exp(-(rand / 0.07) ** 2) * st(rauschen(10, 1.2, 8), 0.3, 0.6)
 # Risse: grob und fein, nicht jede Zellgrenze ist offen
-a1, a2, _ = zellen(5, 11, 0.12)
-riss = (1 - st(a2 - a1, 0.0, 0.05)) * st(rauschen(12, 1.3, 9), 0.38, 0.62)
-b1, b2, block = zellen(13, 12, 0.10)
-riss2 = (1 - st(b2 - b1, 0.0, 0.07)) * st(rauschen(16, 1.2, 10), 0.45, 0.7)
+a1, a2, _ = zellen(4, 11, 0.2)
+riss = (1 - st(a2 - a1, 0.0, 0.035)) * st(rauschen(12, 1.3, 9), 0.52, 0.70)
+b1, b2, block = zellen(11, 12, 0.16)
+riss2 = (1 - st(b2 - b1, 0.0, 0.05)) * st(rauschen(16, 1.2, 10), 0.60, 0.80)
 # ausgewaschene Löcher und Näpfe
 c1, _, cz = zellen(30, 13, 0.03)
 loch = (1 - st(c1, 0.08, 0.16 + 0.34 * cz)) * (cz > 0.52) * st(rauschen(10, 1.3, 14), 0.35, 0.65)
-h = 0.34 * gross + 0.24 * mittel + 0.07 * fein + 0.10 * quer + 0.16 * bank + 0.07 * block - 0.20 * fuge - 0.36 * riss - 0.13 * riss2 - 0.15 * loch
+h = 0.34 * gross + 0.24 * mittel + 0.07 * fein + 0.10 * quer + 0.24 * bank + 0.05 * block - 0.24 * fuge - 0.26 * riss - 0.10 * riss2 - 0.17 * loch
 h = weich(h, 0.7)
 ao = np.clip(1 - 3.2 * np.maximum(0, weich(h, 9) - h) - 2.6 * np.maximum(0, weich(h, 3) - h), 0.25, 1)
 
@@ -104,7 +104,7 @@ f = rauschen(200, 0.9, 17)
 c = mischen(c, (74, 72, 68), st(rauschen(34, 1.05, 18) + 0.25 * (f - 0.5), 0.66, 0.80) * 0.72)
 c = mischen(c, (150, 158, 128), st(rauschen(26, 1.05, 19) + 0.3 * (f - 0.5), 0.68, 0.82) * 0.6)
 c = mischen(c, (196, 130, 50), st(rauschen(46, 1.0, 20) + 0.3 * (f - 0.5), 0.80, 0.90) * st(rauschen(8, 1.4, 21), 0.5, 0.7) * 0.75)
-c = mischen(c, (66, 58, 48), np.clip(riss * 0.75 + riss2 * 0.4 + fuge * 0.45 + loch * 0.35, 0, 0.85))
+c = mischen(c, (66, 58, 48), np.clip(riss * 0.55 + riss2 * 0.3 + fuge * 0.5 + loch * 0.35, 0, 0.8))
 c = c * (0.90 + 0.20 * fein)[..., None] * (0.55 + 0.45 * ao)[..., None]
 
 gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5

@@ -542,11 +542,13 @@ LANG, SPITZE, POLSTER = 0, 1, 2
 SEITEN = {LANG: 2.0, SPITZE: H_KURZ, POLSTER: H_KURZ}
 # je Feinheit: (Zelle, Anzahl bei "rund", Tiefe unter der Hülle, Länge der Karte)
 STUFEN = {
-    'nah': [(POLSTER, 24, 0.28, 0.62), (LANG, 130, 0.17, 0.56), (LANG, 240, 0.06, 0.54), (SPITZE, 210, 0.02, 0.30)],
-    'mittel': [(POLSTER, 30, 0.20, 0.62), (LANG, 90, 0.08, 0.62), (SPITZE, 70, 0.03, 0.36)],
-    'fern': [(POLSTER, 40, 0.09, 0.70)],
+    'nah': [(POLSTER, 10, 0.26, 0.56), (LANG, 100, 0.17, 0.46), (LANG, 220, 0.06, 0.43), (SPITZE, 200, 0.02, 0.25)],
+    'mittel': [(POLSTER, 22, 0.18, 0.60), (LANG, 90, 0.08, 0.57), (SPITZE, 70, 0.03, 0.34)],
+    'fern': [(POLSTER, 38, 0.09, 0.68)],
 }
 TRIEBE = 15
+# Anteil der Kernflächen, die es gibt: dazwischen sieht man ins Innere
+KERN_TEIL = {'rund': 0.5, 'hecke': 0.4, 'hoch': 0.25}
 KERN = {'rund': 0.36, 'hecke': 0.34, 'hoch': 0.36}
 
 
@@ -599,12 +601,12 @@ def ballen(form, rng):
     else:
         # zwei bis drei verschmolzene Kuppen, jede anders hoch, dazu niedrige Ballen am Rand, die am Boden breit auslaufen
         hoch = form == 'hoch'
-        kuppen = [(0.26, 1.0, 0.46), (0.44, 0.78, 0.40), (0.50, 0.60, 0.38)] if hoch else [(0.26, 1.0, 0.50), (0.44, 0.84, 0.44), (0.50, 0.66, 0.42)]
+        kuppen = [(0.34, 1.0, 0.46), (0.40, 0.88, 0.44), (0.42, 0.68, 0.42)] if hoch else [(0.40, 1.0, 0.45), (0.46, 0.90, 0.44), (0.44, 0.74, 0.42)]
         L.append([0, 0, h * 0.24, b * 0.66, t * 0.66, h * 0.36])
         for k, (w, top, r) in enumerate(kuppen):
             a = a0 + k * 2.2 + u(-0.3, 0.3)
             x, y = math.cos(a) * w * b, math.sin(a) * w * t
-            for f, g in ((0.52, 1.0), (0.80, 0.72)) if hoch else ((0.62, 0.86),):
+            for f, g in ((0.52, 1.05), (0.80, 0.86)) if hoch else ((0.62, 0.94),):
                 L.append([x + u(-0.07, 0.07) * b, y + u(-0.07, 0.07) * t, h * top * f, r * g * b, r * g * t, h * top * (1.0 - f) * 1.0])
             L.append([x * 1.1, y * 1.1, h * top * 0.32, r * 1.05 * b, r * 1.05 * t, h * top * 0.42])
         ring(6, (0.58, 0.70), (0.08, 0.20), (0.32, 0.42), (0.20, 0.30), a0 + 0.4)
@@ -754,7 +756,7 @@ class Holz:
         v[:, 2] = np.maximum(v[:, 2], -0.02)
         for f in faces:
             q = v[f]
-            if q[:, 2].max() < 0.02:
+            if rng.random() > KERN_TEIL[form] or q[:, 2].max() < 0.02:
                 continue
             fn = nrm(np.cross(q[1] - q[0], q[2] - q[0]))
             if np.dot(fn, q.mean(0) - m) < 0:

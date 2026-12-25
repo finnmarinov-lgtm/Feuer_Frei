@@ -68,6 +68,34 @@ function ebenen(pts, mitte) {
   return out;
 }
 
+/**
+ * Dieselbe Hülle mit weniger, dafür größeren Flächen: So bricht Kalkstein, die 80 kleinen Flächen sähen rund aus wie ein
+ * Kiesel. Solange der Stein irgendwo mehr als 4 cm übersteht, kommt die Ebene dazu, die dort fehlt.
+ */
+function grob(alle) {
+  const { e } = kugel(3), out = [];
+  const lang = e.map((v) => {
+    let l = 1e9, von = null;
+    for (const p of alle) {
+      const c = p[0] * v[0] + p[1] * v[1] + p[2] * v[2];
+      if (c > 1e-3 && p[3] / c < l) [l, von] = [p[3] / c, p];
+    }
+    return { v, l, von, jetzt: 1e3 };
+  });
+  while (out.length < alle.length) {
+    let m = lang[0];
+    for (const a of lang) if (a.jetzt - a.l > m.jetzt - m.l) m = a;
+    if (m.jetzt - m.l < 0.04) break;
+    const p = m.von;
+    out.push(p);
+    for (const a of lang) {
+      const c = p[0] * a.v[0] + p[1] * a.v[1] + p[2] * a.v[2];
+      if (c > 1e-3) a.jetzt = Math.min(a.jetzt, p[3] / c);
+    }
+  }
+  return out;
+}
+
 // ---------- Relief ----------
 const streu = (x, y, z) => {
   let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177);
@@ -88,14 +116,13 @@ const weich = (x, a, b) => {
   return t * t * (3 - 2 * t);
 };
 
-/** wie weit (m) der Stein hier vor der Hülle steht (positiv) oder dahinter: Schichten, Fugen, Risse, Beulen */
+/** wie weit (m) der Stein hier vor der Hülle steht (positiv) oder dahinter: Schichten, Fugen, Beulen */
 function relief(x, y, z, nr) {
-  const lage = (y + 0.13 * x - 0.09 * z) / 0.19 + 0.8 * rausch(x * 1.1, y * 1.1, z * 1.1) + nr * 0.37;
+  const lage = (y + 0.16 * x - 0.11 * z) / 0.37 + 0.7 * rausch(x * 0.9, y * 0.9, z * 0.9) + nr * 0.37;
   const i = Math.floor(lage), f = lage - i;
-  const fuge = Math.exp(-((Math.min(f, 1 - f) / 0.12) ** 2));
-  const riss = 1 - weich(Math.abs(rausch(x * 1.6 + 9, y * 0.9, z * 1.6 + nr) - 0.5), 0, 0.05);
-  const beule = 0.034 * (rausch(x * 2.7, y * 2.7, z * 2.7 + 5) - 0.5) + 0.02 * (rausch(x * 6.5, y * 6.5, z * 6.5) - 0.5);
-  return Math.max(-0.045, Math.min(0.012, beule + 0.008 - 0.026 * streu(i, nr, 3) - 0.017 * fuge - 0.02 * riss));
+  const fuge = Math.exp(-((Math.min(f, 1 - f) / 0.2) ** 2));
+  const beule = 0.036 * (rausch(x * 2.1, y * 2.1, z * 2.1 + 5) - 0.5) + 0.014 * (rausch(x * 5, y * 5, z * 5) - 0.5);
+  return Math.max(-0.045, Math.min(0.012, beule + 0.004 - 0.024 * streu(i, nr, 3) - 0.018 * fuge));
 }
 
 const kugeln = new Map();
@@ -124,29 +151,31 @@ function oberflaeche(f, fein) {
   const { e, idx } = kugel(fein);
   const [mx, my, mz] = f.mitte, cy = Math.cos(f.yaw), sy = Math.sin(f.yaw);
   const pos = [], glatt = [], tief = [];
+  // Kanten: das einfache Netz ist selbst eckig, das feine rundet sie auf gut 5 cm
+  const flaechen = fein > 1 ? f.grob : f.ebenen, rund = fein > 1 ? 0.05 : 0.02;
   for (const [vx, vy, vz] of e) {
     // Richtungen wie der Fels gestreckt, damit die Dreiecke überall gleich groß werden
     const lx = vx * f.w, lz = vz * f.d;
     _a.set(lx * cy + lz * sy, vy * f.h, -lx * sy + lz * cy).normalize();
     let kurz = 1e9;
     const R = [];
-    for (const p of f.ebenen) {
+    for (const p of flaechen) {
       const c = p[0] * _a.x + p[1] * _a.y + p[2] * _a.z;
       if (c < 1e-3) continue;
       R.push([p[3] / c, p]);
       kurz = Math.min(kurz, p[3] / c);
     }
-    // weiches Minimum: wo zwei Flächen zusammenstoßen, ist die Kante 2 cm abgerundet
+    // weiches Minimum: wo zwei Flächen zusammenstoßen, ist die Kante abgerundet
     let s = 0;
     _n.set(0, 0, 0);
     for (const [l, p] of R) {
-      const g = Math.exp(-(l - kurz) / 0.025);
+      const g = Math.exp(-(l - kurz) / rund);
       if (g < 1e-3) continue;
       s += g;
       _n.x += p[0] * g; _n.y += p[1] * g; _n.z += p[2] * g;
     }
     _n.normalize();
-    const l = kurz - 0.025 * Math.log(s);
+    const l = kurz - rund * Math.log(s);
     const x = mx + _a.x * l, y = my + _a.y * l, z = mz + _a.z * l;
     const t = fein > 1 ? relief(x, y, z, f.nr) : 0;
     pos.push([x + _n.x * t, y + _n.y * t, z + _n.z * t]);
@@ -211,8 +240,8 @@ function einfachesNetz(o, f, ton) {
 
 /** Steinchen am Fuß (nur Zier, höchstens 13 cm hoch) */
 function steinchen(o, f, u, ton) {
-  const { e, idx } = kugel(1);
-  const n = 5 + Math.floor(u() * 6);
+  const { e, idx } = kugel(0);
+  const n = 9 + Math.floor(u() * 8);
   for (let k = 0; k < n; k++) {
     const a = u() * Math.PI * 2, cx = Math.cos(a), cz = Math.sin(a);
     // wo die Hülle in dieser Richtung knapp über dem Boden aufhört
@@ -221,7 +250,7 @@ function steinchen(o, f, u, ton) {
       const c = p[0] * cx + p[2] * cz;
       if (c > 1e-3) l = Math.min(l, (p[3] - p[1] * (0.06 - f.mitte[1])) / c);
     }
-    const g = 0.03 + 0.07 * u() * u(), weg = l + g * (0.3 + 3.5 * u() * u());
+    const g = 0.035 + 0.085 * u() * u(), weg = l + g * (4 * u() * u() - 0.2);
     const x = f.mitte[0] + cx * weg, z = f.mitte[2] + cz * weg;
     const sx = g * (0.8 + 0.6 * u()), sy = g * (0.45 + 0.4 * u()), sz = g * (0.8 + 0.6 * u()), s = u() * 99;
     const base = o.pos.length / 3, hell = ton * (0.72 + 0.3 * u());
@@ -286,7 +315,8 @@ export function buildRocks(arena, list) {
     const c = arena.physics.addHull?.(pts, 'stone');
     if (c) arena._collider(c);
     const mitte = [x, h * 0.5 - sink, z];
-    felsen.push({ x, z, w, h, d, yaw, ton, mitte, nr: felsen.length, ebenen: ebenen(pts, mitte) });
+    const alle = ebenen(pts, mitte);
+    felsen.push({ x, z, w, h, d, yaw, ton, mitte, nr: felsen.length, ebenen: alle, grob: grob(alle) });
   }
 
   const einfach = new THREE.MeshStandardMaterial({ name: 'rock', map: T.diff, normalMap: T.nor, vertexColors: true, roughness: 0.93, metalness: 0 });
@@ -301,7 +331,7 @@ export function buildRocks(arena, list) {
       const o = G.at(f.x, f.z, 'rock');
       if (art === 'einfach') einfachesNetz(o, f, f.ton);
       else {
-        feinesNetz(o, f, art === 'mittel' ? 6 : 11, f.ton);
+        feinesNetz(o, f, art === 'mittel' ? 4 : art === 'fein' ? 7 : 10, f.ton);
         steinchen(o, f, u, f.ton);
       }
     }
@@ -309,7 +339,7 @@ export function buildRocks(arena, list) {
     return arena.group.children.filter((m) => !vorher.has(m));
   };
   arena.onDetail((level) => {
-    const soll = level >= 3 ? 'fein' : level === 2 ? 'mittel' : 'einfach';
+    const soll = level >= 4 ? 'ultra' : level === 3 ? 'fein' : level === 2 ? 'mittel' : 'einfach';
     netze[soll] ||= bauen(soll);
     for (const [art, l] of Object.entries(netze)) for (const m of l) m.visible = art === soll;
   });
