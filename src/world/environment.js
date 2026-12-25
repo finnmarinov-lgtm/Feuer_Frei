@@ -4,6 +4,9 @@ import { LIGHT } from './simple.js';
 import { HAZE } from './water.js';
 import { PANO_MAX } from './panorama.js';
 
+// Umkreis der festen Schattenkarte: die ganze Insel samt Strand, auf den kleinen Karten die Nachbarschaft
+const FAR_RADIUS = 110;
+
 // Dreht den Himmel so, dass die Sonne schräg über die Arena scheint und lange Schatten wirft.
 const SKY_ROTATION = 0.9;
 const FOG_COLOR = HAZE.value.getHex();
@@ -151,51 +154,143 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
   }
 
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
-  sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
-  const s = sun.shadow;
-  s.camera.near = 5;
-  s.camera.far = 140;
-  s.bias = -0.00025;
-  s.normalBias = 0.035;
-  s.radius = 2.5;
-  scene.add(sun, sun.target);
+  // Zweite Schattenkarte für alles, was die nahe nicht abdeckt: die ganze Insel, auf den kleinen Karten die
+  // Nachbarschaft. Sie wird einmal gezeichnet und kostet danach nur noch das Nachschlagen (seit 25.12.2026, vorher
+  // hörte auf der Insel jeder Schatten nach 46 m auf). three.js reicht Schattenkarten nur über Lichter an die
+  // Materialien weiter, deshalb ist sie ein zweites Licht. Es leuchtet selbst nicht: world/look.js überspringt es
+  // und nimmt seine "Farbe" als Stand der Wolkenschatten (Versatz x, Versatz y, Stärke).
+  const fern = new THREE.DirectionalLight(0x000000, 1);
+  fern.castShadow = true;
+  fern.shadow.autoUpdate = false;
+  scene.add(sun, sun.target, fern, fern.target);
 
+  // Eigene Schattenkarten statt der von three.js: 16 Bit Tiefe und ein Farbkanal brauchen drei statt acht Byte je
+  // Bildpunkt. Bei 250 m Tiefe sind das Stufen von 4 mm, die gehen im Abstand zur Fläche (bias) unter.
+  const newMap = (light, size) => {
+    const sh = light.shadow;
+    if (sh.map?.width === size) return;
+    sh.map?.depthTexture?.dispose();
+    sh.map?.dispose();
+    const map = new THREE.WebGLRenderTarget(size, size, {
+      format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+    });
+    const d = new THREE.DepthTexture(size, size, THREE.UnsignedShortType);
+    d.format = THREE.DepthFormat;
+    d.compareFunction = THREE.LessEqualCompare;
+    d.minFilter = d.magFilter = THREE.LinearFilter;
+    map.depthTexture = d;
+    sh.map = map;
+    sh.mapSize.set(size, size);
+    // leer heißt hier überall Sonne; ohne das Löschen stünde bis zum ersten Zeichnen alles im Schatten
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(map);
+    renderer.clear(true, true, false);
+    renderer.setRenderTarget(prev);
+  };
+
+  // Ausschnitt einer Schattenkarte: ein Kreis mit radius am Boden, dazu Dinge bis high über und low unter ihm. Von der
+  // Sonne aus gesehen ist der Kreis flachgedrückt: So viel weniger Höhe braucht die Karte, und so viel feiner wird sie.
+  const lean = Math.hypot(sunDir.x, sunDir.z);
+  const box = (light, radius, high, low) => {
+    const cam = light.shadow.camera;
+    const up = radius * sunDir.y;
+    cam.left = -radius;
+    cam.right = radius;
+    cam.top = up + high * lean;
+    cam.bottom = -up - low * lean;
+    // so weit weg, dass auch der höchste Punkt am sonnennahen Rand noch vor der Kamera liegt
+    light.userData.back = radius * lean + high * sunDir.y + 6;
+    cam.near = 1;
+    cam.far = light.userData.back + radius * lean + low * sunDir.y + 6;
+    cam.updateProjectionMatrix();
+  };
+  const place = (light, at) => {
+    light.target.position.copy(at);
+    light.target.updateMatrixWorld();
+    light.position.copy(at).addScaledVector(sunDir, light.userData.back);
+    light.updateMatrixWorld();
+  };
+  // Abstand zur Fläche in Metern (bias zählt in Anteilen der Tiefe, die je Karte anders ist)
+  const bias = (light, along, normal) => {
+    const cam = light.shadow.camera;
+    light.shadow.bias = -along / (cam.far - cam.near);
+    light.shadow.normalBias = normal;
+  };
+
+  const ZERO = new THREE.Vector3();
+  let moving = false;
   /**
-   * Schatten auf die Größe der Karte einstellen: radius = Abstand von der Mitte, bis zu dem alles
-   * Schatten wirft und bekommt. Je größer, desto gröber die Schatten (gleiche Auflösung).
+   * Schattenkarten auf Grafikstufe (q) und Karte (map) einstellen.
+   * Feste Schatten (niedrige Stufen): nur eine Karte, einmal gezeichnet, auf der Insel gleich für die ganze Insel.
+   * Sonst: eine nahe, in jedem Bild neu (auch Figuren und Fahrzeuge), die auf der Insel mitwandert, und die ferne.
    */
-  let shadowR = 38;
-  const fitShadow = (radius) => {
-    shadowR = radius;
-    sun.target.position.set(0, 0, 0);
-    sun.target.updateMatrixWorld();
-    sun.position.copy(sunDir).multiplyScalar(Math.max(60, radius + 22));
-    s.camera.left = s.camera.bottom = -radius;
-    s.camera.right = s.camera.top = radius;
-    s.camera.updateProjectionMatrix();
+  const setShadows = (q, map) => {
+    const wide = !!map.shadowFollow;
+    const fixed = !!q.staticShadows;
+    moving = wide && !fixed;
+    const all = fixed && wide;
+    newMap(sun, all ? q.farSize : q.shadowSize);
+    if (all) box(sun, FAR_RADIUS, 30, 6);
+    else box(sun, wide ? q.near : map.shadow, 14, 5);
+    place(sun, ZERO);
+    if (all) bias(sun, 0.055, 0.05);
+    else bias(sun, 0.034, 0.035);
+    // breite Halbschatten (Ultra): look.js rechnet sie aus, sobald der Radius über 16 liegt
+    sun.shadow.radius = q.softShadows ? 48 : 2.5;
+    fern.visible = !fixed;
+    if (fixed) {
+      fern.shadow.map?.depthTexture?.dispose();
+      fern.shadow.map?.dispose();
+      fern.shadow.map = null;
+    } else {
+      newMap(fern, q.farSize);
+      box(fern, FAR_RADIUS, 30, 6);
+      place(fern, ZERO);
+      bias(fern, 0.07, 0.06);
+      fern.shadow.radius = 1.6;
+    }
+    clouds.power = fixed ? 0 : q.clouds || 0;
   };
-  fitShadow(38);
 
-  // Große Karten (Insel): die Schatten decken nur die Umgebung von pos ab und wandern mit. Die Mitte
-  // springt dabei in ganzen Texeln der Schattenkarte (in ihrer eigenen Ebene gemessen), sonst flimmerten
-  // die Schattenkanten bei jedem Schritt. Liefert true, wenn sie sich bewegt hat.
+  // Große Karten: Die nahe Karte wandert mit und liegt etwas vor der Kamera (dir: Blickrichtung), denn was hinter einem
+  // liegt, sieht man nicht. Ihre Mitte springt in ganzen Texeln, sonst flimmerten die Schattenkanten bei jedem Schritt.
   const UP = new THREE.Vector3(0, 1, 0);
-  const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _t = new THREE.Vector3();
-  const followShadow = (pos) => {
-    _f.copy(sunDir).negate();
-    _r.crossVectors(_f, UP).normalize();
-    _u.crossVectors(_r, _f).normalize();
-    const texel = (2 * shadowR) / (s.mapSize.x || 2048);
-    const a = Math.round(pos.dot(_r) / texel) * texel;
-    const b = Math.round(pos.dot(_u) / texel) * texel;
-    _t.copy(_r).multiplyScalar(a).addScaledVector(_u, b).addScaledVector(_f, pos.dot(_f));
-    if (_t.distanceToSquared(sun.target.position) < 1e-8) return false;
-    sun.target.position.copy(_t);
-    sun.target.updateMatrixWorld();
-    sun.position.copy(_t).addScaledVector(sunDir, Math.max(60, shadowR + 22));
-    return true;
+  const _r = new THREE.Vector3(), _u = new THREE.Vector3(), _t = new THREE.Vector3(), _p = new THREE.Vector3();
+  _r.crossVectors(UP, sunDir).normalize();
+  _u.crossVectors(sunDir, _r).normalize();
+  const followShadow = (pos, dir) => {
+    if (!moving) return;
+    const cam = sun.shadow.camera;
+    const len = Math.hypot(dir.x, dir.z);
+    _p.copy(pos);
+    if (len > 0.05) {
+      const k = (cam.right * 0.5 * Math.min(1, len * 1.5)) / len;
+      _p.x += dir.x * k;
+      _p.z += dir.z * k;
+    }
+    const tx = (cam.right - cam.left) / sun.shadow.mapSize.x, ty = (cam.top - cam.bottom) / sun.shadow.mapSize.y;
+    const a = Math.round(_p.dot(_r) / tx) * tx;
+    const b = Math.round(_p.dot(_u) / ty) * ty;
+    _t.copy(_r).multiplyScalar(a).addScaledVector(_u, b).addScaledVector(sunDir, Math.round(_p.dot(sunDir)));
+    place(sun, _t);
   };
+
+  /** nur die feste Karte zeichnen (an) bzw. wieder die nahe in jedem Bild (aus); bei festen Schatten ohne Wirkung */
+  const bakeFar = (on) => {
+    if (!fern.visible) return;
+    sun.shadow.autoUpdate = !on;
+    if (on) fern.shadow.needsUpdate = true;
+  };
+
+  // Wolkenschatten (Hoch und Ultra): ziehen langsam über die Landschaft (look.js rechnet sie aus)
+  const clouds = { power: 0, x: 3.1, y: 1.7 };
+  const tick = (dt) => {
+    clouds.x += dt * 0.021;
+    clouds.y += dt * 0.008;
+    fern.color.setRGB(clouds.x, clouds.y, clouds.power, THREE.LinearSRGBColorSpace);
+  };
+  tick(0);
 
   // Der Himmel enthält keinen Boden, also fehlt das warme Streulicht vom sonnigen Sand.
   // Das Halbkugellicht ersetzt es, vor allem für die Schattenseiten der Wände.
@@ -235,5 +330,5 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
     syncSimple();
   };
 
-  return { setGround, sun, viewSun, sunDir, envMap, fitShadow, followShadow, sky: skyBox, bounce, syncSimple };
+  return { setGround, sun, viewSun, sunDir, envMap, setShadows, followShadow, bakeFar, tick, sky: skyBox, bounce, syncSimple };
 }

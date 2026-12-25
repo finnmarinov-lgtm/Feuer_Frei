@@ -940,7 +940,7 @@ export class Tanks {
     br.update(dt);
     if (br.shadowDirty) {
       br.shadowDirty = false;
-      if (this.g.renderer.quality?.staticShadows) this.g.renderer.needsShadowBake = true;
+      this.g.renderer.needsShadowBake = true;
     }
     for (const t of this.list) {
       t.kick = Math.max(0, t.kick - dt * 2.2);

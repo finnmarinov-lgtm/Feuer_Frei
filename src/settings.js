@@ -5,6 +5,9 @@ const KEY = 'feuer-frei-einstellungen';
 const VERSION = 4;
 
 // staticShadows: Schatten der Arena nur einmal berechnen, Bewegliches wirft dann keinen Schatten
+// shadowSize: Schattenkarte der Umgebung, farSize: feste Karte für alles dahinter (auf der Insel mit festen Schatten die
+// einzige), near: Umkreis der nahen Karte auf der Insel in m, softShadows: Halbschatten werden mit dem Abstand breiter,
+// clouds: Stärke der Wolkenschatten
 // aniso: Texturfilterung für schräg gesehene Flächen (Boden)
 // simple: sparsame Oberflächen der Arena (nur Farbe, Sonne und Schatten, siehe world/simple.js), kein
 // Licht von Mündungsfeuer und Explosionen, weniger Partikel: gut halb so teuer wie Niedrig
@@ -12,13 +15,13 @@ const VERSION = 4;
 // Jede Stufe setzt das Bild erst im Hintergrund zusammen und gibt es dann in einem Stück aus:
 // die Leinwand zeigt Zwischenstände sonst sichtbar an (Flackern, siehe renderer.js).
 export const QUALITY = {
-  sehrniedrig: { label: 'Sehr niedrig', pixelRatio: 1, shadowSize: 1024, ao: false, msaa: 0, staticShadows: true, aniso: 1, simple: true },
-  niedrig: { label: 'Niedrig', pixelRatio: 1, shadowSize: 2048, ao: false, msaa: 0, staticShadows: true, aniso: 2 },
-  mittel: { label: 'Mittel', pixelRatio: 1, shadowSize: 2048, ao: false, msaa: 4, staticShadows: false, aniso: 4 },
-  hoch: { label: 'Hoch', pixelRatio: 1.5, shadowSize: 4096, ao: true, msaa: 4, staticShadows: false, aniso: 8, bloom: 0.5 },
+  sehrniedrig: { label: 'Sehr niedrig', pixelRatio: 1, shadowSize: 1024, farSize: 2048, ao: false, msaa: 0, staticShadows: true, aniso: 1, simple: true },
+  niedrig: { label: 'Niedrig', pixelRatio: 1, shadowSize: 2048, farSize: 4096, ao: false, msaa: 0, staticShadows: true, aniso: 2 },
+  mittel: { label: 'Mittel', pixelRatio: 1, shadowSize: 2048, farSize: 4096, near: 30, ao: false, msaa: 4, staticShadows: false, aniso: 4 },
+  hoch: { label: 'Hoch', pixelRatio: 1.5, shadowSize: 4096, farSize: 4096, near: 34, clouds: 0.5, ao: true, msaa: 4, staticShadows: false, aniso: 8, bloom: 0.5 },
   // für starke Grafikkarten (Wunsch eines Zuschauers, 04.11.2026): volle Auflösung auch auf 4K-Bildschirmen, feinere
   // Schatten und Verdeckung, dichteres Gras
-  ultra: { label: 'Ultra', pixelRatio: 2, shadowSize: 8192, ao: true, fineAo: true, msaa: 4, staticShadows: false, aniso: 16, bloom: 0.5 },
+  ultra: { label: 'Ultra', pixelRatio: 2, shadowSize: 8192, farSize: 8192, near: 38, softShadows: true, clouds: 0.6, ao: true, fineAo: true, msaa: 4, staticShadows: false, aniso: 16, bloom: 0.5 },
 };
 /** Grafikstufe als Zahl: 0 sehr niedrig, 1 niedrig, 2 mittel, 3 hoch, 4 Ultra */
 export const LEVEL = Object.fromEntries(Object.keys(QUALITY).map((k, i) => [k, i]));

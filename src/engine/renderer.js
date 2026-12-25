@@ -76,22 +76,17 @@ export class Renderer {
   }
 
   /** msaa: Kantenglättung zusätzlich zur Grafikstufe (starke Grafikkarten auf "Automatisch") */
-  applyQuality(key, sun, renderScale = 1, msaa = 0) {
+  applyQuality(key, renderScale = 1, msaa = 0) {
     const q = msaa > QUALITY[key].msaa ? { ...QUALITY[key], msaa } : QUALITY[key];
     this.extraMsaa = msaa;
     this.quality = q;
     this.qualityKey = key;
     this.renderScale = renderScale;
     const r = this.renderer;
-    if (sun) {
-      sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
-      sun.shadow.map?.dispose();
-      sun.shadow.map = null;
-    }
     // feste Schatten: nur auf Anforderung neu zeichnen (siehe bakeShadows)
     r.shadowMap.autoUpdate = !q.staticShadows;
     r.shadowMap.needsUpdate = true;
-    this.needsShadowBake = q.staticShadows;
+    this.needsShadowBake = true;
     if (this.direct) {
       this.composer?.dispose();
       this.composer = null;
@@ -132,8 +127,8 @@ export class Renderer {
   }
 
   /**
-   * Schattenkarte einmal zeichnen; bei festen Schatten bleibt sie danach so. Die Kamera dafür schaut ins
-   * Leere: gezeichnet werden soll nur die Schattenkarte.
+   * Feste Schattenkarte einmal zeichnen, danach bleibt sie so (welche das ist: environment.js, bakeFar). Die Kamera
+   * dafür schaut ins Leere: gezeichnet werden soll nur die Schattenkarte.
    */
   bakeShadows() {
     const r = this.renderer;

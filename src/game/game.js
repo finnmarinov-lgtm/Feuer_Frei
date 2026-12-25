@@ -50,6 +50,8 @@ import { AutoScale, choose, gpuName, loadResult, probe, saveResult, strongName }
 import { LEVEL, QUALITY } from '../settings.js';
 import { refine } from '../engine/assets.js';
 
+const _look = new THREE.Vector3();
+
 const DEG = Math.PI / 180;
 const MAX_TICKS = 10;
 // Markieren: so weit reicht der Strahl, so oft darf man (Sekunden)
@@ -124,7 +126,6 @@ export class Game {
     // Uhrturm im Hof: Zeiger und Glocke laufen in der Zeit des Spieltakts
     setClockSource(() => this.frameTime ?? performance.now());
     this.arena.build();
-    this.env.fitShadow(MAP.shadow);
     this.effects = new Effects(this.scene);
     this.targets = new Targets(this.scene, assets.models.target, audio, this.effects, this.physics);
     this.player = new Player(physics, audio);
@@ -309,7 +310,8 @@ export class Game {
   _applyQuality() {
     const key = this._quality();
     const simple = !!QUALITY[key].simple;
-    this.renderer.applyQuality(key, this.env.sun, this._renderScale(), this._extraMsaa());
+    this.renderer.applyQuality(key, this._renderScale(), this._extraMsaa());
+    this.env.setShadows(QUALITY[key], MAP);
     this.env.setDetail?.(LEVEL[key]);
     this.landscape?.setDetail?.(LEVEL[key]);
     this.arena.setDetail(key);
@@ -420,21 +422,12 @@ export class Game {
     }
   }
 
-  // Große Karten (Insel): Schatten nur um die Kamera, sie wandern mit. Feste Schatten (niedrige Grafik)
-  // werden neu gezeichnet, sobald man sich 10 m vom letzten Mal entfernt hat.
+  // Große Karten (Insel): die nahe Schattenkarte wandert mit der Kamera
   _followShadow() {
-    if (!MAP.shadowFollow) return;
-    const p = this.camera.position;
-    if (this.renderer.quality?.staticShadows) {
-      if (this._shadowAt && this._shadowAt.distanceToSquared(p) < 100) return;
-      (this._shadowAt ||= new THREE.Vector3()).copy(p);
-      if (this.env.followShadow(p)) this.renderer.needsShadowBake = true;
-    } else {
-      this.env.followShadow(p);
-    }
+    this.env.followShadow(this.camera.position, this.camera.getWorldDirection(_look));
   }
 
-  // Feste Schatten (niedrige Grafik): nur die Arena zählt, Bewegliches wird kurz ausgeblendet,
+  // Feste Schatten (niedrige Grafik überall, sonst nur in der Ferne): nur die Arena zählt, Bewegliches wird kurz ausgeblendet,
   // damit es nicht als Schatten an einer Stelle hängen bleibt
   _bakeShadows() {
     const hide = [];
@@ -449,7 +442,9 @@ export class Game {
     for (const d of this.drones.list) hide.push(d.root);
     for (const o of hide) o.visible = false;
     for (const fn of this.arena.bakes) fn(true);
+    this.env.bakeFar(true);
     this.renderer.bakeShadows();
+    this.env.bakeFar(false);
     for (const fn of this.arena.bakes) fn(false);
     for (const o of hide) o.visible = true;
   }
@@ -484,13 +479,12 @@ export class Game {
     this.loot.clear();
     this.drops.clear();
     this.tanks.build();
-    this.env.fitShadow(MAP.shadow);
+    this.env.setShadows(this.renderer.quality, MAP);
     this.winter.refresh(this.renderer.qualityKey);
-    this._shadowAt = null;
     this._groundFog();
     this.bombSites.show(null);
     this.bombSites.remove();
-    if (this.renderer.quality?.staticShadows) this.renderer.needsShadowBake = true;
+    this.renderer.needsShadowBake = true;
     this.player.spawn(SPAWN.pos, SPAWN.yaw);
     // die Shader der neuen Arena nebenher übersetzen und so lange nicht zeichnen (höchstens 3 s):
     // sonst stünde beim ersten Bild alles still, im Mehrspieler beim Host auch Runde und KI
@@ -1182,6 +1176,7 @@ export class Game {
     // nach einem Kartenwechsel: erst zeichnen, wenn die Shader fertig sind (bis dahin bleibt das
     // letzte Bild stehen, meist liegt ohnehin "Klicken zum Spielen" darüber)
     if (this.compiling && performance.now() < this.compilingUntil) return;
+    this.env.tick(dt);
     this._followShadow();
     if (this.renderer.needsShadowBake) this._bakeShadows();
     // Wellen und der Rundblick im Himmel (verschiebt sich, wenn die Kamera von der Mitte der Karte weggeht)

@@ -124,6 +124,13 @@ void main() {
   c.z += directionalLightShadows[0].shadowBias;
   // außerhalb der Schattenkarte ist Sonne
   if (c.x > 0.0 && c.x < 1.0 && c.y > 0.0 && c.y < 1.0 && c.z < 1.0) sh = texture(directionalShadowMap[0], c);
+  #if NUM_DIR_LIGHT_SHADOWS > 1
+  else {
+    c = vDirectionalShadowCoord[1].xyz;
+    c.z += directionalLightShadows[1].shadowBias;
+    if (c.x > 0.0 && c.x < 1.0 && c.y > 0.0 && c.y < 1.0 && c.z < 1.0) sh = texture(directionalShadowMap[1], c);
+  }
+  #endif
   #endif
   #ifdef SIMPLE_SHADE
   vec3 shadeTint;

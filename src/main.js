@@ -110,7 +110,7 @@ async function boot() {
   // wenn sie zurückkommt; bis dahin steht das Bild, also Bescheid sagen
   renderer.canvas.addEventListener('webglcontextlost', () => zeigeGrafikAusfall(true));
   renderer.canvas.addEventListener('webglcontextrestored', () => {
-    renderer.needsShadowBake = !!renderer.quality?.staticShadows;
+    renderer.needsShadowBake = true;
     zeigeGrafikAusfall(false);
   });
 
