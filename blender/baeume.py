@@ -218,20 +218,23 @@ def zweig_pinie(rng):
         lang = linie(pts, np.array([0.0]))[2]
         staengel(t, pts, 0.0062, 0.0036, [0.2, 0.115, 0.06])
         n = int(210 * (lang / 0.25) ** 0.5)
-        u = rng.uniform(0.22, 1, n) ** 0.72
+        # Nadeln in Bündeln mit Lücken dazwischen: Einzeln verschwimmen sie schon auf wenige Meter zu einem glatten Lappen
+        b = rng.integers(0, max(5, n // 8), n)
+        u = np.clip((rng.uniform(0.2, 1, b.max() + 1) ** 0.72)[b] + rng.normal(0, 0.02, n), 0.1, 1)
         P, U, _ = linie(pts, u * lang)
         A, Q = quer(U)
-        psi = rng.uniform(0, 2 * math.pi, n)
-        eps = np.radians(76 - 54 * u ** 1.4 + rng.normal(0, 8, n))
+        psi = rng.uniform(0, 2 * math.pi, b.max() + 1)[b] + rng.normal(0, 0.09, n)
+        eps = np.radians(78 - 52 * u ** 1.4 + rng.normal(0, 9, b.max() + 1)[b] + rng.normal(0, 3, n))
+        hell_ = rng.uniform(0.72, 1.3, b.max() + 1)[b][:, None]
         for k in (-1, 1):
             rho = A * np.cos(psi + k * 0.09)[:, None] + Q * np.sin(psi + k * 0.09)[:, None]
             e = (eps + k * 0.03)[:, None]
             D = norm(U * np.cos(e) + rho * np.sin(e))
             alt = (u < 0.42)[:, None]
             c = farben(rng, n, [0.108, 0.162, 0.045], 0.2, 0.05)
-            c = np.where(alt, c * [0.5, 0.5, 0.55], c)
+            c = np.where(alt, c * [0.5, 0.5, 0.55], c) * hell_
             c = np.where((rng.random((n, 1)) < 0.03) & alt, np.array([[0.27, 0.15, 0.06]]), c)
-            rohre(t, P, D, rng.uniform(0.098, 0.135, n), np.full(n, 0.0015), lambda x: 1.05 - 0.75 * x ** 2.2, c * 0.86, c * [1.24, 1.2, 1.1],
+            rohre(t, P, D, rng.uniform(0.098, 0.135, n), np.full(n, 0.0019), lambda x: 1.05 - 0.75 * x ** 2.2, c * 0.86, c * [1.24, 1.2, 1.1],
                   seiten=3, nt=3, G=U, bieg=rng.uniform(0.04, 0.2, n))
     return t.fertig()
 
@@ -1324,7 +1327,8 @@ def baum_laub(seed):
     rinden, karten = [], []
     for st, (seiten, w) in enumerate([(12, slice(None)), (8, [0, 2, 5, 8]), (5, [0, 3, 8])]):
         T = Rohre('laub')
-        T.rohr(np.concatenate([stamm[w], [stamm[-1] + OBEN * 0.3]]), np.r_[rad[w], 0.05], seiten, voll=True)
+        # ohne Äste (einfache Stufe) reicht der Stamm selbst bis in die Krone, sonst schwebt sie
+        T.rohr(np.concatenate([stamm[w], [stamm[-1] + OBEN * (2.2 if st == 2 else 0.3)]]), np.r_[rad[w], 0.07], seiten, voll=True)
         aeste_bauen(T, A, st, rng, ab=(0.02, 0.05, 0.12))
         rinden.append(T.fertig())
         K = Karten()
