@@ -172,11 +172,12 @@ export class Renderer {
       g.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
       g.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       g.blendIntensity = 0.9;
-      // Rauch, Einschusslöcher und Leuchtspuren dürfen keine Verdeckung werfen
+      // Rauch, Einschusslöcher und Leuchtspuren dürfen keine Verdeckung werfen, Laub auch nicht: Dieser Durchgang kennt
+      // die Lücken zwischen den Blättern nicht, jede Karte würfe ein ganzes Viereck (die Kronen sind schon schattiert)
       g._overrideVisibility = function hideEffects() {
         const cache = this._visibilityCache;
         this.scene.traverse((o) => {
-          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.name === 'Himmel' || o.name === 'Gras' || o.name === 'Möwen')) {
+          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.material?.alphaTest || o.name === 'Himmel' || o.name === 'Gras' || o.name === 'Möwen')) {
             o.visible = false;
             cache.push(o);
           }

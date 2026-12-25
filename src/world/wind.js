@@ -40,7 +40,7 @@ vec3 windAt(vec3 p, float flex, float phase) {
 }`;
 
 /** die Teile eines Vertex-Shaders mit den üblichen Bausteinen von three.js um den Wind ergänzen (siehe windMaterial) */
-export function windVertex(src, { pars = '', flex, phase = '0.0' }) {
+export function windVertex(src, { pars = '', flex, phase = '0.0', plus = '' }) {
   return src
     .replace('#include <common>', `#include <common>\n${pars}\n${WIND_GLSL}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -48,7 +48,7 @@ export function windVertex(src, { pars = '', flex, phase = '0.0' }) {
   #ifdef USE_INSTANCING
   windP = instanceMatrix * windP;
   #endif
-  vec3 windOff = windAt((modelMatrix * windP).xyz, ${flex}, ${phase});`)
+  vec3 windOff = windAt((modelMatrix * windP).xyz, ${flex}, ${phase})${plus && ` + ${plus}`};`)
     .replace('#include <project_vertex>', THREE.ShaderChunk.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', 'mvPosition = modelViewMatrix * mvPosition;\n  mvPosition.xyz += mat3(viewMatrix) * windOff;'))
     .replace('#include <worldpos_vertex>', THREE.ShaderChunk.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\tworldPosition.xyz += windOff;'));
 }
@@ -58,6 +58,7 @@ export function windVertex(src, { pars = '', flex, phase = '0.0' }) {
  * Ausschlag in Metern, phase: GLSL-Ausdruck von 0 bis 1; beide dürfen Attribute benutzen, die pars vereinbart. Für den
  * Schatten dasselbe am customDepthMaterial aufrufen, sonst steht er still.
  *   windMaterial(m, { pars: 'attribute vec2 aWind;', flex: 'aWind.x', phase: 'aWind.y' })
+ * plus: weitere Verschiebung (vec3, Welt), die nichts mit dem Wind zu tun hat (umgefahrene Bäume, baumvorlagen.js).
  * Das sparsame Gegenstück für "Sehr niedrig" (simple.js) bewegt sich dann von selbst mit. Eigene Shader binden
  * WIND_GLSL selbst ein und nehmen WIND.uWind als Uniform dazu.
  */
