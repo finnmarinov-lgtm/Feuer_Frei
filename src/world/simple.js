@@ -22,6 +22,13 @@ export const LIGHT = {
   uGlare: { value: new THREE.Vector3() },
 };
 
+/** Stufen weich überblenden (Bäume): vBlende 0 = ganz da, sonst Anteil beim Kommen (+) oder Gehen (-) */
+export const BLENDE_FRAG = /* glsl */ `
+  if (vBlende != 0.0) {
+    float raster = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (vBlende > 0.0 ? raster > vBlende : raster < -vBlende) discard;
+  }`;
+
 const VERT = /* glsl */ `
 #include <common>
 #ifdef SIMPLE_SHADE
@@ -43,7 +50,14 @@ varying vec3 vAmb;
 varying vec3 vSun;
 // Farbe der Fläche, w = Schnee darauf (ohne Schattierung aus der Karte von oben)
 varying vec4 vBase;
+#ifdef SIMPLE_BLENDE
+attribute float SIMPLE_BLENDE;
+varying float vBlende;
+#endif
 void main() {
+  #ifdef SIMPLE_BLENDE
+  vBlende = SIMPLE_BLENDE;
+  #endif
   #ifdef SIMPLE_UV
   vUvS = SIMPLE_UV;
   #else
@@ -94,7 +108,13 @@ varying vec4 vBase;
 #ifdef SIMPLE_SHADE
 ${SHADE_FRAG_PARS}
 #endif
+#ifdef SIMPLE_BLENDE
+varying float vBlende;
+#endif
 void main() {
+  #ifdef SIMPLE_BLENDE
+  ${BLENDE_FRAG}
+  #endif
   #ifdef SIMPLE_BODEN
   // Boden der Insel: Farbe aus der Bodenkarte, Gras und Wege gemischt wie im normalen Material (boden.js)
   vec4 tex = vec4(bodenEinfach(map, vUvS), 1.0);
@@ -158,6 +178,8 @@ export function simpleMaterial(full) {
   if (extra.uv) defines.SIMPLE_UV = extra.uv;
   if (full.map && extra.boden) defines.SIMPLE_BODEN = '';
   if (extra.laub) defines.SIMPLE_LAUB = extra.laub.toFixed(3);
+  // Bäume: Attribut mit dem Anteil beim Wechsel der Feinheitsstufe
+  if (extra.blende) defines.SIMPLE_BLENDE = extra.blende;
   if (full.map && extra.luma) defines.SIMPLE_LUMA = extra.luma.toFixed(3);
   m = new THREE.ShaderMaterial({
     name: `Einfach ${full.name || ''}`,

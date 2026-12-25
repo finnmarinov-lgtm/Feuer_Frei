@@ -5,17 +5,17 @@ import { LIGHT } from './simple.js';
 // Bäume der Insel: Olivenbaum, Schirmpinie, Zypresse (Modelle: blender/baeume.py, Aufbau: baumvorlagen.js). Nur der
 // Stamm hält auf (Zylinder), die Krone nicht.
 //
-// Jede Art hat zwei Vorlagen, jede Vorlage vier Feinheitsstufen; je Vorlage, Stufe und Material gibt es ein
+// Jede Art hat zwei Vorlagen, jede Vorlage fünf Feinheitsstufen; je Vorlage, Stufe und Material gibt es ein
 // InstancedMesh. Welcher Baum in welcher Stufe steht, entscheidet die Entfernung. Neu verteilt wird nur, wenn sich die
 // Kamera merklich bewegt hat, und dabei fällt auch weg, was weder selbst noch mit seinem Schatten im Bild ist.
 
-// Entfernung (m), bis zu der die Stufen nah, mittel und einfach gelten (dahinter: fern), je Grafikstufe
+// Entfernung (m), bis zu der die Stufen nah, mittel, Büschel und einfach gelten (dahinter: fern), je Grafikstufe
 const GRENZEN = [
-  [0, 0, 55],
-  [0, 6, 60],
-  [0, 26, 90],
-  [21, 55, 140],
-  [34, 90, 200],
+  [0, 0, 18, 55],
+  [0, 0, 18, 60],
+  [0, 26, 42, 90],
+  [21, 55, 75, 140],
+  [34, 90, 110, 200],
 ];
 // Kollision je Meter Größe (Radius, Höhe des Zylinders), Höhe der Krone, und wo ungefähr ihre Mitte sitzt (Höhe, Radius)
 const MASSE = {
@@ -156,7 +156,7 @@ class Wald {
       const d = _v.copy(p).sub(this.ort).length();
       return d < r + 2 || _v.dot(this.vorn) > d * Math.cos(Math.min(Math.PI, kegel + Math.asin(r / d)));
     };
-    const weich = this.level > 1 && !this.neu;
+    const weich = !this.neu;
     if (this.neu) for (const g of this.gruppen.values()) g.stand = '';
     this.neu = false;
     this.blendet = 0;
@@ -169,7 +169,7 @@ class Wald {
         return -1;
       }
       let s = 0;
-      while (s < 3 && b.d > G[s]) s++;
+      while (s < 4 && b.d > G[s]) s++;
       if (b.stufe >= 0 && s !== b.stufe) {
         // Reserve gegen Hin- und Herspringen an der Grenze
         if (s > b.stufe ? b.d < G[s - 1] * 1.06 : b.d > G[s] * 0.94) s = b.stufe;
@@ -184,7 +184,7 @@ class Wald {
     });
   }
 
-  /** Bäume in ihre Netze schreiben: stufe(b) liefert 0 bis 3 oder -1 (nicht zeichnen) */
+  /** Bäume in ihre Netze schreiben: stufe(b) liefert 0 bis 4 oder -1 (nicht zeichnen) */
   verteilen(stufe) {
     for (const g of this.gruppen.values()) {
       let stand = '';

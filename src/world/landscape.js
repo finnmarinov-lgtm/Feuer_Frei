@@ -984,7 +984,7 @@ export class Landscape {
       sorten.forEach((sorte, j) => {
         const teil = list.filter((_, i) => i % sorten.length === j);
         if (!teil.length) return;
-        for (const [was, geo] of nah ? [...Object.entries(sorte.stufen[2]), ['fern', sorte.fern]] : [['fern', sorte.fern]]) {
+        for (const [was, geo] of nah ? [...Object.entries(sorte.stufen.at(-1)), ['fern', sorte.fern]] : [['fern', sorte.fern]]) {
           const mesh = new THREE.InstancedMesh(geo, mats[was], teil.length);
           mesh.name = `Pflanzen ${k} ${was}`;
           mesh.userData.baum = was;
