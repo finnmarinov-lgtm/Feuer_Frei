@@ -136,20 +136,26 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
   scene.environmentIntensity = 0.85;
   scene.fog = new THREE.Fog(FOG_COLOR, 60, 220);
 
+  // Umgebungslicht der Welt für die Shader (look.js, Punkt 5)
+  const sonde = new THREE.LightProbe();
+  sonde.intensity = scene.environmentIntensity;
+  scene.add(sonde);
+
   viewScene.environment = viewEnv;
   viewScene.environmentRotation.copy(rot);
   viewScene.environmentIntensity = 0.85;
 
   // Sonne aus der hellsten Stelle des Himmels, passend zur Drehung; dazu grob, wie hell der Himmel aus
   // welcher Richtung ist (Umgebungslicht der sparsamen Grafikstufe)
-  const info = readSky(sky);
+  const info = readSky(sky, SKY_ROTATION);
   // gleiche Entfärbung wie beim Umgebungslicht oben (dir: je Farbkanal eine Richtung)
   const LUM = [0.2126, 0.7152, 0.0722];
   const grey = (r, g, b) => LUM[0] * r + LUM[1] * g + LUM[2] * b;
-  for (const v of [info.mean, info.glare]) {
+  for (const v of [info.mean, info.glare, ...info.sh]) {
     const l = grey(v.x, v.y, v.z);
     v.lerp(new THREE.Vector3(l, l, l), GREY);
   }
+  info.sh.forEach((v, i) => sonde.sh.coefficients[i].copy(v));
   const flat = new THREE.Vector3(...['x', 'y', 'z'].map((a) => grey(...info.dir.map((d) => d[a]))));
   for (const d of info.dir) d.lerp(flat, GREY);
   const sunDir = info.sun.applyEuler(rot);
@@ -245,7 +251,7 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
     if (all) bias(sun, 0.055, 0.05);
     else bias(sun, 0.034, 0.035);
     // breite Halbschatten (Ultra): look.js rechnet sie aus, sobald der Radius über 16 liegt
-    sun.shadow.radius = q.softShadows ? 48 : 2.5;
+    sun.shadow.radius = q.softShadows ? 48 : q.shadowSize > 2048 ? 2.5 : 1.6;
     fern.visible = !fixed;
     if (fixed) {
       fern.shadow.map?.depthTexture?.dispose();
@@ -297,6 +303,8 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
     clouds.x += dt * 0.021;
     clouds.y += dt * 0.008;
     fern.color.setRGB(clouds.x, clouds.y, clouds.power, THREE.LinearSRGBColorSpace);
+    // der Blitz der Atombombe hellt die Umgebung kurz auf
+    sonde.intensity = scene.environmentIntensity;
   };
   tick(0);
 

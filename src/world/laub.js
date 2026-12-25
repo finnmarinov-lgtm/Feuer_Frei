@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp01, seeded } from './zufall.js';
 import { windMaterial } from './wind.js';
+import { ZUR_SONNE } from './look.js';
 
 // Bausteine für Pflanzen: gemalte Blätterbilder, Blätterkarten, Äste, gemeinsames Laubmaterial. Genutzt von
 // baeume.js und buesche.js.
@@ -340,7 +341,7 @@ export function laubMaterial({ name = 'laub', map, normalMap = null, licht = 0.5
 
 // im Block der Sonne nach dem gewöhnlichen Licht: was durch das Blatt kommt (directLight.color enthält schon den Schatten)
 function laubLicht() {
-  const src = THREE.ShaderChunk.lights_fragment_begin;
+  const src = THREE.ShaderChunk.lights_fragment_begin.replace(ZUR_SONNE, '');
   const at = src.indexOf('directionalLight = directionalLights[ i ];');
   const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
   const k = src.indexOf(call, at) + call.length;

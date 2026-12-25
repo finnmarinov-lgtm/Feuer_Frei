@@ -115,7 +115,7 @@ export async function loadAssets(renderer, onProgress) {
  * dunkler als schwarz): Was über SUN_LIMIT liegt, zählt extra als glare (Licht · max(0, n · sun)).
  */
 const SUN_LIMIT = 4;
-export function readSky(hdr) {
+export function readSky(hdr, turn = 0) {
   const { width, height, data } = hdr.image;
   const half = hdr.type === THREE.HalfFloatType;
   const f = half ? THREE.DataUtils.fromHalfFloat : (v) => v;
@@ -123,6 +123,9 @@ export function readSky(hdr) {
   const sum = [0, 0, 0];
   const glare = [0, 0, 0];
   const d = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  // Licht aus allen Richtungen als neun Kugelfunktionen je Farbkanal (für die Lichtsonde, environment.js), schon gedreht
+  const sh = Array.from({ length: 9 }, () => new THREE.Vector3());
+  const ca = Math.cos(turn), sa = Math.sin(turn);
   const step = 2;
   const dPhi = (Math.PI * 2 * step) / width, dTheta = (Math.PI * step) / height;
   // Spalten sind für jede Zeile gleich: Winkelfunktionen einmal rechnen
@@ -140,6 +143,14 @@ export function readSky(hdr) {
       const i = (y * width + x) * 4;
       let c0 = f(data[i]), c1 = f(data[i + 1]), c2 = f(data[i + 2]);
       const lum = c0 * 0.2126 + c1 * 0.7152 + c2 * 0.0722;
+      const hx = ct * (cosPhi[k] * ca + sinPhi[k] * sa), hz = ct * (sinPhi[k] * ca - cosPhi[k] * sa);
+      const basis = [0.282095, 0.488603 * st, 0.488603 * hz, 0.488603 * hx, 1.092548 * hx * st, 1.092548 * st * hz, 0.315392 * (3 * hz * hz - 1), 1.092548 * hx * hz, 0.546274 * (hx * hx - st * st)];
+      for (let b = 0; b < 9; b++) {
+        const w = basis[b] * area;
+        sh[b].x += c0 * w;
+        sh[b].y += c1 * w;
+        sh[b].z += c2 * w;
+      }
       if (lum > best) { best = lum; bx = x; by = y; }
       if (lum > SUN_LIMIT) {
         const k = SUN_LIMIT / lum;
@@ -165,6 +176,7 @@ export function readSky(hdr) {
   if (sun.y < 0) sun = dirFrom(1 - v);
   // Faktoren: Umgebungslicht durch Pi (so rechnen die Materialien weiter)
   return {
+    sh,
     sun: sun.normalize(),
     mean: new THREE.Vector3(...sum).multiplyScalar(0.0795775),
     dir: d.map((v3) => new THREE.Vector3(...v3).multiplyScalar(0.159155)),
