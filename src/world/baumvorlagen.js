@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { laubMaterial, laubSchatten, laubTextur } from './laub.js';
+import { laubLichtStufe, laubMaterial, laubSchatten, laubTextur } from './laub.js';
 import { windMaterial } from './wind.js';
 
 // Baumvorlagen aus public/assets/models/baeume.glb (blender/baeume.py): je Art zwei verschieden gewachsene Bäume in vier
@@ -281,6 +281,8 @@ export function baumStoffe(assets) {
     setze(laub, { map, alphaToCoverage: level >= 2 });
     setze(fern, { alphaToCoverage: level >= 2 });
     S.laubSchatten.map = map;
+    laubLichtStufe(laub, level);
+    laubLichtStufe(fern, level);
     setze(rinde, { normalMap: level >= 2 ? nor : null });
     rinde.normalScale.setScalar(1.1);
     // Relief der Blätter nur auf Hoch und Ultra, erst dann wird es geladen

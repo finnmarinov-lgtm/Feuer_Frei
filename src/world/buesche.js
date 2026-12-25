@@ -139,7 +139,13 @@ function aufspannen(punkte, reihen, form) {
   const n = a.position.count, ecken = n * reihen * 2;
   const pos = new Float32Array(ecken * 3), nor = new Int8Array(ecken * 4), uv = new Uint16Array(ecken * 2);
   const col = new Float32Array(ecken * 3), wind = new Uint8Array(ecken * 4), idx = new Uint16Array(n * (reihen - 1) * 6);
-  for (let k = 0, v = 0, i = 0; k < n; k++) {
+  // Zweige von außen nach innen: Was vorn liegt, wird zuerst gezeichnet, und dahinter muss kaum noch etwas gerechnet werden
+  const hoehe = MASSE[form][2], reihe = Array.from({ length: n }, (_, k) => {
+    const m = [0, 1, 2].map((q) => F[k * 3 + q] + (S[k * 4 + q] / 32767) * 0.6);
+    return [Math.hypot(m[0] / halbB, (m[1] / hoehe - 0.35) * 1.3, m[2] / halbT), k];
+  }).sort((p, q) => q[0] - p[0]).map((p) => p[1]);
+  for (let z = 0, v = 0, i = 0; z < n; z++) {
+    const k = reihe[z];
     const k3 = k * 3, k4 = k * 4;
     const zelle = K[k4] & 3, spiegel = K[k4] >> 2;
     const [v0, v1] = ZELLEN[zelle];
@@ -394,7 +400,7 @@ export function buildBushes(arena, list, r) {
     // ab Mittel wandern die Schatten mit und brauchen auch die Büsche im Rücken
     ringsum = level >= 2 ? 62 : 8;
     if (level >= 3) for (const g of gruppen.values()) if (!g.netze[0]) netz(g, 0);
-    const n = level >= 2 ? RELIEF : null;
+    const n = level >= 3 ? RELIEF : null;
     if (laub.normalMap !== n) {
       laub.normalMap = n;
       laub.needsUpdate = true;
