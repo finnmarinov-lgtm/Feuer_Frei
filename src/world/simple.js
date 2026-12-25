@@ -47,7 +47,11 @@ attribute float blend;
 varying float vBlend;
 #endif
 void main() {
+  #ifdef SIMPLE_UV
+  vUvS = SIMPLE_UV;
+  #else
   vUvS = uv;
+  #endif
   #ifdef SIMPLE_BLEND
   vBlend = blend;
   #endif
@@ -160,6 +164,8 @@ export function simpleMaterial(full) {
   if (full.userData.shaded) defines.SIMPLE_SHADE = '';
   if (full.map && full.alphaTest > 0) defines.SIMPLE_ALPHA = '';
   if (full.map && extra.map2) defines.SIMPLE_BLEND = '';
+  // Büsche: Spalte der Pflanzenart im Blätterbild je Instanz
+  if (extra.uv) defines.SIMPLE_UV = extra.uv;
   if (extra.laub) defines.SIMPLE_LAUB = extra.laub.toFixed(3);
   if (full.map && extra.luma) defines.SIMPLE_LUMA = extra.luma.toFixed(3);
   m = new THREE.ShaderMaterial({
