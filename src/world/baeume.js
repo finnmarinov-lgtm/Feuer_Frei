@@ -11,8 +11,8 @@ import { LIGHT } from './simple.js';
 
 // Entfernung (m), bis zu der die Stufen nah, mittel und einfach gelten (dahinter: fern), je Grafikstufe
 const GRENZEN = [
-  [0, 8, 64],
-  [0, 13, 72],
+  [0, 0, 55],
+  [0, 6, 60],
   [0, 26, 90],
   [21, 55, 140],
   [34, 90, 200],
@@ -64,7 +64,7 @@ class Wald {
       x, z, s, M, yaw: r() * Math.PI * 2, neigung: art === 'zypresse' ? 0.012 : 0.03, wohin: r() * Math.PI * 2,
       farbe: [grund[0] * hell * (1 + warm), grund[1] * hell, grund[2] * hell * (1 - warm)], stamm: 0.88 + 0.24 * r(),
       m: new THREE.Matrix4(), mitte: new THREE.Vector3(), schatten: new THREE.Vector3(), q: null,
-      stufe: -1, alt: -1, f: 0, d: 0,
+      nr: g.liste.length + 1, stufe: -1, alt: -1, f: 0, d: 0,
     };
     // breiter oder schlanker als die Vorlage, die Höhe bleibt
     b.weit = 0.94 + 0.12 * r();
@@ -156,7 +156,8 @@ class Wald {
       const d = _v.copy(p).sub(this.ort).length();
       return d < r + 2 || _v.dot(this.vorn) > d * Math.cos(Math.min(Math.PI, kegel + Math.asin(r / d)));
     };
-    const weich = this.level > 0 && !this.neu;
+    const weich = this.level > 1 && !this.neu;
+    if (this.neu) for (const g of this.gruppen.values()) g.stand = '';
     this.neu = false;
     this.blendet = 0;
     this.verteilen((b) => {
@@ -186,10 +187,18 @@ class Wald {
   /** Bäume in ihre Netze schreiben: stufe(b) liefert 0 bis 3 oder -1 (nicht zeichnen) */
   verteilen(stufe) {
     for (const g of this.gruppen.values()) {
+      let stand = '';
+      for (const b of g.liste) {
+        b.jetzt = stufe(b);
+        b.rang = Math.round(b.d / 6) + b.nr / 1000;
+      }
+      // ungefähr von vorn nach hinten: Was verdeckt ist, wird dann gar nicht erst gerechnet
+      g.liste.sort((a, b) => a.rang - b.rang);
+      for (const b of g.liste) if (b.jetzt >= 0) stand += `${b.nr}.${b.jetzt}${b.alt >= 0 ? `>${b.alt}.${b.f}` : ''},`;
+      // meist ändert eine Drehung gar nichts, dann muss auch nichts zur Grafikkarte
+      if (stand === g.stand) continue;
+      g.stand = stand;
       for (const m of g.netze) m.count = 0;
-      for (const b of g.liste) b.jetzt = stufe(b);
-      // von vorn nach hinten: Was verdeckt ist, wird dann gar nicht erst gerechnet
-      g.liste.sort((a, b) => a.d - b.d);
       for (const b of g.liste) {
         if (b.jetzt < 0) continue;
         const { rinde, laub } = g.stufen[b.jetzt];
@@ -201,9 +210,12 @@ class Wald {
       for (const m of g.netze) {
         m.visible = m.count > 0;
         if (!m.count) continue;
-        m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
-        const a = m.geometry.attributes.aBlende;
-        if (a) a.needsUpdate = true;
+        for (const a of [m.instanceMatrix, m.instanceColor, m.geometry.attributes.aBlende]) {
+          if (!a) continue;
+          a.clearUpdateRanges();
+          a.addUpdateRange(0, m.count * a.itemSize);
+          a.needsUpdate = true;
+        }
       }
     }
   }
