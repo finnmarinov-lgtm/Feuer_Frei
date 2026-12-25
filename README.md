@@ -558,7 +558,7 @@ Alle Werte (Waffen, Rückstoßmuster, Streuung, Preise, Rundenzeiten, Training) 
 | `src/weapons/` | Inventar mit 6 Plätzen, Schießen, Rückstoß, Waffe in der Hand, Granaten, Heilitems und Schutzplatten (`items.js`), Oberflächen der Skins (`finishes.js`) |
 | `src/world/` | Karten Hof und Lagerhalle mit Auf- und Abbau (`map.js`), der Hafen (`hafen.js`), die Insel (`insel.js`) mit Büschen, Bäumen und Felsen (`flora.js`), der Uhrturm im Hof (`clocktower.js`), Bauteile für mehrere Karten wie Seecontainer und Gabelstapler (`parts.js`), die Umgebung für die Luftansicht (`landplan.js` plant, `landpaint.js` malt das Luftbild, `landscape.js` baut), sparsame Oberflächen (`simple.js`), Himmel und Licht, Bombenplätze und Bombe (`bombsites.js`) |
 | `src/effects/` | Einschusslöcher, Funken, Staub, Leuchtspuren, Explosionen, Atompilz (`nuke.js`) |
-| `src/engine/` | Grafik, Physik, Steuerung, Ton (alle Geräusche werden per WebAudio erzeugt) |
+| `src/engine/` | Grafik, Physik, Steuerung, Ton (per WebAudio erzeugt, dazu Aufnahmen aus `public/assets/sounds`) |
 | `src/ui/` | HUD, Radar (`radar.js`), Kaufmenü, Lobby, Touch-Steuerung (`touch.js`) und die Waffenkammer „Skins & Aufgaben“ (`locker.js`) |
 | `blender/` | Python-Skripte, die alle eigenen 3D-Modelle in Blender bauen |
 | `scripts/` | Laden der Poly-Haven-Dateien und Aufruf von Blender |

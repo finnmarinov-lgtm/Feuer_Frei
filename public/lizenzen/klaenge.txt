@@ -1,4 +1,4 @@
-Klänge aus Aufnahmen (alle anderen Geräusche erzeugt das Spiel selbst per WebAudio)
+Klänge aus Aufnahmen (alle hier nicht genannten Geräusche erzeugt das Spiel selbst per WebAudio)
 
 Die drei Vorlagen hat Finn am 02.12.2026 ausgesucht. Dem Dateinamen nach (Nutzer-Titel-Nummer) stammen sie
 von Pixabay und stehen damit unter der Pixabay-Inhaltslizenz: frei nutzbar, auch in Spielen, ohne Nennung.
@@ -15,3 +15,21 @@ nachladen.mp3    "Gun Reload 2" (Pixabay-Nutzer dragon-studio, Nr. 511308), in M
                  Stücken: Magazin raus, Magazin rein, Verschluss.
 
 Lizenz: https://pixabay.com/service/license-summary/
+
+
+Klänge aus earshot (seit 25.12.2026)
+
+Schüsse, Explosionen, Schritte und das Nachladen der Pistolen sind mit dem Programm earshot 1.0.0 erzeugt
+(MIT-Lizenz). Laut Anbieter sind sie neue Fassungen gemeinfreier Aufnahmen (der Pistolenschuss ist ganz berechnet)
+und auch kommerziell frei nutzbar, ohne Nennung. Alle in Mono, gekürzt und in der Lautstärke angeglichen.
+
+schuss-gewehr-1 bis -4    "gunshot/rifle": Wolf, Luchs, Adler, Keiler, Hubschrauber (je Waffe höher oder tiefer)
+schuss-pistole-1 bis -3   "shot/pistol": Natter, Kobra, Hornisse, Falke
+pistole-magazin-raus, pistole-magazin-rein, pistole-verschluss   "gun/reload", in drei Stücke geschnitten
+explosion-nah-1 bis -3    "explosion/near"
+explosion-fern-1 bis -3   "explosion/far": Grollen, allein bei Explosionen weit weg
+schritt-beton-1 bis -6    "step/concrete"
+schritt-holz-1 bis -6     "step/floorboard"
+schritt-kies-1 bis -4     "step/pebbles"
+schritt-gras-1 bis -3     "step/lawn"
+schritt-schnee-1 bis -3   "step/powder"
