@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GROUP } from '../engine/physics.js';
 import { BOX, T, container, spawns } from './parts.js';
 import { buildFlora, seeded } from './flora.js';
+import { bodenKarte } from './bodenkarte.js';
 
 // "Insel" (seit 11.12.2026): große Karte für das Battle Royale (Finn: „eine große vierte Map als Battle
 // Royale Map … mit Büschen … ein oder zwei Panzer, die man fahren kann"). Eine runde Mittelmeerinsel,
@@ -299,7 +300,9 @@ function inselLayout({ B }) {
 
   // ===== Dorf in der Mitte =====
   // Platz mit Pflaster und Brunnen
-  B(-10, 10, 0, 0.02, -15, 5, 'concrete', { collider: 'none', tint: C.pave });
+  B(-10, 10, 0, 0.02, -15, 5, 'pflaster', { collider: 'none', even: true });
+  // bis vor die Kirchentür
+  B(-2.4, 2.4, 0, 0.018, -17.4, -15, 'pflaster', { collider: 'none', even: true });
   const FW = { tint: [0.95, 0.9, 0.8] };
   B(-2.2, 2.2, 0, 0.62, -7.2, -6.8, 'kalk', FW);
   B(-2.2, 2.2, 0, 0.62, -3.2, -2.8, 'kalk', FW);
@@ -745,11 +748,23 @@ const ROADS = [
   [[0, 45], [-25, 50], [-48, 54]],
   [[-4, -38], [-14, -55], [-33, -69]],
 ];
-// Felder: [x0, x1, z0, z1, Farbe] (Weizen, Acker)
-const FIELDS = [
-  [-95, -77, 14, 28, [1.25, 1.05, 0.62]],
-  [-95, -77, 28, 42, [0.95, 0.78, 0.6]],
+// Trampelpfade zwischen Haustüren, Platz und Wegen (nur Farbe)
+const PATHS = [
+  [[-14, -11], [-10, -10]], [[-14, 3.5], [-10, 2.5]], [[14, -11.5], [10, -10]], [[14, 3], [10, 2]], [[-7.5, 12], [-7, 8], [-4, 5]], [[8, 12], [7, 8], [4, 5]],
+  [[-17, -24], [-14, -19], [-9, -14.5]], [[17, -23], [14.5, -18.5], [9, -14.5]], [[24, -18], [16, -18.5], [10, -14]], [[-40, 3], [-27, -2.6], [-10, -3]],
+  [[-28, -8], [-26, -4], [-20, -2.8]], [[28, -9], [25.6, -5], [25, 1]], [[30, 10], [28, 4], [25, 1]], [[-28, 12], [-27, 4], [-24.5, -2]],
+  [[-4, -38], [-7, -31], [-6.8, -19], [-4, -15]], [[-54, 19], [-49, 13], [-50, 3]], [[-70, 19], [-74, 14], [-74, 2]], [[-76, 19], [-86, 12.2]],
+  [[57.5, 72], [57, 67]], [[63.5, 70], [59, 68.5], [56, 67]], [[74, 10], [79, 19], [88, 20]], [[25, 1], [25.4, -6], [24, -18]],
+  [[-33, -69], [-33, -78], [-37, -78.5]], [[-48, 54], [-57.5, 52]],
 ];
+// festgetretene Höfe: [x0, x1, z0, z1, Rand, wie kahl] (Militärbasis, Hafen, Funkstation, Kontrollposten)
+const YARDS = [[33, 71, -69, -31, 3, 0.62], [-29, 29, 71, 99, 6, 0.75], [73, 92, 3, 20, 4, 0.4], [-57, -40, 47, 60, 4, 0.5]];
+// Felder: [x0, x1, z0, z1, Farbe fürs Radar], darunter was darauf wächst und der Abstand der Reihen (m)
+const FIELDS = [
+  [-95, -77, 14, 28, [0.95, 0.8, 1.2]],
+  [-95, -77, 28, 42, [1.25, 1.05, 0.62]],
+];
+const CROPS = [[-95, -77, 14.4, 27.4, 'lavendel', 1.3], [-95, -77, 28.6, 42, 'stoppeln', 0.9]];
 
 function roadDist(x, z) {
   let best = Infinity;
@@ -773,7 +788,7 @@ function groundY(x, z) {
   return -3.6 * smooth(c, c + 16, r);
 }
 
-/** Farbe und Anteil Sand/Kies (blend) des Bodens: Gras in Flecken, Wege, Felder, Strand */
+/** Farbe und Anteil Sand/Kies für die kleine Karte (radar.js); den Boden selbst malt bodenkarte.js */
 function groundColor(x, z) {
   const r = Math.hypot(x, z);
   const c = coast(Math.atan2(z, x));
@@ -941,9 +956,10 @@ export const INSEL = {
   noMirror: true,
   desc: 'Große Mittelmeerinsel fürs Battle Royale: Dorf mit Kirche, Hafen, Militärbasis, Burgruine, Leuchtturm und viele Büsche zum Verstecken.',
   ground: 'gras',
-  groundStep: 1.5,
   groundY,
   groundColor,
+  coastAt: coast,
+  bodenkarte: (arena) => bodenKarte(arena, { coast, roads: ROADS, paths: PATHS, fields: CROPS, yards: YARDS }),
   bounds: { x0: -R_NAV, x1: R_NAV, z0: -R_NAV, z1: R_NAV, inside: (x, z) => Math.hypot(x, z) < R_NAV - 0.6 },
   // Radar: Ausschnitt von 80 m Breite um den Spieler, die Insel rund mit Meer drumherum
   radarSpan: 80,

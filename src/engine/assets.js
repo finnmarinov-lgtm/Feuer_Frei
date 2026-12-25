@@ -12,7 +12,7 @@ const PAKETE = {
   spiel: { models: ['crates', 'target', 'props', 'soldier', 'ammo'] },
   geraet: { models: ['hornisse', 'f22', 'bomber', 'atombombe', 'drohne', 'heli', 'panzer', 'transport', 'chute'] },
   arena: { textures: ['sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001', 'rusty_corrugated_iron'] },
-  boden: { textures: ['gras'] },
+  boden: { textures: ['gras', 'trocken', 'weg', 'pflaster'] },
   baeume: { models: ['baeume'], textures: ['baeume'] },
   buesche: { models: ['buesche'], textures: ['kalkfels'] },
   haeuser: { models: [], textures: [] },

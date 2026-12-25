@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { T } from './parts.js';
-import { grasBoden } from './boden.js';
+import { KACHEL, grasBoden, pflasterBoden } from './boden.js';
 
 // Stoffe der Arena: aus welcher Textur, wie groß gekachelt, welcher Klang bei Schritten und Treffern (MATS), und wie
 // das Material dazu aussieht. Kästen in den Karten nennen nur den Schlüssel (mat: 'plaster') und einen Farbton (tint).
 
 export const MATS = {
   ground: { tex: 'sandy_gravel_02', tile: 3.0, surface: 'sand' },
-  // Gras der Insel, an Wegen und am Strand gemischt mit Kies (blend im Boden, siehe makeMaterial)
-  gras: { tex: 'gras', tile: 3.2, surface: 'sand' },
+  // Boden der Insel: Wiese, Wege, Felder und Strand nach der Bodenkarte (boden.js, bodenkarte.js)
+  gras: { tex: 'gras', tile: KACHEL, surface: 'sand' },
+  // Kalksteinplatten auf dem Dorfplatz (blender/wiese.py)
+  pflaster: { tex: 'pflaster', tile: 3.0, surface: 'stone' },
   sandstone: { tex: 'sandstone_blocks_08', tile: 2.6, surface: 'stone' },
   plaster: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
   // Kalkputz (Insel): nur die Helligkeit des Putzes, die Farbe kommt aus tint (weiß, ocker, rosa ...)
@@ -26,6 +28,7 @@ export const MATS = {
 // Materialien mit eigener Machart; alles andere bekommt unten die üblichen drei Texturen
 const STOFFE = {
   gras: grasBoden,
+  pflaster: pflasterBoden,
   glass(assets) {
     return new THREE.MeshStandardMaterial({ color: 0x151b20, roughness: 0.12, metalness: 0.2 });
   },
