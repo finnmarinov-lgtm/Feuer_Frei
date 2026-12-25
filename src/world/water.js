@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LIGHT } from './simple.js';
 import { noise } from './landplan.js';
+import { NEBEL_TON } from './look.js';
 
 // Meer und Hafenbecken: kleine Wellen (zwei wandernde Schichten einer Wellentextur), Spiegelung des Himmels je
 // nach Blickwinkel, Glitzern der Sonne und am Horizont derselbe Dunst wie im Himmel, ohne Kante dazwischen.
@@ -18,6 +19,7 @@ void main() {
 
 const FRAG = /* glsl */ `
 #include <common>
+${NEBEL_TON}
 uniform sampler2D uWaves;
 uniform float uTime;
 uniform vec3 uHaze;
@@ -39,6 +41,7 @@ void main() {
   vec3 V = cameraPosition - vW;
   float dist = length(V);
   V /= dist;
+  vec3 haze = uHaze * nebelTon(-dot(V, uSunDir));
   vec2 a = texture2D(uWaves, vW.xz / 6.5 + uTime * vec2(0.031, 0.019)).xy;
   vec2 b = texture2D(uWaves, vW.zx / 21.0 - uTime * vec2(0.011, 0.016)).xy;
   // weit weg glatter, sonst flimmert es
@@ -47,7 +50,7 @@ void main() {
   float F = 0.03 + 0.8 * pow(1.0 - max(0.0, dot(N, V)), 4.0);
   vec3 R = reflect(-V, N);
   vec3 light = uAmb0 + uAmbY + uSunColor * max(0.0, dot(N, uSunDir));
-  vec3 sky = mix(uHaze, vec3(0.17, 0.33, 0.6), sqrt(clamp(R.y, 0.0, 1.0)));
+  vec3 sky = mix(haze, vec3(0.17, 0.33, 0.6), sqrt(clamp(R.y, 0.0, 1.0)));
   float shore = uShore.x > 0.0 ? 1.0 - smoothstep(uShore.x, uShore.x + uShore.y, length(vW.xz) + (a.x - 0.5) * 9.0) : 0.0;
   vec3 body = mix(vec3(0.012, 0.07, 0.092), vec3(0.075, 0.24, 0.225), shore) * light;
   vec3 col = mix(body, sky, F);
@@ -67,7 +70,7 @@ void main() {
     }
   }
   col += uSunColor * 5.0 * pow(max(0.0, dot(R, uSunDir)), 260.0);
-  col = mix(col, uHaze, 1.0 - exp(-dist * dist / 2400000.0));
+  col = mix(col, haze, 1.0 - exp(-dist * dist / 2400000.0));
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

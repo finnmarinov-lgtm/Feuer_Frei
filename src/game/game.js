@@ -113,6 +113,7 @@ export class Game {
     renderer.setup(this.scene, this.camera, this.viewScene, this.viewCamera);
 
     this.env = setupEnvironment(renderer.renderer, this.scene, this.viewScene, assets.sky);
+    renderer.sunDir = this.env.sunDir;
     // Fülllicht für die Waffe in der Hand, fest zur Blickrichtung: Rillen, Visier und Kanten
     // bleiben erkennbar, auch wenn die Sonne von vorne kommt
     const fill = new THREE.DirectionalLight(0xfff4e6, 0.8);

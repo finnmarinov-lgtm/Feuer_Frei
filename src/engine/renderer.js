@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { QUALITY } from '../settings.js';
 import { GpuTimer } from './leistung.js';
+import { Strahlen } from './strahlen.js';
 import { installLook } from '../world/look.js';
 
 const _size = new THREE.Vector2();
@@ -47,6 +48,8 @@ export class Renderer {
     container.appendChild(r.domElement);
     this.canvas = r.domElement;
     this.composer = null;
+    // Richtung zur Sonne (für die Sonnenstrahlen auf Ultra), setzt game.js
+    this.sunDir = null;
     this.quality = null;
     this.size = { w: window.innerWidth, h: window.innerHeight, ratio: 1 };
     this._canvasDirty = false;
@@ -101,7 +104,7 @@ export class Renderer {
 
   /** Pixel pro CSS-Pixel: Bildschirm, höchstens so viel wie die Grafikstufe erlaubt, mal Auflösungsstufe */
   _ratio() {
-    return Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio) * this.renderScale;
+    return Math.max(this.quality.minRatio || 0, Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio)) * this.renderScale;
   }
 
   /** Höhe des Bilds in Pixeln (stimmt schon, bevor die Leinwand beim nächsten Zeichnen umgestellt wird) */
@@ -159,19 +162,20 @@ export class Renderer {
     this.gtao = null;
     if (q.ao) {
       // Verdeckung in halber Auflösung: sieht fast gleich aus, kostet ein Viertel
-      // (auf Ultra in voller)
-      const part = q.fineAo ? 1 : 2;
+      // (auf Ultra in der des Bildschirms)
+      const part = q.fineAo ? q.minRatio || 1 : 2;
       const g = new GTAOPass(this.scene, this.camera, Math.ceil(size.x / part), Math.ceil(size.y / part));
       const setSize = g.setSize.bind(g);
       g.setSize = (w, h) => setSize(Math.max(1, Math.ceil(w / part)), Math.max(1, Math.ceil(h / part)));
       g.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
       g.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
       g.blendIntensity = 0.9;
-      // Rauch, Einschusslöcher und Leuchtspuren dürfen keine Verdeckung werfen
+      // Rauch, Einschusslöcher und Leuchtspuren dürfen keine Verdeckung werfen. Blätter auch nicht: Der Durchgang kennt
+      // ihre Lücken nicht und zeichnete ganze Karten, um jeden Baum lägen dunkle Rechtecke
       g._overrideVisibility = function hideEffects() {
         const cache = this._visibilityCache;
         this.scene.traverse((o) => {
-          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.name === 'Himmel' || o.name === 'Gras' || o.name === 'Möwen')) {
+          if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.material?.alphaTest > 0 || o.name === 'Himmel' || o.name === 'Gras' || o.name === 'Möwen')) {
             o.visible = false;
             cache.push(o);
           }
@@ -195,15 +199,26 @@ export class Renderer {
       b.setSize = (w, h) => setSize(Math.max(2, Math.ceil(w * q.bloom)), Math.max(2, Math.ceil(h * q.bloom)));
       c.addPass(b);
     }
+    this.rays = null;
+    if (q.rays && this.sunDir) {
+      this.rays = new Strahlen(this.camera, this.sunDir);
+      c.addPass(this.rays);
+    }
     // Das fertige Bild deckt die ganze Leinwand ab: vorher nicht schwarz löschen. Sonst kann der
     // Bildschirm mit "desynchronized" (siehe oben) genau den gelöschten Zustand zeigen. Eine neue
     // Größe bekommt die Leinwand erst hier, direkt vor dem fertigen Bild (siehe _applyCanvas).
     const out = new OutputPass();
     out.material.depthTest = false;
     out.material.depthWrite = false;
+    this._finish(out, q);
     const outRender = out.render.bind(out);
     out.render = (renderer, ...rest) => {
       this._applyCanvas();
+      out.uniforms.uPunkt?.value.set(1 / rest[1].width, 1 / rest[1].height);
+      if (this.rays) {
+        out.uniforms.tStrahlen.value = this.rays.texture;
+        out.uniforms.uStrahlen.value = this.rays.power * q.rays;
+      }
       const autoClear = renderer.autoClear;
       renderer.autoClear = false;
       outRender(renderer, ...rest);
@@ -211,6 +226,36 @@ export class Renderer {
     };
     c.addPass(out);
     this.composer = c;
+  }
+
+  /**
+   * letzter Schritt (Belichtung) um Nachschärfen und Sonnenstrahlen erweitern, im selben Durchgang. Geschärft wird in
+   * gestauchten Werten (x / (1 + x)) und nur so weit, wie die Nachbarn Platz lassen: keine hellen Säume an Kanten.
+   */
+  _finish(out, q) {
+    if (!q.sharp && !q.rays) return;
+    const read = `vec3 c = texture2D( tDiffuse, vUv ).rgb;
+      ${q.sharp ? /* glsl */ `
+      vec2 px = uPunkt;
+      vec3 m = c / ( 1.0 + c );
+      vec3 n0 = texture2D( tDiffuse, vUv + vec2( px.x, 0.0 ) ).rgb, n1 = texture2D( tDiffuse, vUv - vec2( px.x, 0.0 ) ).rgb;
+      vec3 n2 = texture2D( tDiffuse, vUv + vec2( 0.0, px.y ) ).rgb, n3 = texture2D( tDiffuse, vUv - vec2( 0.0, px.y ) ).rgb;
+      n0 /= 1.0 + n0; n1 /= 1.0 + n1; n2 /= 1.0 + n2; n3 /= 1.0 + n3;
+      vec3 lo = min( m, min( min( n0, n1 ), min( n2, n3 ) ) ), hi = max( m, max( max( n0, n1 ), max( n2, n3 ) ) );
+      vec3 w = sqrt( clamp( min( lo, 1.0 - hi ) / max( hi, vec3( 1e-4 ) ), 0.0, 1.0 ) ) * - ${q.sharp.toFixed(3)};
+      m = clamp( ( ( n0 + n1 + n2 + n3 ) * w + m ) / ( 1.0 + 4.0 * w ), 0.0, 0.995 );
+      c = m / ( 1.0 - m );` : ''}
+      ${q.rays ? 'c += texture2D( tStrahlen, vUv ).rgb * uStrahlen;' : ''}
+      gl_FragColor = vec4( c, 1.0 );`;
+    const m = out.material;
+    out.uniforms.uPunkt = { value: new THREE.Vector2() };
+    if (q.rays) {
+      out.uniforms.tStrahlen = { value: null };
+      out.uniforms.uStrahlen = { value: 0 };
+    }
+    m.fragmentShader = m.fragmentShader
+      .replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse;\n uniform sampler2D tStrahlen;\n uniform float uStrahlen;\n uniform vec2 uPunkt;')
+      .replace('gl_FragColor = texture2D( tDiffuse, vUv );', read);
   }
 
   /** neue Fenstergröße oder Auflösung: Kameras und Zwischenbilder sofort, die Leinwand beim Zeichnen */

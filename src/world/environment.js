@@ -3,6 +3,7 @@ import { readSky } from '../engine/assets.js';
 import { LIGHT } from './simple.js';
 import { HAZE } from './water.js';
 import { PANO_MAX } from './panorama.js';
+import { NEBEL_TON, setLookSun } from './look.js';
 
 // Umkreis der festen Schattenkarte: die ganze Insel samt Strand, auf den kleinen Karten die Nachbarschaft
 const FAR_RADIUS = 110;
@@ -61,6 +62,7 @@ function skyMesh(renderer, sky, rot) {
       uPanoAt: { value: new THREE.Vector3() },
       uPanoReach: { value: 500 },
       uFloor: { value: new THREE.Color(FOG_COLOR) },
+      uSonne: { value: new THREE.Vector3(0, 1, 0) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -79,16 +81,19 @@ function skyMesh(renderer, sky, rot) {
       uniform vec3 uPanoAt;
       uniform float uPanoReach;
       uniform vec3 uFloor;
+      uniform vec3 uSonne;
       varying vec3 vDir;
+      ${NEBEL_TON}
       void main() {
         vec3 d = normalize(vDir);
         vec3 c = textureCube(envMap, uRot * d).rgb * uIntensity;
         // Dunst: aus der Luft hoch hinauf, am Boden ein schmaler Streifen über dem Horizont
-        c = mix(c, uHaze, max(uHazeAmount * smoothstep(0.16, -0.005, d.y), 0.85 * smoothstep(0.1, 0.0, d.y)));
+        vec3 ton = nebelTon(dot(d, uSonne));
+        c = mix(c, uHaze * ton, max(uHazeAmount * smoothstep(0.16, -0.005, d.y), 0.85 * smoothstep(0.1, 0.0, d.y)));
         // am Boden: unter dem Horizont die Gegend im Dunst, davor die Aufnahme der Landschaft. Der Blickstrahl
         // trifft eine Kugel um die Mitte der Karte, so verschiebt sich der Hintergrund beim Laufen
         float ground = 1.0 - uHazeAmount;
-        c = mix(c, mix(uHaze, uFloor, 0.5), ground * smoothstep(0.0, -0.05, d.y));
+        c = mix(c, mix(uHaze, uFloor, 0.5) * ton, ground * smoothstep(0.0, -0.05, d.y));
         vec3 o = uPanoAt / uPanoReach;
         float b = dot(o, d);
         vec4 p = textureCube(uPano, o + d * (sqrt(max(0.0, b * b - dot(o, o) + 1.0)) - b));
@@ -152,6 +157,9 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
     sunDir.y = 0.35;
     sunDir.normalize();
   }
+
+  setLookSun(sunDir);
+  skyBox.material.uniforms.uSonne.value.copy(sunDir);
 
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.castShadow = true;

@@ -11,6 +11,22 @@ import * as THREE from 'three';
 // 3. Schatten der Sonne aus zwei Karten (seit 25.12.2026, siehe environment.js): nah die feine, zum Rand hin
 //    übergeblendet in die feste für alles dahinter. Auf Ultra werden Halbschatten breiter, je weiter weg das Ding ist,
 //    das den Schatten wirft: am Stamm scharf, unter der Krone weich. Dazu ziehen große, weiche Wolkenschatten.
+//
+// 4. Der Dunst hat eine Richtung: zur Sonne hin warm und hell, von ihr weg kühler und blauer, wie in echter Luft.
+//    Himmel (environment.js) und Wasser (water.js) rechnen mit derselben Formel, sonst sähe man am Horizont eine Kante.
+/** Ton des Dunsts, sonne: Kosinus des Winkels zwischen Blick und Sonne */
+export const NEBEL_TON = /* glsl */ `
+vec3 nebelTon( float sonne ) {
+  return mix( vec3( 0.86, 0.95, 1.07 ), vec3( 1.2, 1.09, 0.95 ), smoothstep( -0.55, 0.95, sonne ) );
+}
+`;
+
+/** Richtung zur Sonne fest in die Shader schreiben; muss vor dem ersten Übersetzen passieren */
+export function setLookSun(dir) {
+  const C = THREE.ShaderChunk;
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('SONNE_HIER', [dir.x, dir.y, dir.z].map((v) => v.toFixed(5)).join(', '));
+}
+
 const SCHATTEN = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 1 && defined( MIT_LICHTERN )
 float wolken( vec2 p ) {
@@ -63,6 +79,10 @@ export function installLook() {
   const C = THREE.ShaderChunk;
   if (C.lookInstalled) return;
   C.lookInstalled = '1';
+  C.fog_pars_vertex = C.fog_pars_vertex.replace('varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying vec3 vNebel;');
+  C.fog_vertex = C.fog_vertex.replace('vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvNebel = mvPosition.xyz;');
+  C.fog_pars_fragment = C.fog_pars_fragment.replace('varying float vFogDepth;', `varying float vFogDepth;\n\tvarying vec3 vNebel;\n\tconst vec3 SONNE = vec3( SONNE_HIER );\n${NEBEL_TON}`);
+  C.fog_fragment = C.fog_fragment.replace('fogColor, fogFactor', 'fogColor * nebelTon( dot( normalize( vNebel ), mat3( viewMatrix ) * SONNE ) ), fogFactor');
   C.tonemapping_fragment = `${C.fog_fragment}\n${C.tonemapping_fragment}`;
   C.fog_fragment = '';
   // die Funktionen brauchen die Lichter; eigene Materialien ohne sie (simple.js) schlagen selbst nach
