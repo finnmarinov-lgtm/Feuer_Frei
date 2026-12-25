@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './map.js';
 import { simpleMaterial, LIGHT } from './simple.js';
 import { KIND, planLand, ROAD, WOOD, woodAt, smooth, mix, mix3, clamp01, noise, fbm } from './landplan.js';
 import { paintLand, PAINT } from './landpaint.js';
 import { CLOSE } from './panorama.js';
 import { SNOW, SNOW_COLOR } from './shade.js';
+import { baumTextur, baumVorlagen } from './baumvorlagen.js';
 
 // Umgebung rund um die Karte, wie man sie aus dem Bomber und aus der Ferne sieht: Gelände bis zu den
 // Bergen am Horizont, Orte mit Straßenraster, Felder, Haine, Wälder, Wadis oder ein Fluss, Flugplatz oder
@@ -336,62 +336,13 @@ function hull(points) {
   return [...half(p), ...half(p.reverse())];
 }
 
-// ---------- Pflanzen: je Art ein Modell der Höhe 1, Krone 1 breit (Farbe je Ecke) ----------
-function colored(geo, color) {
-  const g = geo.index ? geo.toNonIndexed() : geo;
-  g.deleteAttribute('uv');
-  const n = g.attributes.position.count;
-  const col = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) col.set(color, i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g;
-}
-// runde Krone: Normalen von der Mitte weg, dann wirkt sie trotz weniger Flächen rund
-function crown(sx, sy, y, color) {
-  const g = colored(new THREE.IcosahedronGeometry(0.5, 1), color);
-  const p = g.attributes.position, n = g.attributes.normal;
-  for (let i = 0; i < p.count; i++) {
-    const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).normalize();
-    n.setXYZ(i, v.x, v.y, v.z);
-  }
-  g.scale(sx, sy, sx).translate(0, y, 0);
-  return g;
-}
-function trunk(r0, r1, h, color) {
-  return colored(new THREE.CylinderGeometry(r1, r0, h, 5, 1, true).translate(0, h / 2, 0), color);
-}
-function palmFronds(color) {
-  const pos = [];
-  const top = 0.86;
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + (i % 2) * 0.2;
-    const c = Math.cos(a), s = Math.sin(a);
-    const L = i % 2 ? 0.46 : 0.52;
-    const w = 0.075;
-    const base = [0, top, 0];
-    const mid = (side) => [c * L * 0.5 - s * w * side, top + 0.08, s * L * 0.5 + c * w * side];
-    const tip = [c * L, top - 0.14 - (i % 3) * 0.03, s * L];
-    pos.push(...base, ...mid(1), ...tip, ...base, ...tip, ...mid(-1));
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  // Wedel leuchten von oben wie von unten (beidseitig sichtbar)
-  const n = g.attributes.normal;
-  for (let i = 0; i < n.count; i++) if (n.getY(i) < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
-  return colored(g, color);
-}
-const PLANT_MODELS = {
-  palm: () => [trunk(0.032, 0.02, 0.88, [0.17, 0.12, 0.08]), palmFronds([0.05, 0.072, 0.026])],
-  leaf: () => [trunk(0.05, 0.035, 0.42, [0.12, 0.09, 0.06]), crown(1, 0.78, 0.6, [0.05, 0.088, 0.03])],
-  fir: () => [trunk(0.04, 0.03, 0.2, [0.1, 0.07, 0.05]), colored(new THREE.ConeGeometry(0.5, 0.84, 7, 1).translate(0, 0.58, 0), [0.028, 0.06, 0.034])],
-  olive: () => [trunk(0.07, 0.05, 0.42, [0.16, 0.13, 0.1]), crown(1, 0.62, 0.62, [0.11, 0.13, 0.085])],
-  pine: () => [trunk(0.035, 0.022, 0.8, [0.15, 0.1, 0.07]), crown(1, 0.34, 0.86, [0.045, 0.08, 0.04])],
-};
+// Bäume der Landschaft: welche Vorlage aus baumvorlagen.js
+const SORTE = { palm: 'palme', leaf: 'laub', fir: 'tanne', olive: 'olive', pine: 'pinie' };
 
 export class Landscape {
-  constructor(scene, sunDir) {
+  constructor(scene, sunDir, assets) {
     this.scene = scene;
+    this.assets = assets;
     this.sun = sunDir;
     this.group = new THREE.Group();
     this.group.name = 'Landschaft';
@@ -420,6 +371,7 @@ export class Landscape {
       return m;
     };
     this.grain = grainTexture();
+    this._mat = mat;
     this.mats = {
       land: new THREE.ShaderMaterial({
         name: 'Landschaft Boden',
@@ -440,7 +392,6 @@ export class Landscape {
       roofs: mat('Landschaft Dächer', { vertexColors: true, map: roofTexture(), side: THREE.DoubleSide }, 'mid'),
       solid: mat('Landschaft Bauten', { vertexColors: true }, 'mid'),
       things: mat('Landschaft Dinge', {}, 'instance'),
-      plants: mat('Landschaft Pflanzen', { vertexColors: true, side: THREE.DoubleSide }, 'instance'),
       road: mat('Landschaft Straßen', { vertexColors: true, map: roadTexture(), side: THREE.DoubleSide }),
       shadow: new THREE.MeshBasicMaterial({
         name: 'Landschaft Schatten', color: 0x0c0a12, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
@@ -452,7 +403,6 @@ export class Landscape {
     this.mats.road.polygonOffset = true;
     this.mats.road.polygonOffsetFactor = -2;
     this.mats.road.polygonOffsetUnits = -2;
-    this.plantGeos = {};
   }
 
   /** Druckwelle der Atombombe: alles im Umkreis r um (x, z) liegt flach; r < 0 = heil */
@@ -568,6 +518,7 @@ export class Landscape {
     this._nearGround();
     this._buildings(close, this.near);
     this._plants(close, this.near);
+    this.setDetail();
     this._freeze(this.near);
     this.stats = { ms: Math.round(performance.now() - t0), houses: plan.houses.length, trees: plan.trees.length };
   }
@@ -586,8 +537,8 @@ export class Landscape {
     for (const g of [this.group, this.near]) {
       for (const o of [...g.children]) {
         g.remove(o);
-        // Pflanzen teilen sich ihre Vorlagen (plantGeos)
-        if (!o.isInstancedMesh || !Object.values(this.plantGeos).includes(o.geometry)) o.geometry.dispose();
+        // Bäume teilen sich ihre Vorlagen (baumvorlagen.js)
+        if (!o.geometry.userData.vorlage) o.geometry.dispose();
         o.dispose?.();
       }
     }
@@ -1002,23 +953,50 @@ export class Landscape {
   }
 
   // ---------- Bäume und Palmen: je Art eine Instanz-Gruppe ----------
+  /** Stoffe der Bäume: Laub und Rinde für die Nachbarschaft, das Bild des ganzen Baums für alles weiter weg */
+  _plantMats() {
+    const v = baumVorlagen(this.assets);
+    const laub = (name, map) => this._mat(name, { map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, userData: { simple: { laub: 0.5 } } }, 'instance');
+    return (this.plantMats ||= {
+      laub: laub('Landschaft Laub', baumTextur(v, 'zweige', true)),
+      fern: laub('Landschaft Bäume', baumTextur(v, 'fern', false)),
+      rinde: this._mat('Landschaft Rinde', { map: this.assets.textures.baeume.diff, vertexColors: true }, 'instance'),
+    });
+  }
+
+  /** Grafikstufe: Schwache Rechner zeigen auch die Bäume hinter den Mauern nur als Bild */
+  setDetail(level = this.level ?? 1) {
+    this.level = level;
+    for (const o of this.near.children) if (o.userData.baum) o.visible = (o.userData.baum === 'fern') === level < 2;
+  }
+
   _plants(plan, into) {
     const byKind = {};
     for (const t of plan.trees) (byKind[t.k] ||= []).push(t);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
     const color = new THREE.Color();
+    const { arten } = baumVorlagen(this.assets), mats = this._plantMats();
+    // was über die Mauern der Karte schaut, aus Stamm und Büscheln, der Rest als Bild auf gekreuzten Karten
+    const nah = into === this.near;
     for (const [k, list] of Object.entries(byKind)) {
-      this.plantGeos[k] ||= mergeGeometries(PLANT_MODELS[k]());
-      const mesh = new THREE.InstancedMesh(this.plantGeos[k], this.mats.plants, list.length);
-      mesh.name = `Pflanzen ${k}`;
-      list.forEach((t, i) => {
-        const y = this.meshY(t.x, t.z) - 0.3;
-        m.compose(p.set(t.x, y, t.z), q.setFromAxisAngle(up, t.rot), s.set(t.w, t.h, t.w));
-        mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, color.setRGB(t.tint, t.tint * (0.95 + 0.1 * ((i * 7) % 3) / 2), t.tint));
+      const sorten = nah ? arten[SORTE[k]].slice(0, 1) : arten[SORTE[k]];
+      sorten.forEach((sorte, j) => {
+        const teil = list.filter((_, i) => i % sorten.length === j);
+        if (!teil.length) return;
+        for (const [was, geo] of nah ? [...Object.entries(sorte.stufen[2]), ['fern', sorte.fern]] : [['fern', sorte.fern]]) {
+          const mesh = new THREE.InstancedMesh(geo, mats[was], teil.length);
+          mesh.name = `Pflanzen ${k} ${was}`;
+          mesh.userData.baum = was;
+          teil.forEach((t, i) => {
+            const y = this.meshY(t.x, t.z) - 0.3, b = t.w / sorte.breit;
+            m.compose(p.set(t.x, y, t.z), q.setFromAxisAngle(up, t.rot), s.set(b, t.h / sorte.hoehe, b));
+            mesh.setMatrixAt(i, m);
+            mesh.setColorAt(i, color.setRGB(t.tint, t.tint * (0.95 + 0.1 * ((i * 7) % 3) / 2), t.tint));
+          });
+          into.add(mesh);
+        }
       });
-      into.add(mesh);
     }
   }
 

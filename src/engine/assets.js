@@ -13,7 +13,7 @@ const PAKETE = {
   geraet: { models: ['hornisse', 'f22', 'bomber', 'atombombe', 'drohne', 'heli', 'panzer', 'transport', 'chute'] },
   arena: { textures: ['sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001', 'rusty_corrugated_iron'] },
   boden: { textures: ['gras'] },
-  baeume: { models: [], textures: [] },
+  baeume: { models: ['baeume'], textures: ['baeume'] },
   buesche: { models: [], textures: [] },
   haeuser: { models: [], textures: [] },
   landschaft: { models: [], textures: [] },
@@ -26,6 +26,8 @@ export const MODELS = Object.values(PAKETE).flatMap((p) => p.models || []);
 // Feinere Fassungen einzelner Texturen: '<Ordner>/<diff|nor|arm>' -> Datei <diff|nor|arm>_fein.jpg im selben Ordner, ab
 // dieser Grafikstufe (3 hoch, 4 Ultra). Sie werden erst geladen, wenn jemand die Stufe einstellt (refine).
 const FEIN = {
+  'baeume/diff': 3,
+  'baeume/nor': 3,
 };
 
 /**

@@ -146,7 +146,7 @@ export class Game {
     this.airstrikes = new Airstrikes(this);
     // Abschussserien: Spähdrohne, Atombombe (Flug im Bomber, Fall und Explosion) und die Umgebung, die
     // man nur aus der Luft sieht
-    this.landscape = new Landscape(this.scene, this.env.sunDir);
+    this.landscape = new Landscape(this.scene, this.env.sunDir, assets);
     // dieselbe Umgebung als Rundblick für die Sicht am Boden
     this.panorama = new Panorama(renderer.renderer, this.scene, this.env, this.landscape);
     this.drones = new Drones(this);
