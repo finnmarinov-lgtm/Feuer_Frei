@@ -168,8 +168,8 @@ function fernGeometrie(f, [W, H], wiegen) {
     idx.push(a, a + 1, a + 2, a, a + 2, a + 3);
   };
   const [vorn, seite, oben] = f.felder;
-  karte(vorn, (x, y) => [x, y - 0.012 * g, 0], (x, t) => [x * 0.9, 0.3 + 0.55 * t, 0.25]);
-  karte(seite, (x, y) => [0, y - 0.012 * g, -x], (x, t) => [0.25, 0.3 + 0.55 * t, -x * 0.9]);
+  karte(vorn, (x, y) => [x, y - 0.012 * g, 0], (x, t) => [x * 0.9, 0.12 + 0.45 * t, 0.3]);
+  karte(seite, (x, y) => [0, y - 0.012 * g, -x], (x, t) => [0.3, 0.12 + 0.45 * t, -x * 0.9]);
   karte(oben, (x, y) => [x, f.oben, g / 2 - y], (x, t) => [x * 0.6, 0.9, (0.5 - t) * 1.2]);
   return fertig(...[pos, nor, uv, col, wind].map((l) => new Float32Array(l)), new Uint16Array(idx));
 }
