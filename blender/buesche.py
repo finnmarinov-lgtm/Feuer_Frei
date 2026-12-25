@@ -2,7 +2,7 @@
 Büsche wachsen.
 
 Aufruf (Blender 5.x):
-  blender --background --factory-startup --python blender/buesche.py -- zweige [vorschau=<Ordner>]
+  blender --background --factory-startup --python blender/buesche.py -- zweige karten [vorschau=<Ordner>]
 
 Teil "zweige": Acht Pflanzen der Mittelmeerinseln werden Blatt für Blatt als Geometrie gebaut und von vorn gerendert,
 Farbe mit eigener Verschattung (gleichmäßiger Himmel), dazu ein Normalenbild. Ergebnis: farbe.webp (mit Alpha) und
@@ -10,10 +10,14 @@ nor.webp in public/assets/textures/buesche/. Eine Spalte (256 px) je Art, von ob
 hoch), Zweigspitze mit Blüten oder Früchten (240 px), Polster aus vielen Zweigen für die Ferne (240 px), Rinde (32 px).
 Alle Spalten sind gleich eingeteilt, deshalb passt jede Art auf jeden Buschumriss (src/world/buesche.js schiebt nur u).
 
-Teil "karten" (fehlt noch): je Form (rund, hecke, hoch) zwei Wuchsarten in drei Feinheiten nach buesche.glb.
+Teil "karten": je Form (rund, hecke, hoch) zwei Wuchsarten (a locker, b straff) in drei Feinheiten. Gespeichert wird nicht das
+fertige Netz, sondern je Zweigkarte ein Punkt mit Spitze, Seite, Biegung und den Normalen der vier Ecken (ein Viertel der
+Größe), dazu Stämmchen und dunkler Kern als Dreiecke: public/assets/models/buesche.glb. Das Spiel spannt die Karten auf.
 """
+import json
 import math
 import os
+import struct
 import subprocess
 import sys
 
@@ -293,7 +297,7 @@ def bl_oleander(N, rng, p, d):
 PFLANZEN = {
     'mastix': Art('fieder', 0.088, 0.128, 0.050, 56, 10, 44, 0.60, 7, [(60, 80, 40), (84, 104, 52), (124, 136, 68), (150, 116, 60),
                   (118, 130, 92), (128, 138, 86), (112, 74, 58)], a=0.5, k=1.25, bluete=bl_mastix, b_zahl=3),
-    'myrte': Art('gegen', 0.055, 0.142, 0.064, 54, 13, 46, 0.58, 9, [(52, 78, 40), (74, 102, 50), (120, 144, 70), (140, 124, 60),
+    'myrte': Art('gegen', 0.052, 0.150, 0.070, 56, 14, 48, 0.70, 9, [(52, 78, 40), (74, 102, 50), (120, 144, 70), (140, 124, 60),
                  (112, 130, 88), (112, 134, 80), (116, 86, 68)], a=0.38, k=1.45, bluete=bl_myrte, b_zahl=5),
     'zistrose': Art('gegen', 0.098, 0.20, 0.096, 58, 11, 44, 0.58, 7, [(96, 108, 74), (122, 132, 94), (150, 156, 114), (150, 130, 90),
                     (162, 164, 138), (158, 162, 126), (120, 96, 80)], a=0.45, k=1.2, falz=0.3, krumm=0.25, welle=0.07, bluete=bl_zistrose, b_zahl=3),
@@ -303,7 +307,7 @@ PFLANZEN = {
                    (124, 140, 96), (150, 162, 106), (102, 88, 70)], a=0.46, k=1.3, falz=0.3, krumm=0.18, welle=0.05, bluete=bl_lorbeer, b_zahl=4),
     'rosmarin': Art('nadel', 0.0175, 0.125, 0.019, 50, 17, 25, 0.80, 13, [(68, 86, 60), (96, 112, 82), (128, 140, 104), (122, 112, 84),
                     (158, 164, 146), (110, 126, 96), (120, 100, 82)], a=0.5, k=0.6, krumm=0.1, falz=-0.3, bluete=bl_rosmarin, b_zahl=9, rippe=False),
-    'ginster': Art('wechsel', 0.022, 0.085, 0.030, 40, 20, 20, 0.92, 15, [(72, 96, 46), (98, 122, 58), (130, 148, 74), (134, 132, 70),
+    'ginster': Art('wechsel', 0.022, 0.098, 0.036, 44, 24, 33, 0.80, 15, [(72, 96, 46), (98, 122, 58), (130, 148, 74), (134, 132, 70),
                    (128, 142, 96), (120, 140, 80), (88, 110, 54)], a=0.5, k=1.3, dick=0.012, bluete=bl_ginster, b_zahl=9),
     'oleander': Art('quirl', 0.125, 0.44, 0.080, 38, 6, 26, 0.95, 6, [(80, 104, 62), (104, 128, 78), (142, 158, 98), (170, 148, 80),
                     (144, 156, 114), (178, 188, 140), (122, 114, 92)], a=0.42, k=1.1, falz=0.22, krumm=0.14, bluete=bl_oleander, b_zahl=4),
@@ -352,7 +356,7 @@ def polster(oa, ob, rng, col, coll):
     for k in range(66):
         aussen = k < 22
         a = (k + 0.5) / 22 * 2 * math.pi if aussen else rng.normal(0, 0.8)
-        o, lang = (oa, 2.0) if (aussen or rng.random() < 0.45) else (ob, H_KURZ)
+        o, lang = (oa, 2.0) if (aussen or rng.random() < 0.62) else (ob, H_KURZ)
         g = m * rng.uniform(0.85, 1.08)
         r = np.array([math.sin(a), math.cos(a)])
         if aussen:
@@ -528,8 +532,319 @@ def zweige(vorschau):
         speichern(farbe[..., :3] * farbe[..., 3:] + 0.62 * (1 - farbe[..., 3:]), os.path.join(vorschau, 'zweige.jpg'), 2)
 
 
+# ---------- Büsche ----------
+# halbe Breite, halbe Tiefe, Höhe (m) bei Größe 1. So groß waren die Büsche schon vor dem 25.12.2026: Wer darin hockt, muss
+# genauso gut versteckt sein wie vorher.
+FORMEN = {'rund': (1.05, 1.05, 1.25), 'hecke': (1.60, 0.90, 1.15), 'hoch': (0.85, 0.85, 1.75)}
+MENGE = {'rund': 1.0, 'hecke': 1.55, 'hoch': 1.15}
+LANG, SPITZE, POLSTER = 0, 1, 2
+# Länge / Breite der drei Zellen
+SEITEN = {LANG: 2.0, SPITZE: H_KURZ, POLSTER: H_KURZ}
+# je Feinheit: (Zelle, Anzahl bei "rund", Tiefe unter der Hülle, Länge der Karte)
+STUFEN = {
+    'nah': [(POLSTER, 24, 0.30, 0.62), (LANG, 140, 0.19, 0.52), (LANG, 250, 0.06, 0.48), (SPITZE, 230, 0.02, 0.26)],
+    'mittel': [(POLSTER, 26, 0.24, 0.72), (LANG, 100, 0.08, 0.60), (SPITZE, 70, 0.03, 0.34)],
+    'fern': [(POLSTER, 34, 0.10, 0.80)],
+}
+TRIEBE = 10
+KERN = {'rund': 0.30, 'hecke': 0.29, 'hoch': 0.26}
+
+
+class Huelle:
+    """weiche Vereinigung von Ellipsoiden (Ballen): Abstand zur Oberfläche (außen positiv) und Normale"""
+
+    def __init__(self, ballen, weich=0.09):
+        b = np.array(ballen, float)
+        self.c, self.r, self.k = b[:, :3], b[:, 3:], weich
+        self.gross = (self.r[:, 0] * self.r[:, 1] + self.r[:, 0] * self.r[:, 2] + self.r[:, 1] * self.r[:, 2])
+        self.gross /= self.gross.sum()
+
+    def an(self, p):
+        q = (p[:, None] - self.c) / self.r
+        l = np.linalg.norm(q, axis=2) + 1e-9
+        g = q / self.r
+        gl = np.linalg.norm(g, axis=2) + 1e-9
+        d = l * (l - 1) / gl
+        m = d.min(1, keepdims=True)
+        w = np.exp(-(d - m) / self.k)
+        s = w.sum(1, keepdims=True)
+        n = ((w / s)[..., None] * (g / gl[..., None])).sum(1)
+        return (m - self.k * np.log(s))[:, 0], nrm(n)
+
+
+def ballen(form, rng):
+    b, t, h = FORMEN[form]
+    u = rng.uniform
+    L = []
+    if form == 'hecke':
+        for k in range(5):
+            f = k / 4 - 0.5
+            hk = h * (0.80 + 0.18 * (1 - abs(f) * 2) + u(-0.06, 0.06))
+            L.append([f * b * 1.36 + u(-0.06, 0.06) * b, u(-0.1, 0.1) * t, hk * 0.40, b * u(0.30, 0.35), t * u(0.74, 0.86), hk * 0.56])
+        for k in range(3):
+            L.append([(k - 1) * b * 0.5 + u(-0.15, 0.15) * b, u(-0.2, 0.2) * t, h * u(0.64, 0.74), b * 0.24, t * 0.44, h * 0.24])
+    elif form == 'hoch':
+        L.append([0, 0, h * 0.25, b * 0.86, t * 0.86, h * 0.38])
+        L.append([u(-0.12, 0.12) * b, u(-0.12, 0.12) * t, h * 0.55, b * 0.74, t * 0.74, h * 0.27])
+        L.append([u(-0.15, 0.15) * b, u(-0.15, 0.15) * t, h * 0.80, b * 0.50, t * 0.50, h * 0.17])
+        a = u(0, 6.28)
+        for j in range(2):
+            L.append([math.cos(a + j * 2.6) * 0.48 * b, math.sin(a + j * 2.6) * 0.48 * t, h * u(0.32, 0.5), b * 0.46, t * 0.46, h * 0.24])
+    else:
+        L.append([0, 0, h * 0.36, b * 0.76, t * 0.76, h * 0.44])
+        a0 = u(0, 6.28)
+        for k in range(4):
+            a, q = a0 + k * 1.571 + u(-0.35, 0.35), u(0.88, 1.1)
+            L.append([math.cos(a) * 0.44 * b, math.sin(a) * 0.44 * t, h * u(0.28, 0.38), b * 0.48 * q, t * 0.48 * q, h * 0.40 * q])
+        for k in range(2):
+            a = a0 + 0.8 + k * 2.8
+            L.append([math.cos(a) * 0.2 * b, math.sin(a) * 0.2 * t, h * u(0.64, 0.74), b * 0.42, t * 0.42, h * 0.25])
+    return Huelle(L)
+
+
+def streuen(H, rng, n, tiefe, z0=0.03, z1=9.0):
+    """n Stellen in der Tiefe unter der Hülle, gleichmäßig verteilt (immer die, die von allen bisherigen am weitesten weg ist)"""
+    pool, m = [], 0
+    while m < n * 8:
+        i = rng.choice(len(H.c), 3000, p=H.gross)
+        p = H.c[i] + H.r[i] * nrm(rng.normal(size=(3000, 3)))
+        for _ in range(4):
+            d, nn = H.an(p)
+            p = p - nn * (d + tiefe)[:, None]
+        d, _ = H.an(p)
+        p = p[(np.abs(d + tiefe) < 0.015) & (p[:, 2] > z0) & (p[:, 2] < z1)]
+        pool.append(p)
+        m += len(p)
+    p = np.concatenate(pool)
+    weg = np.full(len(p), 1e9)
+    aus = [int(rng.integers(len(p)))]
+    for _ in range(n - 1):
+        weg = np.minimum(weg, ((p - p[aus[-1]]) ** 2).sum(1))
+        aus.append(int(weg.argmax()))
+    return p[aus]
+
+
+def verdeckung(H, p, h):
+    """wie viel Himmel ankommt: innen und unten wenig"""
+    d, n = H.an(p)
+    return (0.30 + 0.70 * stufe(d, -0.42, 0.02)) * (0.62 + 0.38 * stufe(p[:, 2], 0.0, 0.62 * h)), n, d
+
+
+def zweigkarten(H, rng, p, zelle, L, form, wuchs, trieb=False):
+    """je Stelle eine Karte: Fuß innen, Spitze nach außen und oben; Polster liegen flach auf der Hülle"""
+    n, h = len(p), FORMEN[form][2]
+    _, nn = H.an(p)
+    T = rng.normal(size=(n, 3))
+    T = nrm(T - nn * (T * nn).sum(1, keepdims=True))
+    lang = L * rng.uniform(0.84, 1.14, n)
+    breit = lang / SEITEN[zelle] * rng.uniform(0.94, 1.08, n)
+    if zelle == POLSTER:
+        D = nrm(Z - nn * nn[:, 2:3] + T * rng.uniform(0.2, 0.8, (n, 1)))
+        N0 = nn + rng.normal(0, 0.2, (n, 3))
+        hinein, roll, bieg = 0.5, 0.0, 0.0
+    else:
+        a, b, c = (0.55, 0.9, 0.25) if trieb else (0.74, 0.55, 0.60) if wuchs == 'a' else (0.45, 1.0, 0.32)
+        hoch = (0.2 + 0.8 * stufe(p[:, 2], 0.05, 0.40))[:, None]
+        D = nrm(nn * a + Z * b * hoch + T * c * rng.uniform(0.5, 1.4, (n, 1)))
+        N0 = nn
+        hinein, roll, bieg = 0.62, 0.55, 0.07 if wuchs == 'a' else 0.04
+    N = nrm(N0 - D * (N0 * D).sum(1, keepdims=True))
+    r = rng.normal(0, roll, (n, 1)) if roll else 0.0
+    N = N * np.cos(r) + np.cross(D, N) * np.sin(r)
+    S = np.cross(D, N)
+    fuss, spitze = p - D * (lang * hinein)[:, None], p + D * (lang * (1 - hinein))[:, None]
+    # nichts in den Boden stecken
+    fuss[:, 2], spitze[:, 2] = np.maximum(fuss[:, 2], 0.0), np.maximum(spitze[:, 2], 0.03)
+    ecken = []
+    for q in (fuss - S * breit[:, None] / 2, fuss + S * breit[:, None] / 2, spitze - S * breit[:, None] / 2, spitze + S * breit[:, None] / 2):
+        ao, m, _ = verdeckung(H, q, h)
+        ecken.append((nrm(m + Z * 0.35 + N * np.sign((N * m).sum(1, keepdims=True)) * 0.28), ao))
+    return dict(fuss=fuss, spitze=spitze, S=S, breit=breit, bieg=bieg * lang * rng.uniform(0.2, 1.4, n), ecken=ecken,
+                zelle=np.full(n, zelle), tief=H.an(p)[0], hell=rng.uniform(0, 1, n), warm=rng.uniform(0, 1, n),
+                phase=rng.uniform(0, 1, n), spiegel=rng.integers(0, 2, n))
+
+
+def ablage(k):
+    """Karten einer Feinheit für die GLB packen, die äußeren zuerst (was sie verdecken, muss die Karte nicht mehr rechnen)"""
+    alle = {n: np.concatenate([e[n] for e in k]) for n in k[0] if n != 'ecken'}
+    ecken = [(np.concatenate([e['ecken'][i][0] for e in k]), np.concatenate([e['ecken'][i][1] for e in k])) for i in range(4)]
+    o = np.argsort(-alle['tief'], kind='stable')
+    yup = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1)
+    i1 = lambda v: np.round(np.clip(v, -1, 1) * 127).astype('i1')
+    attr = {
+        'POSITION': (yup(alle['fuss'])[o].astype('<f4'), False),
+        '_SPITZE': (np.round(np.clip(np.c_[yup(alle['spitze'] - alle['fuss']), alle['breit']], -1, 1)[o] * 32767).astype('<i2'), True),
+        '_SEITE': (i1(np.c_[yup(alle['S']), alle['bieg'] / 0.25])[o], True),
+        '_ART': (np.stack([alle['zelle'] + 4 * alle['spiegel'], alle['phase'] * 255, alle['hell'] * 255, alle['warm'] * 255], 1)[o].astype('u1'), True),
+    }
+    for i, (n, ao) in enumerate(ecken):
+        attr[f'_N{i}'] = (i1(np.c_[yup(n), ao])[o], True)
+    return (0, attr, None)
+
+
+class Holz:
+    """Stämmchen, Äste und der dunkle Kern: gewöhnliche Dreiecke"""
+
+    def __init__(self):
+        self.p, self.n, self.t, self.c, self.f, self.k = [], [], [], [], [], 0
+
+    def add(self, p, n, t, c, f):
+        for a, b in ((self.p, p), (self.n, n), (self.t, t), (self.c, c), (self.f, np.asarray(f) + self.k)):
+            a.append(np.asarray(b))
+        self.k += len(p)
+
+    def ast(self, H, h, P, r0, r1, seiten, teile):
+        p, d = bogen(P, teile + 1)
+        u = nrm(np.cross(d, np.array([0.31, 0.95, 0.05])))
+        w = np.cross(d, u)
+        m = seiten + 1
+        a = np.arange(m) / seiten * 2 * math.pi
+        e = np.cos(a)[None, :, None] * u[:, None] + np.sin(a)[None, :, None] * w[:, None]
+        v = (p[:, None] + e * np.linspace(r0, r1, teile + 1)[:, None, None]).reshape(-1, 3)
+        ao = verdeckung(H, v, h)[0] * 0.95
+        # Rinde längs in u (eine Spalte breit), rundherum in v (32 Bildpunkte)
+        t = np.stack([np.repeat(np.linspace(0.01, 0.99, teile + 1), m) / 8, np.tile(np.linspace(0.1, 0.9, m), teile + 1) / 32], 1)
+        f = [x for i in range(teile) for j in range(seiten)
+             for x in ((i * m + j, i * m + j + 1, (i + 1) * m + j + 1), (i * m + j, (i + 1) * m + j + 1, (i + 1) * m + j))]
+        self.add(v, e.reshape(-1, 3), t, np.repeat(ao[:, None], 3, 1), f)
+
+    def kern(self, H, form, rng):
+        """dunkle Masse im Inneren: verdeckt, was dahinter steht; von innen unsichtbar (nur Vorderseiten werden gezeichnet)"""
+        b, t, h = FORMEN[form]
+        bm = lib.bmesh.new()
+        lib.bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1)
+        e = nrm(np.array([v.co[:] for v in bm.verts]) * [b, t, h * 0.62])
+        faces = [[v.index for v in f.verts] for f in bm.faces]
+        bm.free()
+        m = np.array([0, 0, 0.36 * h])
+        lo, hi = np.full(len(e), 0.03), np.full(len(e), 3.0)
+        for _ in range(24):
+            r = (lo + hi) / 2
+            d = H.an(m + e * r[:, None])[0]
+            lo, hi = np.where(d < -KERN[form], r, lo), np.where(d < -KERN[form], hi, r)
+        v = m + e * lo[:, None]
+        v[:, 2] = np.maximum(v[:, 2], -0.02)
+        for f in faces:
+            q = v[f]
+            if q[:, 2].max() < 0.02:
+                continue
+            fn = nrm(np.cross(q[1] - q[0], q[2] - q[0]))
+            if np.dot(fn, q.mean(0) - m) < 0:
+                q, fn = q[::-1], -fn
+            # Bild: ein Stück aus dem gut gefüllten Innern des Polsters
+            s = nrm(np.cross(Z + 0.01, fn))
+            o = np.cross(fn, s)
+            k = np.stack([(q - q.mean(0)) @ s, (q - q.mean(0)) @ o], 1) / 0.8
+            k = k * min(1, 0.24 / np.abs(k).max()) + [0.5, 0.42] + rng.uniform(-0.08, 0.08, 2)
+            uv = np.stack([k[:, 0] / 8, (Y_POLSTER + k[:, 1]) / 4], 1)
+            hell = 0.30 + 0.24 * stufe(q[:, 2] / h, 0.05, 0.75)
+            self.add(q, nrm(H.an(q)[1] + Z * 0.25), uv, np.repeat(hell[:, None], 3, 1), [(0, 1, 2)])
+
+    def ablage(self):
+        p, n, t, c, f = (np.concatenate(x) for x in (self.p, self.n, self.t, self.c, self.f))
+        yup = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1)
+        return (4, {
+            'POSITION': (yup(p).astype('<f4'), False),
+            'NORMAL': (np.round(np.clip(yup(n), -1, 1) * 127).astype('i1'), True),
+            'TEXCOORD_0': (np.round(np.stack([t[:, 0], 1 - t[:, 1]], 1) * 65535).astype('<u2'), True),
+            'COLOR_0': (np.round(np.clip(c, 0, 1) * 255).astype('u1'), True),
+        }, f.reshape(-1, 1).astype('<u2'))
+
+
+def aeste(H, form, rng):
+    """Bögen der Stämmchen und Äste: (Punkte, Dicke unten, Dicke oben, ist ein Ast)"""
+    b, t, h = FORMEN[form]
+    L = []
+    ziele = streuen(H, rng, round(7 * MENGE[form]), 0.17, 0.35 * h, 0.98 * h)
+    fein = streuen(H, rng, 60, 0.10, 0.2 * h)
+    for z in ziele:
+        fuss = np.array([z[0] * (0.55 if form == 'hecke' else 0.16), z[1] * 0.16, -0.05]) + [*rng.normal(0, 0.05, 2), 0]
+        m = np.array([fuss[0] * 0.55 + z[0] * 0.45, fuss[1] * 0.55 + z[1] * 0.45, z[2] * 0.62])
+        P = [fuss, m, z]
+        L.append((P, rng.uniform(0.020, 0.030), 0.008, False))
+        p, _ = bogen(P, 21)
+        for k in range(2):
+            s = p[int(rng.integers(7, 17))]
+            e = fein[np.argsort(((fein - s) ** 2).sum(1))[int(rng.integers(2, 9))]]
+            L.append(([s, (s + e) / 2 + Z * 0.05, e], 0.011, 0.005, True))
+    return L
+
+
+def glb(pfad, netze):
+    """schlanke GLB ohne Materialien (die setzt das Spiel). netze: {Name: (Modus, {Attribut: (Feld, normiert)}, Index)}"""
+    komp = {'f4': 5126, 'i2': 5122, 'i1': 5120, 'u1': 5121, 'u2': 5123}
+    blob, views, accs, meshes = bytearray(), [], [], []
+
+    def lager(a, norm, index=False):
+        n, m = a.shape
+        roh = a
+        if not index and m * a.itemsize % 4:
+            roh = np.pad(a, ((0, 0), (0, (4 - m * a.itemsize % 4) // a.itemsize)))
+        v = dict(buffer=0, byteOffset=len(blob), byteLength=roh.nbytes, target=34963 if index else 34962)
+        if not index:
+            v['byteStride'] = roh.shape[1] * roh.itemsize
+        blob.extend(np.ascontiguousarray(roh).tobytes())
+        blob.extend(bytes(-len(blob) % 4))
+        c = dict(bufferView=len(views), componentType=komp[a.dtype.str[1:]], count=n, type=['SCALAR', 'VEC2', 'VEC3', 'VEC4'][m - 1])
+        if norm:
+            c['normalized'] = True
+        views.append(v)
+        accs.append(c)
+        return len(accs) - 1
+
+    for name, (modus, attr, index) in netze.items():
+        pr = dict(attributes={k: lager(a, norm) for k, (a, norm) in attr.items()}, mode=modus)
+        o = attr['POSITION'][0]
+        accs[pr['attributes']['POSITION']].update(min=o.min(0).tolist(), max=o.max(0).tolist())
+        if index is not None:
+            pr['indices'] = lager(index, False, True)
+        meshes.append(dict(name=name, primitives=[pr]))
+    j = dict(asset=dict(version='2.0', generator='blender/buesche.py'), extensionsUsed=['KHR_mesh_quantization'],
+             extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=list(range(len(meshes))))],
+             nodes=[dict(name=m['name'], mesh=i) for i, m in enumerate(meshes)], meshes=meshes, accessors=accs, bufferViews=views,
+             buffers=[dict(byteLength=len(blob))])
+    js = json.dumps(j, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    with open(pfad, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(blob)))
+        f.write(struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(blob), b'BIN' + bytes(1)) + bytes(blob))
+    print(f'EXPORT {os.path.basename(pfad)} {os.path.getsize(pfad) / 1024:.0f} KB')
+
+
+def karten():
+    netze = {}
+    for i, form in enumerate(FORMEN):
+        for j, wuchs in enumerate('ab'):
+            rng = np.random.default_rng(3100 + i * 10 + j)
+            H = ballen(form, rng)
+            h, menge = FORMEN[form][2], MENGE[form]
+            # einzelne Triebe, die herausragen: in allen Feinheiten dieselben, sonst spränge der Umriss
+            p = streuen(H, rng, round(TRIEBE * menge), 0.02, 0.5 * h)
+            triebe = zweigkarten(H, rng, p, LANG, 0.55, form, wuchs, True)
+            bau = aeste(H, form, rng)
+            for stufen, teile in STUFEN.items():
+                k = [triebe]
+                for zelle, n, tiefe, L in teile:
+                    k.append(zweigkarten(H, rng, streuen(H, rng, round(n * menge), tiefe), zelle, L, form, wuchs))
+                netze[f'{form}_{wuchs}_{stufen}'] = ablage(k)
+                hz = Holz()
+                hz.kern(H, form, np.random.default_rng(5))
+                if stufen != 'fern':
+                    for P, r0, r1, ast in bau:
+                        if stufen == 'nah' or not ast:
+                            hz.ast(H, h, P, r0, r1, 5 if stufen == 'nah' and not ast else 3, 4 if stufen == 'nah' and not ast else 2)
+                netze[f'{form}_{wuchs}_{stufen}_holz'] = hz.ablage()
+                reihen = 2 if stufen == 'nah' else 1
+                m = sum(len(e['fuss']) for e in k)
+                flaeche = sum((e['breit'] * np.linalg.norm(e['spitze'] - e['fuss'], axis=1)).sum() for e in k)
+                print(f'{form}_{wuchs}_{stufen}: {m} Karten, {m * 2 * reihen} + {len(netze[f"{form}_{wuchs}_{stufen}_holz"][2]) // 3} Dreiecke, {flaeche:.0f} m2')
+    glb(os.path.join(lib.OUT_DIR, 'buesche.glb'), netze)
+
+
 if __name__ == '__main__':
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     ziel = next((a.split('=', 1)[1] for a in args if a.startswith('vorschau=')), None)
+    if 'karten' in args:
+        karten()
     if 'zweige' in args:
         zweige(ziel)
