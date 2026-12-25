@@ -33,10 +33,13 @@ export class Breakables {
 
   /**
    * kind: 'tree' | 'bush' | 'wall' | 'fence' | 'sand' | 'straw' | 'prop'; x, z Mitte, hx, hz halbe Maße, h Höhe;
-   * parts: [{ mesh, from, to }] (Ecken) oder [{ mesh, index }] (Instanzen); colliders: Kollisionskörper
+   * parts: [{ mesh, from, to }] (Ecken) oder [{ mesh, index }] (Instanzen); colliders: Kollisionskörper.
+   * Statt parts geht auch pose(q, k): Das Ding stellt sich selbst (Instanzen mit mehreren Feinheitsstufen). Bäume
+   * bekommen in jedem Bild ihre Neigung um den Fuß des Stamms (Quaternion), Büsche die Fallrichtung { x, z } und sind
+   * platt; pose(null) stellt alles wieder hin.
    */
   add(o) {
-    this.list.push({ down: false, saved: null, colliders: [], r: Math.hypot(o.hx, o.hz), ...o });
+    this.list.push({ down: false, saved: null, colliders: [], parts: [], r: Math.hypot(o.hx, o.hz), ...o });
   }
 
   /** alles, was der gedrehte Kasten (Mitte x, z, Gierwinkel yaw, halbe Maße hw quer, hl längs) berührt */
@@ -79,7 +82,10 @@ export class Breakables {
     const l = Math.hypot(dx, dz) || 1;
     b.dx = dx / l;
     b.dz = dz / l;
-    if (b.kind === 'tree') this._startFall(b);
+    if (b.pose) {
+      if (b.kind === 'tree') this._startFall(b);
+      else b.pose({ x: b.dx, z: b.dz });
+    } else if (b.kind === 'tree') this._startFall(b);
     else if (b.kind === 'prop') this._crushProp(b);
     else if (b.kind === 'bush') this._map(b, (p) => {
       p.x = b.x + (p.x - b.x) * 1.2 + b.dx * p.y * 0.5;
@@ -100,9 +106,11 @@ export class Breakables {
         f.hit = true;
         this.onLand?.(f.b);
       }
-      f.pivot.quaternion.setFromAxisAngle(f.axis, f.angle * k);
+      if (f.pivot) f.pivot.quaternion.setFromAxisAngle(f.axis, f.angle * k);
+      else f.b.pose(_q.setFromAxisAngle(f.axis, f.t < 1 ? f.angle * k : f.angle));
       if (f.t < 1) continue;
-      this._endFall(f);
+      if (f.pivot) this._endFall(f);
+      else this.shadowDirty = true;
       this.falling.splice(i, 1);
     }
   }
@@ -116,6 +124,7 @@ export class Breakables {
       b.down = false;
       for (const c of b.colliders) c.setEnabled(true);
       if (b.bush) for (const k of b.bush) k.flat = false;
+      b.pose?.(null);
       for (const s of b.saved || []) {
         if (s.matrix) {
           s.part.mesh.setMatrixAt(s.part.index, s.matrix);
@@ -206,7 +215,12 @@ export class Breakables {
 
   // Baum aus den großen Meshes lösen: eigenes Mesh um den Fuß des Stamms, im großen auf einen Punkt zusammengezogen
   _startFall(b) {
-    const pivot = new THREE.Group();
+    const [deg, time] = FALL[b.tree] || FALL.olive;
+    const axis = new THREE.Vector3(b.dz, 0, -b.dx);
+    const fall = { b, pivot: null, axis, angle: (deg * Math.PI) / 180, time, t: 0, hit: false };
+    this.falling.push(fall);
+    if (b.pose) return;
+    const pivot = (fall.pivot = new THREE.Group());
     pivot.position.set(b.x, 0, b.z);
     b.saved.forEach(({ part, pos, nrm }) => {
       const src = part.mesh.geometry;
@@ -233,9 +247,6 @@ export class Breakables {
     });
     this._map(b, (p) => p.set(b.x, -3, b.z));
     this.group.add(pivot);
-    const [deg, time] = FALL[b.tree] || FALL.olive;
-    const axis = new THREE.Vector3(b.dz, 0, -b.dx);
-    this.falling.push({ b, pivot, axis, angle: (deg * Math.PI) / 180, time, t: 0, hit: false });
   }
 
   _endFall(f) {
@@ -261,6 +272,7 @@ export class Breakables {
   }
 
   _drop(f) {
+    if (!f.pivot) return;
     this.group.remove(f.pivot);
     for (const m of f.pivot.children) m.geometry.dispose();
   }

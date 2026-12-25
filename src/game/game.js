@@ -30,6 +30,7 @@ import { LootCrates } from './loot.js';
 import { SupplyDrops } from './supply.js';
 import { Covers } from './deckung.js';
 import { Grass } from '../world/gras.js';
+import { windTick } from '../world/wind.js';
 import { Gulls } from '../world/moewen.js';
 import { Winter } from '../world/winter.js';
 import { Drops } from './drops.js';
@@ -46,7 +47,8 @@ import { BuyMenu } from '../ui/buymenu.js';
 import { applyFinish, tickFinishes } from '../weapons/finishes.js';
 import { PAINT, SLEEVE, cleanLoadout, cleanLooks, skinOf } from './cosmetics.js';
 import { AutoScale, choose, gpuName, loadResult, probe, saveResult, strongName } from '../engine/leistung.js';
-import { QUALITY } from '../settings.js';
+import { LEVEL, QUALITY } from '../settings.js';
+import { refine } from '../engine/assets.js';
 
 const DEG = Math.PI / 180;
 const MAX_TICKS = 10;
@@ -308,7 +310,11 @@ export class Game {
     const key = this._quality();
     const simple = !!QUALITY[key].simple;
     this.renderer.applyQuality(key, this.env.sun, this._renderScale(), this._extraMsaa());
+    this.env.setDetail?.(LEVEL[key]);
+    this.landscape?.setDetail?.(LEVEL[key]);
+    this.arena.setDetail(key);
     this.arena.setSimple(simple);
+    refine(this.assets, LEVEL[key]).then(() => this._applyTextureFilter());
     this.grass.refresh(key);
     this.gulls.refresh(key);
     this.winter.refresh(key);
@@ -1132,6 +1138,8 @@ export class Game {
     this.ammo.update(dt);
     this.tanks.update(dt);
     this.effects.update(dt);
+    windTick(dt);
+    this.arena.update(dt, this.camera);
     this.grass.update(dt, this.camera);
     this.gulls.update(dt);
     this.winter.update(dt, this.camera, this.renderer.renderer.domElement.height);

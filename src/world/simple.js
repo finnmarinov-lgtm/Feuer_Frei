@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SHADE, SHADE_FRAG_PARS, SHADE_VERT_PARS, SNOW_COLOR } from './shade.js';
+import { WIND, windVertex } from './wind.js';
 
 // Sparsame Oberfläche der Arena für die Grafikstufe "Sehr niedrig": Farbe aus der Textur, Sonne mit
 // Schatten und das Umgebungslicht als grobe Näherung. Sonne und Umgebungslicht rechnet schon der
@@ -67,6 +68,10 @@ void main() {
   #endif
   float toSun = max(0.0, dot(n, uSunDir));
   vAmb = max(vec3(0.0), uAmb0 + uAmbX * n.x + uAmbY * n.y + uAmbZ * n.z + uGlare * toSun);
+  #ifdef SIMPLE_LAUB
+  // Laub: die Sonne scheint durch die Blätter
+  toSun = max(toSun, SIMPLE_LAUB * clamp(0.45 - 0.55 * dot(n, uSunDir), 0.0, 1.0));
+  #endif
   vSun = uSunColor * toSun;
   vBase = vec4(base, uSnow * smoothstep(0.2, 0.65, n.y));
   #ifdef SIMPLE_SHADE
@@ -148,6 +153,7 @@ export function simpleMaterial(full) {
   if (full.userData.shaded) defines.SIMPLE_SHADE = '';
   if (full.map && full.alphaTest > 0) defines.SIMPLE_ALPHA = '';
   if (full.map && extra.map2) defines.SIMPLE_BLEND = '';
+  if (extra.laub) defines.SIMPLE_LAUB = extra.laub.toFixed(3);
   if (full.map && extra.luma) defines.SIMPLE_LUMA = extra.luma.toFixed(3);
   m = new THREE.ShaderMaterial({
     name: `Einfach ${full.name || ''}`,
@@ -157,11 +163,13 @@ export function simpleMaterial(full) {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
       ...LIGHT,
       ...SHADE,
+      ...WIND,
       uColor: { value: new THREE.Vector3(full.color.r, full.color.g, full.color.b) },
       map: { value: full.map },
       map2: { value: extra.map2 || null },
     },
-    vertexShader: VERT,
+    // Pflanzen bewegen sich im Wind wie im normalen Material (wind.js)
+    vertexShader: full.userData.wind ? windVertex(VERT, full.userData.wind) : VERT,
     fragmentShader: FRAG,
     lights: true,
     fog: true,

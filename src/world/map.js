@@ -8,6 +8,8 @@ import { dropSimple, simpleMaterial } from './simple.js';
 import { Breakables } from './breakables.js';
 import { buildShade, shadeMaterial, snowLeaves } from './shade.js';
 import { waterMaterial } from './water.js';
+import { MATS, makeMaterial } from './stoffe.js';
+import { LEVEL } from '../settings.js';
 
 // Drei Arenen, alle punktsymmetrisch um die Mitte: der Host startet im Westen, der Gast gespiegelt
 // im Osten (im Training startet man im Westen). Alle Angaben in Metern, y = Höhe.
@@ -19,24 +21,6 @@ import { waterMaterial } from './water.js';
 // - "Insel" (insel.js): große Mittelmeerinsel fürs Battle Royale, nicht gespiegelt (noMirror).
 // Die ersten beiden sind 60 x 40 m groß; wer größer ist, gibt bounds (Wegenetz der KI), size (Boden)
 // und shadow (Radius, den die Schatten abdecken) an. water: Höhe des Wassers rund um die Karte.
-
-const MATS = {
-  ground: { tex: 'sandy_gravel_02', tile: 3.0, surface: 'sand' },
-  // Gras der Insel, an Wegen und am Strand gemischt mit Kies (blend im Boden, siehe makeMaterial)
-  gras: { tex: 'gras', tile: 3.2, surface: 'sand' },
-  sandstone: { tex: 'sandstone_blocks_08', tile: 2.6, surface: 'stone' },
-  plaster: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
-  // Kalkputz (Insel): nur die Helligkeit des Putzes, die Farbe kommt aus tint (weiß, ocker, rosa ...)
-  kalk: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
-  concrete: { tex: 'concrete_floor_worn_001', tile: 2.2, surface: 'stone' },
-  metal: { tex: 'rusty_corrugated_iron', tile: 2.4, surface: 'metal' },
-  // gestrichenes Trapezblech: nur das Relief der Wellblech-Textur, Farbe aus tint
-  sheet: { tex: 'rusty_corrugated_iron', tile: 2.4, surface: 'metal' },
-  // glatter Anstrich ohne Textur (Regale, Stapler, Geländer), die Farbe kommt aus tint
-  paint: { surface: 'metal' },
-  glass: { surface: 'stone' },
-  lamp: { surface: 'metal' },
-};
 
 // ---------- Hof ----------
 
@@ -419,75 +403,6 @@ function pushBox(acc, min, max, tile, tint) {
   }
 }
 
-function makeMaterial(assets, key) {
-  if (key === 'glass') {
-    return new THREE.MeshStandardMaterial({ color: 0x151b20, roughness: 0.12, metalness: 0.2 });
-  }
-  if (key === 'lamp') {
-    // Leuchtröhren: hell, ohne Licht und Schatten
-    return new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.35, 2.15) });
-  }
-  if (key === 'paint') {
-    return new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.06, vertexColors: true });
-  }
-  if (key === 'rail') {
-    return new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...T.yellow), roughness: 0.55, metalness: 0.25 });
-  }
-  if (key === 'gras') {
-    // Gras, an Wegen, auf Plätzen und am Strand mit Kies gemischt: Anteil pro Eckpunkt (blend), der
-    // Übergang mit etwas Körnung aus der Kiestextur statt glatt überblendet
-    const t = assets.textures.gras;
-    const m = new THREE.MeshStandardMaterial({
-      name: 'gras', map: t.diff, normalMap: t.nor, roughnessMap: t.arm, aoMap: t.arm, roughness: 1, metalness: 0,
-      vertexColors: true, normalScale: new THREE.Vector2(0.75, 0.75),
-    });
-    const sand = assets.textures.sandy_gravel_02.diff;
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.map2 = { value: sand };
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float blend;\nvarying float vBlend;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBlend = blend;');
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D map2;\nvarying float vBlend;')
-        .replace('#include <map_fragment>', `#ifdef USE_MAP
-  vec4 grassTex = texture2D(map, vMapUv);
-  vec4 sandTex = texture2D(map2, vMapUv * 0.9);
-  float k = smoothstep(0.0, 1.0, clamp(vBlend * 1.25 - 0.12 + (sandTex.r - 0.45) * 0.6, 0.0, 1.0));
-  diffuseColor *= mix(grassTex, sandTex, k);
-#endif`);
-    };
-    m.customProgramCacheKey = () => 'gras-mix';
-    m.userData.simple = { map2: sand };
-    return m;
-  }
-  if (key === 'kalk') {
-    const t = assets.textures[MATS.kalk.tex];
-    const m = new THREE.MeshStandardMaterial({
-      name: 'kalk', map: t.diff, normalMap: t.nor, roughnessMap: t.arm, aoMap: t.arm, roughness: 1, metalness: 0,
-      vertexColors: true,
-    });
-    m.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
-  float lum = dot(texture2D(map, vMapUv).rgb, vec3(0.299, 0.587, 0.114));
-  diffuseColor.rgb *= mix(0.74, lum * 2.44, 0.6);
-#endif`);
-    };
-    m.customProgramCacheKey = () => 'kalk';
-    m.userData.simple = { luma: 2.44 };
-    return m;
-  }
-  if (key === 'sheet') {
-    const t = assets.textures[MATS.sheet.tex];
-    return new THREE.MeshStandardMaterial({ normalMap: t.nor, roughness: 0.5, metalness: 0.3, vertexColors: true });
-  }
-  const t = assets.textures[MATS[key].tex];
-  return new THREE.MeshStandardMaterial({
-    map: t.diff, normalMap: t.nor, roughnessMap: t.arm, metalnessMap: t.arm, aoMap: t.arm,
-    // Rost ist stumpf: als reines Metall spiegelte das Blech nur den Himmel und wurde fast schwarz
-    roughness: 1, metalness: key === 'metal' ? 0.35 : 1, vertexColors: true,
-  });
-}
-
 // Baut die aktuelle Karte (MAP): Kästen mit Welt-UVs, Kollision, Rampen, Requisiten per Instancing.
 // clear() räumt alles wieder ab, damit die nächste Karte gebaut werden kann.
 export class Arena {
@@ -513,6 +428,34 @@ export class Arena {
     scene.add(this.breakables.group);
     // Grafikstufe "Sehr niedrig": sparsame Oberflächen (simple.js)
     this.simple = false;
+    // Feinheit nach Grafikstufe (0 sehr niedrig bis 4 Ultra) und wer davon wissen will (onDetail, onFrame)
+    this.level = 1;
+    this.details = [];
+    this.frames = [];
+  }
+
+  /**
+   * Etwas je nach Grafikstufe feiner oder gröber zeigen: fn(level) läuft gleich und bei jedem Wechsel der Stufe
+   * (0 sehr niedrig, 1 niedrig, 2 mittel, 3 hoch, 4 Ultra). Nur Aussehen ändern, nie Kollision oder Lage: Alle
+   * Mitspieler müssen dieselbe Deckung haben.
+   */
+  onDetail(fn) {
+    this.details.push(fn);
+    fn(this.level);
+  }
+
+  /** fn(dt, camera) in jedem Bild, solange diese Karte steht */
+  onFrame(fn) {
+    this.frames.push(fn);
+  }
+
+  setDetail(key) {
+    this.level = LEVEL[key];
+    for (const fn of this.details) fn(this.level);
+  }
+
+  update(dt, camera) {
+    for (const fn of this.frames) fn(dt, camera);
   }
 
   /** sparsame Oberflächen an oder aus (Grafikstufe "Sehr niedrig") */
@@ -566,6 +509,8 @@ export class Arena {
     this.targetSpots = [];
     this.boxes = [];
     this.props = [];
+    this.details = [];
+    this.frames = [];
     // Pflanzen der Insel (Sichtprüfung durch Büsche, Radar)
     this.bushes = null;
     this.bushGrid = null;

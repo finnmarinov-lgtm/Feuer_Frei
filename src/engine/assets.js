@@ -5,12 +5,52 @@ import { SURFACE_SETS, applySurfaces } from '../weapons/surfaces.js';
 
 const BASE = import.meta.env.BASE_URL + 'assets/';
 
-// Nur was die Arena wirklich nutzt (die Kisten bringen ihre Holztextur im Modell mit)
-export const TEXTURE_SETS = [
-  'sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001',
-  'rusty_corrugated_iron', 'gras',
-];
-export const MODELS = ['wolf', 'luchs', 'falke', 'keiler', 'adler', 'natter', 'kobra', 'karambit', 'butterfly', 'he', 'flash', 'smoke', 'crates', 'target', 'props', 'soldier', 'hornisse', 'brand', 'f22', 'bomber', 'atombombe', 'drohne', 'nashorn', 'habicht', 'ammo', 'heli', 'panzer', 'transport', 'chute'];
+// Nur was das Spiel wirklich nutzt (die Kisten bringen ihre Holztextur im Modell mit). Texturen: Ordner unter
+// assets/textures mit diff.jpg, nor.jpg und arm.jpg; Modelle: assets/models/<Name>.glb
+const PAKETE = {
+  waffen: { models: ['wolf', 'luchs', 'falke', 'keiler', 'adler', 'natter', 'kobra', 'karambit', 'butterfly', 'nashorn', 'habicht', 'he', 'flash', 'smoke', 'brand'] },
+  spiel: { models: ['crates', 'target', 'props', 'soldier', 'ammo'] },
+  geraet: { models: ['hornisse', 'f22', 'bomber', 'atombombe', 'drohne', 'heli', 'panzer', 'transport', 'chute'] },
+  arena: { textures: ['sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001', 'rusty_corrugated_iron'] },
+  boden: { textures: ['gras'] },
+  baeume: { models: [], textures: [] },
+  buesche: { models: [], textures: [] },
+  haeuser: { models: [], textures: [] },
+  landschaft: { models: [], textures: [] },
+  himmel: { models: [], textures: [] },
+  effekte: { models: [], textures: [] },
+};
+export const TEXTURE_SETS = Object.values(PAKETE).flatMap((p) => p.textures || []);
+export const MODELS = Object.values(PAKETE).flatMap((p) => p.models || []);
+
+// Feinere Fassungen einzelner Texturen: '<Ordner>/<diff|nor|arm>' -> Datei <diff|nor|arm>_fein.jpg im selben Ordner, ab
+// dieser Grafikstufe (3 hoch, 4 Ultra). Sie werden erst geladen, wenn jemand die Stufe einstellt (refine).
+const FEIN = {
+};
+
+/**
+ * Texturen passend zur Grafikstufe: ab Hoch bzw. Ultra die feinen Fassungen nachladen und in dieselbe Textur einsetzen
+ * (alle Materialien zeigen sie dann von selbst), darunter wieder die kleinen. Schwache Rechner laden sie nie.
+ */
+export async function refine(assets, level) {
+  assets.fine ||= new Map();
+  const loader = new THREE.ImageLoader();
+  await Promise.all(Object.entries(FEIN).map(async ([key, from]) => {
+    const [id, kind] = key.split('/');
+    const t = assets.textures[id]?.[kind];
+    if (!t) return;
+    let f = assets.fine.get(key);
+    if (!f) assets.fine.set(key, (f = { small: t.image, big: null, on: false, want: false }));
+    f.want = level >= from;
+    if (f.want && !f.big) f.big = await loader.loadAsync(`${BASE}textures/${id}/${kind}_fein.jpg`).catch(() => null);
+    if (f.want === f.on || (f.want && !f.big)) return;
+    f.on = f.want;
+    // andere Größe: alte Textur auf der Grafikkarte erst freigeben
+    t.dispose();
+    t.image = f.on ? f.big : f.small;
+    t.needsUpdate = true;
+  }));
+}
 
 export async function loadAssets(renderer, onProgress) {
   const manager = new THREE.LoadingManager();

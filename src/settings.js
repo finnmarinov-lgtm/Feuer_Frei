@@ -20,6 +20,8 @@ export const QUALITY = {
   // Schatten und Verdeckung, dichteres Gras
   ultra: { label: 'Ultra', pixelRatio: 2, shadowSize: 8192, ao: true, fineAo: true, msaa: 4, staticShadows: false, aniso: 16, bloom: 0.5 },
 };
+/** Grafikstufe als Zahl: 0 sehr niedrig, 1 niedrig, 2 mittel, 3 hoch, 4 Ultra */
+export const LEVEL = Object.fromEntries(Object.keys(QUALITY).map((k, i) => [k, i]));
 
 // Anteil der Bildschirmauflösung, in dem gezeichnet wird (hilft schwachen Grafikchips am meisten);
 // 'auto': passend zum Rechner, schon beim Start, und beim Spielen nachgeregelt (siehe engine/leistung.js)
