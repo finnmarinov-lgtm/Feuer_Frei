@@ -144,7 +144,7 @@ export class Game {
     this.airstrikes = new Airstrikes(this);
     // Abschussserien: Spähdrohne, Atombombe (Flug im Bomber, Fall und Explosion) und die Umgebung, die
     // man nur aus der Luft sieht
-    this.landscape = new Landscape(this.scene, this.env.sunDir);
+    this.landscape = new Landscape(this.scene, this.env.sunDir, assets);
     // dieselbe Umgebung als Rundblick für die Sicht am Boden
     this.panorama = new Panorama(renderer.renderer, this.scene, this.env, this.landscape);
     this.drones = new Drones(this);
@@ -252,6 +252,7 @@ export class Game {
     // die Umgebung für die Luftansicht: gleich mit bauen, sonst hinge das Spiel beim Einsteigen
     this.landscape.build();
     this.landscape.prepare(r);
+    this.arena.onDetail((level) => this.landscape.detail(level));
     this.panorama.build();
     for (const t of Object.values(this.grenades.templates)) moved.push([t, extra]);
     // die laufenden Ketten der Panzer (Kettenglieder und Räder als InstancedMesh, auch ausgebrannt)

@@ -198,7 +198,7 @@ def zweig_olive(rng):
             ll = rng.uniform(0.046, 0.066, len(ks)) * (0.72 + 0.28 * np.minimum(1, (lang - ks) / 0.05 + 0.3))
             blaetter(t, P + rho * 0.0015, D, N, ll, ll * rng.uniform(0.2, 0.27, len(ks)),
                      lambda x: np.clip(4 * x * (1 - x), 0, 1) ** 0.72 * (1.08 - 0.22 * x) + 0.03, 0.22, rng.uniform(-0.06, 0.16, len(ks)),
-                     farben(rng, len(ks), [0.135, 0.165, 0.082], 0.2, 0.06), farben(rng, len(ks), [0.36, 0.39, 0.3], 0.1))
+                     farben(rng, len(ks), [0.122, 0.158, 0.068], 0.2, 0.06), farben(rng, len(ks), [0.26, 0.3, 0.195], 0.1))
     return t.fertig()
 
 
@@ -228,8 +228,8 @@ def zweig_pinie(rng):
             e = (eps + k * 0.03)[:, None]
             D = norm(U * np.cos(e) + rho * np.sin(e))
             alt = (u < 0.42)[:, None]
-            c = farben(rng, n, [0.125, 0.172, 0.045], 0.2, 0.05)
-            c = np.where(alt, c * [0.66, 0.66, 0.7], c)
+            c = farben(rng, n, [0.108, 0.162, 0.045], 0.2, 0.05)
+            c = np.where(alt, c * [0.5, 0.5, 0.55], c)
             c = np.where((rng.random((n, 1)) < 0.03) & alt, np.array([[0.27, 0.15, 0.06]]), c)
             rohre(t, P, D, rng.uniform(0.098, 0.135, n), np.full(n, 0.0015), lambda x: 1.05 - 0.75 * x ** 2.2, c * 0.86, c * [1.24, 1.2, 1.1],
                   seiten=3, nt=3, G=U, bieg=rng.uniform(0.04, 0.2, n))
@@ -377,32 +377,45 @@ def dreibein(D, F):
 
 
 def bueschel(zweig, rng, n, R, laenge, tief=0.55, hoch=1.0):
-    """viele Zweige, die von einer Mitte nach vorn und zu den Seiten zeigen: ein Stück Krone von außen gesehen"""
+    """viele Zweige, die von einer Mitte nach vorn und zu den Seiten zeigen: ein Stück Krone von außen gesehen. Den Rand
+    bilden ganze Zweigspitzen, in Lappen verschieden weit draußen: Einem geraden Rand sähe man das Viereck der Karte an"""
     t = Teile()
+    la = rng.uniform(0, 6.28, 2)
     for i in range(n):
-        z = 1 - (i + 0.5) / n * 1.18
+        z = 1 - (i + 0.5) / n * 1.12
         phi = i * GOLD + rng.normal(0, 0.2)
         rho = math.sqrt(max(0, 1 - z * z))
         c, s = math.cos(phi), math.sin(phi)
-        # bis in die Ecken des Felds: Quadrat statt Kreis
-        ecke = 1 / max(abs(c), abs(s)) ** 0.75
+        grenze = R * (0.95 + 0.13 * math.sin(3 * phi + la[0]) + 0.09 * math.sin(7 * phi + la[1]))
         d = np.array([c * rho, s * rho, z])
-        spitze = np.array([c * rho * R * ecke, s * rho * R * ecke * hoch, z * R * tief])
-        D = norm(d * [1, 1, 0.75] + rng.normal(0, 0.16, 3) + np.array([0, 0.12, 0]))
-        F = Z + rng.normal(0, 0.45, 3) + np.array([0, 0.3, 0])
-        s1 = laenge * rng.uniform(0.86, 1.1)
-        t.dazu(zweig, dreibein(D, F), spitze - D * 0.5 * s1, s1)
+        ort = np.array([c * rho * R, s * rho * R * hoch, z * R * tief])
+        D = norm(d * [1, 1, 0.75] + rng.normal(0, 0.16, 3) + np.array([0, 0.3, 0]))
+        M = dreibein(D, Z + rng.normal(0, 0.45, 3) + np.array([0, 0.3, 0]))
+        s1 = laenge * rng.uniform(0.72, 1.08)
+        for _ in range(12):
+            v = zweig[0] @ M.T * s1 + ort - D * 0.5 * s1
+            if np.percentile(np.hypot(v[:, 0], v[:, 1]), 99.5) < grenze:
+                break
+            ort, s1 = ort * [0.92, 0.92, 1], s1 * 0.97
+        t.dazu(zweig, M, ort - D * 0.5 * s1, s1)
     return t.fertig()
 
 
 def bueschel_zypresse(zweig, rng):
     t = Teile()
-    for y in np.arange(-0.72, 0.4, 0.105):
-        for x in (-0.31, -0.1, 0.1, 0.31):
+    for y in np.arange(-0.74, 0.36, 0.1):
+        for x in (-0.3, -0.1, 0.1, 0.3):
             x1 = x + rng.normal(0, 0.05)
-            D = norm(np.array([x1 * 0.75 + rng.normal(0, 0.1), 1, rng.uniform(0.0, 0.5)]))
-            s = rng.uniform(0.85, 1.15)
-            t.dazu(zweig, dreibein(D, Z + rng.normal(0, 0.4, 3)), np.array([x1 * 0.85, y + rng.normal(0, 0.04), rng.uniform(-0.25, 0.1)]), s)
+            D = norm(np.array([x1 * 0.6 + rng.normal(0, 0.1), 1, rng.uniform(0.0, 0.5)]))
+            s = rng.uniform(0.68, 1.1)
+            T = np.array([x1 * 0.85, y + rng.normal(0, 0.05), rng.uniform(-0.25, 0.1)])
+            M = dreibein(D, Z + rng.normal(0, 0.4, 3))
+            for _ in range(12):
+                v = zweig[0] @ M.T * s + T
+                if np.percentile((np.abs(v[:, 0]) / 0.5) ** 2.2 + (np.abs(v[:, 1]) / 0.8) ** 2.2, 99.5) < 1:
+                    break
+                T, s = T * [0.9, 0.93, 1], s * 0.96
+            t.dazu(zweig, M, T, s)
     return t.fertig()
 
 
@@ -412,7 +425,7 @@ def einpassen(teil, feld, mitte):
     x0, y0, w, h = FELDER[feld]
     if mitte:
         # einzelne Spitzen dürfen herausragen, sie fallen weg
-        k = min((w / 2 - RAND) / np.percentile(np.abs(v[:, 0]), 98.5), (h / 2 - RAND) / np.percentile(np.abs(v[:, 1]), 98.5))
+        k = min((w / 2 - RAND) / np.percentile(np.abs(v[:, 0]), 99.8), (h / 2 - RAND) / np.percentile(np.abs(v[:, 1]), 99.8))
         px, py = x0 + w / 2 + v[:, 0] * k, y0 + h / 2 - v[:, 1] * k
     else:
         lo, hi = 0.0, np.percentile(v[:, 1], 99.7)
@@ -619,6 +632,12 @@ def zweige():
         print(name, len(q), 'Vierecke, Feld', [round(m, 2) for m in masse[name]], 'm')
     szene(BLATT, 16)
     kamera((2, 1, 20), (2, 1, 0), 4)
+    # Himmel und etwas Sonne von oben: Jedes Büschel wird oben hell, unten und in den Lücken dunkel
+    sonne = bpy.data.lights.new('sonne', 'SUN')
+    sonne.energy, sonne.angle = 2.4, 1.1
+    so = bpy.data.objects.new('sonne', sonne)
+    so.rotation_euler = (math.radians(-50), 0, 0)
+    bpy.context.scene.collection.objects.link(so)
     m_farbe = stoff('farbe', lambda nt: _leuchten(nt, _attr(nt)))
     m_norm = stoff('normale', lambda nt: _leuchten(nt, _normale(nt)))
 
@@ -643,8 +662,8 @@ def zweige_fertig():
     farbe, nor, licht = d['farbe'], d['nor'], d['licht']
     a = np.clip(farbe[..., 3], 0, 1)
     # Verschattung der Blätter untereinander: in der Tiefe dunkler, aber nie schwarz
-    ao = np.clip(licht[..., :3].mean(-1), 0, 1)
-    k = 0.32 + 0.78 * ao ** 0.8
+    ao = np.clip(licht[..., :3].mean(-1) / 1.5, 0, 1.15)
+    k = 0.15 + 1.08 * ao
     rgb = farbe[..., :3] * k[..., None]
     bild = np.concatenate([srgb(rgb), a[..., None]], -1)
     webp(bild, os.path.join(TMP, 'zweige.webp'), 84)
@@ -723,9 +742,9 @@ def rinde_olive():
     h = 1 - np.exp(-furche * 1.5)
     risse = np.abs(_rauschen(3, 10, 130, 0.7, 5))
     h = h * 0.75 + 0.25 * (1 - np.exp(-risse * 2.2)) + 0.05 * _rauschen(4, 30, 200, 0.3)
-    c = _mische([0.10, 0.085, 0.07], [0.36, 0.33, 0.285], _stufe(h, 0.08, 0.85))
+    c = _mische([0.075, 0.057, 0.042], [0.25, 0.202, 0.152], _stufe(h, 0.08, 0.85))
     fl = _stufe(_rauschen(5, 3, 60, 1.1), 0.7, 1.7) * _stufe(h, 0.35, 0.7)
-    c = _mische(c, [0.47, 0.48, 0.41], fl * 0.7)
+    c = _mische(c, [0.3, 0.29, 0.22], fl * 0.55)
     c = c * (1 + 0.09 * _rauschen(6, 2, 8, 0.5))[..., None]
     return h, c, 5.5
 
@@ -744,7 +763,7 @@ def rinde_pinie():
     ton = r.uniform(0, 1, nr.max() + 1)[nr] * 0.5 + schicht * 0.5
     c = _mische([0.21, 0.105, 0.06], [0.42, 0.265, 0.17], ton * 0.8 + 0.1 * fein)
     # Oberseite der Platten verwittert grau, frische Bruchstellen orange
-    c = _mische(c, [0.4, 0.35, 0.3], _stufe(schicht + 0.12 * fein, 0.62, 0.98) * 0.75)
+    c = _mische(c, [0.34, 0.25, 0.19], _stufe(schicht + 0.12 * fein, 0.62, 0.98) * 0.6)
     c = _mische(c, [0.46, 0.22, 0.09], _stufe(0.3 - schicht + 0.12 * fein, 0.0, 0.3) * 0.55)
     c = _mische([0.055, 0.035, 0.026], c, _stufe(platte * (0.55 + 0.45 * blatt), 0.12, 0.72))
     return h, c, 7.0
@@ -1020,18 +1039,18 @@ class Krone:
         return np.concatenate(out)
 
 
-def zweige_verteilen(K, A, kr, feld, n, lang, rng, dick=0.02, aus=0.55, quer_=0.85, auf=0.15, folge=0.35, biegung=(-0.25, 0.1)):
+def zweige_verteilen(K, A, kr, feld, n, lang, rng, dick=0.02, aus=0.55, quer_=0.85, auf=0.15, folge=0.35, biegung=(-0.25, 0.1), oben=0.0, streu=0.2):
     """Zweige an die dünnen Äste setzen: schräg nach außen, die Fläche ungefähr zur Hülle"""
     kand = np.where((A.r < dick) & (np.arange(len(A.r)) >= A.stamm))[0]
     b, q = kr.ballen(A.P[kand])
-    g = 0.2 + np.minimum(q, 1.3) ** 2
+    g = (0.2 + np.minimum(q, 1.3) ** 2) * np.maximum(0.12, 1 + oben * kr.aussen(A.P[kand], b)[:, 1])
     w = rng.choice(len(kand), n, p=g / g.sum())
     i, b = kand[w], b[w]
     p = A.P[i] + (A.P[A.E[i]] - A.P[i]) * rng.random((n, 1))
     out = kr.aussen(p, b)
     t = norm(np.cross(out, norm(rng.normal(size=(n, 3)))))
     D = norm(out * aus * rng.uniform(0.5, 1.5, (n, 1)) + t * quer_ + norm(A.P[i] - A.P[A.E[i]]) * folge + OBEN * auf)
-    L = lang * rng.uniform(0.8, 1.2, n)
+    L = lang * rng.uniform(1 - streu, 1 + streu, n)
     F = out + rng.normal(0, 0.34, (n, 3))
     K.add(p - D * L[:, None] * 0.06, D, F, L, feld, kr.normale(p + D * L[:, None] * 0.5, b), rng.uniform(*biegung, n), rng=rng)
 
@@ -1068,7 +1087,7 @@ def verschatten(K, punkte, zelle=0.2, dichte=0.5):
     schritt = np.arange(0.12, 3.0, 0.22)
     out, summe = np.zeros(len(punkte)), 0
     for d in kugel(42):
-        w = 0.4 + 0.6 * d[1] if d[1] > 0 else 0.3 * (1 + 0.6 * d[1])
+        w = 0.4 + 0.6 * d[1] if d[1] > 0 else 0.16 * (1 + 0.6 * d[1])
         i = np.clip(((punkte[:, None] + d * schritt[:, None] - lo) / zelle).astype(int), 0, n - 1)
         out += w * np.exp(-G[i[..., 0], i[..., 1], i[..., 2]].sum(1) * 0.22 * dichte)
         summe += w
@@ -1105,17 +1124,17 @@ def baum_olive(seed):
     t = (y + 0.15) / 1.45
     stamm = np.stack([math.cos(wl) * lehn * t ** 1.4 + 0.03 * np.sin(y * 3.4 + seed), y, math.sin(wl) * lehn * t ** 1.4 + 0.03 * np.cos(y * 2.9 + seed)], 1)
     kopf = stamm[-1]
-    C, R = [[kopf[0] * 0.6, 3.22, kopf[2] * 0.6]], [[0.92, 0.6, 0.92]]
-    m = 6
+    C, R = [[kopf[0] * 0.6, 3.3, kopf[2] * 0.6]], [[0.74, 0.56, 0.74]]
+    m = 7
     w0 = rng.uniform(0, 6)
     for i in range(m):
-        a, q = w0 + i / m * 2 * math.pi + rng.normal(0, 0.16), rng.uniform(1.12, 1.42)
-        C.append([math.cos(a) * q, rng.uniform(2.5, 2.98), math.sin(a) * q])
-        R.append([rng.uniform(0.7, 0.92), rng.uniform(0.46, 0.6), rng.uniform(0.7, 0.92)])
+        a, q = w0 + i / m * 2 * math.pi + rng.normal(0, 0.16), rng.uniform(1.0, 1.42)
+        C.append([math.cos(a) * q, 2.62 + 0.36 * (i % 2) + rng.normal(0, 0.1), math.sin(a) * q])
+        R.append([rng.uniform(0.56, 0.78), rng.uniform(0.46, 0.62), rng.uniform(0.56, 0.78)])
     for i in range(3):
         a = w0 + 0.5 + i * 2.1 + rng.normal(0, 0.3)
-        C.append([math.cos(a) * 0.75, rng.uniform(3.2, 3.45), math.sin(a) * 0.75])
-        R.append([0.62, 0.44, 0.62])
+        C.append([math.cos(a) * 0.85, rng.uniform(3.1, 3.5), math.sin(a) * 0.85])
+        R.append([0.56, 0.42, 0.56])
     kr = Krone(C, R, (0, 2.55, 0), (2.1, 1.15, 2.1))
     A = Astwerk(stamm)
     aeste = 3 + seed % 2
@@ -1141,8 +1160,8 @@ def baum_olive(seed):
         rinden.append(T.fertig())
         K = Karten()
         if st < 2:
-            zweige_verteilen(K, A, kr, 'olive', (700, 300)[st], (0.62, 0.84)[st], rng, biegung=(-0.35, 0.1))
-        bueschel_verteilen(K, kr, 'olive_b', (3, 5, 6)[st], (0.95, 1.05, 1.2)[st], rng, (0.3, 0.45, 0.58)[st])
+            zweige_verteilen(K, A, kr, 'olive', (880, 350)[st], (0.56, 0.78)[st], rng, aus=0.8, biegung=(-0.35, 0.1), streu=0.38)
+        bueschel_verteilen(K, kr, 'olive_b', (2, 3, 6)[st], (0.85, 0.95, 1.16)[st], rng, (0.2, 0.3, 0.58)[st])
         karten.append(K.fertig())
     return abschliessen('olive', rinden, karten)
 
@@ -1192,8 +1211,8 @@ def baum_pinie(seed):
         rinden.append(T.fertig())
         K = Karten()
         if st < 2:
-            zweige_verteilen(K, A, kr, 'pinie', (860, 330)[st], (0.66, 0.92)[st], rng, 0.024, 0.75, 0.7, 0.42, biegung=(-0.12, 0.3))
-        bueschel_verteilen(K, kr, 'pinie_b', (3, 4, 4)[st], (0.95, 1.12, 1.34)[st], rng, (0.3, 0.42, 0.5)[st], -0.45)
+            zweige_verteilen(K, A, kr, 'pinie', (1150, 430)[st], (0.52, 0.74)[st], rng, 0.024, 0.6, 0.5, 0.8, biegung=(-0.12, 0.3), oben=0.45, streu=0.3)
+        bueschel_verteilen(K, kr, 'pinie_b', (2, 3, 5)[st], (0.8, 0.9, 1.2)[st], rng, (0.2, 0.3, 0.55)[st], -0.3, 0.35, OBEN if st == 2 else None)
         karten.append(K.fertig())
     return abschliessen('pinie', rinden, karten)
 
@@ -1240,7 +1259,9 @@ def baum_zypresse(seed):
             N = norm(out + OBEN * 0.22 + norm(rng.normal(size=(n, 3))) * 0.14)
             K.add(p - D * (L * 0.35)[:, None], D, F, L, feld, N, rng.uniform(-0.25, 0.05, n), rng=rng)
         if st < 2:
-            schale((800, 330)[st], 'zypresse', (0.62, 0.86)[st], (0.86, 0.82)[st], 0.3, 0.32, 8.1)
+            schale((900, 360)[st], 'zypresse', (0.58, 0.82)[st], (0.86, 0.82)[st], 0.3, 0.32, 8.1)
+        else:
+            schale(12, 'zypresse', 1.15, 0.6, 0.12, 6.7, 7.75)
         schale((40, 46, 56)[st], 'zypresse_b', (1.0, 1.15, 1.4)[st], (0.5, 0.62, 0.76)[st], 0.12, 0.62, 7.4)
         karten.append(K.fertig())
     return abschliessen('zypresse', rinden, karten)

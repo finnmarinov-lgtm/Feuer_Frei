@@ -17,9 +17,9 @@ const URL_NOR = `${import.meta.env.BASE_URL}assets/textures/baeume/zweige_nor.we
 
 // Laub: Helligkeit ganz innen, je Art; Ausschlag der Krone im Wind (m) und Höhe, ab der sie sich wiegt
 const ARTEN = {
-  olive: { innen: 0.4, wind: 0.07, ab: 1.2 },
-  pinie: { innen: 0.42, wind: 0.11, ab: 3 },
-  zypresse: { innen: 0.4, wind: 0.2, ab: 1 },
+  olive: { innen: 0.34, wind: 0.07, ab: 1.2 },
+  pinie: { innen: 0.27, wind: 0.11, ab: 3 },
+  zypresse: { innen: 0.34, wind: 0.2, ab: 1 },
   palme: { innen: 0.5, wind: 0.25, ab: 3 },
   laub: { innen: 0.36, wind: 0.14, ab: 2.5 },
   tanne: { innen: 0.4, wind: 0.2, ab: 3 },
@@ -76,6 +76,8 @@ function fertig(pos, nor, uv, col, wind, idx) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('aWind', new THREE.BufferAttribute(wind, 2));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
+  // bleibt für die nächste Karte (landscape.js räumt nur eigene Netze ganz weg)
+  g.userData.vorlage = true;
   return g;
 }
 
@@ -115,6 +117,8 @@ function laubGeometrie(q, info, wiegen, innen, teile) {
     const [fx, fy, fw, fh] = info.felder[A.getZ(i)];
     const halb = (L * fw) / fh / 2;
     m.copy(b).addScaledVector(d, L / 2);
+    // große Karten umspannen mehr von der Rundung der Krone, sonst stoßen verschieden helle Flächen aneinander
+    const rund = Math.min(1.1, 1.5 / L);
     // jede Karte etwas anders getönt, sonst wiederholt sich das Blätterbild sichtbar
     const ton = 0.93 + 0.14 * ((ph * 7.3) % 1), warm = 0.96 + 0.08 * ((ph * 13.7) % 1);
     for (let j = 0; j <= teile; j++) {
@@ -128,7 +132,7 @@ function laubGeometrie(q, info, wiegen, innen, teile) {
         const u = um ? 1 - q2 : q2;
         uv.set([(fx + 2 + u * (fw - 4)) / W, (fy + 2 + (1 - t) * (fh - 4)) / H], e * 2);
         col.set([ao * warm, ao, ao * (2 - warm)], e * 3);
-        p.sub(m).multiplyScalar(0.7 / L).add(h).normalize();
+        p.sub(m).multiplyScalar(rund).add(h).normalize();
         nor.set([p.x, p.y, p.z], e * 3);
       }
     }
@@ -232,8 +236,8 @@ function laubZusatz(m) {
     if (vBlende > 0.0 ? raster > vBlende : raster < -vBlende) discard;
   }`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-  material.specularColorBlended *= 0.5;
-  material.specularF90 = 0.22;`);
+  material.specularColorBlended *= 0.4;
+  material.specularF90 = 0.04;`);
   };
   m.customProgramCacheKey = () => key;
   return m;

@@ -25,9 +25,9 @@ const MASSE = {
 };
 // Farbe der Kronen (Faktor auf das Blätterbild): Grundton und wie weit einzelne Bäume davon abweichen
 const TON = {
-  olive: [[1.12, 1.12, 1.08], 0.1],
-  pinie: [[1.25, 1.22, 1.1], 0.1],
-  zypresse: [[1.2, 1.18, 1.1], 0.08],
+  olive: [[1.3, 1.32, 1.22], 0.1],
+  pinie: [[1.3, 1.34, 1.25], 0.1],
+  zypresse: [[1.45, 1.42, 1.3], 0.08],
 };
 const DEG = Math.PI / 180;
 const TAN0 = Math.tan(37 * DEG);
