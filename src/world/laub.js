@@ -395,8 +395,13 @@ function laubLicht() {
 		}${src.slice(k)}`;
 }
 
-/** volles Licht mit Glanz ab Hoch, darunter das sparsame */
+/** volles Licht mit Glanz ab Hoch, darunter das sparsame; dazu die Schärfe der Bilder bei schräg stehenden Zweigen */
 export function laubLichtStufe(m, level) {
+  const n = level < 2 ? 1 : level < 3 ? 2 : 8;
+  if (m.map && m.map.anisotropy !== n) {
+    m.map.anisotropy = n;
+    m.map.needsUpdate = true;
+  }
   const einfach = level < 3;
   if ('LAUB_EINFACH' in m.defines === einfach) return;
   if (einfach) m.defines.LAUB_EINFACH = '';
