@@ -32,6 +32,8 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
+const ggt = (a, b) => (b ? ggt(b, a % b) : a);
+
 const cache = new WeakMap();
 
 /** alle Vorlagen: { arten: { olive: [{ stufen: [{ rinde, laub }, ...], fern, hoehe, breit }, ...] }, ... } */
@@ -106,7 +108,11 @@ function laubGeometrie(q, info, wiegen, innen, teile) {
   const b = new THREE.Vector3(), d = new THREE.Vector3(), f = new THREE.Vector3(), s = new THREE.Vector3(), h = new THREE.Vector3();
   const p = new THREE.Vector3(), m = new THREE.Vector3();
   const hell = (ao) => innen + (1 - innen) * Math.min(1, ao / 255 / FREI) ** 0.8;
-  for (let i = 0, e = 0, o = 0; i < n; i++) {
+  // Karten quer durch die Krone gemischt: Schwache Stufen lassen einfach die letzten weg (sparen in baumStoffe)
+  let sprung = Math.round(n * 0.382) | 1;
+  while (ggt(sprung, n) > 1) sprung += 2;
+  for (let z = 0, e = 0, o = 0; z < n; z++) {
+    const i = (z * sprung) % n;
     b.set(P.getX(i), P.getY(i), P.getZ(i)).multiplyScalar(info.mass);
     d.set(D.getX(i), D.getY(i), D.getZ(i)).normalize();
     f.set(F.getX(i), F.getY(i), F.getZ(i));
@@ -137,7 +143,7 @@ function laubGeometrie(q, info, wiegen, innen, teile) {
       }
     }
     for (let j = 0; j < teile; j++, o += 6) {
-      const a = i * reihe + j * 2;
+      const a = z * reihe + j * 2;
       idx.set([a, a + 1, a + 3, a, a + 3, a + 2], o);
     }
   }
@@ -257,7 +263,12 @@ export function baumStoffe(assets) {
   let jetzt = -1;
   S.stufe = (level) => {
     jetzt = level;
-    const map = baumTextur(v, 'zweige', level < 3);
+    const map = baumTextur(v, 'zweige', level < 2);
+    // Pinien stehen im Wald dicht hintereinander: auf schwachen Stufen ein Fünftel weniger Büschel
+    for (const { stufen } of v.arten.pinie) {
+      const g = stufen[2].laub;
+      g.setDrawRange(0, level < 2 ? Math.floor((g.index.count / 6) * 0.8) * 6 : Infinity);
+    }
     const setze = (m, was) => {
       let neu = false;
       for (const [k, w] of Object.entries(was)) {
