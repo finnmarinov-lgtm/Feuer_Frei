@@ -547,7 +547,7 @@ STUFEN = {
     'fern': [(POLSTER, 40, 0.09, 0.70)],
 }
 TRIEBE = 15
-KERN = {'rund': 0.30, 'hecke': 0.29, 'hoch': 0.26}
+KERN = {'rund': 0.36, 'hecke': 0.34, 'hoch': 0.36}
 
 
 class Huelle:
@@ -596,16 +596,19 @@ def ballen(form, rng):
             L.append([(k / 5 - 0.5) * b * 1.3 + u(-0.1, 0.1) * b, u(-0.42, 0.42) * t, h * u(0.56, 0.78), b * u(0.13, 0.21), t * u(0.26, 0.42), h * u(0.18, 0.26)])
         for k in range(4):
             L.append([u(-0.75, 0.75) * b, (1 if k % 2 else -1) * u(0.45, 0.6) * t, h * u(0.2, 0.42), b * u(0.16, 0.25), t * u(0.32, 0.42), h * u(0.26, 0.4)])
-    elif form == 'hoch':
-        L.append([0, 0, h * 0.25, b * 0.72, t * 0.72, h * 0.38])
-        L.append([u(-0.15, 0.15) * b, u(-0.15, 0.15) * t, h * 0.54, b * 0.60, t * 0.60, h * 0.26])
-        ring(4, (0.46, 0.60), (0.16, 0.38), (0.34, 0.46), (0.20, 0.28), a0)
-        ring(3, (0.30, 0.52), (0.44, 0.64), (0.30, 0.42), (0.13, 0.20), a0 + 0.8)
-        ring(3, (0.08, 0.34), (0.74, 0.88), (0.24, 0.38), (0.10, 0.15), a0 + 1.7)
     else:
-        L.append([0, 0, h * 0.34, b * 0.68, t * 0.68, h * 0.42])
-        ring(6, (0.44, 0.60), (0.20, 0.42), (0.32, 0.46), (0.30, 0.42), a0)
-        ring(4, (0.16, 0.40), (0.58, 0.80), (0.25, 0.40), (0.17, 0.25), a0 + 0.5)
+        # zwei bis drei verschmolzene Kuppen, jede anders hoch, dazu niedrige Ballen am Rand, die am Boden breit auslaufen
+        hoch = form == 'hoch'
+        kuppen = [(0.26, 1.0, 0.46), (0.44, 0.78, 0.40), (0.50, 0.60, 0.38)] if hoch else [(0.26, 1.0, 0.50), (0.44, 0.84, 0.44), (0.50, 0.66, 0.42)]
+        L.append([0, 0, h * 0.24, b * 0.66, t * 0.66, h * 0.36])
+        for k, (w, top, r) in enumerate(kuppen):
+            a = a0 + k * 2.2 + u(-0.3, 0.3)
+            x, y = math.cos(a) * w * b, math.sin(a) * w * t
+            for f, g in ((0.52, 1.0), (0.80, 0.72)) if hoch else ((0.62, 0.86),):
+                L.append([x + u(-0.07, 0.07) * b, y + u(-0.07, 0.07) * t, h * top * f, r * g * b, r * g * t, h * top * (1.0 - f) * 1.0])
+            L.append([x * 1.1, y * 1.1, h * top * 0.32, r * 1.05 * b, r * 1.05 * t, h * top * 0.42])
+        ring(6, (0.58, 0.70), (0.08, 0.20), (0.32, 0.42), (0.20, 0.30), a0 + 0.4)
+        ring(3, (0.34, 0.56), (0.36, 0.58), (0.20, 0.30), (0.10, 0.16) if hoch else (0.14, 0.22), a0 + 1.2)
     return Huelle(L)
 
 
@@ -650,7 +653,7 @@ def verdeckung(H, p, h):
             offen = np.minimum(offen, np.where(q[:, 2] < 0, 0.35, 1 - stufe(-H.an(q)[0], 0.0, 0.10)))
         frei += w * offen
         summe += w
-    return (0.28 + 0.72 * stufe(d, -0.40, 0.02)) * (0.22 + 0.78 * stufe(frei / summe, 0.30, 0.98)), n, d
+    return (0.36 + 0.64 * stufe(d, -0.40, 0.02)) * (0.38 + 0.62 * stufe(frei / summe, 0.25, 0.95)), n, d
 
 
 def zweigkarten(H, rng, p, zelle, L, form, wuchs, trieb=False):
@@ -762,7 +765,7 @@ class Holz:
             k = np.stack([(q - q.mean(0)) @ s, (q - q.mean(0)) @ o], 1) / 0.8
             k = k * min(1, 0.24 / np.abs(k).max()) + [0.5, 0.42] + rng.uniform(-0.08, 0.08, 2)
             uv = np.stack([k[:, 0] / 8, (Y_POLSTER + k[:, 1]) / 4], 1)
-            hell = 0.30 + 0.24 * stufe(q[:, 2] / h, 0.05, 0.75)
+            hell = 0.36 + 0.26 * stufe(q[:, 2] / h, 0.05, 0.75)
             self.add(q, nrm(H.an(q)[1] + Z * 0.25), uv, np.repeat(hell[:, None], 3, 1), [(0, 1, 2)])
 
     def ablage(self):

@@ -17,9 +17,13 @@ const ORT = `${import.meta.env.BASE_URL}assets/textures/buesche/`;
 const SPALTEN = 8;
 const MASTIX = 0, MYRTE = 1, ZISTROSE = 2, ERDBEERBAUM = 3, LORBEER = 4, ROSMARIN = 5, GINSTER = 6, OLEANDER = 7;
 const FORMEN = ['rund', 'hecke', 'hoch'];
+// halbe Breite, halbe Tiefe und Höhe (m) bei Größe 1, wie in blender/buesche.py
+const MASSE = [[1.05, 1.05, 1.25], [1.6, 0.9, 1.15], [0.85, 0.85, 1.75]];
 const FEINHEIT = ['nah', 'mittel', 'fern'];
 // aufrechter Wuchs (b), die anderen wachsen locker (a)
 const STRAFF = new Set([ROSMARIN, GINSTER, OLEANDER]);
+// Aufhellung der dunkelgrünen Arten: im Schatten sollen sie grün bleiben
+const HELL = [1.3, 1.34, 1.02, 1.22, 1.24, 1.1, 1.06, 1.06];
 // was wo wächst (mehrfach genannt = häufiger)
 const GEGEND = {
   dorf: [OLEANDER, OLEANDER, LORBEER, LORBEER, MYRTE, ROSMARIN, GINSTER],
@@ -37,10 +41,22 @@ const RESERVE = 0.8;
 const ZELLEN = [[0.5, 0.0015], [0.7344, 0.502], [0.9688, 0.7364]];
 const U0 = 1.5 / 2048, U1 = 1 / SPALTEN - 1.5 / 2048;
 
+// Ausschlag im Wind (aWind: x Triebspitze, y Zufall je Karte, z und w halbe Breite und Tiefe des Buschs durch 2). Steht die
+// Kamera im Busch, fallen dort gut die Hälfte der Karten weg: Wer sich versteckt, sieht hinaus, alle anderen sehen den
+// Busch ganz (der Schatten auch, dort steht die Kamera in der Sonne)
 const WIND_LAUB = {
-  pars: 'attribute float aArt;\nattribute vec4 aWind;',
-  // der ganze Busch wiegt sich nach oben hin mehr, die Triebspitzen schwingen zusätzlich
-  flex: '(0.045 * smoothstep(0.1, 1.6, position.y) + 0.05 * aWind.x)',
+  pars: `attribute float aArt;
+attribute vec4 aWind;
+float buschWind(inout vec3 t) {
+  #ifdef USE_INSTANCING
+  vec3 k = cameraPosition - instanceMatrix[3].xyz;
+  vec2 q = vec2(dot(k, instanceMatrix[0].xyz) / dot(instanceMatrix[0], instanceMatrix[0]), dot(k, instanceMatrix[2].xyz) / dot(instanceMatrix[2], instanceMatrix[2]));
+  float drin = (1.0 - smoothstep(0.75, 1.05, length(q / (2.0 * aWind.zw)))) * step(k.y, 2.4);
+  if (aWind.y < 0.6 * drin) t = vec3(0.0);
+  #endif
+  return 0.045 * smoothstep(0.1, 1.6, position.y) + 0.05 * aWind.x;
+}`,
+  flex: 'buschWind(transformed)',
   phase: 'aWind.y',
 };
 const WIND_HOLZ = { pars: 'attribute float aArt;', flex: '(0.045 * smoothstep(0.1, 1.6, position.y))' };
@@ -115,7 +131,8 @@ function artSpalte(m) {
  * Aus den Zweigkarten (buesche.glb: ein Punkt je Karte mit Spitze, Seite, Biegung und den Normalen der vier Ecken) ein
  * Netz spannen. reihen: Ecken längs; 3 = in der Mitte gebogen, nur von nahem.
  */
-function aufspannen(punkte, reihen) {
+function aufspannen(punkte, reihen, form) {
+  const [halbB, halbT] = MASSE[form];
   const a = punkte.geometry.attributes;
   const F = a.position.array, S = a._spitze.array, Q = a._seite.array, K = a._art.array;
   const N = [a._n0.array, a._n1.array, a._n2.array, a._n3.array];
@@ -150,6 +167,8 @@ function aufspannen(punkte, reihen) {
         uv[v * 2 + 1] = 65535 * (v0 + (v1 - v0) * t);
         wind[v * 4] = 255 * t * (zelle === 2 ? 0.3 : 1);
         wind[v * 4 + 1] = K[k4 + 1];
+        wind[v * 4 + 2] = 127.5 * halbB;
+        wind[v * 4 + 3] = 127.5 * halbT;
       }
       if (j) {
         idx.set([v - 4, v - 3, v - 1, v - 4, v - 1, v - 2], i);
@@ -243,9 +262,7 @@ export function buildBushes(arena, list, r) {
   let neu = true, kamera = null;
 
   for (const [x, z, s = 1, kind = 0] of list) {
-    const w = (kind === 1 ? 1.6 : kind === 2 ? 0.85 : 1.05) * s;
-    const h = (kind === 2 ? 1.75 : kind === 1 ? 1.15 : 1.25) * s;
-    const d = (kind === 1 ? 0.9 : kind === 2 ? 0.85 : 1.05) * s;
+    const [w, d, h] = MASSE[kind].map((v) => v * s);
     const yaw = drehungWieBisher(r, kind, w, h, d);
     const first = bushes.length;
     // für die Sicht der KI: eine Kugel, bei der Hecke zwei
@@ -259,11 +276,11 @@ export function buildBushes(arena, list, r) {
     const art = artFuer(x, z, kind, z0());
     const name = `${FORMEN[kind]}_${STRAFF.has(art) ? 'b' : 'a'}`;
     let g = gruppen.get(name);
-    if (!g) gruppen.set(name, (g = { name, zahl: 0, netze: [] }));
+    if (!g) gruppen.set(name, (g = { name, kind, zahl: 0, netze: [] }));
     g.zahl++;
     // Hecken liegen wie bisher, die anderen dürfen sich beliebig drehen
     const dreh = kind === 1 ? -yaw + (z0() < 0.5 ? Math.PI : 0) : z0() * Math.PI * 2;
-    const hell = 0.9 + 0.2 * z0(), warm = (z0() - 0.5) * 0.14;
+    const hell = HELL[art] * (0.9 + 0.2 * z0()), warm = (z0() - 0.5) * 0.14;
     const b = {
       x, z, g, art: art / SPALTEN, fein: -1, weit: 0,
       farbe: [hell * (1 + warm), hell, hell * (1 - warm)],
@@ -299,7 +316,7 @@ export function buildBushes(arena, list, r) {
     const karten = modell.getObjectByName(`${g.name}_${FEINHEIT[fein]}`), kern = modell.getObjectByName(`${g.name}_${FEINHEIT[fein]}_holz`);
     const art = new THREE.InstancedBufferAttribute(new Float32Array(g.zahl), 1);
     const farben = new THREE.InstancedBufferAttribute(new Float32Array(g.zahl * 3), 3);
-    const paar = [[aufspannen(karten, fein ? 2 : 3), laub, laubSchatt], [teilen(kern.geometry), holz, holzSchatt]].map(([geo, mat, schatt], i) => {
+    const paar = [[aufspannen(karten, fein ? 2 : 3, g.kind), laub, laubSchatt], [teilen(kern.geometry), holz, holzSchatt]].map(([geo, mat, schatt], i) => {
       geo.setAttribute('aArt', art);
       const m = new THREE.InstancedMesh(geo, mat, g.zahl);
       m.name = i ? 'Insel_buschholz' : 'Insel_busch';

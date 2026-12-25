@@ -14,7 +14,7 @@ const PAKETE = {
   arena: { textures: ['sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001', 'rusty_corrugated_iron'] },
   boden: { textures: ['gras'] },
   baeume: { models: [], textures: [] },
-  buesche: { models: ['buesche'], textures: [] },
+  buesche: { models: ['buesche'], textures: ['kalkfels'] },
   haeuser: { models: [], textures: [] },
   landschaft: { models: [], textures: [] },
   himmel: { models: [], textures: [] },
