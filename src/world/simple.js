@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SHADE, SHADE_FRAG_PARS, SHADE_VERT_PARS, SNOW_COLOR } from './shade.js';
 import { WIND, windVertex } from './wind.js';
-import { BODEN_EINFACH } from './boden.js';
+import { BODEN_EINFACH, KACHEL, PFLASTER, PFLASTER_EINFACH } from './bodenglsl.js';
 
 // Sparsame Oberfläche der Arena für die Grafikstufe "Sehr niedrig": Farbe aus der Textur, Sonne mit
 // Schatten und das Umgebungslicht als grobe Näherung. Sonne und Umgebungslicht rechnet schon der
@@ -87,6 +87,9 @@ uniform sampler2D map;
 #ifdef SIMPLE_BODEN
 ${BODEN_EINFACH}
 #endif
+#ifdef SIMPLE_PFLASTER
+${PFLASTER_EINFACH}
+#endif
 varying vec2 vUvS;
 varying vec3 vAmb;
 varying vec3 vSun;
@@ -97,7 +100,11 @@ ${SHADE_FRAG_PARS}
 void main() {
   #ifdef SIMPLE_BODEN
   // Boden der Insel: Farbe aus der Bodenkarte, Gras und Wege gemischt wie im normalen Material (boden.js)
-  vec4 tex = vec4(bodenEinfach(map, vUvS), 1.0);
+  vec4 tex = vec4(bodenNah(vec2(vUvS.x, -vUvS.y) * ${KACHEL.toFixed(3)}), 1.0);
+  #elif defined(SIMPLE_PFLASTER)
+  // Dorfplatz: eigener Ton je Platte, am Rand fehlen welche (bodenglsl.js)
+  float platteH;
+  vec4 tex = vec4(pflasterNah(map, vec2(vUvS.x, -vUvS.y) * ${PFLASTER.toFixed(1)}, 1.0 / gl_FragCoord.w, platteH), 1.0);
   #elif defined(SIMPLE_MAP)
   vec4 tex = texture2D(map, vUvS);
   #ifdef SIMPLE_ALPHA
@@ -148,7 +155,7 @@ export function simpleMaterial(full) {
   let m = cache.get(full);
   if (m) return m;
   const defines = {};
-  // Zusätze einzelner Materialien: boden = Werte für den Inselboden (boden.js), luma = Kalkputz
+  // Zusätze einzelner Materialien: boden, pflaster = Werte für Inselboden und Dorfplatz (boden.js), luma = Kalkputz
   const extra = full.userData.simple || {};
   if (full.map) defines.SIMPLE_MAP = '';
   // Arena: Schattierung aus der Karte von oben (shade.js)
@@ -157,6 +164,7 @@ export function simpleMaterial(full) {
   // Büsche: Spalte der Pflanzenart im Blätterbild je Instanz
   if (extra.uv) defines.SIMPLE_UV = extra.uv;
   if (full.map && extra.boden) defines.SIMPLE_BODEN = '';
+  if (full.map && extra.pflaster) defines.SIMPLE_PFLASTER = '';
   if (extra.laub) defines.SIMPLE_LAUB = extra.laub.toFixed(3);
   if (full.map && extra.luma) defines.SIMPLE_LUMA = extra.luma.toFixed(3);
   m = new THREE.ShaderMaterial({
@@ -171,6 +179,7 @@ export function simpleMaterial(full) {
       uColor: { value: new THREE.Vector3(full.color.r, full.color.g, full.color.b) },
       map: { value: full.map },
       ...extra.boden,
+      ...extra.pflaster,
     },
     // Pflanzen bewegen sich im Wind wie im normalen Material (wind.js)
     vertexShader: full.userData.wind ? windVertex(VERT, full.userData.wind) : VERT,

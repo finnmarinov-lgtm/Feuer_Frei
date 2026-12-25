@@ -3,6 +3,9 @@ import { GROUP } from '../engine/physics.js';
 import { BOX, T, container, spawns } from './parts.js';
 import { buildFlora, seeded } from './flora.js';
 import { bodenKarte } from './bodenkarte.js';
+import { PLATZ } from './bodenglsl.js';
+import { pflasterStufe } from './boden.js';
+import { buildFields } from './feld.js';
 
 // "Insel" (seit 11.12.2026): große Karte für das Battle Royale (Finn: „eine große vierte Map als Battle
 // Royale Map … mit Büschen … ein oder zwei Panzer, die man fahren kann"). Eine runde Mittelmeerinsel,
@@ -299,7 +302,7 @@ function inselLayout({ B }) {
   B(-150, 150, -1, 0, -150, 150, 'ground');
 
   // ===== Dorf in der Mitte =====
-  // Platz mit Pflaster und Brunnen
+  // Platz mit Pflaster und Brunnen (am Rand fehlen Platten: PLATZ in bodenglsl.js nennt dieselben Maße)
   B(-10, 10, 0, 0.02, -15, 5, 'pflaster', { collider: 'none', even: true });
   // bis vor die Kirchentür
   B(-2.4, 2.4, 0, 0.018, -17.4, -15, 'pflaster', { collider: 'none', even: true });
@@ -944,6 +947,8 @@ function inselExtras(arena) {
   buildBorder(arena);
   const spec = plantSpec(arena);
   buildFlora(arena, spec, 11);
+  buildFields(arena, CROPS);
+  arena.onDetail((level) => pflasterStufe(arena._material('pflaster'), level));
   // fürs Radar (Büsche, Bäume, Felsen als Punkte)
   arena.floraSpec = spec;
   arena.floraStats = { bushes: spec.bushes.length, trees: spec.trees.length, rocks: spec.rocks.length };
@@ -959,7 +964,7 @@ export const INSEL = {
   groundY,
   groundColor,
   coastAt: coast,
-  bodenkarte: (arena) => bodenKarte(arena, { coast, roads: ROADS, paths: PATHS, fields: CROPS, yards: YARDS }),
+  bodenkarte: (arena) => bodenKarte(arena, { coast, roads: ROADS, paths: PATHS, fields: CROPS, yards: YARDS, platz: PLATZ }),
   bounds: { x0: -R_NAV, x1: R_NAV, z0: -R_NAV, z1: R_NAV, inside: (x, z) => Math.hypot(x, z) < R_NAV - 0.6 },
   // Radar: Ausschnitt von 80 m Breite um den Spieler, die Insel rund mit Meer drumherum
   radarSpan: 80,
