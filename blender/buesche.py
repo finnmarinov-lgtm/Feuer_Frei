@@ -298,17 +298,17 @@ PFLANZEN = {
     'mastix': Art('fieder', 0.088, 0.128, 0.050, 56, 10, 44, 0.60, 7, [(60, 80, 40), (84, 104, 52), (124, 136, 68), (150, 116, 60),
                   (118, 130, 92), (128, 138, 86), (112, 74, 58)], a=0.5, k=1.25, bluete=bl_mastix, b_zahl=3),
     'myrte': Art('gegen', 0.052, 0.150, 0.070, 56, 14, 48, 0.70, 9, [(52, 78, 40), (74, 102, 50), (120, 144, 70), (140, 124, 60),
-                 (112, 130, 88), (112, 134, 80), (116, 86, 68)], a=0.38, k=1.45, bluete=bl_myrte, b_zahl=5),
+                 (112, 130, 88), (112, 134, 80), (116, 86, 68)], a=0.38, k=1.45, bluete=bl_myrte, b_zahl=3),
     'zistrose': Art('gegen', 0.098, 0.20, 0.096, 58, 11, 44, 0.58, 7, [(96, 108, 74), (122, 132, 94), (150, 156, 114), (150, 130, 90),
                     (162, 164, 138), (158, 162, 126), (120, 96, 80)], a=0.45, k=1.2, falz=0.3, krumm=0.25, welle=0.07, bluete=bl_zistrose, b_zahl=3),
     'erdbeerbaum': Art('wechsel', 0.050, 0.30, 0.108, 50, 8, 44, 0.62, 5, [(66, 96, 44), (92, 122, 56), (142, 156, 78), (166, 92, 48),
-                       (130, 148, 98), (154, 162, 104), (136, 78, 58)], a=0.55, k=1.25, falz=0.28, krumm=0.22, bluete=bl_erdbeer, b_zahl=4),
+                       (130, 148, 98), (154, 162, 104), (136, 78, 58)], a=0.55, k=1.25, falz=0.28, krumm=0.22, bluete=bl_erdbeer, b_zahl=3),
     'lorbeer': Art('wechsel', 0.056, 0.31, 0.104, 46, 8, 42, 0.62, 5, [(62, 88, 46), (86, 112, 58), (132, 150, 76), (152, 138, 70),
                    (124, 140, 96), (150, 162, 106), (102, 88, 70)], a=0.46, k=1.3, falz=0.3, krumm=0.18, welle=0.05, bluete=bl_lorbeer, b_zahl=4),
     'rosmarin': Art('nadel', 0.0175, 0.125, 0.019, 50, 17, 25, 0.80, 13, [(68, 86, 60), (96, 112, 82), (128, 140, 104), (122, 112, 84),
-                    (158, 164, 146), (110, 126, 96), (120, 100, 82)], a=0.5, k=0.6, krumm=0.1, falz=-0.3, bluete=bl_rosmarin, b_zahl=9, rippe=False),
+                    (158, 164, 146), (110, 126, 96), (120, 100, 82)], a=0.5, k=0.6, krumm=0.1, falz=-0.3, bluete=bl_rosmarin, b_zahl=5, rippe=False),
     'ginster': Art('wechsel', 0.022, 0.098, 0.036, 44, 24, 33, 0.80, 15, [(72, 96, 46), (98, 122, 58), (130, 148, 74), (134, 132, 70),
-                   (128, 142, 96), (120, 140, 80), (88, 110, 54)], a=0.5, k=1.3, dick=0.012, bluete=bl_ginster, b_zahl=9),
+                   (128, 142, 96), (120, 140, 80), (88, 110, 54)], a=0.5, k=1.3, dick=0.012, bluete=bl_ginster, b_zahl=7),
     'oleander': Art('quirl', 0.125, 0.44, 0.080, 38, 6, 26, 0.95, 6, [(80, 104, 62), (104, 128, 78), (142, 158, 98), (170, 148, 80),
                     (144, 156, 114), (178, 188, 140), (122, 114, 92)], a=0.42, k=1.1, falz=0.22, krumm=0.14, bluete=bl_oleander, b_zahl=4),
 }
@@ -542,22 +542,23 @@ LANG, SPITZE, POLSTER = 0, 1, 2
 SEITEN = {LANG: 2.0, SPITZE: H_KURZ, POLSTER: H_KURZ}
 # je Feinheit: (Zelle, Anzahl bei "rund", Tiefe unter der Hülle, Länge der Karte)
 STUFEN = {
-    'nah': [(POLSTER, 24, 0.30, 0.62), (LANG, 140, 0.19, 0.52), (LANG, 250, 0.06, 0.48), (SPITZE, 230, 0.02, 0.26)],
-    'mittel': [(POLSTER, 26, 0.24, 0.72), (LANG, 100, 0.08, 0.60), (SPITZE, 70, 0.03, 0.34)],
-    'fern': [(POLSTER, 34, 0.10, 0.80)],
+    'nah': [(POLSTER, 24, 0.28, 0.62), (LANG, 130, 0.17, 0.56), (LANG, 240, 0.06, 0.54), (SPITZE, 210, 0.02, 0.30)],
+    'mittel': [(POLSTER, 30, 0.20, 0.62), (LANG, 90, 0.08, 0.62), (SPITZE, 70, 0.03, 0.36)],
+    'fern': [(POLSTER, 40, 0.09, 0.70)],
 }
-TRIEBE = 10
+TRIEBE = 15
 KERN = {'rund': 0.30, 'hecke': 0.29, 'hoch': 0.26}
 
 
 class Huelle:
     """weiche Vereinigung von Ellipsoiden (Ballen): Abstand zur Oberfläche (außen positiv) und Normale"""
 
-    def __init__(self, ballen, weich=0.09):
+    def __init__(self, ballen, weich=0.055):
         b = np.array(ballen, float)
         self.c, self.r, self.k = b[:, :3], b[:, 3:], weich
         self.gross = (self.r[:, 0] * self.r[:, 1] + self.r[:, 0] * self.r[:, 2] + self.r[:, 1] * self.r[:, 2])
         self.gross /= self.gross.sum()
+        self.ton = np.random.default_rng(len(b)).uniform(0, 1, (len(b), 2))
 
     def an(self, p):
         q = (p[:, None] - self.c) / self.r
@@ -573,32 +574,38 @@ class Huelle:
 
 
 def ballen(form, rng):
+    """Umriss als Haufen verschieden großer Ballen: Kerben dazwischen, oben unregelmäßig, unten breit bis auf den Boden"""
     b, t, h = FORMEN[form]
     u = rng.uniform
     L = []
+
+    def ring(n, weit, hoch, breit, dick, a0):
+        # n Ballen rundherum: Abstand von der Mitte, Höhe, Halbachsen (Anteile von Breite und Höhe)
+        for k in range(n):
+            a = a0 + (k + u(-0.3, 0.3)) * 2 * math.pi / n
+            w, r = u(*weit), u(*breit)
+            L.append([math.cos(a) * w * b, math.sin(a) * w * t, u(*hoch) * h, r * b, r * t * u(0.9, 1.1), u(*dick) * h])
+
+    a0 = u(0, 6.28)
     if form == 'hecke':
-        for k in range(5):
-            f = k / 4 - 0.5
-            hk = h * (0.80 + 0.18 * (1 - abs(f) * 2) + u(-0.06, 0.06))
-            L.append([f * b * 1.36 + u(-0.06, 0.06) * b, u(-0.1, 0.1) * t, hk * 0.40, b * u(0.30, 0.35), t * u(0.74, 0.86), hk * 0.56])
-        for k in range(3):
-            L.append([(k - 1) * b * 0.5 + u(-0.15, 0.15) * b, u(-0.2, 0.2) * t, h * u(0.64, 0.74), b * 0.24, t * 0.44, h * 0.24])
-    elif form == 'hoch':
-        L.append([0, 0, h * 0.25, b * 0.86, t * 0.86, h * 0.38])
-        L.append([u(-0.12, 0.12) * b, u(-0.12, 0.12) * t, h * 0.55, b * 0.74, t * 0.74, h * 0.27])
-        L.append([u(-0.15, 0.15) * b, u(-0.15, 0.15) * t, h * 0.80, b * 0.50, t * 0.50, h * 0.17])
-        a = u(0, 6.28)
-        for j in range(2):
-            L.append([math.cos(a + j * 2.6) * 0.48 * b, math.sin(a + j * 2.6) * 0.48 * t, h * u(0.32, 0.5), b * 0.46, t * 0.46, h * 0.24])
-    else:
-        L.append([0, 0, h * 0.36, b * 0.76, t * 0.76, h * 0.44])
-        a0 = u(0, 6.28)
+        for k in range(6):
+            f = k / 5 - 0.5
+            hk = h * (0.74 + 0.16 * (1 - abs(f) * 2) + u(-0.09, 0.09))
+            L.append([f * b * 1.46 + u(-0.05, 0.05) * b, u(-0.16, 0.16) * t, hk * 0.40, b * u(0.23, 0.31), t * u(0.62, 0.84), hk * 0.58])
+        for k in range(6):
+            L.append([(k / 5 - 0.5) * b * 1.3 + u(-0.1, 0.1) * b, u(-0.42, 0.42) * t, h * u(0.56, 0.78), b * u(0.13, 0.21), t * u(0.26, 0.42), h * u(0.18, 0.26)])
         for k in range(4):
-            a, q = a0 + k * 1.571 + u(-0.35, 0.35), u(0.88, 1.1)
-            L.append([math.cos(a) * 0.44 * b, math.sin(a) * 0.44 * t, h * u(0.28, 0.38), b * 0.48 * q, t * 0.48 * q, h * 0.40 * q])
-        for k in range(2):
-            a = a0 + 0.8 + k * 2.8
-            L.append([math.cos(a) * 0.2 * b, math.sin(a) * 0.2 * t, h * u(0.64, 0.74), b * 0.42, t * 0.42, h * 0.25])
+            L.append([u(-0.75, 0.75) * b, (1 if k % 2 else -1) * u(0.45, 0.6) * t, h * u(0.2, 0.42), b * u(0.16, 0.25), t * u(0.32, 0.42), h * u(0.26, 0.4)])
+    elif form == 'hoch':
+        L.append([0, 0, h * 0.25, b * 0.72, t * 0.72, h * 0.38])
+        L.append([u(-0.15, 0.15) * b, u(-0.15, 0.15) * t, h * 0.54, b * 0.60, t * 0.60, h * 0.26])
+        ring(4, (0.46, 0.60), (0.16, 0.38), (0.34, 0.46), (0.20, 0.28), a0)
+        ring(3, (0.30, 0.52), (0.44, 0.64), (0.30, 0.42), (0.13, 0.20), a0 + 0.8)
+        ring(3, (0.08, 0.34), (0.74, 0.88), (0.24, 0.38), (0.10, 0.15), a0 + 1.7)
+    else:
+        L.append([0, 0, h * 0.34, b * 0.68, t * 0.68, h * 0.42])
+        ring(6, (0.44, 0.60), (0.20, 0.42), (0.32, 0.46), (0.30, 0.42), a0)
+        ring(4, (0.16, 0.40), (0.58, 0.80), (0.25, 0.40), (0.17, 0.25), a0 + 0.5)
     return Huelle(L)
 
 
@@ -624,10 +631,26 @@ def streuen(H, rng, n, tiefe, z0=0.03, z1=9.0):
     return p[aus]
 
 
+_k = np.arange(48) + 0.5
+_ph, _th = math.pi * (1 + 5 ** 0.5) * _k, np.arccos(1 - 2 * _k / 48)
+STRAHLEN = np.stack([np.cos(_ph) * np.sin(_th), np.sin(_ph) * np.sin(_th), np.cos(_th)], 1)
+
+
 def verdeckung(H, p, h):
-    """wie viel Himmel ankommt: innen und unten wenig"""
+    """wie viel Himmel ankommt: innen, unten und in den Kerben zwischen den Ballen wenig"""
     d, n = H.an(p)
-    return (0.30 + 0.70 * stufe(d, -0.42, 0.02)) * (0.62 + 0.38 * stufe(p[:, 2], 0.0, 0.62 * h)), n, d
+    o = p - n * np.minimum(d - 0.05, 0)[:, None]
+    richtung = nrm(n + Z * 0.5)
+    frei, summe = np.zeros(len(p)), np.zeros(len(p))
+    for r in STRAHLEN:
+        w = np.maximum(0, richtung @ r)
+        offen = np.ones(len(p))
+        for t in (0.10, 0.22, 0.38, 0.60):
+            q = o + r * t
+            offen = np.minimum(offen, np.where(q[:, 2] < 0, 0.35, 1 - stufe(-H.an(q)[0], 0.0, 0.10)))
+        frei += w * offen
+        summe += w
+    return (0.28 + 0.72 * stufe(d, -0.40, 0.02)) * (0.22 + 0.78 * stufe(frei / summe, 0.30, 0.98)), n, d
 
 
 def zweigkarten(H, rng, p, zelle, L, form, wuchs, trieb=False):
@@ -636,7 +659,7 @@ def zweigkarten(H, rng, p, zelle, L, form, wuchs, trieb=False):
     _, nn = H.an(p)
     T = rng.normal(size=(n, 3))
     T = nrm(T - nn * (T * nn).sum(1, keepdims=True))
-    lang = L * rng.uniform(0.84, 1.14, n)
+    lang = L * (rng.uniform(0.7, 1.25, n) if trieb else rng.uniform(0.82, 1.16, n))
     breit = lang / SEITEN[zelle] * rng.uniform(0.94, 1.08, n)
     if zelle == POLSTER:
         D = nrm(Z - nn * nn[:, 2:3] + T * rng.uniform(0.2, 0.8, (n, 1)))
@@ -647,7 +670,7 @@ def zweigkarten(H, rng, p, zelle, L, form, wuchs, trieb=False):
         hoch = (0.2 + 0.8 * stufe(p[:, 2], 0.05, 0.40))[:, None]
         D = nrm(nn * a + Z * b * hoch + T * c * rng.uniform(0.5, 1.4, (n, 1)))
         N0 = nn
-        hinein, roll, bieg = 0.62, 0.55, 0.07 if wuchs == 'a' else 0.04
+        hinein, roll, bieg = 0.52 if trieb else 0.62, 0.55, 0.07 if wuchs == 'a' else 0.04
     N = nrm(N0 - D * (N0 * D).sum(1, keepdims=True))
     r = rng.normal(0, roll, (n, 1)) if roll else 0.0
     N = N * np.cos(r) + np.cross(D, N) * np.sin(r)
@@ -659,8 +682,10 @@ def zweigkarten(H, rng, p, zelle, L, form, wuchs, trieb=False):
     for q in (fuss - S * breit[:, None] / 2, fuss + S * breit[:, None] / 2, spitze - S * breit[:, None] / 2, spitze + S * breit[:, None] / 2):
         ao, m, _ = verdeckung(H, q, h)
         ecken.append((nrm(m + Z * 0.35 + N * np.sign((N * m).sum(1, keepdims=True)) * 0.28), ao))
+    ball = (np.linalg.norm((p[:, None] - H.c) / H.r, axis=2)).argmin(1)
     return dict(fuss=fuss, spitze=spitze, S=S, breit=breit, bieg=bieg * lang * rng.uniform(0.2, 1.4, n), ecken=ecken,
-                zelle=np.full(n, zelle), tief=H.an(p)[0], hell=rng.uniform(0, 1, n), warm=rng.uniform(0, 1, n),
+                zelle=np.full(n, zelle), tief=H.an(p)[0], hell=0.5 * rng.uniform(0, 1, n) + 0.5 * H.ton[ball, 0],
+                warm=0.5 * rng.uniform(0, 1, n) + 0.5 * H.ton[ball, 1],
                 phase=rng.uniform(0, 1, n), spiegel=rng.integers(0, 2, n))
 
 
@@ -819,8 +844,8 @@ def karten():
             H = ballen(form, rng)
             h, menge = FORMEN[form][2], MENGE[form]
             # einzelne Triebe, die herausragen: in allen Feinheiten dieselben, sonst spränge der Umriss
-            p = streuen(H, rng, round(TRIEBE * menge), 0.02, 0.5 * h)
-            triebe = zweigkarten(H, rng, p, LANG, 0.55, form, wuchs, True)
+            p = streuen(H, rng, round(TRIEBE * menge), 0.02, 0.38 * h)
+            triebe = zweigkarten(H, rng, p, LANG, 0.56, form, wuchs, True)
             bau = aeste(H, form, rng)
             for stufen, teile in STUFEN.items():
                 k = [triebe]

@@ -100,6 +100,10 @@ function artSpalte(m) {
   #ifdef USE_NORMALMAP
   vNormalMapUv.x += aArt;
   #endif`);
+    // Blätter spiegeln den Himmel kaum: sonst liegt auf allem, was man flach ansieht, ein grauer Schleier
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+  material.specularF90 = 0.25;
+  material.specularColor *= 0.6;`);
   };
   m.customProgramCacheKey = () => `${key}/art`;
   m.userData.simple = { ...m.userData.simple, uv: 'uv + vec2(aArt, 0.0)' };
@@ -263,7 +267,7 @@ export function buildBushes(arena, list, r) {
     const b = {
       x, z, g, art: art / SPALTEN, fein: -1, weit: 0,
       farbe: [hell * (1 + warm), hell, hell * (1 - warm)],
-      heil: new THREE.Matrix4().compose(_p.set(x, 0, z), _q.setFromEuler(_e.set(0, dreh, 0)), _s.set(s * (0.97 + 0.07 * z0()), s * (0.97 + 0.07 * z0()), s * (0.97 + 0.07 * z0()))),
+      heil: new THREE.Matrix4().compose(_p.set(x, 0, z), _q.setFromEuler(_e.set(0, dreh, 0)), _s.set(s * (0.94 + 0.12 * z0()), s * (0.95 + 0.1 * z0()), s * (0.94 + 0.12 * z0()))),
       m: null,
     };
     b.m = b.heil;
