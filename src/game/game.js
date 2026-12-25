@@ -448,7 +448,9 @@ export class Game {
     hide.push(this.arena.breakables.group);
     for (const d of this.drones.list) hide.push(d.root);
     for (const o of hide) o.visible = false;
+    for (const fn of this.arena.bakes) fn(true);
     this.renderer.bakeShadows();
+    for (const fn of this.arena.bakes) fn(false);
     for (const o of hide) o.visible = true;
   }
 

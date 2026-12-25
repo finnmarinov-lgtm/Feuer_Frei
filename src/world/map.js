@@ -432,6 +432,7 @@ export class Arena {
     this.level = 1;
     this.details = [];
     this.frames = [];
+    this.bakes = [];
   }
 
   /**
@@ -447,6 +448,14 @@ export class Arena {
   /** fn(dt, camera) in jedem Bild, solange diese Karte steht */
   onFrame(fn) {
     this.frames.push(fn);
+  }
+
+  /**
+   * fn(true) vor dem Zeichnen fester Schatten, fn(false) danach: Wer nach Entfernung feiner und gröber wird, zeigt so
+   * lange überall eine mittlere Stufe, sonst hätten ferne Bäume den Schatten ihrer Fernstufe
+   */
+  onBake(fn) {
+    this.bakes.push(fn);
   }
 
   setDetail(key) {
@@ -511,6 +520,7 @@ export class Arena {
     this.props = [];
     this.details = [];
     this.frames = [];
+    this.bakes = [];
     // Pflanzen der Insel (Sichtprüfung durch Büsche, Radar)
     this.bushes = null;
     this.bushGrid = null;
