@@ -1,17 +1,20 @@
 import * as THREE from 'three';
 import { laubMaterial, laubSchatten, laubTextur } from './laub.js';
+import { BLENDE_FRAG } from './simple.js';
 import { windMaterial } from './wind.js';
 
-// Baumvorlagen aus public/assets/models/baeume.glb (blender/baeume.py): je Art zwei verschieden gewachsene Bäume in vier
-// Feinheitsstufen, benutzt von der Insel (baeume.js) und der Landschaft (landscape.js).
+// Baumvorlagen aus public/assets/models/baeume.glb (blender/baeume.py): je Art zwei verschieden gewachsene Bäume in
+// mehreren Feinheitsstufen, benutzt von der Insel (baeume.js) und der Landschaft (landscape.js).
 //
 // Stamm und Äste stehen als Netz in der Datei, das Laub nur als Liste von Zweigkarten (Ansatz, Richtung, Größe, Feld im
-// Blatt-Atlas); hier wird jede Karte zu einem leicht gebogenen Streifen ausgeklappt. Die Normalen einer Karte zeigen von
+// Blatt-Atlas); hier wird jede Karte zu einem leicht gebogenen Streifen ausgeklappt, eng um das Laub geschnitten
+// (durchsichtige Fläche kostet schwache Chips fast so viel wie Laub). Die Normalen einer Karte zeigen von
 // der Krone weg statt quer zur Karte: So ist die Krone weich und rund beleuchtet, einzelne Karten sieht man nicht. Wie
 // viel Himmel ein Zweig sieht, ist in Blender gerechnet und steckt in der Farbe der Ecken.
 //
-// Stufen: 0 nah (nur Hoch und Ultra), 1 mittel, 2 einfach (ganze Büschel statt einzelner Zweige), 3 fern (drei Karten
-// mit dem Bild des ganzen Baums).
+// Stufen auf der Insel: 0 nah (nur Hoch und Ultra), 1 mittel, 2 Büschel (viele kleine Karten mit Büscheln, auf
+// schwachen Rechnern die Nähe), 3 einfach (wenige große Büschel), 4 fern (drei Karten mit dem Bild des ganzen Baums).
+// Die Arten der Landschaft haben keine Büschelstufe, ihre einfache Stufe ist auch die letzte vor dem Fernbild.
 
 const URL_NOR = `${import.meta.env.BASE_URL}assets/textures/baeume/zweige_nor.webp`;
 
@@ -48,10 +51,16 @@ export function baumVorlagen(assets) {
   for (const [name, f] of Object.entries(info.fern)) {
     const art = name.replace(/\d+$/, '');
     const wiegen = (y) => ARTEN[art].wind * smooth(ARTEN[art].ab, f.gross * 1.05, y);
-    const stufen = [0, 1, 2].map((s) => ({
-      rinde: rindeGeometrie(teil[`${name}_rinde${s}`].geometry, info.mass, wiegen),
-      laub: laubGeometrie(teil[`${name}_laub${s}`].geometry, info, wiegen, ARTEN[art].innen, art === 'palme' ? [5, 4, 2][s] : [2, 1, 1][s]),
-    }));
+    const rinden = [0, 1, 2].map((s) => rindeGeometrie(teil[`${name}_rinde${s}`].geometry, info.mass, wiegen));
+    const stufen = [];
+    for (let s = 0; teil[`${name}_laub${s}`]; s++) {
+      const letzte = !teil[`${name}_laub${s + 1}`];
+      stufen.push({
+        // Büschel hängen an denselben Ästen wie die mittlere Stufe
+        rinde: rinden[letzte ? 2 : Math.min(s, 1)],
+        laub: laubGeometrie(teil[`${name}_laub${s}`].geometry, info, wiegen, ARTEN[art].innen, art === 'palme' ? [5, 4, 2][s] : letzte ? 1 : 2),
+      });
+    }
     (arten[art] ||= []).push({ stufen, fern: fernGeometrie(f, info.fernblatt, wiegen), ...masse(stufen[1].laub) });
   }
   v = { arten, felder: info.felder, blatt: info.blatt, zweige: teil.olive0_laub0.material.map.image, fern: teil.fern.material.map.image, bilder: {} };
@@ -108,6 +117,7 @@ function laubGeometrie(q, info, wiegen, innen, teile) {
   const b = new THREE.Vector3(), d = new THREE.Vector3(), f = new THREE.Vector3(), s = new THREE.Vector3(), h = new THREE.Vector3();
   const p = new THREE.Vector3(), m = new THREE.Vector3();
   const hell = (ao) => innen + (1 - innen) * Math.min(1, ao / 255 / FREI) ** 0.8;
+  const ganz = Array.from({ length: teile + 1 }, (_, j) => [j / teile, 0, 1]);
   // Karten quer durch die Krone gemischt: Schwache Stufen lassen einfach die letzten weg (sparen in baumStoffe)
   let sprung = Math.round(n * 0.382) | 1;
   while (ggt(sprung, n) > 1) sprung += 2;
@@ -121,6 +131,8 @@ function laubGeometrie(q, info, wiegen, innen, teile) {
     h.set(N.getX(i), N.getY(i), N.getZ(i));
     const L = A.getW(i) / 50, bogen = D.getW(i), um = F.getW(i) > 0.5, ph = (N.getW(i) + 1) / 2;
     const [fx, fy, fw, fh] = info.felder[A.getZ(i)];
+    // Zuschnitt des Felds: je Reihe Höhe, linker und rechter Rand (0 bis 1)
+    const schnitt = info.schnitt[A.getZ(i)][teile] || ganz;
     const halb = (L * fw) / fh / 2;
     m.copy(b).addScaledVector(d, L / 2);
     // große Karten umspannen mehr von der Rundung der Krone, sonst stoßen verschieden helle Flächen aneinander
@@ -128,14 +140,15 @@ function laubGeometrie(q, info, wiegen, innen, teile) {
     // jede Karte etwas anders getönt, sonst wiederholt sich das Blätterbild sichtbar
     const ton = 0.93 + 0.14 * ((ph * 7.3) % 1), warm = 0.96 + 0.08 * ((ph * 13.7) % 1);
     for (let j = 0; j <= teile; j++) {
-      const t = j / teile;
+      const [t, links, rechts] = schnitt[j];
       const ao = (hell(A.getX(i)) * (1 - t) + hell(A.getY(i)) * t) * ton;
       for (let q2 = 0; q2 < 2; q2++, e++) {
-        p.copy(b).addScaledVector(d, L * t).addScaledVector(f, L * bogen * t * t * 0.5).addScaledVector(s, halb * (q2 * 2 - 1));
+        // gespiegelte Karten haben auch einen gespiegelten Zuschnitt
+        const u = (q2 === 1) === um ? links : rechts;
+        p.copy(b).addScaledVector(d, L * t).addScaledVector(f, L * bogen * t * t * 0.5).addScaledVector(s, halb * ((um ? 1 - u : u) * 2 - 1));
         pos.set([p.x, p.y, p.z], e * 3);
         wind[e * 2] = wiegen(p.y) + 0.06 * t * L;
         wind[e * 2 + 1] = ph * 0.12;
-        const u = um ? 1 - q2 : q2;
         uv.set([(fx + 2 + u * (fw - 4)) / W, (fy + 2 + (1 - t) * (fh - 4)) / H], e * 2);
         col.set([ao * warm, ao, ao * (2 - warm)], e * 3);
         p.sub(m).multiplyScalar(rund).add(h).normalize();
@@ -225,7 +238,8 @@ export const WIND_BAUM = {
 };
 
 /** Blattglanz dämpfen (an der abgewandten Seite einer Krone spiegelt sich sonst der halbe Himmel, das Laub wirkt weiß)
- *  und Stufen weich überblenden: aBlende 0 = ganz da, sonst Anteil beim Kommen (+) oder Gehen (-) */
+ *  und Stufen weich überblenden: aBlende 0 = ganz da, sonst Anteil beim Kommen (+) oder Gehen (-); simple.js macht
+ *  dasselbe für "Sehr niedrig". Das Blätterbild wird etwas schärfer gelesen als üblich, sonst verschwimmen Nadeln früh. */
 function laubZusatz(m) {
   const vorher = m.onBeforeCompile;
   const key = `${m.customProgramCacheKey()}/baum`;
@@ -236,16 +250,14 @@ function laubZusatz(m) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vBlende = aBlende;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vBlende;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-  if (vBlende != 0.0) {
-    float raster = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    if (vBlende > 0.0 ? raster > vBlende : raster < -vBlende) discard;
-  }`)
+      .replace('#include <map_fragment>', `${THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, -0.5 )')}
+  ${BLENDE_FRAG}`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
   material.specularColorBlended *= 0.4;
   material.specularF90 = 0.04;`);
   };
   m.customProgramCacheKey = () => key;
+  m.userData.simple = { ...m.userData.simple, blende: 'aBlende' };
   return m;
 }
 
@@ -264,9 +276,9 @@ export function baumStoffe(assets) {
   S.stufe = (level) => {
     jetzt = level;
     const map = baumTextur(v, 'zweige', level < 2);
-    // Pinien stehen im Wald dicht hintereinander: auf schwachen Stufen ein Fünftel weniger Büschel
+    // Pinien stehen im Wald dicht hintereinander: auf schwachen Stufen ein Fünftel weniger große Büschel
     for (const { stufen } of v.arten.pinie) {
-      const g = stufen[2].laub;
+      const g = stufen.at(-1).laub;
       g.setDrawRange(0, level < 2 ? Math.floor((g.index.count / 6) * 0.8) * 6 : Infinity);
     }
     const setze = (m, was) => {
