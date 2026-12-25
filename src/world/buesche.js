@@ -127,6 +127,9 @@ function artSpalte(m) {
 }
 
 // ---------- Geometrie ----------
+// Anteil der Zweige, die gezeichnet werden (rund, Hecke, hoch): volle Büsche verdeckten eine hockende Figur fast ganz
+const DICHTE = [0.85, 0.72, 0.55];
+
 /**
  * Aus den Zweigkarten (buesche.glb: ein Punkt je Karte mit Spitze, Seite, Biegung und den Normalen der vier Ecken) ein
  * Netz spannen. reihen: Ecken längs; 3 = in der Mitte gebogen, nur von nahem.
@@ -136,14 +139,16 @@ function aufspannen(punkte, reihen, form) {
   const a = punkte.geometry.attributes;
   const F = a.position.array, S = a._spitze.array, Q = a._seite.array, K = a._art.array;
   const N = [a._n0.array, a._n1.array, a._n2.array, a._n3.array];
-  const n = a.position.count, ecken = n * reihen * 2;
-  const pos = new Float32Array(ecken * 3), nor = new Int8Array(ecken * 4), uv = new Uint16Array(ecken * 2);
-  const col = new Float32Array(ecken * 3), wind = new Uint8Array(ecken * 4), idx = new Uint16Array(n * (reihen - 1) * 6);
   // Zweige von außen nach innen: Was vorn liegt, wird zuerst gezeichnet, und dahinter muss kaum noch etwas gerechnet werden
-  const hoehe = MASSE[form][2], reihe = Array.from({ length: n }, (_, k) => {
+  const hoehe = MASSE[form][2], reihe = Array.from({ length: a.position.count }, (_, k) => {
     const m = [0, 1, 2].map((q) => F[k * 3 + q] + (S[k * 4 + q] / 32767) * 0.6);
     return [Math.hypot(m[0] / halbB, (m[1] / hoehe - 0.35) * 1.3, m[2] / halbT), k];
-  }).sort((p, q) => q[0] - p[0]).map((p) => p[1]);
+  }).sort((p, q) => q[0] - p[0]).map((p) => p[1])
+    // innen ausgelichtet, damit man eine Figur im Busch noch so gut erkennt wie früher (gemessen, siehe DICHTE)
+    .filter((_, k, alle) => (k * 0.618034) % 1 >= 2 * (1 - DICHTE[form]) * (k / alle.length));
+  const n = reihe.length, ecken = n * reihen * 2;
+  const pos = new Float32Array(ecken * 3), nor = new Int8Array(ecken * 4), uv = new Uint16Array(ecken * 2);
+  const col = new Float32Array(ecken * 3), wind = new Uint8Array(ecken * 4), idx = new Uint16Array(n * (reihen - 1) * 6);
   for (let z = 0, v = 0, i = 0; z < n; z++) {
     const k = reihe[z];
     const k3 = k * 3, k4 = k * 4;

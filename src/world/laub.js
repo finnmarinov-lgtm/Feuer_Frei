@@ -353,6 +353,8 @@ const LAUB_EINFACH = /* glsl */ `
 	laubUmgebung += getHemisphereLightIrradiance( hemisphereLights[ 0 ], normal );
 	#endif
 	reflectedLight.indirectDiffuse += laubFarbe * laubUmgebung;
+	// ein Hauch Himmel auf den Blättern, sonst wirken sie zu satt grün
+	reflectedLight.indirectSpecular += 0.007 * laubUmgebung;
 	#if NUM_DIR_LIGHTS > 0
 	vec3 laubSonne = directionalLights[ 0 ].color;
 	#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
