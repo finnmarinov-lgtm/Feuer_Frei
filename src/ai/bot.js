@@ -23,12 +23,19 @@ import { STATIC } from '../engine/physics.js';
 
 // weak: kauft keine Gewehre und läuft etwas langsamer (Anfänger)
 // sky: so wahrscheinlich kümmert sie sich um eine Drohne oder einen Bomber, notice: so spät (Sekunden)
+// Zielen wie ein Mensch (seit 26.12.2026): settle = so lange (Sekunden) dauert es, bis sie nach dem ersten Blick ruhig
+// zielt, lag = so spät merkt sie, dass der Gegner die Richtung wechselt, kick = so weit (Grad) wirft sie jeder Schuss aus
+// dem Ziel, ease = wie zügig sie die letzten Grad einschwenkt
+// move: wie gut sie sich im Kampf bewegt (0 bis 1): zwischen den Feuerstößen zur Seite, zum Nachladen und bei wenig Leben
+// in Deckung, lauern oder um die Ecke kommen statt immer geradeaus hinterher
 export const LEVELS = {
-  anfaenger: { name: 'Anfänger', reaction: 1.15, aim: 6.5, turn: 130, head: 0.03, stop: false, fov: 85, hear: 8, tap: [0.45, 0.9], burst: [1, 3], rest: [0.6, 1.2], air: 0, pistol: false, hunt: 14, sky: 0, notice: [4, 6], weak: true },
-  leicht: { name: 'Leicht', reaction: 0.75, aim: 3.6, turn: 200, head: 0.08, stop: false, fov: 95, hear: 12, tap: [0.2, 0.45], burst: [2, 4], rest: [0.4, 0.8], air: 0.35, pistol: false, hunt: 11, sky: 0.4, notice: [2.4, 4.5] },
-  mittel: { name: 'Mittel', reaction: 0.42, aim: 1.9, turn: 330, head: 0.22, stop: true, fov: 110, hear: 18, tap: [0.1, 0.26], burst: [3, 6], rest: [0.25, 0.5], air: 0.65, pistol: true, hunt: 8, sky: 0.55, notice: [1.6, 3.2] },
-  schwer: { name: 'Schwer', reaction: 0.25, aim: 1.0, turn: 540, head: 0.42, stop: true, fov: 120, hear: 24, tap: [0.05, 0.15], burst: [4, 8], rest: [0.15, 0.35], air: 0.9, pistol: true, hunt: 5, sky: 0.75, notice: [1, 2.2] },
+  anfaenger: { name: 'Anfänger', reaction: 1.15, aim: 6.3, turn: 130, head: 0.03, stop: false, fov: 85, hear: 8, tap: [0.45, 0.9], burst: [1, 3], rest: [0.6, 1.2], air: 0, pistol: false, hunt: 14, sky: 0, notice: [4, 6], weak: true, settle: 0.3, lag: 0.08, kick: 0.12, ease: 20, move: 0 },
+  leicht: { name: 'Leicht', reaction: 0.75, aim: 3.5, turn: 200, head: 0.08, stop: false, fov: 95, hear: 12, tap: [0.2, 0.45], burst: [2, 4], rest: [0.4, 0.8], air: 0.35, pistol: false, hunt: 11, sky: 0.4, notice: [2.4, 4.5], settle: 0.3, lag: 0.08, kick: 0.12, ease: 20, move: 0.3 },
+  mittel: { name: 'Mittel', reaction: 0.42, aim: 2.0, turn: 330, head: 0.19, stop: true, fov: 110, hear: 18, tap: [0.1, 0.26], burst: [3, 7], rest: [0.24, 0.48], air: 0.65, pistol: true, hunt: 8, sky: 0.55, notice: [1.6, 3.2], settle: 0.45, lag: 0.13, kick: 0.24, ease: 15, move: 0.65 },
+  schwer: { name: 'Schwer', reaction: 0.25, aim: 1.15, turn: 500, head: 0.32, stop: true, fov: 120, hear: 24, tap: [0.06, 0.17], burst: [5, 9], rest: [0.16, 0.36], air: 0.9, pistol: true, hunt: 5, sky: 0.75, notice: [1, 2.2], settle: 0.3, lag: 0.08, kick: 0.2, ease: 20, move: 1 },
 };
+// so nah (Meter) schießt sie im Laufen, statt stehen zu bleiben
+const CLOSE = 9;
 export const BOT_NAMES = ['Otto', 'Lina', 'Kurt', 'Mia', 'Paul', 'Emma', 'Theo', 'Nele'];
 
 // Bomber und Drohnen: so weit schießt sie (Meter), mit Schrot nur aus der Nähe; auf eine Drohne höchstens so
@@ -282,6 +289,18 @@ export class Bot {
     this.restT = 0;
     this.strafeT = 0;
     this.strafeDir = 1;
+    // Schritt zur Seite läuft noch so lange, dazu ein Stück vor oder zurück; Feuerstöße, die sie noch im Stand schießt
+    this.stepT = 0;
+    this.stepFwd = 0;
+    this.stands = 1;
+    // Deckung, in die sie gerade geht oder in der sie wartet ({ x, z, low, until }), frühestens dann die nächste
+    this.hide = null;
+    this.hideAt = 0;
+    // was sie macht, wenn sie den Gegner aus den Augen verliert: hinterher, lauern oder um die Ecke kommen
+    this.after = null;
+    // Zielen: Unruhe nach dem ersten Blick (1 bis 0) und was sie über die Bewegung des Gegners weiß
+    this.calm = 1;
+    this.track = { key: null, x: 0, z: 0, vx: 0, vz: 0, wx: 0, wz: 0, ex: 0, ez: 0, yaw: 0 };
     this.scopeT = 0;
     this.scoped = false;
     this.blindT = 0;
@@ -754,6 +773,8 @@ export class Bot {
         this.seeing = true;
         this.foe = p;
         this.reactT = this.L.reaction * rand(0.8, 1.35);
+        this.calm = 1;
+        this.stands = 1;
         this.aimHead = Math.random() < this.L.head;
         const a = Math.random() * Math.PI * 2;
         const e0 = this.L.aim * 2.2;
@@ -765,6 +786,7 @@ export class Bot {
       this.lastSeen.copy(p.feet);
       this.seenAt = this.time;
     } else {
+      if (this.seeing) this.after = this._afterContact();
       this.seeing = false;
     }
     // Hören: rennende Schritte (Schleichen und Ducken sind leise)
@@ -828,6 +850,7 @@ export class Bot {
       const r = this._fight(dt);
       wish = r.wish;
       crouch = r.crouch;
+      sprint = false;
       if (flee) wish = this._follow(flee.x, flee.z);
     } else if (flee && !finishing) {
       this.plantT = this.defuseT = 0;
@@ -835,6 +858,14 @@ export class Bot {
       sprint = true;
     } else if (sky) {
       this._skyFight(dt, sky);
+    } else if (!finishing && this._hiding()) {
+      // in der Deckung: nachladen, dorthin schauen, wo der Gegner war, dann wieder raus
+      this.plantT = this.defuseT = 0;
+      wish = this._follow(this.hide.x, this.hide.z);
+      look = this.lastSeen;
+      crouch = this.hide.low && !wish;
+      const w = this.weapon;
+      if (this.drawT <= 0 && w.mag < w.def.mag * 0.7) this._reload();
     } else {
       const o = this._objective(dt);
       wish = o.wish;
@@ -884,11 +915,13 @@ export class Bot {
     return d < (this.style === 'camp' ? 25 : 35) * k;
   }
 
-  _turn(dt, yaw, pitch, rateDeg) {
+  // ease: nicht bis zuletzt mit vollem Tempo, sondern die letzten Grad einschwenken (0 = ohne)
+  _turn(dt, yaw, pitch, rateDeg, ease = 0) {
     const b = this.body;
     const step = rateDeg * DEG * dt;
-    b.yaw += Math.max(-step, Math.min(step, wrap(yaw - b.yaw)));
-    b.pitch += Math.max(-step * 0.7, Math.min(step * 0.7, pitch - b.pitch));
+    const k = ease ? 1 - Math.exp(-dt * ease) : 1;
+    b.yaw += Math.max(-step, Math.min(step, wrap(yaw - b.yaw) * k));
+    b.pitch += Math.max(-step * 0.7, Math.min(step * 0.7, (pitch - b.pitch) * k));
     b.pitch = Math.max(-1.4, Math.min(1.4, b.pitch));
   }
 
@@ -911,6 +944,8 @@ export class Bot {
       inp.moveX = inp.moveY = 0;
       this.stuckT = 0;
     } else {
+      // im Kampf hin und her: das ist kein Festhängen
+      if (wish.free) this.stuckT = 0;
       const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
       const rx = Math.cos(b.yaw), rz = -Math.sin(b.yaw);
       const k = wish.speed ?? 1;
@@ -1085,13 +1120,19 @@ export class Bot {
     const chase = (p) => !royale || now - this.alertAt < 5
       || (this.style === 'hunt' && !!this.inv.primary && !royale.zone()?.first && this._dist(p) < 30);
     // erst zur letzten bekannten Stelle, sonst den Menschen suchen
+    // (wer sich gut bewegt, lauert manchmal oder kommt von der Seite, und hat das Visier schon dort, wo der Gegner war)
+    const good = this.L.move > 0.5;
     if (now - this.seenAt < 6 && chase(this.lastSeen)) {
-      const w = this._follow(this.lastSeen.x, this.lastSeen.z);
-      if (w) return { wish: w, sprint: false };
+      const a = this.after;
+      if (a && now < a.until) return { wish: null, look: this.lastSeen, sprint: false };
+      const to = a?.side || this.lastSeen;
+      const w = this._follow(to.x, to.z);
+      if (w) return { wish: w, look: good && this._dist(this.lastSeen) < 20 ? this.lastSeen : null, sprint: false };
+      if (a?.side) a.side = null;
     }
     if (now - this.heardAt < 5 && chase(this.heard)) {
       const w = this._follow(this.heard.x, this.heard.z);
-      if (w) return { wish: w, look: w ? null : this.heard, sprint: false };
+      if (w) return { wish: w, look: good && this._dist(this.heard) < 14 ? this.heard : null, sprint: false };
     }
     if (plan.lane && this._dist({ x: plan.lane[0], z: plan.lane[1] }) > 3 && this.dir * (b.feet.x - plan.lane[0]) > -2) {
       return { wish: this._follow(plan.lane[0], plan.lane[1]), sprint: quiet };
@@ -1668,19 +1709,46 @@ export class Bot {
   }
 
   // ---------- Kampf ----------
-  // Zielfehler: springt alle paar Zehntelsekunden, dazwischen weich
+  // Zielfehler: springt alle paar Zehntelsekunden, dazwischen weich. Nach dem ersten Blick zielt sie unruhig (calm),
+  // danach wird es besser
   _aimError(dt) {
+    this.calm *= Math.exp(-dt / this.L.settle);
     this.jitT -= dt;
     if (this.jitT <= 0) {
       this.jitT = rand(0.18, 0.32);
       const a = Math.random() * Math.PI * 2;
-      const m = this.L.aim * rand(0.2, 1) * (this.body.horizontalSpeed > 1.5 ? 1.5 : 1);
+      const m = this.L.aim * rand(0.2, 1) * (0.85 + 0.9 * this.calm) * (this.body.horizontalSpeed > 1.5 ? 1.5 : 1);
       this.jYaw = Math.cos(a) * m;
       this.jPitch = Math.sin(a) * m * 0.6;
     }
     const k = 1 - Math.exp(-dt / 0.3);
     this.errYaw += (this.jYaw - this.errYaw) * k;
     this.errPitch += (this.jPitch - this.errPitch) * k;
+  }
+
+  /**
+   * Wo sie den Gegner vermutet: Läuft er gleichmäßig, stimmt es. Wechselt er die Richtung, merkt sie es erst nach
+   * L.lag und zielt so lange daneben, wie ein Mensch. Ergebnis: Versatz (ex, ez) zur echten Stelle.
+   */
+  _track(p, dt) {
+    const k = this.track, f = p.feet;
+    if (k.key !== p.key || this.time - (k.at ?? -9) > 0.3) {
+      Object.assign(k, { key: p.key, x: f.x, z: f.z, vx: 0, vz: 0, wx: 0, wz: 0, ex: 0, ez: 0, fresh: true });
+    }
+    k.at = this.time;
+    const cap = (v) => Math.max(-12, Math.min(12, v));
+    // echte Geschwindigkeit (geglättet, weil Mitspieler aus dem Netz ruckweise kommen) und was sie dafür hält
+    const s = 1 - Math.exp(-dt / 0.04), q = 1 - Math.exp(-dt / this.L.lag);
+    k.wx += (cap((f.x - k.x) / dt) - k.wx) * s;
+    k.wz += (cap((f.z - k.z) / dt) - k.wz) * s;
+    k.vx += (k.wx - k.vx) * q;
+    k.vz += (k.wz - k.vz) * q;
+    const fade = Math.exp(-dt / this.L.lag);
+    k.ex = (k.ex + (k.wx - k.vx) * dt) * fade;
+    k.ez = (k.ez + (k.wz - k.vz) * dt) * fade;
+    k.x = f.x;
+    k.z = f.z;
+    return k;
   }
 
   _fight(dt) {
@@ -1698,13 +1766,21 @@ export class Bot {
     // Zielpunkt
     const aimPos = _t.copy(p.feet);
     aimPos.y += this.aimHead ? p.eyeHeight + 0.03 : p.eyeHeight * 0.72;
+    const tr = this._track(p, dt);
+    aimPos.x -= tr.ex;
+    aimPos.z -= tr.ez;
     this._aimError(dt);
     const eye = this._eye(_e);
     const dx = aimPos.x - eye.x, dy = aimPos.y - eye.y, dz = aimPos.z - eye.z;
     const dist = Math.hypot(dx, dz);
     const wantYaw = yawTo(dx, dz) + this.errYaw * DEG;
     const wantPitch = Math.atan2(dy, dist) + this.errPitch * DEG;
-    this._turn(dt, wantYaw, wantPitch, L.turn);
+    // gleichmäßige Bewegung (die eigene und seine) zieht sie mit, den Rest schwenkt sie ein
+    const base = yawTo(dx, dz), most = L.turn * DEG * dt;
+    if (!tr.fresh) b.yaw += Math.max(-most, Math.min(most, wrap(base - tr.yaw) * 0.9));
+    tr.yaw = base;
+    tr.fresh = false;
+    this._turn(dt, wantYaw, wantPitch, L.turn, L.ease);
     const off = Math.hypot(wrap(wantYaw - b.yaw), wantPitch - b.pitch) / DEG;
     this.reactT -= dt;
     // den bläulich schimmernden Spawn-Schutz des Gegners abwarten (außer auf Leicht);
@@ -1719,10 +1795,13 @@ export class Bot {
       this.scoped = this.scopeT > 0.3;
     }
     let fire = false;
-    if (ready && off < (sniper ? 0.8 : 1.6) && (!sniper || this.scoped)) {
+    // Pause nach dem Feuerstoß: sie läuft, während sie zur Seite geht
+    if (this.restT > 0) this.restT -= dt;
+    // ab Mittel schießt sie auf Entfernung erst, wenn sie fast steht; auf dem Weg in die Deckung auch im Laufen
+    const steady = !L.stop || dist < CLOSE || (this.hide && !sniper) || b.horizontalSpeed < MOVE.accurateSpeed * w.def.speed * 1.8;
+    if (ready && steady && off < (sniper ? 0.8 : 1.6) && (!sniper || this.scoped)) {
       if (w.def.auto) {
-        if (this.restT > 0) this.restT -= dt;
-        else {
+        if (this.restT <= 0) {
           if (this.burstLeft <= 0) {
             this.burstLeft = randInt(L.burst[0], L.burst[1]);
             if (dist > 20) this.burstLeft = Math.max(1, Math.round(this.burstLeft / 2));
@@ -1735,28 +1814,127 @@ export class Bot {
       }
     }
     if (fire && this.time >= this.nextFire) this._shoot(w, dist);
-    // Bewegung: ab Mittel zum Schießen stehen bleiben, zwischendurch seitlich ausweichen
-    let wish = null;
-    const aiming = ready && off < 5;
-    if (dist < 2.5) {
-      const l = dist || 1;
-      wish = { x: -dx / l, z: -dz / l };
-    } else if (!(L.stop && aiming) && !(sniper && this.scopeT > 0)) {
+    return this._fightMove(dt, p, dist, dx, dz, sniper);
+  }
+
+  /** Bewegung im Kampf: { wish, crouch } */
+  _fightMove(dt, p, dist, dx, dz, sniper) {
+    const b = this.body;
+    const L = this.L;
+    const l = dist || 1;
+    if (dist < 2.5) return { wish: { x: -dx / l, z: -dz / l }, crouch: false };
+    // zur Seite: die Richtung wechselt, vor einer Wand sofort
+    const side = (fwd) => {
+      const at = (d) => ({ x: Math.cos(b.yaw) * d + (dx / l) * fwd, z: -Math.sin(b.yaw) * d + (dz / l) * fwd });
+      let v = at(this.strafeDir);
+      if (!this.nav.clear(b.feet.x, b.feet.z, b.feet.x + v.x * 1.2, b.feet.z + v.z * 1.2)) {
+        this.strafeDir *= -1;
+        v = at(this.strafeDir);
+      }
+      const n = Math.max(1, Math.hypot(v.x, v.z));
+      return { x: v.x / n, z: v.z / n, free: true };
+    };
+    if (!L.stop) {
+      // Anfänger und Leicht: immer in Bewegung und dabei auf den Gegner zu
+      if (sniper && this.scopeT > 0) return { wish: null, crouch: false };
       this.strafeT -= dt;
       if (this.strafeT <= 0) {
         this.strafeT = rand(0.35, 0.8);
         this.strafeDir = Math.random() < 0.5 ? -1 : 1;
       }
-      const rx = Math.cos(b.yaw) * this.strafeDir, rz = -Math.sin(b.yaw) * this.strafeDir;
-      if (!this.nav.clear(b.feet.x, b.feet.z, b.feet.x + rx * 1.2, b.feet.z + rz * 1.2)) this.strafeDir *= -1;
-      wish = { x: Math.cos(b.yaw) * this.strafeDir, z: -Math.sin(b.yaw) * this.strafeDir };
-      // auf Leicht läuft die KI dabei auf den Gegner zu
-      if (!L.stop && dist > 8) {
-        const l = dist || 1;
-        wish = { x: wish.x * 0.5 + (dx / l) * 0.8, z: wish.z * 0.5 + (dz / l) * 0.8 };
+      return { wish: side(dist > 8 ? 0.8 : 0), crouch: false };
+    }
+    // nachladen oder angeschlagen: in Deckung, das Gesicht zum Gegner
+    const weak = b.health < 38 && this.time - this.alertAt < 0.5;
+    if (!this.hide && (this.reloadT > 0.6 || weak) && dist > 5 && this.time > this.hideAt && !(this.bomb && !this.attacking)) {
+      this.hideAt = this.time + rand(2.5, 4.5);
+      if (Math.random() < L.move * (this.reloadT > 0 ? 1 : 0.5)) {
+        this.hide = this._coverSpot(p);
+        if (this.hide) this.hide.until = this.time + (this.reloadT > 0 ? this.reloadT + rand(0.1, 0.5) : rand(0.8, 1.8));
       }
     }
-    return { wish, crouch: !!this.crouchBurst && this.burstLeft > 0 };
+    if (this._hiding()) {
+      const wish = this._follow(this.hide.x, this.hide.z);
+      if (wish) return { wish, crouch: false };
+      // angekommen und trotzdem gesehen (der Gegner ist mitgelaufen): wieder kämpfen
+      this.hide = null;
+    }
+    // ganz nah: ständig hin und her, geschossen wird im Laufen
+    if (dist < CLOSE && !sniper) {
+      this.strafeT -= dt;
+      if (this.strafeT <= 0) {
+        this.strafeT = rand(0.25, 0.65);
+        this.strafeDir *= Math.random() < 0.7 ? -1 : 1;
+      }
+      return { wish: side(0), crouch: false };
+    }
+    // Schritt zur Seite: nach jedem Feuerstoß (Mittel: nach jedem ersten oder zweiten) und wenn sie getroffen wird
+    // (mitten im eigenen Feuerstoß zieht sie meistens durch)
+    const hit = this.time - this.alertAt < 0.02 && this.stepT <= -0.4;
+    if (this.stepT <= 0 && (this.stands <= 0 || this.reloadT > 0 || (hit && Math.random() < L.move * (this.burstLeft > 0 ? 0.15 : 0.6)))) {
+      this.stands = randInt(1, L.move > 0.9 ? 1 : 2);
+      this.stepT = rand(0.24, 0.5);
+      this.strafeDir *= Math.random() < 0.65 ? -1 : 1;
+      // Schrot und MP wollen näher ran, die anderen bleiben etwa auf Abstand
+      const near = this.weapon.def.pellets || this.weapon.id === 'falke';
+      this.stepFwd = near && dist > 10 ? rand(0.3, 0.8) : rand(-0.35, 0.35);
+    }
+    this.stepT -= dt;
+    // solange sie noch nicht reagiert hat, läuft sie weiter; sie bleibt erst zum Schießen stehen
+    if (this.reactT > 0.08 && this.stepT < 0.02) this.stepT = 0.02;
+    if (this.stepT > 0 && !(sniper && this.scopeT > 0.1)) return { wish: side(this.stepFwd), crouch: false };
+    // Gegentaste: aus dem Schritt sofort stehen statt auszurollen, dann trifft der nächste Feuerstoß
+    const v = b.horizontalSpeed;
+    if (v > 1.4 && b.onGround && L.move > 0.5) return { wish: { x: -b.vel.x / v, z: -b.vel.z / v, free: true }, crouch: false };
+    return { wish: null, crouch: !!this.crouchBurst && this.burstLeft > 0 };
+  }
+
+  /** geht sie gerade in Deckung oder wartet dort? */
+  _hiding() {
+    if (this.hide && this.time > this.hide.until) this.hide = null;
+    return !!this.hide;
+  }
+
+  /**
+   * Stelle in der Nähe, die der Gegner nicht sieht: { x, z, low } (low: nur geduckt verdeckt) oder null. Höchstens
+   * 14 Stellen mit je ein bis zwei Sichtstrahlen, und das nur alle paar Sekunden.
+   */
+  _coverSpot(p) {
+    const f = this.body.feet;
+    const from = _t.copy(p.feet);
+    from.y += p.eyeHeight;
+    let best = null, bestS = Infinity;
+    const turn = Math.random() * Math.PI * 2;
+    for (let i = 0; i < 14; i++) {
+      const a = turn + (i / 14) * Math.PI * 2, d = 1.4 + 5 * ((i * 0.618) % 1);
+      const x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d;
+      if (!this.nav.walkableAt(x, z)) continue;
+      // nicht am Gegner vorbei
+      if (Math.hypot(x - p.feet.x, z - p.feet.z) < 4) continue;
+      const s = d + (this.nav.clear(f.x, f.z, x, z) ? 0 : 3);
+      if (s + 0.01 >= bestS) continue;
+      const see = (h) => this.g.physics.lineOfSight(from, _c.set(x, f.y + h, z));
+      const low = see(1.6);
+      if (low && (s + 1.5 >= bestS || see(1.0))) continue;
+      bestS = s + (low ? 1.5 : 0);
+      best = { x, z, low, until: 0 };
+    }
+    return best;
+  }
+
+  /** Gegner aus den Augen verloren: hinterher ({}), erst lauern (until) oder von der Seite kommen (side) */
+  _afterContact() {
+    const go = { until: 0, side: null };
+    const r = Math.random();
+    if (r > 0.45 * this.L.move || this.hide) return go;
+    if (r < 0.25 * this.L.move) go.until = this.time + rand(0.8, 2.2);
+    else {
+      const p = this.lastSeen, d = this._dist(p) || 1;
+      const s = (Math.random() < 0.5 ? -1 : 1) * rand(4, 7) / d;
+      const x = p.x - (p.z - this.body.feet.z) * s, z = p.z + (p.x - this.body.feet.x) * s;
+      if (this.nav.reachable(this.body.feet.x, this.body.feet.z, x, z)) go.side = this.nav.snap(x, z);
+    }
+    return go;
   }
 
   /** sky: Ziel am Himmel (siehe _skyLook) */
@@ -1770,8 +1948,11 @@ export class Bot {
     this.protectT = 0;
     if (def.auto) {
       this.burstLeft--;
-      if (this.burstLeft <= 0) this.restT = rand(L.rest[0], L.rest[1]) * (dist > 20 ? 1.4 : 1);
-    }
+      if (this.burstLeft <= 0) {
+        this.restT = rand(L.rest[0], L.rest[1]) * (dist > 20 ? 1.4 : 1);
+        this.stands--;
+      }
+    } else if (def.scope || Math.random() < 0.45) this.stands--;
     const eye = this._eye(_e);
     const spread = this._spread(def) / 1000;
     const cp = Math.cos(b.pitch);
@@ -1829,6 +2010,9 @@ export class Bot {
       }
     }
     this.inacc += def.spread.fire;
+    // der Rückstoß wirft sie aus dem Ziel, vor allem nach oben
+    this.errPitch += rand(0.2, 1) * L.kick;
+    this.errYaw += rand(-1, 1) * L.kick;
     if (def.scope) {
       this.scoped = false;
       this.scopeT = -0.6;

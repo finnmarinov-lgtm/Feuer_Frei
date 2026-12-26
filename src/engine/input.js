@@ -94,6 +94,9 @@ export class Input {
     this.altReleased = false;
     this.wheel = 0;
     this.locked = false;
+    // seit wann gefangen (ms), und ob sie gerade neu gefangen wird (recatch)
+    this.lockAt = 0;
+    this.catching = false;
     this.onLockChange = null;
     this.onEscape = null;
     this.enabled = false;
@@ -154,11 +157,26 @@ export class Input {
     }, { passive: false });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {
-      this.locked = document.pointerLockElement === this.canvas;
-      if (!this.locked) this.releaseAll();
-      this.onLockChange?.(this.locked);
+      const locked = document.pointerLockElement === this.canvas;
+      // kurz losgelassen, um neu zu fangen (recatch): für das Spiel bleibt die Maus gefangen
+      if (this.catching) {
+        if (locked) this._caught();
+        else this._request().then(() => this._catchFailed());
+        return;
+      }
+      this.locked = locked;
+      document.documentElement.classList.toggle('maus-weg', locked);
+      this.lockAt = performance.now();
+      if (!locked) this.releaseAll();
+      this.onLockChange?.(locked);
     });
     window.addEventListener('blur', () => this.releaseAll());
+    // Kleine Fenster, die immer obenauf liegen (Sprech-App, Overlays), nehmen dem Browser den versteckten Zeiger weg,
+    // sobald er darüber gerät: Windows zeigt ihn dann wieder an, und Klicks landen dort. Pointer Lock meldet das nicht.
+    // Kommt der Zeiger zurück oder das Fenster wieder nach vorn, wird die Maus neu gefangen (Finn, 26.12.2026)
+    window.addEventListener('focus', () => this.recatch());
+    document.documentElement.addEventListener('mouseenter', () => this.recatch());
+    document.documentElement.addEventListener('mouseleave', () => this.recatch());
   }
 
   _key(e, isDown) {
@@ -303,6 +321,10 @@ export class Input {
   async lock() {
     // auf dem Touchscreen gibt es keinen Mauszeiger zum Fangen
     if (this.locked || this.touch) return;
+    await this._request();
+  }
+
+  async _request() {
     try {
       await this.canvas.requestPointerLock({ unadjustedMovement: true });
     } catch {
@@ -312,6 +334,28 @@ export class Input {
         // wird beim nächsten Klick erneut versucht
       }
     }
+  }
+
+  /** Maus loslassen und sofort wieder fangen: Der versteckte Zeiger springt dabei in die Mitte zurück. Ohne Pause */
+  recatch() {
+    if (!this.locked || this.touch || this.catching || performance.now() - this.lockAt < 1500) return;
+    this.catching = true;
+    document.exitPointerLock();
+  }
+
+  _caught() {
+    this.catching = false;
+    this.lockAt = performance.now();
+  }
+
+  // hat nicht geklappt: wie sonst auch, das Spiel macht Pause
+  _catchFailed() {
+    if (!this.catching || document.pointerLockElement === this.canvas) return;
+    this.catching = false;
+    this.locked = false;
+    document.documentElement.classList.remove('maus-weg');
+    this.releaseAll();
+    this.onLockChange?.(false);
   }
 
   unlock() {

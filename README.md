@@ -313,8 +313,14 @@ Die KI spielt nach denselben Regeln wie ein Freund im 1 gegen 1 (sie ist dabei d
 |---|---|---|---|
 | Anfänger | 1,15 s | sehr groß | schießt zögerlich, kauft keine Gewehre, keine Luftschläge, läuft etwas langsamer |
 | Leicht | 0,75 s | groß | läuft beim Schießen herum, selten Kopfschüsse |
-| Mittel | 0,4 s | mittel | bleibt zum Schießen stehen, hört Schritte weiter |
-| Schwer | 0,25 s | klein | dreht sich schnell, oft Kopfschüsse, duckt sich bei langen Salven |
+| Mittel | 0,4 s | mittel | geht zwischen den Feuerstößen zur Seite, lädt oft in Deckung nach, hört Schritte weiter |
+| Schwer | 0,25 s | klein | bewegt sich wie ein geübter Spieler, dreht sich schnell, öfter Kopfschüsse, duckt sich bei langen Salven |
+
+**Zielen und Bewegen wie ein Mensch** (seit 26.12.2026, Finns Wunsch: Die KI habe nur sehr gutes Aim und bewege sich dafür schlecht; sie soll nicht besser werden, sondern realistischer):
+
+- **Zielen** (`_aimError`, `_track` in `src/ai/bot.js`): Nach dem ersten Blick zielt sie unruhig und wird erst nach und nach ruhig (`settle`). Läuft man gleichmäßig, hält sie mit; wechselt man die Richtung, merkt sie es erst nach `lag` Sekunden und zielt so lange daneben. Jeder Schuss wirft sie ein Stück aus dem Ziel (`kick`), die letzten Grad schwenkt sie ein, statt sofort draufzuspringen (`ease`).
+- **Bewegen** (`_fightMove`, ab Mittel, Stärke `move`): Früher blieb sie beim Schießen einfach stehen und lud mitten im Freien nach. Jetzt geht sie nach dem Feuerstoß einen Schritt zur Seite und stoppt mit der Gegentaste, schießt unter 9 m im Laufen, sucht zum Nachladen und mit wenig Leben eine Stelle, die der Gegner nicht sieht (`_coverSpot`), und lauert danach manchmal oder kommt von der Seite (`_afterContact`). Dabei hat sie das Visier dort, wo der Gegner zuletzt war.
+- **Gleich stark geblieben:** Alte und neue KI traten auf Schwer in Hof, Halle und Hafen Hunderte Runden mit gleichen Waffen gegeneinander an, die neue gewann 42 bis 52 %; auf Mittel im Hof waren es 47 %, auf Leicht und Anfänger (Hof und Hafen) 51 bis 56 %. Im Kampf bewegt sie sich mit 2,6 statt 1,9 m/s. Bis sie ein Ziel trifft, das wie ein Mensch hin und her ausweicht, braucht sie rund ein Viertel länger.
 
 Auf dem Handy spielt die KI in jeder Stufe schwächer, weil Zielen mit dem Finger schwerer ist: 0,3 s längere Reaktion, anderthalbfacher Zielfehler, langsameres Drehen und Schießen, halb so oft Luftschläge. Ohne gespeicherte Wahl beginnt man dort bei den Anfängern, am PC auf **Leicht** (auch die KI-Spieler in der Lobby).
 
@@ -441,6 +447,8 @@ Technik:
 Die Tabelle zeigt die Standardbelegung. **Eigene Tastenbelegung:** In den Einstellungen im Reiter *Steuerung* (Zahnrad oben rechts im Hauptmenü; in der Pause führt **Steuerung** direkt dorthin) auf eine Taste klicken und die neue drücken. Das geht auch mit den Maustasten 3 bis 5 (Mitte und Seitentasten). Jede Aktion kann zwei Tasten haben (mit **+** kommt die zweite dazu). `Entf` löscht eine Belegung, `Esc` bricht ab. Ist eine Taste schon woanders belegt, wird sie dort frei (mit Hinweis). **Standard wiederherstellen** setzt alles zurück. Fest sind nur Schießen (Linksklick), Zielen (Rechtsklick), Waffenwechsel (Mausrad) und Pause (`Esc`). Die Belegung wird im Browser gespeichert, und alle Hinweise im Spiel (Kaufmenü, Bombe, Luftschlag, Schnellnachrichten) zeigen die eigenen Tasten.
 
 **Mausempfindlichkeit** (unter *Einstellungen › Allgemein*): zählt wie in CS (0,022° pro Mausschritt mal Wert) und reicht von 0,2 bis 20. Der Regler ist logarithmisch: In der Mitte steht 2, nach rechts wird jeder Schritt größer. So lässt sich der übliche Bereich fein einstellen, und für Touchpads oder Mäuse mit wenig DPI reicht es trotzdem. Das Spiel liest die Maus ohne die Beschleunigung von Windows (Pointer Lock mit `unadjustedMovement`).
+
+**Mauszeiger mitten im Spiel sichtbar** (gemeldet 26.12.2026): Kleine Fenster, die immer obenauf liegen (Sprech-App, Overlays), können dem Browser den versteckten Zeiger wegnehmen, wenn er im Hintergrund darüber gerät. Das Spiel fängt die Maus dann ohne Pause neu (`recatch` in `src/engine/input.js`), blendet den Zeiger beim Spielen überall aus, und ein Klick irgendwohin holt eine verlorene Maus zurück. Klicks, die auf so einem Fenster landen, kann eine Webseite nicht verhindern: Am sichersten liegt es auf einem anderen Bildschirm.
 
 | Taste | Aktion |
 |---|---|
@@ -599,9 +607,9 @@ Voreingestellt ist **Automatisch** (seit 30.11.2026): Beim ersten Laden zeichnet
 |---|---|
 | Sehr niedrig | für schwache Grafikchips: sparsame Oberflächen der Arena (nur Farbe, Sonne und Schatten, `src/world/simple.js`), kein Licht von Mündungsfeuer und Explosionen, weniger Partikel, einfacherer Raumklang |
 | Niedrig | ohne Kantenglättung und Umgebungsverdeckung, Schatten der Arena werden nur einmal berechnet (Bewegliches wirft keinen Schatten), wenig Texturfilterung |
-| Mittel | Schatten in jedem Bild, 4-fache Kantenglättung |
+| Mittel | Schatten in jedem Bild, 2-fache Kantenglättung, weiche Ränder an Blättern und Halmen |
 | Hoch | dazu Umgebungsverdeckung (weiche Kontaktschatten), schärfere Schatten, höhere Auflösung auf hochauflösenden Bildschirmen, Feuer und Blitze leuchten nach |
-| Ultra | für starke Grafikkarten: doppelte Auflösung, noch feinere Schatten, sehr dichtes Gras |
+| Ultra | für starke Grafikkarten: jeder Bildschirmpunkt feiner berechnet (1,3-fache Auflösung, auf 4K die volle), Schatten, die mit dem Abstand weicher werden, Sonnenstrahlen, Wolkenschatten, feinste Bäume und sehr dichtes Gras |
 
 Dazu die **Auflösung** (Automatisch, 100 %, 85 %, 70 %, 50 %, 35 %): weniger Pixel sind der größte Hebel für schwache Grafikchips, das Bild wird dafür etwas unschärfer. Bei **Automatisch** regelt das Spiel beim Spielen nach (`src/engine/leistung.js`): Es misst, wie lange die Grafikkarte wirklich braucht, und geht nur dann herunter, wenn weniger Pixel auch helfen.
 
@@ -642,6 +650,39 @@ Von Dezember bis Februar liegt auf der Karte Hof Schnee, und ein paar Flocken fa
 | --- | --- | --- | --- | --- |
 | Hof (Schnee) | 8,5 | 8,4 | 4,2 | 4,0 |
 | Insel | 9,7 | 9,6 | 4,8 | 4,5 |
+
+### Neue Grafik aus Blender (seit 26.12.2026)
+
+Finns Wunsch vom 25.12.2026: Grafik überall so gut wie möglich, vor allem Bäume, Büsche, Wiesen, die Umgebung und die Battle-Royale-Insel, ohne dass die niedrigen Stufen langsamer werden. Alles ist selbst gebaut, nichts heruntergeladen. Vorbild ist die Mittelmeerküste (Korsika, Sardinien, Kreta). Deckung, Wege, Kollision und Netz-Protokoll sind unverändert.
+
+| Bereich | Blender-Skript | Im Spiel |
+|---|---|---|
+| Pinien, Ölbäume, Zypressen, Palmen | `baeume.py` | `src/world/baeume.js`, Blätter in `laub.js`, Wind in `wind.js` |
+| Büsche, Felsen | `buesche.py`, `fels_textur.py` | `buesche.js`, `felsen.js` |
+| Wiese, Wege, Pflaster, Blumen, Lavendel | `wiese.py` | `gras.js`, `boden.js`, `bodenkarte.js`, `feld.js` |
+| Dorf, Kirche, Burg, Scheune, Hafen der Insel | `haeuser.py` | `haeuser.js`, `orte.js`, `haeuserglsl.js` |
+| Hof, Lagerhalle, Hafen | `arenen.py` | `hofbau.js`, `hallenbau.js`, `hafenbau.js`, `stahlbau.js`, `clocktower.js`, `kai.js` |
+| Himmel und Meer | `himmel.py`, `meer.py` | `himmel.js`, `water.js` |
+| Berge, Orte und Inseln am Horizont | `fernsicht.py`, `ferninseln.py`, `fern_bilder.py` | `panorama.js`, `landscape.js` |
+| Explosionen, Rauch, Feuer, Mündungsfeuer, Einschusslöcher | `effekte.py`, `flammen.py` | `src/effects/sprites.js`, `muendung.js`, `effects.js`, Rauch- und Brandgranate in `src/weapons/grenades.js` |
+
+- **Effekte:** Feuerball, Qualm und Staub sind Gas-Simulationen aus Blender, als Bildfolgen auf einem Blatt (`atlas.webp`, für Niedrig und Sehr niedrig `atlas_klein.webp`). Gespeichert sind Licht von rechts, links und oben sowie die Dichte, das Spiel beleuchtet den Rauch damit mit seiner eigenen Sonne. Die Rauchgranate deckt so viel und so lange wie vorher (über 24 Wolken gemessen).
+- **Je Stufe andere Feinheit:** Bäume, Büsche und Halme gibt es in mehreren Fassungen, die mit dem Abstand und der Grafikstufe wechseln. Büsche, hinter denen man hockt, verdecken auf jeder Stufe etwa gleich viel.
+- **Warum es trotzdem schneller ist:** Himmel und Berge kommen aus fertigen Bildern statt aus Rechnungen je Bildpunkt, feste Schatten werden einmal gezeichnet, und die unteren Stufen bekommen eigene, sparsame Oberflächen.
+- **Keine Schattenvergleiche im Vertex-Shader:** Die Halme lasen zuerst direkt in der Schattenkarte nach. Auf NVIDIA stürzte damit der Grafikprozess von Chrome ab. Jetzt zeichnet das Spiel Sonne und Schatten am Boden einmal als Bild von oben (`sonnenKarte` in `gras.js`), und die Halme schlagen dort nach.
+- **Laden:** Die Bodenkarte der Insel rechnet ein Web Worker, während man noch im Menü ist (`bodenwerk.js` ruft `bodenmaler.js`, die Texturen macht `bodenkarte.js`). Das Himmelslicht ist klein (1024 breit); Sonne und Streulicht stehen fertig in `himmelslicht.js`, weil das kleine Bild den Glanz um die Sonne nur halb so stark enthielte. Beides schreibt `node scripts/himmel-klein.mjs <Original.hdr>`. Shader-Fehlerprotokolle liest das Spiel nur beim Entwickeln (`renderer.js`), im fertigen Spiel kostete das beim Laden der Insel über eine Sekunde.
+- **Texturen:** Die großen Fassungen (`*_fein`) lädt das Spiel erst ab der Stufe, die in `FEIN` (`assets.js`) steht.
+
+**Gemessen** (25. und 26.12.2026, Rechenzeit der Grafikkarte je Bild in ms, Intel-Grafik eines Laptops, vorher → jetzt, noch ohne die neuen Effekte):
+
+| Karte | Sehr niedrig | Niedrig | Mittel |
+|---|---|---|---|
+| Hof | 4,0 → 3,8 | 9,1 → 5,9 | 29,9 → 24,2 |
+| Lagerhalle | 4,0 → 3,9 | 10,0 → 5,6 | 28,9 → 21,1 |
+| Hafen | 5,2 → 4,0 | 12,6 → 5,7 | 31,3 → 19,9 |
+| Insel | 4,8 → 4,3 | 11,1 → 6,5 | nicht gemessen |
+
+Fünf Explosionen mit Rauch zugleich kosten je nach Stufe 1,5 bis 2,5 ms statt 1,9 bis 2,9 ms. Auf einer RTX 4060 brauchte Hoch 2,8 bis 4,8 ms, Ultra 7,4 bis 11,2 ms (Insel am meisten; ob Ultra dort dauerhaft über 100 Bilder schafft, ist noch nicht ungestört gemessen). Zu laden sind 28,4 statt 25,5 MB.
 
 ### Umgebung, Wasser und Licht (seit 22.12.2026)
 
