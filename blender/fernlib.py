@@ -666,7 +666,7 @@ def schiff(B, x, y, z, lang, breit, yaw, rng):
         B.kasten('glas', a[0], y + 9 + k * 3, a[2], lang * 0.0555, breit * 0.385, 1.0, yaw, [0.03, 0.04, 0.05])
     B.kasten('ding', a[0], y + 20.4, a[2], lang * 0.04, breit * 0.52, 0.5, yaw, weiss)
     b = m(-0.452)
-    B.kasten('ding', b[0], y + 7.4, b[2], lang * 0.018, breit * 0.13, 15.5, yaw, rumpf, [0.02, 0.02, 0.02])
+    B.kasten('ding', b[0], y + 7.4, b[2], lang * 0.018, breit * 0.13, 11.5, yaw, rumpf, [0.02, 0.02, 0.02])
     B.kasten('ding', a[0], y + 20.8, a[2], 0.25, 0.25, 6, yaw, [0.5, 0.5, 0.5])
     farben = [[0.42, 0.10, 0.06], [0.07, 0.17, 0.33], [0.10, 0.25, 0.17], [0.55, 0.27, 0.05], [0.5, 0.5, 0.48], [0.25, 0.05, 0.05], [0.09, 0.3, 0.33]]
     n = max(2, int(lang * 0.62 / 12.8))
@@ -735,7 +735,7 @@ def fernbaeume(schnee):
                 p = mitte[rng.integers(k, size=n)] + d * (0.24 if name == 'fernlaub' else 0.26) * (0.75 + 0.3 * rng.random((n, 1)))
                 p[:, 1] = np.maximum(p[:, 1], 0.03)
                 V = _blaetter(rng, p, 0.075)
-                c0, c1 = ([0.05, 0.07, 0.024], [0.18, 0.21, 0.08]) if name == 'fernlaub' else ([0.05, 0.058, 0.025], [0.165, 0.17, 0.085])
+                c0, c1 = ([0.05, 0.07, 0.024], [0.18, 0.21, 0.08]) if name == 'fernlaub' else ([0.085, 0.095, 0.042], [0.25, 0.25, 0.13])
             t = np.clip((V[:, 1:2] - 0.1) / 0.8, 0, 1) * 0.8 + 0.2 * rng.random((len(V), 1))
             o = netz(name, V, np.arange(len(V)).reshape(-1, 4), m[name], np.array(c0) + (np.array(c1) - c0) * t, welt_an=False)
             out.setdefault(name, []).append(o)

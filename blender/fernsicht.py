@@ -112,7 +112,8 @@ Y = hoehe(X, Z)
 mk = bilinear(maske, ix(X), ix(Z))
 fein = grate(X / 46, Z / 46, 301, 4) - 0.45
 Y = Y + mk * (fein * 9 + (fbm(X / 13, Z / 13, 302, 3) - 0.5) * 5)
-Y = Y + (1 - mk) * smooth(110, 260, R) * (fbm(X / 24, Z / 24, 303, 3) - 0.5) * 0.8
+# in der Ebene nur leicht und eher nach unten, sonst schweben Strassen und Mauern
+Y = Y + (1 - mk) * smooth(110, 260, R) * (fbm(X / 24, Z / 24, 303, 3) - 0.66) * 0.3
 # Steigung aus dem Netz
 if RELIEF:
     dr, dw = np.gradient(Y, 3600 / 1024)
@@ -176,7 +177,7 @@ L = np.stack([bilinear(lb[..., k], np.clip(lu, 0, 2046), np.clip(lv, 0, 2046)) f
 L[(np.abs(X) > 1448) | (np.abs(Z) > 1448)] = 0
 al = L[..., 3:4] * (1 - smooth(0.3, 0.6, S))
 g = (L[..., :3] @ c(0.25, 0.65, 0.1))[..., None]
-lf = mix(g * c(1.06, 1.0, 0.86), L[..., :3], 0.72) * 1.55
+lf = mix(g * c(1.06, 1.0, 0.8), L[..., :3], 0.55) * 1.5
 farbe = mix(farbe, lf * (0.8 + 0.4 * n2), al)
 if RELIEF:
     # Licht der Rinnen und Grate, geteilt durch das Licht der glatten Berge, die das Spiel als Dreiecke zeichnet
@@ -243,6 +244,9 @@ for x, z in doerfer:
         hx, hz = x + math.cos(w) * rad * 1.3, z + math.sin(w) * rad
         if any(math.hypot(hx - a, hz - b) < 13 for a, b in belegt) or len(belegt) > 22:
             continue
+        ecke = hoehe(np.array([hx - 7, hx + 7, hx, hx]), np.array([hz, hz, hz - 7, hz + 7]))
+        if ecke.max() - ecke.min() > 7:
+            continue
         belegt.append((hx, hz))
         wand = [v * (0.9 + 0.2 * rng.random()) for v in K['walls'][rng.integers(len(K['walls']))]]
         flach = ART == 'wueste' or (ART == 'kueste' and rng.random() < 0.2)
@@ -275,11 +279,11 @@ for n, r in enumerate(P['roads']):
     if K.get('ships'):
         ok &= y > -1.6
     sperren(p[:, 0], p[:, 1], 5)
-    band_legen(B, p, y, ok, -halb - 1.6, halb + 1.6, 0.16, rand_c, 'weg', hoehe)
-    band_legen(B, p, y, ok, -halb, halb, 0.24, asphalt, 'weg', hoehe)
+    band_legen(B, p, y, ok, -halb - 1.6, halb + 1.6, 0.05, rand_c, 'weg', hoehe)
+    band_legen(B, p, y, ok, -halb, halb, 0.09, asphalt, 'weg', hoehe)
     for s in (-1, 1):
-        band_legen(B, p, y, ok, s * (halb - 0.35) - 0.08, s * (halb - 0.35) + 0.08, 0.27, [0.62, 0.6, 0.56], 'weg', hoehe)
-    band_legen(B, p, y, ok & (np.arange(len(p)) % 3 == 0), -0.08, 0.08, 0.27, [0.62, 0.6, 0.56], 'weg', hoehe)
+        band_legen(B, p, y, ok, s * (halb - 0.35) - 0.08, s * (halb - 0.35) + 0.08, 0.115, [0.62, 0.6, 0.56], 'weg', hoehe)
+    band_legen(B, p, y, ok & (np.arange(len(p)) % 3 == 0), -0.08, 0.08, 0.115, [0.62, 0.6, 0.56], 'weg', hoehe)
     q = quer(p)
     for i in range(0, len(p), 11):
         ri = math.hypot(*p[i])
