@@ -137,7 +137,7 @@ export class Effects {
   /** Grafikstufe (0 bis 4). Sehr niedrig: kein Licht von Mündungsfeuer und Explosionen, weniger Teilchen */
   setDetail(level) {
     this.muzzleLight.visible = this.boomLight.visible = level > 0;
-    this.sprites.share = level > 0 ? 1 : 0.6;
+    this.sprites.share = level > 0 ? 1 : 0.5;
     this.sprites.setFein(level >= 2);
     atlasStufe(level);
     // Relief der Löcher erst ab Mittel
@@ -345,9 +345,10 @@ export class Effects {
       this.sparks.spawn(pos, _v, { color: [4, 1.8, 0.6], life: 0.25 + Math.random() * 0.25 * scale, size0: (0.5 + Math.random() * 0.5) * scale, size1: 1.4 * scale, gravity: -1, drag: 5, alpha: 0.7 });
     }
     // Feuerball aus der Simulation: ein großer, dazu kleinere ringsum, jeder anders gedreht und gespiegelt; er kühlt
-    // von selbst zu dunklem Qualm ab. unten: Höhe, in der die Simulation ihren Boden hat
+    // von selbst zu dunklem Qualm ab. unten: Höhe, in der die Simulation ihren Boden hat (am Panzer also auf dem Turm,
+    // am Boden steckte der Feuerball im Rumpf)
     const boden = ground ?? undefined;
-    const unten = ground ?? pos.y - 0.45 * scale;
+    const unten = Math.max(ground ?? -Infinity, pos.y - 0.45 * scale);
     const sonne = this.sonne(pos);
     const dauer = Math.sqrt(scale);
     _p.set(pos.x, unten, pos.z);
