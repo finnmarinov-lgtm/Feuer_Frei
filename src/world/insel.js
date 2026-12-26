@@ -799,6 +799,12 @@ export const INSEL = {
   bounce: 0x9c9a5e,
   water: -1.0,
   waterSize: 16000,
+  // was im Wasser steht und Schaum bekommt (water.js): Pfähle des Stegs und das Fischerboot (Spanten wie in orte.js, boot)
+  imWasser: {
+    pfaehle: [100, 104, 108, 112, 116, 120, 124, 128, 132].flatMap((z) => [[-1.4, z, 0.12], [1.4, z, 0.12]]),
+    ruempfe: [[[123, 0.63], [124.2, 0.83], [125.9, 0.93], [127.7, 0.88], [129, 0.68], [130.1, 0.37], [130.9, 0.03]]]
+      .map((sp) => [...sp.map(([z, w]) => [4.4 + w, z]), ...sp.toReversed().map(([z, w]) => [4.4 - w, z])]),
+  },
   spawns: spawns(8),
   // keine Bombenplätze und Kaufzonen im eigentlichen Sinn (die Insel gibt es nur im Training und im
   // Battle Royale); die Werte stehen hier, weil manches sie immer erwartet
