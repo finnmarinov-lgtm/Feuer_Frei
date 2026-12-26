@@ -9,17 +9,20 @@ Helligkeit durch PANO_MAX (panorama.js).
 
   blender --background --factory-startup --python blender/fernsicht.py -- karte=hof daten=<Ordner> aus=<Ordner>
           [schnee=1] [breite=8192] [proben=48]
+          tiefe=1: nur die Entfernungen, mit aus=<Ordner>/tiefe proben=4 (fern_bilder.py legt danach den Dunst darueber)
           relief=1: statt des Rundbilds die Berge von oben (Farbe und Rinnen) fuer die Luftansicht
 """
 import bpy, json, math, os, subprocess, sys, time
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
+import fernlib
 from fernlib import *  # noqa
 
 O = dict(a.split('=', 1) for a in sys.argv[sys.argv.index('--') + 1:])
 KARTE, DATEN, AUS = O['karte'], O['daten'], O['aus']
 SCHNEE = float(O.get('schnee', 0))
+fernlib.TIEFE = 'tiefe' in O
 BREITE = int(O.get('breite', 8192))
 PROBEN = int(O.get('proben', 48))
 AUGE = 3.0

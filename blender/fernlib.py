@@ -235,6 +235,9 @@ def welt(L):
     globals()['SONNE'] = (d[0], -d[2], d[1])
 
 
+TIEFE = False  # statt der Farben die Entfernung schreiben (Meter / 4000), fuer den Dunst in fern_bilder.py
+
+
 def _luft():
     g = bpy.data.node_groups.get('Luft')
     if g:
@@ -269,6 +272,10 @@ def _luft():
     kam = lp.outputs['Is Camera Ray']
     for k in range(3):
         t = rech('EXPONENT', rech('MULTIPLY', d, -1 / LUFT[k]))
+        if TIEFE:
+            V.new(rech('SUBTRACT', 1.0, kam), ct.inputs[k])
+            V.new(rech('MULTIPLY', rech('MULTIPLY', cam.outputs['View Distance'], 1 / 4000), kam), ce.inputs[k])
+            continue
         t1 = rech('ADD', rech('MULTIPLY', t, kam), rech('SUBTRACT', 1.0, kam))
         V.new(t1, ct.inputs[k])
         a, b = (0.86, 0.95, 1.07)[k], (1.2, 1.09, 0.95)[k]

@@ -97,7 +97,10 @@ void main() {
   if (uReliefDa > 0.0 && dot(vXZ, vXZ) > 360000.0) {
     // Berge aus der Luft: Farbe, Rinnen und Grate aus Blender (blender/fernsicht.py relief=1)
     vec4 re = texture2D(uRelief, vXZ / 3600.0 + 0.5);
-    albedo = mix(albedo, re.rgb * re.rgb * (0.7 + 0.48 * grain), re.a * uReliefDa);
+    vec3 berg = re.rgb * re.rgb;
+    // im Winter ohne das satte Rostbraun
+    berg = mix(berg, dot(berg, vec3(0.3, 0.6, 0.1)) * vec3(1.42, 1.28, 1.16), uSnow * 0.5);
+    albedo = mix(albedo, berg * (0.7 + 0.48 * grain), re.a * uReliefDa);
   }
   // Schnee: an steilen Felsen bleibt nichts liegen, dazwischen schaut der Boden durch, Felder und Wege bleiben aus der Luft erkennbar
   albedo = mix(albedo, ${SNOW_COLOR} * (0.7 + 0.4 * smoothstep(0.42, 0.78, grain)), uSnow * smoothstep(0.42, 0.2, vSteep + (0.6 - grain) * 0.35) * (0.96 - 0.42 * paint));
