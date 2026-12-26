@@ -102,8 +102,8 @@ void main() {
   float flick = 0.82 + 0.18 * sin(uTime * 9.0 + iShape.z * 40.0) * sin(uTime * 5.3 + iShape.z * 17.0);
   vec3 to = vec3(cameraPosition.x - iPos.x, 0.0, cameraPosition.z - iPos.z);
   vec3 side = normalize(vec3(to.z, 0.0, -to.x) + vec3(1e-5, 0.0, 0.0));
-  float w = iShape.x * 1.05 * (0.6 + 0.4 * on);
-  float h = iShape.x * 1.6 * on * flick;
+  float w = iShape.x * 0.87 * (0.6 + 0.4 * on);
+  float h = iShape.x * 1.8 * on * flick;
   vec3 p = iPos + side * position.x * w + vec3(0.0, (position.y + 0.5) * h - 0.04, 0.0);
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mvPosition;

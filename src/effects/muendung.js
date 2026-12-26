@@ -62,7 +62,7 @@ export function muendungsfeuer(kraft = 1) {
   mesh.frustumCulled = false;
   mesh.visible = false;
   mesh.userData.wurf = () => {
-    uWurf.value.set(Math.floor(Math.random() * 4), 0.86 + Math.random() * 0.22, kraft);
+    uWurf.value.set(Math.floor(Math.random() * 4), 1 + Math.random() * 0.3, kraft);
     mesh.rotation.z = Math.random() * Math.PI * 2;
   };
   return mesh;

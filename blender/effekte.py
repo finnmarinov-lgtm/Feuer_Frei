@@ -357,8 +357,8 @@ def atlas(nur=()):
             f = bei(x)[1] * (1 - u) + (bei(x - n * schritt)[1] * u if u else 0)
             schnitt = lambda p: ausschnitt(p, 0, 0.0, 0.56, 0.84, (N, 64, 128), box)
             ff = schnitt(f)
-            glut = np.clip(ff * 1.4, 0, 1.4) ** 1.5
-            *_, gl, al = bild(ff, 9, glut, 6.5, detail=0.6, saat=61)
+            glut = np.clip(ff * 1.4, 0, 1.4) ** 2.4
+            *_, gl, al = bild(ff, 8, glut, 3.4, detail=0.9, saat=61)
             gl = np.clip(1 - np.exp(-gl), 0, 1) * r2
             setze(5, i * 128, (gl, gl, gl), np.clip(al * 1.1, 0, 1) * r2, 128, licht=False)
 

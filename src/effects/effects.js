@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ART, Sprites, atlasStufe, atlasTexture } from './sprites.js';
+import { muendungsfeuer } from './muendung.js';
 import { ringBell } from '../world/clocktower.js';
 
 const _v = new THREE.Vector3();
@@ -42,6 +43,9 @@ export class Effects {
     // lodernde Flammen an Wracks und angeschossenen Fahrzeugen
     this.flames = topf(ART.flamme);
     scene.add(this.sprites.mesh);
+    // unsichtbare Vorlage: Beim Laden hängt noch keine Waffe in der Szene, der Shader würde erst beim ersten Schuss
+    // übersetzt (Ruckler)
+    scene.add(muendungsfeuer());
     // scheint an dieser Stelle die Sonne? (game.js: ein Strahl zur Sonne) Rauch im Schatten bleibt dunkler
     this.imLicht = null;
 
@@ -349,7 +353,7 @@ export class Effects {
     _p.set(pos.x, unten, pos.z);
     _v.set(0, 0.12 * scale, 0);
     this.sprites.spawn(ART.feuerball, _p, _v, {
-      color: [2.3, 2.2, 2.1], color2: [1.25, 1.2, 1.15], cool: 3.5, life: 2.6 * dauer, size0: 1.2 * scale, size1: 1.05 * scale, dreh: (Math.random() - 0.5) * 0.3, spin: 0.16, sonne, boden, weich: 0.25 * scale, immer: true,
+      color: [2.3, 2.2, 2.1], color2: [1.25, 1.2, 1.15], cool: 3.5, life: 2.6 * dauer, size0: 1.32 * scale, size1: 1.12 * scale, dreh: (Math.random() - 0.5) * 0.3, spin: 0.16, sonne, boden, weich: 0.25 * scale, immer: true,
     });
     for (let i = 0; i < 4 * more; i++) {
       const w = ((i + Math.random() * 0.7) / (4 * more)) * Math.PI * 2;
