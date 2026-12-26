@@ -384,7 +384,11 @@ def bau_rumpf(n):
     x, z, s = halber_ring(HECK + 0.02, out=-0.14)
     k = np.linspace(0, len(x) // 2 + 60, 9).astype(int)
     n.gitter([[(0, HECK + 0.02, z[j]) for j in k], [(x[j], HECK + 0.02, z[j]) for j in k]], [[(0, z[j]) for j in k], [(x[j], z[j]) for j in k]], 'rahmen', nach=(0, 1, 0), spiegel=True)
-    n.gitter([[(0, 7.4, 2.0), (1.9, 7.4, 2.0)], [(0, 7.4, BODEN), (1.9, 7.4, BODEN)]], [[(0, -2.0), (1.9, -2.0)], [(0, -BODEN), (1.9, -BODEN)]], 'schott', nach=(0, -1, 0), spiegel=True)
+    # vordere Wand: folgt der Rundung innen (als Rechteck stieß ihre Ecke durch die Außenhaut)
+    x, z, s = halber_ring(7.4, out=-0.12)
+    w = np.linspace(0, np.interp(-BODEN, -z[1:], s[1:]), 13)
+    vx, vz = np.interp(w, s, x), np.interp(w, s, z)
+    n.gitter([[(0, 7.4, c) for c in vz], [(a, 7.4, c) for a, c in zip(vx, vz)]], [[(0, -c) for c in vz], [(a, -c) for a, c in zip(vx, vz)]], 'schott', nach=(0, -1, 0), spiegel=True)
     # Boden bis zum Scharnier der Rampe, darunter die Stirnseite bis zur Haut
     bx = 1.78
     n.gitter([[(0, y, BODEN), (bx, y, BODEN)] for y in (7.4, BUG)], [[(y, 0), (y, bx)] for y in (7.4, BUG)], 'boden', nach=(0, 0, 1), spiegel=True)
