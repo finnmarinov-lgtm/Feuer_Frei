@@ -998,8 +998,8 @@ def sichern(name, a, guete, ort=ORT):
 
 
 def neu_malen(netz, o, skin, N, ort=ORT, bilder=BILDER, malen=malen, innere=INNERE, schatten=SCHATTEN, ohne_ao=()):
-    """malen: was wo hinkommt; innere: Felder im Inneren (schatten = deren Helligkeit); ohne_ao: Felder beweglicher Teile, die
-    nicht in o stecken (gemalt, aber nicht gebacken)"""
+    """malen: was wo hinkommt; innere: Felder im Inneren (schatten = deren Helligkeit); ohne_ao: Felder ohne gebackene
+    Schatten, etwa beweglicher Teile, die nicht in o stecken"""
     ganz = netz.objekt('alles', skin, N) if ohne_ao else o
     m = Maler(netz, ganz, N)
     if ganz is not o:

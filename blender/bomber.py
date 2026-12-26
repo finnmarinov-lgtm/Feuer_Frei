@@ -84,16 +84,21 @@ def rinne(x, y):
     return q * v * v * (3 - 2 * v)
 
 
-def oben(x, y):
-    """Höhe der Oberseite (ohne die Gondeln)"""
+def _oben(x, y):
+    """Flügel und Buckel, ohne Abgasrinnen"""
     x, y = np.asarray(x, float), np.asarray(y, float)
     t = glatt(TIEFE, np.abs(x))
     f = _nase(x, y) + _woelbung(x, y, DICKE_O, 0.34 * t, 0.42 * t)
     o = np.zeros_like(x)
     m = _nase(o, y) + _woelbung(o, y, DICKE_O, 0.34 * TIEFE[0][1], 0.42 * TIEFE[0][1])
     s = np.clip(np.abs(x) / glatt(BREITE, y), 0, 1)
-    z = f + np.maximum(glatt(MITTE, y) - m, 0) * (1 - s ** 2.6) ** 1.7
-    return z * (1 - 0.6 * rinne(x, y))
+    return f + np.maximum(glatt(MITTE, y) - m, 0) * (1 - s ** 2.6) ** 1.7
+
+
+def oben(x, y):
+    """Höhe der Oberseite (ohne die Gondeln); unter den Scheiben etwas tiefer, damit nichts durchkommt"""
+    ax, y = np.abs(np.asarray(x, float)), np.asarray(y, float)
+    return _oben(x, y) * (1 - 0.6 * rinne(x, y)) - 0.07 * sum(np.clip((0.03 - scheibe_d(S, ax, y)) / 0.1, 0, 1) for S in SCHEIBEN)
 
 
 def unten(x, y):
@@ -125,28 +130,25 @@ def bau_scheiben(n):
     for S in SCHEIBEN:
         P, m = _kanten(S)
 
-        def groesser(r):
-            out = []
-            for i in range(4):
-                A = np.array([m[i - 1], m[i]])
-                out.append(np.linalg.solve(A, [m[i - 1] @ P[i - 1] + r, m[i] @ P[i] + r]))
-            return np.array(out)
-        # Ebene durch die Ecken, so weit angehoben, dass der gewölbte Buckel nirgends durchkommt
+        def groesser(r):       # um r größer, spitze Ecken abgeschrägt
+            return np.array([P[i] + r * k for i in range(4) for k in (m[i - 1], m[i])])
+        # Ebene durch die Ecken, so weit angehoben, dass der Buckel nicht durchkommt (oben senkt ihn dort ab)
         M = lambda q: np.column_stack([q, np.ones(len(q))])
-        e = np.linalg.lstsq(M(P), oben(P[:, 0], P[:, 1]), rcond=None)[0]
+        e = np.linalg.lstsq(M(P), _oben(P[:, 0], P[:, 1]), rcond=None)[0]
+        flaeche = lambda q: _oben(q[:, 0], q[:, 1])
         t = np.linspace(0, 1, 7)
         q = np.array([(P[0] * (1 - a) + P[1] * a) * (1 - b) + (P[3] * (1 - a) + P[2] * a) * b for a in t for b in t])
-        e[2] += (oben(q[:, 0], q[:, 1]) - M(q) @ e).max() + 0.022
+        e[2] += 0.55 * (flaeche(q) - M(q) @ e).max() + 0.012
         ring = lambda r, h: np.column_stack([groesser(r), M(groesser(r)) @ e + h])
-        aussen = groesser(0.19)
-        ringe = [ring(0.0, 0.0), ring(0.05, 0.0), np.column_stack([aussen, oben(aussen[:, 0], aussen[:, 1]) - 0.012])]
+        aussen = groesser(0.17)
+        ringe = [ring(0.0, 0.0), ring(0.05, 0.0), np.column_stack([aussen, flaeche(aussen) - 0.012])]
         auf = lambda p: np.stack([p[..., 0], -p[..., 1]], -1)
-        g = ring(0.0, -0.014)
+        g = ring(0.0, -0.014)[::2]
         g = np.array([[g[0], g[1]], [g[3], g[2]]])
         n.gitter(g, auf(g), 'scheibe', nach=(0, 0, 1), spiegel=True)
         for a, b in zip(ringe, ringe[1:]):
-            for i in range(4):
-                k = np.array([[a[i], a[(i + 1) % 4]], [b[i], b[(i + 1) % 4]]])
+            for i in range(8):
+                k = np.array([[a[i], a[(i + 1) % 8]], [b[i], b[(i + 1) % 8]]])
                 n.gitter(k, auf(k), 'scheibe', nach=(0, 0, 1), spiegel=True)
 
 
@@ -174,7 +176,7 @@ def gondel_s(x, y):
 
 def gondel_z(s, y):
     """Oberseite der Gondel; am Rand taucht sie flach in den Flügel ein"""
-    return oben(gondel_x(s, y), y) + (glatt(GONDEL_H, y) + 0.03) * (1 - np.clip(np.abs(s), 0, 1) ** 3.4) ** 1.5 - 0.03
+    return _oben(gondel_x(s, y), y) + (glatt(GONDEL_H, y) + 0.03) * (1 - np.clip(np.abs(s), 0, 1) ** 3.4) ** 1.5 - 0.03
 
 
 def _bogen(P):

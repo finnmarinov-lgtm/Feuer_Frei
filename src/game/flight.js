@@ -147,11 +147,12 @@ function bomberModel(src, nuke) {
   model.traverse((o) => { if (o.isMesh) o.material.fog = false; });
   // Glühen der Triebwerke
   const glow = new THREE.SpriteMaterial({
-    map: sparkTexture(), color: new THREE.Color(2.6, 1.2, 0.5), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending,
+    map: sparkTexture(), color: new THREE.Color(2.6, 1.2, 0.5), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   for (const n of ['EngL', 'EngR']) {
     const s = new THREE.Sprite(glow);
-    s.scale.set(2.6, 1.3, 1);
+    // flach wie der Auslass, sonst verdeckte der Schein die Abgasrinne
+    s.scale.set(1.9, 0.6, 1);
     model.getObjectByName(n)?.add(s);
   }
   const root = new THREE.Group();

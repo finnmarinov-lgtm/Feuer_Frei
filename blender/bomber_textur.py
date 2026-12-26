@@ -16,9 +16,9 @@ from bomber import CF, GONDEL, INNEN, NASE, SCHACHT, SCHEIBEN, SF, gondel_s, hk,
 
 ORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bomber')
 BILDER = ('haut', 'nor', 'arm')
-OBEN = rgb(92, 101, 114)        # mattes dunkles Blaugrau
-UNTEN = rgb(121, 130, 142)      # unten heller gemalt: von dort sieht man den Bomber nur im Schatten
-BAND = rgb(116, 125, 137)       # Klebebänder
+OBEN = rgb(99, 108, 121)        # mattes dunkles Blaugrau
+UNTEN = rgb(136, 145, 156)      # unten heller gemalt: von dort sieht man den Bomber nur im Schatten
+BAND = rgb(121, 130, 142)       # Klebebänder
 KANTE = rgb(66, 74, 86)         # Vorderkante aus anderem Material
 TINTE = rgb(158, 166, 174)      # Wartungsschrift
 WEISS = rgb(196, 200, 196)      # Bombenschacht
@@ -45,14 +45,14 @@ def band(F, d, b=0.05, wo=1.0, stark=1.0):
     F.hoch += 0.0015 * t
 
 
-def klappe(F, a, b, ca, cb, w, h, zahn=None, ton=0.0, wo=1.0, tief=0.12, fuge=0.022, rand=True):
+def klappe(F, a, b, ca, cb, w, h, zahn=None, ton=0.0, wo=1.0, tief=0.12, fuge=0.02, rand=True):
     """Klappe mit gezackten Kanten vorn und hinten"""
     n = max(1, round(w / (zahn or 0.4)))
     z = dreieck(a - ca + w / 2, w / n) * tief
     d = np.maximum(np.abs(a - ca) - w / 2, np.maximum(b - cb - h / 2 + z, cb - b - h / 2 + tief - z))
     if rand:
         F.farbe(BAND if F.oberseite else BAND * 1.16, F.flaeche(np.abs(d - 0.045) - 0.04) * 0.55 * wo)
-    F.naht(d, fuge, wo)
+    F.naht(d, fuge, wo, 0.72)
     g = F.flaeche(d) * wo
     F.col *= (1 + ton * g)[..., None]
     return d
@@ -168,7 +168,7 @@ def oben(F):
             F.farbe(TINTE, F.flaeche(np.maximum(np.abs(x - 0.2 * k) - 0.018, np.abs(y - 2.25) - 0.4)) * 0.7)
         F.schrift('REFUEL', x, y, 0, 0.68, 0.11, TINTE, 0.75)
         klappe(F, x, y, 0, -1.4, 1.3, 1.1, 0.43, 0.05)
-        klappe(F, x, y, 0, -3.2, 0.9, 1.0, 0.45, -0.05)
+        klappe(F, x, y, 0, -2.95, 0.9, 1.0, 0.45, -0.05)
         for s in (-1, 1):
             klappe(F, x, y, 5.72 * s, 0.6, 0.7, 1.3, 0.35, -0.06)
             klappe(F, x, y, 5.72 * s, -2.1, 0.62, 0.9, 0.31, 0.06)
@@ -179,7 +179,7 @@ def oben(F):
             for a, b in ((1.05, 5.0), (1.3, 4.83), (1.55, 4.66)):
                 F.rund(x, y, a * s * 1.5, b, 0.055, rgb(150, 152, 150))
                 F.rund(x, y, a * s * 1.5, b, 0.025, rgb(20, 21, 22))
-        F.schrift('207', x, y, 0, -4.75, 0.3, TINTE, 0.5)
+        F.schrift('207', x, y, 0, -4.05, 0.3, TINTE, 0.55)
         # begehbarer Streifen neben dem Buckel
         F.farbe(TINTE, F.linie(F.ax - 2.08, 0.03) * ((y % 0.42) < 0.27) * (np.abs(y + 0.6) < 2.6) * 0.5)
     rng = np.random.default_rng(11)
@@ -342,7 +342,7 @@ def torA(F):
     band(F, np.abs(y + 0.3) - 1.1)
     F.farbe(BAND * 1.16, F.flaeche(np.abs(d + 0.07) - 0.05) * 0.6)
     F.naht(d + 0.13, 0.014, 1, 0.6)
-    F.farbe(RUSS, F.flaeche(-(x - 0.03)) * 0.8)
+    F.farbe(RUSS, F.flaeche(x - 0.03) * 0.8)
 
 
 def torI(F):
@@ -354,7 +354,7 @@ def torI(F):
             F.farbe(rgb(140, 145, 142), F.flaeche(d))
             F.naht(d, 0.02)
             F.hoch -= 0.012 * F.flaeche(d)
-    F.farbe(rgb(170, 44, 36), F.flaeche(-(x - 0.045)) * 0.85)
+    F.farbe(rgb(170, 44, 36), F.flaeche(x - 0.045) * 0.85)
 
 
 EINFACH = {   # Farbe, Rauheit, Metall, Streuung
@@ -409,9 +409,11 @@ def malen(m):
 
 
 INNERE = ('wand', 'schott', 'decke', 'spant', 'traeger', 'leitung', 'geraet')
+# Klappen (beim Backen nicht dabei) und Kleinteile, die sich ein Feld teilen: ohne gebackene Schatten
+OHNE_AO = ('torA', 'torI', 'torK', 'spant', 'traeger', 'leitung', 'geraet', 'metall')
 
 
 def haut(netz, o, skin, N):
     """Bilder malen (falls nötig) und ans Material hängen; gemalt wird auf allen Teilen, gebacken ohne die Klappen"""
     ht.haut(netz, o, skin, N, ort=ORT, neu='BOMBER_NEU', bilder=BILDER, wer='Bomber', malen=malen, innere=INNERE, schatten=0.8,
-            ohne_ao=('torA', 'torI', 'torK'))
+            ohne_ao=OHNE_AO)
