@@ -84,7 +84,7 @@ vec3 lichtWeiter(vec3 s, vec3 sonne) {
   #else
   float hell = dot(sonne, vec3(0.333)), himmel = dot(uAmb0, vec3(0.333));
   vWege = vec4(w * hell + vec3(0.0, 0.0, 0.62 * himmel), 0.42 * himmel);
-  return (sonne * 0.6 + uAmb0) / (hell * 0.6 + himmel);
+  return (sonne * 0.6 + uAmb0) / max(hell * 0.6 + himmel, 1e-4);
   #endif
 }`;
 /** Gegenstück im Bildpunkt: b = die drei Lichtbilder */
@@ -255,10 +255,10 @@ export class Sprites {
   /**
    * Ein Teilchen. o: color, color2 und cool (Farbe am Ende, wie schnell), life, size0, size1, alpha, gravity, drag, spin,
    * delay (erst später zu sehen); dazu zug (Schweif in Sekunden Flugweg), boden und weich (Höhe des Bodens, über dieser
-   * Strecke ausblenden), sonne (0 im Schatten bis 1), dreh (feste Drehung), start (erstes Bild)
+   * Strecke ausblenden), sonne (0 im Schatten bis 1), dreh (feste Drehung), start (erstes Bild), immer (fällt auch auf Sehr niedrig nicht weg)
    */
   spawn(art, p, v, o) {
-    if (this.share < 1 && Math.random() > this.share) return;
+    if (this.share < 1 && !o.immer && Math.random() > this.share) return;
     let i;
     if (this.n >= this.max) i = this.reihe[Math.floor(Math.random() * this.max)];
     else i = this.reihe[this.n++];

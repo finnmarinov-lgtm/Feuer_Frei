@@ -196,7 +196,7 @@ export class Effects {
     const [gross, dauer, dicht] = STOSS[surface] || (metal ? STOSS.metal : STOSS.stone);
     const sonne = this.sonne(point);
     _v.copy(_n).multiplyScalar(0.12);
-    this.sprites.spawn(ART.staub, point, _v, { color: dust, life: dauer * (0.85 + Math.random() * 0.3), size0: gross * (0.85 + Math.random() * 0.3), alpha: dicht, zug: 1, sonne });
+    this.sprites.spawn(ART.staub, point, _v, { color: dust, life: dauer * (0.85 + Math.random() * 0.3), size0: gross * (0.85 + Math.random() * 0.3), alpha: dicht, zug: 1, sonne, immer: true });
     for (let i = 0; i < (metal ? 1 : 2); i++) {
       randomDir(_v, _n, 0.9).multiplyScalar(0.8 + Math.random() * 1.6);
       this.dust.spawn(point, _v, { color: dust, life: 0.7 + Math.random() * 0.7, size0: 0.1, size1: 0.45 + Math.random() * 0.35, alpha: 0.6, gravity: -0.25, drag: 3.5, start: 3, sonne });
@@ -272,10 +272,9 @@ export class Effects {
 
   /** Einschlag einer Granate der Bordkanone: Feuerblitz, glühende Splitter, Sandfontäne, Loch im Boden */
   cannonHit(pos, decal = true) {
-    for (let i = 0; i < 3; i++) {
-      _v.set(Math.random() - 0.5, Math.random() * 0.7 + 0.3, Math.random() - 0.5).multiplyScalar(2.2);
-      this.sparks.spawn(pos, _v, { color: [4, 1.9, 0.6], life: 0.1 + Math.random() * 0.08, size0: 0.55 + Math.random() * 0.35, size1: 1.2, gravity: -2, drag: 6, alpha: 0.9 });
-    }
+    _v.set(0, 0.4, 0);
+    this.sprites.spawn(ART.feuerball, pos, _v, { color: [2.3, 2.2, 2.1], life: 0.55 + Math.random() * 0.2, size0: 0.38 + Math.random() * 0.12, size1: 0.42, spin: 0.4, sonne: this.sonne(pos), immer: true });
+    this.sparks.spawn(pos, _v, { color: [4, 2.7, 1], life: 0.09, size0: 0.8, size1: 1.3, alpha: 0.8 });
     for (let i = 0; i < 7; i++) {
       _v.set(Math.random() - 0.5, Math.random() * 1.1 + 0.35, Math.random() - 0.5).normalize().multiplyScalar(6 + Math.random() * 9);
       this.sparks.spawn(pos, _v, { color: [4, 2.4, 1.1], life: 0.25 + Math.random() * 0.3, size0: 0.045, size1: 0.02, gravity: 9.8, drag: 0.8 });
@@ -350,7 +349,7 @@ export class Effects {
     _p.set(pos.x, unten, pos.z);
     _v.set(0, 0.12 * scale, 0);
     this.sprites.spawn(ART.feuerball, _p, _v, {
-      color: [2.3, 2.2, 2.1], color2: [1.25, 1.2, 1.15], cool: 3.5, life: 2.6 * dauer, size0: 1.2 * scale, size1: 1.05 * scale, dreh: (Math.random() - 0.5) * 0.3, spin: 0.16, sonne, boden, weich: 0.25 * scale,
+      color: [2.3, 2.2, 2.1], color2: [1.25, 1.2, 1.15], cool: 3.5, life: 2.6 * dauer, size0: 1.2 * scale, size1: 1.05 * scale, dreh: (Math.random() - 0.5) * 0.3, spin: 0.16, sonne, boden, weich: 0.25 * scale, immer: true,
     });
     for (let i = 0; i < 4 * more; i++) {
       const w = ((i + Math.random() * 0.7) / (4 * more)) * Math.PI * 2;

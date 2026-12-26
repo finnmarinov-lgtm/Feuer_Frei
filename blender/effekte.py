@@ -1,7 +1,7 @@
 """Bilder für Rauch, Feuer, Explosionen, Mündungsfeuer und Einschläge (Aufruf über Blender):
 
     blender --background --factory-startup --python blender/effekte.py -- sim explosion qualm flamme staub
-    blender --background --factory-startup --python blender/effekte.py -- atlas
+    blender --background --factory-startup --python blender/effekte.py -- atlas          (oder nur Teile: atlas flamme staub)
     blender --background --factory-startup --python blender/effekte.py -- marken
 
 sim: rechnet echte Gas-Simulationen (Mantaflow) und legt Dichte und Glut je Bild als Zwischenstand im Temp-Ordner ab.
@@ -281,10 +281,14 @@ def halb(a):
     return np.concatenate([s(f * g) / gs, np.maximum(0, gs / 4 - 0.5)], -1).round().astype(np.uint8)
 
 
-def atlas():
+def atlas(nur=()):
+    """nur: einzelne Teile neu rechnen (feuerball, qualm, flamme, staub, muendung), der Rest bleibt vom letzten Mal"""
     os.makedirs(AUS, exist_ok=True)
-    a = np.zeros((2048, 2048, 4), np.float32)
-    mass = {}
+    fertig, zahlen = os.path.join(TMP, 'atlas.npy'), os.path.join(ROOT, 'src', 'effects', 'atlas.json')
+    a = np.load(fertig) if nur else np.zeros((2048, 2048, 4), np.float32)
+    mass = json.load(open(zahlen, encoding='utf8')) if nur else {}
+    dran = lambda teil: not nur or teil in nur
+    r = rand()
 
     def setze(z, s, rgb, alpha, m=N, licht=True):
         # Glut ohne Rauch wird addiert: dort muss die Farbe außen wirklich 0 sein
@@ -293,75 +297,91 @@ def atlas():
 
     # Feuerball: jede Zelle zeigt genau den Teil der Simulation, in dem etwas ist; Größe und Höhe je Bild kommen als
     # Zahlenreihe ins Spiel (so ist auch das kleine erste Bild scharf und es wird wenig Leeres gezeichnet)
-    box = (3.6, 3.6)
-    daten = lade('explosion')
-    roh = [umriss(d + f * 0.6, box) for d, f, _ in daten]
-    groesse = np.array([max(x1 - x0, 1.0 * (z1 - z0)) * 1.14 for x0, x1, z0, z1 in roh])
-    mitte = np.array([(z0 + z1) / 2 for *_, z0, z1 in roh])
-    glatt = lambda v: np.convolve(np.pad(v, 1, 'edge'), [0.25, 0.5, 0.25], 'valid')
-    groesse, mitte = np.maximum.accumulate(glatt(groesse)), np.maximum.accumulate(glatt(mitte))
-    r = rand()
-    for i, (d, f, h) in enumerate(daten):
-        g = groesse[i]
-        schnitt = lambda p: ausschnitt(p, 0, mitte[i] - g / 2, g, g, (N, 128, N), box)
-        dd, ff, hh = schnitt(d), schnitt(f), schnitt(h)
-        zeit = i / (len(daten) - 1)
-        glut = np.clip(ff * 1.5, 0, 1.6) ** 1.6 + 0.55 * np.clip((hh - 0.75) * 1.6, 0, 1) ** 2 * dd
-        re, li, ob, gl, al = bild(dd + ff * 0.35, 26 * g / 1.6, glut, 9 * g, detail=0.75, saat=21)
-        al = np.clip(al * 1.04, 0, 1) * r
-        setze(i // 8, i % 8 * N, (np.clip(1 - np.exp(-gl), 0, 1), re, ob), al)
-    mass['feuerball'] = {'groesse': [round(float(v), 3) for v in groesse], 'mitte': [round(float(v), 3) for v in mitte]}
-    print('Feuerball', mass['feuerball'], flush=True)
+    if dran('feuerball'):
+        box = (3.6, 3.6)
+        daten = lade('explosion')
+        roh = [umriss(d + f * 0.6, box) for d, f, _ in daten]
+        groesse = np.array([max(x1 - x0, 1.0 * (z1 - z0)) * 1.14 for x0, x1, z0, z1 in roh])
+        mitte = np.array([(z0 + z1) / 2 for *_, z0, z1 in roh])
+        glatt = lambda v: np.convolve(np.pad(v, 1, 'edge'), [0.25, 0.5, 0.25], 'valid')
+        groesse, mitte = np.maximum.accumulate(glatt(groesse)), np.maximum.accumulate(glatt(mitte))
+        for i, (d, f, h) in enumerate(daten):
+            g = groesse[i]
+            schnitt = lambda p: ausschnitt(p, 0, mitte[i] - g / 2, g, g, (N, 128, N), box)
+            dd, ff, hh = schnitt(d), schnitt(f), schnitt(h)
+            glut = np.clip(ff * 1.5, 0, 1.6) ** 1.6 + 0.55 * np.clip((hh - 0.75) * 1.6, 0, 1) ** 2 * dd
+            re, li, ob, gl, al = bild(dd + ff * 0.35, 26 * g / 1.6, glut, 9 * g, detail=0.75, saat=21)
+            al = np.clip(al * 1.04, 0, 1) * r
+            setze(i // 8, i % 8 * N, (np.clip(1 - np.exp(-gl), 0, 1), re, ob), al)
+        mass['feuerball'] = {'groesse': [round(float(v), 3) for v in groesse], 'mitte': [round(float(v), 3) for v in mitte]}
+        print('Feuerball', mass['feuerball'], flush=True)
 
     # zwei Rauchballen: alle Bilder im selben Maß, damit der Ballen nicht pumpt
-    box = (2.7, 2.7)
-    for k in range(2):
-        for i, (d, _, _) in enumerate(lade('qualm')):
-            # der zweite Ballen ist derselbe, von der Seite gesehen
-            d = np.swapaxes(d, 1, 2)[:, :, ::-1] if k else d
-            x0, x1, z0, z1 = umriss(d, box, 0.05)
-            g = max(x1 - x0, z1 - z0) * 1.06
-            dd = ausschnitt(d, (x0 + x1) / 2, (z0 + z1) / 2 - g / 2, g, g, (N, 128, N), box)
-            re, li, ob, _, al = bild(dd / max(dd.max(), 1e-3), 34, detail=0.9, saat=41 + k * 7)
-            setze(3 + k, i * N, (re, li, ob), np.clip(al * 1.05, 0, 1) * r)
+    if dran('qualm'):
+        box = (2.7, 2.7)
+        # nur die erste Hälfte der Simulation: danach zerfällt der Ballen in Arme und stößt an die Wände. Rund auslaufend,
+        # sonst stünden in der Wolke gerade Kanten
+        folge = [d for d, *_ in lade('qualm')]
+        y, x = np.mgrid[0:N, 0:N] / (N - 1) * 2 - 1
+        rund = np.clip((1.0 - np.hypot(x, y)) / 0.3, 0, 1)
+        rund = rund * rund * (3 - 2 * rund)
+        for k in range(2):
+            for i in range(8):
+                t = i * 0.5
+                d = folge[int(t)] * (1 - t % 1) + folge[int(t) + 1] * (t % 1)
+                # der zweite Ballen ist derselbe, von der Seite gesehen
+                d = np.swapaxes(d, 1, 2)[:, :, ::-1] if k else d
+                x0, x1, z0, z1 = umriss(d, box, 0.05)
+                g = max(x1 - x0, z1 - z0) * 1.06
+                dd = ausschnitt(d, (x0 + x1) / 2, (z0 + z1) / 2 - g / 2, g, g, (N, 128, N), box)
+                re, li, ob, _, al = bild(dd / max(dd.max(), 1e-3), 34, detail=0.9, saat=41 + k * 7)
+                setze(3 + k, i * N, (re, li, ob), np.clip(al * 1.05, 0, 1) * rund)
 
     # Flamme: 16 Bilder, die ohne Sprung wieder von vorn anfangen (Ende und Anfang überblendet)
-    box = (0.9, 1.6)
-    daten = lade('flamme')
-    r2 = rand(N, 128, 0.09)
-    r2[-24:] = r2[N // 2]
-    n, schritt = 16, 1.5
-    bei = lambda x: [(1 - x % 1) * p + (x % 1) * q for p, q in zip(daten[int(x)], daten[min(int(x) + 1, len(daten) - 1)])]
-    for i in range(n):
-        u = max(0.0, (i - (n - 5)) / 5)
-        d, f, h = bei(i * schritt + 2 + 0.0) if not u else [p * (1 - u) + q * u for p, q in zip(bei(i * schritt + 2), bei(i * schritt + 2 - n * schritt if i * schritt + 2 >= n * schritt else 0))]
-        schnitt = lambda p: ausschnitt(p, 0, 0.0, 0.72, 1.44, (N, 64, 128), box)
-        ff = schnitt(f)
-        glut = np.clip(ff * 1.4, 0, 1.4) ** 1.5
-        *_, gl, al = bild(ff, 9, glut, 13, detail=0.35, saat=61)
-        gl = np.clip(1 - np.exp(-gl), 0, 1) * r2
-        setze(5, i * 128, (gl, gl, gl), np.clip(al * 1.1, 0, 1) * r2, 128, licht=False)
+    if dran('flamme'):
+        box = (0.9, 1.6)
+        daten = lade('flamme')
+        r2 = rand(N, 128, 0.09)
+        r2[-24:] = r2[N // 2]
+        # der Fuß läuft rund und weich aus, eine gerade Unterkante sähe aus wie Pappe
+        y, x = np.mgrid[0:N, 0:128]
+        r2 = r2 * np.clip(((N - 1 - y) / N - 0.09 * (x / 63.5 - 1) ** 2) / 0.1, 0, 1) ** 0.8
+        n, schritt = 16, 1.5
+        bei = lambda x: [(1 - x % 1) * p + (x % 1) * q for p, q in zip(daten[int(x)], daten[min(int(x) + 1, len(daten) - 1)])]
+        for i in range(n):
+            # ab dem elften Bild schon das einblenden, was dem ersten vorausging
+            u, x = max(0.0, (i - (n - 5)) / 5), 10 + i * schritt
+            f = bei(x)[1] * (1 - u) + (bei(x - n * schritt)[1] * u if u else 0)
+            schnitt = lambda p: ausschnitt(p, 0, 0.0, 0.56, 0.84, (N, 64, 128), box)
+            ff = schnitt(f)
+            glut = np.clip(ff * 1.4, 0, 1.4) ** 1.5
+            *_, gl, al = bild(ff, 9, glut, 6.5, detail=0.6, saat=61)
+            gl = np.clip(1 - np.exp(-gl), 0, 1) * r2
+            setze(5, i * 128, (gl, gl, gl), np.clip(al * 1.1, 0, 1) * r2, 128, licht=False)
 
     # Staubstoß: der Fuß sitzt in der Mitte der unteren Kante
-    box = (2.2, 2.6)
-    daten = lade('staub')
-    hoch = np.maximum.accumulate(np.array([umriss(d, box, 0.03)[3] for d, *_ in daten])) * 1.08
-    breit = np.maximum.accumulate(np.array([max(-umriss(d, box, 0.03)[0], umriss(d, box, 0.03)[1]) * 2 for d, *_ in daten])) * 1.08
-    g = np.maximum(hoch, breit)
-    r3 = rand()
-    r3[-20:] = r3[N // 2]
-    for i, (d, *_) in enumerate(daten):
-        dd = ausschnitt(d, 0, 0.0, g[i], g[i], (N, 128, N), box)
-        re, li, ob, _, al = bild(dd, 30 * g[i], detail=1.1, saat=71)
-        setze(6, i * N, (re, li, ob), np.clip(al, 0, 1) * r3)
-    mass['staub'] = [round(float(v), 3) for v in g]
-    print('Staub', mass['staub'], flush=True)
+    if dran('staub'):
+        box = (2.2, 2.6)
+        daten = lade('staub')
+        hoch = np.maximum.accumulate(np.array([umriss(d, box, 0.03)[3] for d, *_ in daten])) * 1.08
+        breit = np.maximum.accumulate(np.array([max(-umriss(d, box, 0.03)[0], umriss(d, box, 0.03)[1]) * 2 for d, *_ in daten])) * 1.08
+        g = np.maximum(hoch, breit)
+        r3 = rand()
+        r3[-20:] = r3[N // 2]
+        for i, (d, *_) in enumerate(daten):
+            dd = ausschnitt(d, 0, 0.0, g[i], g[i], (N, 128, N), box)
+            re, li, ob, _, al = bild(dd, 30 * g[i], detail=1.1, saat=71)
+            setze(6, i * N, (re, li, ob), np.clip(al, 0, 1) * r3)
+        mass['staub'] = [round(float(v), 3) for v in g]
+        print('Staub', mass['staub'], flush=True)
 
-    muendung(setze, r)
+    if dran('muendung'):
+        muendung(setze, r)
+    np.save(fertig, a)
     p = srgb8(a)
     webp(p, os.path.join(AUS, 'atlas.webp'), 80)
     webp(halb(p), os.path.join(AUS, 'atlas_klein.webp'), 76)
-    with open(os.path.join(ROOT, 'src', 'effects', 'atlas.json'), 'w', encoding='utf8') as f:
+    with open(zahlen, 'w', encoding='utf8') as f:
         json.dump(mass, f)
         f.write('\n')
     vorschau(a)
@@ -568,6 +588,6 @@ if __name__ == '__main__':
         for n in arg[1:]:
             {'explosion': sim_explosion, 'qualm': sim_qualm, 'flamme': sim_flamme, 'staub': sim_staub}[n]()
     elif arg[0] == 'atlas':
-        atlas()
+        atlas(arg[1:])
     elif arg[0] == 'marken':
         marken()
