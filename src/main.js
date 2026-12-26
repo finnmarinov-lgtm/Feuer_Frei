@@ -56,6 +56,8 @@ let onShow = null;
 
 function show(name) {
   for (const s of SCREENS) $(s).hidden = s !== name;
+  // Die Bögen decken nur die linke Seite ab: rechts daneben soll keine halbe Spielanzeige stehen
+  document.body.classList.toggle('im-menue', !!name && name !== 'click-resume');
   onShow?.(name);
 }
 
@@ -375,7 +377,9 @@ function setupMenus(game, input, audio) {
     $('menu-tag').classList.toggle('fertig', all);
     $('menu-tag-list').innerHTML = list.map((a) => `<li class="${a.done ? 'done' : ''}"><span>${a.text}</span>`
       + `<em data-roh>${a.done ? '✓' : `${a.value} / ${a.goal}`}</em><i class="coin"></i><b data-roh>${a.coins}</b>`
-      + `<div class="prog"><i style="width:${Math.round((a.value / a.goal) * 100)}%"></i></div></li>`).join('');
+      // bis 12 Treffer: je Treffer ein Loch in der Scheibe, darüber der Balken
+      + (a.goal <= 12 ? `<div class="loecher">${Array.from({ length: a.goal }, (_, i) => `<i class="${i < a.value ? 'an' : ''}"></i>`).join('')}</div>`
+        : `<div class="prog"><i style="width:${Math.round((a.value / a.goal) * 100)}%"></i></div>`) + '</li>').join('');
   };
   syncDaily();
   onProgressSaved(syncDaily);

@@ -216,7 +216,7 @@ export class Kisten {
     el.className = `done tier-${item.tier}${jackpot ? ' jackpot' : ''}`;
     $('roll-stage').hidden = true;
     $('roll-result').hidden = false;
-    $('roll-tier').textContent = jackpot ? 'JACKPOT!' : TIERS[item.tier].name;
+    $('roll-tier').textContent = jackpot ? 'Jackpot!' : TIERS[item.tier].name;
     $('roll-swatch').className = swatchClass(item);
     $('roll-swatch').innerHTML = swatchIcon(item);
     $('roll-target').textContent = head(item);
