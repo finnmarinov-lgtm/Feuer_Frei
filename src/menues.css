@@ -150,7 +150,7 @@
 .online-pill { color: #fff; font-weight: 600; text-shadow: var(--umriss-klein); }
 .menu-play { --rand: 30px; grid-area: play; box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; padding: 32px var(--rand) 0 36px; overflow: hidden auto; scrollbar-width: none; background: var(--karton); border-right: 6px solid var(--druck); }
 .menu-play > * { flex-shrink: 0; }
-.menu-play::after { background-position: right -120px top 24px; background-size: 460px; }
+.menu-play::after, #pause::after { background-position: right -120px top 24px; background-size: 460px; }
 .menu-play .logo { margin-bottom: 24px; font-size: clamp(60px, min(8vw / var(--z), 14vh / var(--z)), 138px); }
 /* Spielmenü und Pause: Wörter statt Knöpfe; worauf man zeigt, da sitzt das Loch */
 .menu-play .buttons, #pause .buttons { flex-direction: column; flex-wrap: nowrap; gap: 0; }
@@ -518,6 +518,8 @@ body.touch .screen :is(input:not([type=range], [type=checkbox]), select) { min-h
 @media (max-width: 1180px) {
   .locker-panel, .roll-result { --rand: 34px; }
   .lo-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lo-card b { font-size: 19px; }
+  .locker-skins { grid-template-columns: minmax(0, 1fr); }
 }
 /* Tablet hochkant und schmale Fenster: Bögen über die ganze Breite (der Skin rechts entfällt), im Hauptmenü stehen
    die Tagesaufgaben unter der Figur */
@@ -525,12 +527,13 @@ body.touch .screen :is(input:not([type=range], [type=checkbox]), select) { min-h
   .screen.dim, .locker-panel, .roll-result { width: 100%; border-right: 0; }
   .locker-label { display: none; }
   .lo-row { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .locker-skins { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   #pause { width: min(420px, 100%); border-right: 6px solid var(--druck); }
 }
 @media (max-width: 960px) and (min-height: 541px) {
   #menu { grid-template-columns: minmax(280px, 38%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; grid-template-areas: 'play figur' 'play foot' 'play about'; }
   .menu-figur { margin-top: 70px; }
-  .menu-play .logo { font-size: clamp(60px, 13vw, 118px); }
+  .menu-play .logo { font-size: clamp(60px, 11.6vw, 112px); }
   .about { justify-self: center; max-width: 420px; max-height: 46vh; margin: 0 0 20px; }
 }
 /* oben rechts nur noch Zeichen, wenn für die Wörter kein Platz ist */
