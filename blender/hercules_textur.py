@@ -981,8 +981,8 @@ def halbieren(a):
     return a.reshape(h // 2, 2, w // 2, 2, *a.shape[2:]).mean((1, 3))
 
 
-def sichern(name, a, guete):
-    os.makedirs(ORT, exist_ok=True)
+def sichern(name, a, guete, ort=ORT):
+    os.makedirs(ort, exist_ok=True)
     h, w = a.shape[:2]
     rgba = np.ones((h, w, 4), f32)
     rgba[..., :3] = np.clip(a[::-1], 0, 1)
@@ -990,20 +990,28 @@ def sichern(name, a, guete):
     im.colorspace_settings.name = 'Non-Color'     # Werte unverändert schreiben
     im.pixels.foreach_set(rgba.ravel())
     im.file_format = 'WEBP'
-    pfad = os.path.join(ORT, name + '.webp')
+    pfad = os.path.join(ort, name + '.webp')
     im.filepath_raw = pfad
     im.save(filepath=pfad, quality=guete)
     bpy.data.images.remove(im)
-    print(f'HERCULES {name}.webp {w} x {h}: {os.path.getsize(pfad) / 1024:.0f} KB')
+    print(f'HAUT {name}.webp {w} x {h}: {os.path.getsize(pfad) / 1024:.0f} KB')
 
 
-def neu_malen(netz, o, skin, N):
-    m = Maler(netz, o, N)
+def neu_malen(netz, o, skin, N, ort=ORT, bilder=BILDER, malen=malen, innere=INNERE, schatten=SCHATTEN, ohne_ao=()):
+    """malen: was wo hinkommt; innere: Felder im Inneren (schatten = deren Helligkeit); ohne_ao: Felder ohne gebackene
+    Schatten, etwa beweglicher Teile, die nicht in o stecken"""
+    ganz = netz.objekt('alles', skin, N) if ohne_ao else o
+    m = Maler(netz, ganz, N)
+    if ganz is not o:
+        bpy.data.objects.remove(ganz, do_unlink=True)
     malen(m)
     ao = ao_backen(o, skin, N // 2)
+    for name in ohne_ao:
+        f = netz.felder[name]
+        ao[f['y'] // 2:(f['y'] + f['h']) // 2 + 1, f['x'] // 2:(f['x'] + f['w']) // 2 + 1] = 1
     ao = weich(np.repeat(np.repeat(ao, 2, 0), 2, 1), 2)
     drin = np.zeros((N, N), f32)
-    for name in INNERE:
+    for name in innere:
         f = netz.felder[name]
         drin[f['y']:f['y'] + f['h'], f['x']:f['x'] + f['w']] = 1
     # Fugen dunkel, daneben fängt die Kante Licht; Nieten als kleine dunkle Punkte
@@ -1012,7 +1020,7 @@ def neu_malen(netz, o, skin, N):
     col = m.col * (1 - 0.6 * fuge - 0.2 * m.niet)[..., None] + (kante * 0.05)[..., None]
     a = np.clip(ao, 0, 1) ** 1.15
     col *= (np.where(drin > 0, 0.25 + 0.75 * a, 0.34 + 0.66 * a))[..., None]
-    col *= (1 - (1 - SCHATTEN) * drin)[..., None]
+    col *= (1 - (1 - schatten) * drin)[..., None]
     licht = m.licht * (0.25 + 0.75 * np.clip(ao * 1.6, 0, 1))[..., None]
     rau = np.clip(m.rau + 0.25 * fuge + (rausch(m.P[..., 0] * 4, m.P[..., 1] * 4, m.P[..., 2] * 4) - 0.5) * 0.16 * (m.rau > 0.3), 0.04, 1)
 
@@ -1036,24 +1044,25 @@ def neu_malen(netz, o, skin, N):
     n[..., :2] += e[..., :2] * (m.eben * (e[..., 2] > 0.3))[..., None]
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
 
-    sichern('haut', col, 86)
-    sichern('nor', n * 0.5 + 0.5, 84)
-    sichern('arm', halbieren(np.stack([np.ones_like(rau), rau, m.met], -1)), 78)
-    sichern('licht', halbieren(np.clip(licht, 0, 1) ** (1 / 2.2)), 80)
+    sichern('haut', col, 86, ort)
+    sichern('nor', n * 0.5 + 0.5, 84, ort)
+    sichern('arm', halbieren(np.stack([np.ones_like(rau), rau, m.met], -1)), 78, ort)
+    if 'licht' in bilder:
+        sichern('licht', halbieren(np.clip(licht, 0, 1) ** (1 / 2.2)), 80, ort)
 
 
-def haut(netz, o, skin, N):
-    """Bilder malen (falls nötig) und ans Material hängen"""
-    if os.environ.get('HERCULES_NEU') or not all(os.path.exists(os.path.join(ORT, b + '.webp')) for b in BILDER):
-        neu_malen(netz, o, skin, N)
+def haut(netz, o, skin, N, ort=ORT, neu='HERCULES_NEU', bilder=BILDER, wer='Hercules', **mehr):
+    """Bilder malen (falls nötig) und ans Material hängen; auch für andere Modelle (bomber_textur.py)"""
+    if os.environ.get(neu) or not all(os.path.exists(os.path.join(ort, b + '.webp')) for b in bilder):
+        neu_malen(netz, o, skin, N, ort=ort, bilder=bilder, **mehr)
     nt = skin.node_tree
     b = _bsdf(skin)
 
     def bild(name, farbe):
         t = nt.nodes.new('ShaderNodeTexImage')
-        t.image = bpy.data.images.load(os.path.join(ORT, name + '.webp'), check_existing=False)
+        t.image = bpy.data.images.load(os.path.join(ort, name + '.webp'), check_existing=False)
         t.image.colorspace_settings.name = 'sRGB' if farbe else 'Non-Color'
-        t.image.name = 'Hercules' + name.capitalize()
+        t.image.name = wer + name.capitalize()
         return t.outputs['Color']
     nt.links.new(bild('haut', True), b.inputs['Base Color'])
     sep = nt.nodes.new('ShaderNodeSeparateColor')
@@ -1063,5 +1072,6 @@ def haut(netz, o, skin, N):
     nm = nt.nodes.new('ShaderNodeNormalMap')
     nt.links.new(bild('nor', False), nm.inputs['Color'])
     nt.links.new(nm.outputs['Normal'], b.inputs['Normal'])
-    nt.links.new(bild('licht', True), b.inputs['Emission Color'])
-    b.inputs['Emission Strength'].default_value = 1.0
+    if 'licht' in bilder:
+        nt.links.new(bild('licht', True), b.inputs['Emission Color'])
+        b.inputs['Emission Strength'].default_value = 1.0
