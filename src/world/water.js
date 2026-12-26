@@ -323,6 +323,98 @@ function mole(hx, hz) {
   return out;
 }
 
+// ---------- Schaum an Pfählen und Booten ----------
+// Ein Netz für alles, was im Wasser steht: um jeden Pfahl und den Rumpf ein flacher Saum (vArt.y = 0), in dem Schaum
+// schwappt, und direkt am Holz ein nasses, veralgtes Band (vArt.y = 1). vArt.x: 0 am Holz bzw. unten, 1 außen bzw. oben.
+const GISCHT_VERT = /* glsl */ `
+attribute vec3 art;
+varying vec3 vW;
+varying vec3 vArt;
+void main() {
+  vW = position;
+  vArt = art;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+}`;
+const GISCHT_FRAG = /* glsl */ `
+#include <common>
+uniform sampler2D uSchaum;
+uniform float uTime;
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uAmb0;
+uniform vec3 uAmbY;
+varying vec3 vW;
+varying vec3 vArt;
+void main() {
+  // jeder Pfahl schwappt in seinem eigenen Takt
+  float hub = sin(uTime * 1.25 + vArt.z) + 0.5 * sin(uTime * 2.1 + vArt.z * 1.7);
+  vec4 c;
+  if (vArt.y > 0.5) {
+    float grenze = 0.52 + 0.1 * hub + 0.16 * (texture2D(uSchaum, vec2(vW.x + vW.z, vW.y * 0.6) * 0.9).r - 0.5);
+    // unten Algen, darüber nur nasses Holz
+    c = vec4(mix(vec3(0.018, 0.03, 0.014), vec3(0.03, 0.028, 0.022), smoothstep(0.1, 0.5, vArt.x)) * (uAmb0 + uAmbY + uSunColor * 0.25), 0.82 * (1.0 - smoothstep(grenze - 0.05, grenze + 0.08, vArt.x)));
+  } else {
+    vec3 licht = uAmb0 + uAmbY + uSunColor * max(uSunDir.y, 0.0);
+    // die Dünung kommt vom offenen Meer und zieht den Schaum mit
+    vec2 zug = normalize(vW.xz) * uTime * 0.06;
+    float netz = max(texture2D(uSchaum, vW.xz / 1.3 + zug + vArt.z).r, texture2D(uSchaum, vW.zx / 0.8 - zug.yx * 1.6).r);
+    float nah = 1.0 - vArt.x;
+    float s = smoothstep(0.0, 0.35, netz + (0.75 + 0.12 * hub) * nah - 0.88) * smoothstep(0.0, 0.3, nah);
+    // dicht am Holz steht sein dunkles Spiegelbild im Wasser
+    float dunkel = 0.42 * nah * nah * nah;
+    c = vec4(mix(vec3(0.004, 0.02, 0.026) * licht, vec3(0.8, 0.84, 0.85) * licht, s), max(dunkel, 0.9 * s));
+  }
+  if (c.a < 0.01) discard;
+  gl_FragColor = vec4(c.rgb, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * c.a, c.a);
+}`;
+
+/** pfaehle: [x, z, halbe Dicke]; ruempfe: geschlossene Umrisse aus [x, z] an der Wasserlinie (gegen den Uhrzeigersinn von oben) */
+function gischtBauen(arena, y, { pfaehle = [], ruempfe = [] }) {
+  const pos = [], art = [], idx = [];
+  const saum = (linie, breit, takt, hoch) => {
+    const n = linie.length, a = pos.length / 3;
+    for (const [x, z, nx, nz] of linie) {
+      pos.push(x, y + 0.045, z, x + nx * breit, y + 0.045, z + nz * breit);
+      art.push(0, 0, takt, 1, 0, takt);
+      // das nasse Band steht knapp vor dem Holz
+      pos.push(x + nx * 0.012, y - 0.1, z + nz * 0.012, x + nx * 0.012, y + hoch, z + nz * 0.012);
+      art.push(0, 1, takt, 1, 1, takt);
+    }
+    for (let k = 0; k < n; k++) for (const o of [0, 2]) {
+      const p = a + k * 4 + o, q = a + ((k + 1) % n) * 4 + o;
+      idx.push(p, p + 1, q, q, p + 1, q + 1);
+    }
+  };
+  for (const [i, [x, z, h]] of pfaehle.entries()) {
+    const ecken = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+    // an den Ecken zwei Punkte: außen rund, am Holz eckig
+    saum(ecken.flatMap(([a, b], k) => { const [c, d] = ecken[(k + 1) % 4]; return [[x + a * h, z + b * h, a * 0.72, b * 0.72], [x + ((a + c) / 2) * h, z + ((b + d) / 2) * h, (a + c) / 2, (b + d) / 2]]; }), 0.42, i * 2.4, 0.5);
+  }
+  for (const u of ruempfe) saum(u.map(([x, z], k) => {
+    const [ax, az] = u[(k + u.length - 1) % u.length], [bx, bz] = u[(k + 1) % u.length], l = Math.hypot(bx - ax, bz - az);
+    return [x, z, (bz - az) / l, (ax - bx) / l];
+  }), 0.75, 1.1, 0.17);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('art', new THREE.Float32BufferAttribute(art, 3));
+  g.setIndex(idx);
+  const m = new THREE.ShaderMaterial({
+    name: 'gischt', vertexShader: GISCHT_VERT, fragmentShader: GISCHT_FRAG, fog: false, side: THREE.DoubleSide, depthWrite: false,
+    // transparent: damit lässt ihn auch die Verdeckung (GTAO, renderer.js) aus
+    transparent: true,
+    uniforms: { uSchaum: { value: bild('schaum') }, uTime: WATER_TIME, uSunDir: LIGHT.uSunDir, uSunColor: LIGHT.uSunColor, uAmb0: LIGHT.uAmb0, uAmbY: LIGHT.uAmbY },
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -4,
+  });
+  arena.materials.push(m);
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = 'Arena_gischt';
+  mesh.renderOrder = 7;
+  arena.group.add(mesh);
+}
+
 /**
  * Meer rund um die Karte, ohne Kollision. Es reicht bis zum Horizont, weiter als das Gelände der Luftansicht (3.400 m), sonst
  * sähe man von oben einen Streifen Meeresboden.
@@ -345,6 +437,7 @@ export function meerBauen(arena) {
     // Ringe wie im Boden (dort ab der Küste gezählt, 5,5 m vor der Wasserlinie); darauf 2 cm Wasserfilm
     teil(meerNetz(linie, [-3.9, -2.3, -0.7, 0, 1.1, 3.5, 7.5, 11, 15], (x, z, d) => (d > 0.5 ? 0 : Math.max(0, map.groundY(x, z) - y) + 0.025)), 'STRAND');
     teil(meerNetz(linie, [15, 24, 36, 52, 72, 100, 150, 260, 500, 1100, 2800, 9000], () => 0), '');
+    if (map.imWasser) gischtBauen(arena, y, map.imWasser);
   } else {
     const [w, d] = map.size;
     teil(meerNetz(mole(w / 2, d / 2 + 0.35), [-0.4, 0.8, 2.5, 6, 15, 40, 120, 400, 1100, 2900], () => 0), 'KAI');

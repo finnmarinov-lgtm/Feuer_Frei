@@ -88,6 +88,128 @@ export const FORM = {
   },
 };
 
+// ---------- Burgruine ----------
+
+// Lagen und Stoßfugen im Quaderbild (blender/haeuser.py, quader; 3 m je Bild): Was aus der Mauer vorsteht oder oben stehen
+// geblieben ist, sitzt dadurch genau auf den gemalten Steinen
+const LAGEN = [0, 0.48, 0.95, 1.283, 1.752, 2.215, 2.596];
+const FUGEN = [[0.068, 0.268, 0.42, 0.621, 0.836], [0.029, 0.152, 0.332, 0.527, 0.783], [0.023, 0.186, 0.352, 0.529, 0.756], [0.029, 0.172, 0.352, 0.609, 0.869],
+  [0.064, 0.215, 0.459, 0.732, 0.861], [0.01, 0.172, 0.402, 0.664, 0.834], [0.047, 0.176, 0.394, 0.621, 0.81]];
+const lage = (n) => Math.floor(n / 7) * 3 + LAGEN[n % 7];
+const wuerfel = (a, b, c = 0) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
+
+/** Steine der Lage n, die zwischen a0 und a1 liegen: [von, bis] */
+function steineIn(n, a0, a1) {
+  const f = FUGEN[n % 7], out = [];
+  for (let k = Math.floor(a0 / 3) - 1; k * 3 < a1 + 3; k++) for (let i = 0; i < 5; i++) {
+    const p = (k + f[i]) * 3, q = (i < 4 ? k + f[i + 1] : k + 1 + f[0]) * 3;
+    if (q > a0 && p < a1) out.push([p, q]);
+  }
+  return out;
+}
+
+/** loser Stein: Kasten mit verzogenen Ecken, m Mitte unten, l halbe Maße */
+function brocken(acc, m, [lx, ly, lz], yaw, col, z) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), E = [];
+  for (let i = 0; i < 8; i++) {
+    const w = (k) => 0.78 + 0.36 * wuerfel(z, i, k), x = (i & 1 ? 1 : -1) * lx * w(1), zz = (i & 2 ? 1 : -1) * lz * w(2), oben = i & 4;
+    const k = oben ? 0.8 : 1;
+    E.push([m[0] + (x * c + zz * s) * k, m[1] + (oben ? ly * 2 * w(3) : -0.04), m[2] + (zz * c - x * s) * k]);
+  }
+  const u = wuerfel(z, 3) * 3, v = 0.05 + wuerfel(z, 4) * 0.08, uv = [[u, v], [u + 0.13, v], [u + 0.13, v + 0.1], [u, v + 0.1]];
+  for (const [f, k] of [[[2, 3, 7, 6], 0.92], [[1, 0, 4, 5], 0.92], [[0, 2, 6, 4], 0.85], [[3, 1, 5, 7], 0.85], [[6, 7, 5, 4], 1.1]]) vier(acc, f.map((i) => E[i]), uv, mal(col, k));
+}
+
+/**
+ * Stück einer zerfallenen Burgmauer (map.js, form). Hinauf bis b.max bleibt es der volle Kasten von früher (Kollision und
+ * Deckung); darüber stehen bei hohen Stücken einzelne Steine, zum höheren Nachbarn hin mehr. X: läuft die Mauer längs x,
+ * links, rechts: Höhe der Nachbarstücke
+ */
+export const ruine = (X, links, rechts) => (acc, b, tint) => {
+  const a0 = X ? b.min[0] : b.min[2], a1 = X ? b.max[0] : b.max[2], c0 = X ? b.min[2] : b.min[0], c1 = X ? b.max[2] : b.max[0], h = b.max[1];
+  const W = (s, q, y) => (X ? [s, y, q] : [q, y, s]);
+  // unten feucht und dunkel, oben von Flechten hell, dazwischen wolkig; auf der Krone ein Hauch Moos
+  const farbe = (s, y, moos = 0) => {
+    const k = (0.62 + 0.38 * Math.min(1, y / 0.7)) * (0.93 + 0.1 * Math.sin(s * 1.9 + y * 1.3 + c0) + 0.06 * Math.sin(s * 0.7 - y * 2.1)) * (y > h - 0.5 ? 1.08 : 1);
+    return [tint[0] * k * (1 - 0.3 * moos), tint[1] * k * (1 - 0.1 * moos), tint[2] * k * (1 - 0.42 * moos)];
+  };
+  const wand = (s0, s1, y0, y1, q, vorn, f = 1) => {
+    const [p, r2] = vorn ? [s0, s1] : [s1, s0];
+    vier(acc, [W(p, q, y0), W(r2, q, y0), W(r2, q, y1), W(p, q, y1)], [[p / 3, y0 / 3], [r2 / 3, y0 / 3], [r2 / 3, y1 / 3], [p / 3, y1 / 3]], [[p, y0], [r2, y0], [r2, y1], [p, y1]].map(([s, y]) => mal(farbe(s, y), f)), !X);
+  };
+  const ende = (s, q0, q1, y0, y1, vorn, f = 0.94) => {
+    const [p, r2] = vorn ? [q1, q0] : [q0, q1];
+    vier(acc, [W(s, p, y0), W(s, r2, y0), W(s, r2, y1), W(s, p, y1)], [[p / 3, y0 / 3], [r2 / 3, y0 / 3], [r2 / 3, y1 / 3], [p / 3, y1 / 3]], [y0, y0, y1, y1].map((y) => mal(farbe(s, y), f)), !X);
+  };
+  const deckel = (s0, s1, q0, q1, y, moos) => vier(acc, [W(s0, q1, y), W(s1, q1, y), W(s1, q0, y), W(s0, q0, y)], [[s0 / 3, q1 / 3], [s1 / 3, q1 / 3], [s1 / 3, q0 / 3], [s0 / 3, q0 / 3]], farbe(s0, y, moos), !X);
+  const Y = [0, 0.35, 1.2, h - 0.45, h].filter((y, i, a) => i < 1 || y > a[i - 1] + 0.05), m = (a0 + a1) / 2;
+  for (let j = 0; j < Y.length - 1; j++) {
+    for (const [s0, s1] of [[a0, m], [m, a1]]) for (const v of [true, false]) wand(s0, s1, Y[j], Y[j + 1], v ? c1 : c0, v);
+    if (Y[j + 1] > rechts) ende(a1, c0, c1, Y[j], Y[j + 1], true);
+    if (Y[j + 1] > links) ende(a0, c0, c1, Y[j], Y[j + 1], false);
+  }
+  deckel(a0, a1, c0, c1, h, 0.7);
+  // einzelne Steine stehen zwei bis fünf Zentimeter vor: Das gibt Kanten und Schatten
+  for (let n = 0; lage(n + 1) < h + 0.02; n++) for (const [p, q] of steineIn(n, a0, a1)) for (const v of [true, false]) {
+    if (p < a0 - 0.01 || q > a1 + 0.01 || wuerfel(p, n + c0, v ? 1 : 2) > 0.26) continue;
+    const w = 0.018 + 0.035 * wuerfel(p, n, 5), s0 = p + 0.012, s1 = q - 0.012, y0 = lage(n) + 0.012, y1 = lage(n + 1) - 0.012, k = v ? c1 : c0, e = k + (v ? w : -w);
+    wand(s0, s1, y0, y1, e, v, 0.92 + 0.22 * wuerfel(q, n));
+    const [q0, q1] = v ? [k, e] : [e, k];
+    deckel(s0, s1, q0, q1, y1, 0.3);
+    ende(s1, q0, q1, y0, y1, true, 0.8);
+    ende(s0, q0, q1, y0, y1, false, 0.8);
+    vier(acc, [W(s0, q0, y0), W(s1, q0, y0), W(s1, q1, y0), W(s0, q1, y0)], [[0, 0], [0.1, 0], [0.1, 0.01], [0, 0.01]], mal(tint, 0.35), !X);
+  }
+  if (h > 2.15) {
+    let n = 0;
+    while (lage(n + 1) < h + 0.13) n++;
+    let y = h;
+    // zwei Lagen: Was unten fehlt, trägt darüber nichts
+    let stehen = [[a0, a1]];
+    for (let e = 0; e < 3; e++, n++) {
+      const neu = [], oben = lage(n + 1);
+      for (const [p0, q0] of steineIn(n, a0, a1)) {
+        const p = Math.max(p0, a0), q = Math.min(q0, a1), mi = (p + q) / 2;
+        if (q - p < 0.16 || !stehen.some(([l, r2]) => mi > l && mi < r2)) continue;
+        const nah = Math.max(links >= oben ? 1.15 - (mi - a0) * (0.5 + 0.35 * e) : 0, rechts >= oben ? 1.15 - (a1 - mi) * (0.5 + 0.35 * e) : 0, h >= 3 && !e ? 0.42 : 0);
+        if (wuerfel(p0, n, c0) > nah) continue;
+        const i0 = c0 + 0.02 + 0.1 * wuerfel(p, n, 7), i1 = c1 - 0.02 - 0.1 * wuerfel(q, n, 8), s0 = p + 0.006, s1 = q - 0.006, y1 = oben - 0.01 - 0.05 * wuerfel(p, n, 9);
+        for (const v of [true, false]) wand(s0, s1, y, y1, v ? i1 : i0, v);
+        ende(s1, i0, i1, y, y1, true);
+        ende(s0, i0, i1, y, y1, false);
+        deckel(s0, s1, i0, i1, y1, 0.6);
+        // ragt der Stein über den darunter hinaus, sieht man seine Unterseite
+        if (e) vier(acc, [W(s0, i0, y), W(s1, i0, y), W(s1, i1, y), W(s0, i1, y)], [[s0 / 3, 0.1], [s1 / 3, 0.1], [s1 / 3, 0.2], [s0 / 3, 0.2]], mal(tint, 0.45), !X);
+        neu.push([p, q]);
+      }
+      stehen = neu;
+      // tiefer als der niedrigste Stein der Lage darunter, sonst bleibt ein Spalt
+      y = oben - 0.065;
+    }
+  }
+  // heruntergefallene Steine am Fuß, höchstens kniehoch
+  for (let i = 0; i < 3; i++) {
+    const z = a0 * 3.1 + c0 * 1.7 + i * 5.3, g = 0.09 + 0.1 * wuerfel(z, 1), v = wuerfel(z, 2) > 0.5;
+    const p = W(a0 + 0.2 + (a1 - a0 - 0.4) * wuerfel(z, 5), v ? c1 + g + 0.1 + 0.8 * wuerfel(z, 6) ** 2 : c0 - g - 0.1 - 0.8 * wuerfel(z, 6) ** 2, 0);
+    brocken(acc, p, [g * 1.3, g * 0.75, g], wuerfel(z, 7) * 6, mal(tint, 0.8 + 0.3 * wuerfel(z, 8)), z);
+  }
+};
+
+/** Schutthaufen: innen der alte Kasten (etwas kleiner), darum und darauf große Steine */
+export function schutt(acc, b, tint) {
+  const w = (b.max[0] - b.min[0]) / 2, h = b.max[1], x = b.min[0] + w, z = b.min[2] + w, n = 7;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283 + x, r1 = w * (0.62 + 0.2 * wuerfel(x, i)), g = w * (0.36 + 0.14 * wuerfel(z, i));
+    brocken(acc, [x + Math.cos(a) * r1, 0, z + Math.sin(a) * r1], [g * 1.15, h * (0.34 + 0.16 * wuerfel(i, x)), g], a + 1.2, mal(tint, 0.78 + 0.3 * wuerfel(i, z)), x + i * 3.7);
+  }
+  brocken(acc, [x, 0, z], [w * 0.62, h * 0.52, w * 0.56], x, mal(tint, 1.02), z);
+  brocken(acc, [x + w * 0.25, h * 0.55, z - w * 0.2], [w * 0.36, h * 0.24, w * 0.3], x + 2, mal(tint, 0.94), z + 9);
+  for (let i = 0; i < 5; i++) {
+    const a = wuerfel(x, i, 3) * 6.283, r1 = w * (1.25 + 0.7 * wuerfel(z, i, 3)), g = 0.07 + 0.07 * wuerfel(i, x, 4);
+    brocken(acc, [x + Math.cos(a) * r1, 0, z + Math.sin(a) * r1], [g * 1.3, g * 0.8, g], a, mal(tint, 0.85), i + z);
+  }
+}
+
 // ---------- Blechhallen ----------
 
 /** Seite eines Blechgebäudes: Betonsockel, Eckwinkel, Rahmen, Rost, Lüfter; groß: Lagerhalle am Hafen */
@@ -220,6 +342,10 @@ export function scheunenSeite(acc, t, k, drin, F, I, loecher, h, r, s) {
     balken(t, 'bohle', P(m, h.h + 1.86, 0), P(m, h.h + 1.86, 1.0), 0.13, 0.16, H);
     balken(k, 'seil', P(m, h.h + 1.8, 0.85), P(m, h.h + 0.75, 0.85), 0.03, 0.03, [0.8, 0.7, 0.55]);
     lampe(k, F, a - 0.55, 3.4);
+  }
+  // loses Heu entlang der Wand, knöchelhoch
+  if (s === 'n') for (const [u, w, g] of [[1.6, 0.9, 0.9], [2.9, 0.7, 0.6], [I.len - 1.5, 1.0, 0.8], [I.len / 2 + 0.6, 0.6, 0.55], [I.len - 3.2, 0.5, 0.5]]) {
+    drehkoerper(t, I.p(u, 0.02, w), [[g, 0], [g * 0.72, 0.1 * g + 0.02], [g * 0.36, 0.2 * g], [0.01, 0.24 * g]], [0.98, 0.9, 0.76], 11, 'stroh');
   }
   // Ständerwerk innen
   const n = Math.round(I.len / 2.7);

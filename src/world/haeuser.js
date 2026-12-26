@@ -119,7 +119,13 @@ function haus(acc, h, nr) {
       sy.push(y0 - 0.92);
     }
     const phase = r() * 6;
-    const farbe = (u, y) => mal(ton, 0.97 + 0.05 * Math.sin(u * 0.9 + phase) + 0.03 * Math.sin(y * 1.7 + u * 0.4 + phase * 2));
+    // Bretter: unten vom Spritzwasser grau, nach oben hin (unter dem Dach vor Regen und Sonne geschützt) dunkler und wärmer
+    if (h.mat === 'bretter') {
+      sy.push(1.7, 3.2);
+      for (let u = 1.6; u < F.len - 0.5; u += 1.6) su.push(u);
+    }
+    const holz = (c, u, y) => (h.mat !== 'bretter' ? c : misch(mal(c, 0.8 + 0.12 * Math.sin(u * 2.3 + phase)), [1.06, 1.05, 1.02], Math.max(0, 0.75 - y * 0.24) + 0.14 * Math.sin(u * 1.27 + y * 0.8 + phase)));
+    const farbe = (u, y) => holz(mal(ton, 0.97 + 0.05 * Math.sin(u * 0.9 + phase) + 0.03 * Math.sin(y * 1.7 + u * 0.4 + phase * 2)), u, y);
     const kachel = h.mat === 'bretter' || h.mat === 'sheet' ? 2.4 : 3;
     flaeche(wand, F, 0, F.len, 0, h.h, loecher, { farbe, schaden, su, sy, kachel, ab: h.mat === 'sheet' ? [0, 0] : ab });
 

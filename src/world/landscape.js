@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './map.js';
 import { simpleMaterial, LIGHT } from './simple.js';
 import { KIND, planLand, ROAD, WOOD, woodAt, smooth, mix, mix3, clamp01, noise, fbm } from './landplan.js';
@@ -436,6 +437,45 @@ function hull(points) {
 // Bäume der Landschaft: welche Vorlage aus baumvorlagen.js
 const SORTE = { palm: 'palme', leaf: 'laub', fir: 'tanne', olive: 'olive', pine: 'pinie' };
 
+/**
+ * Felsbrocken der Luftansicht (1 m groß, steht auf y = 0): eine Kugel, von schrägen Bruchflächen beschnitten, die Kanten
+ * leicht verwittert, in den Fugen und am Fuß dunkler. Vorher waren es nackte Zwanzigflächner.
+ */
+function brocken(seed, detail) {
+  const rand = () => ((seed = (seed * 16807 + 11) % 2147483647) / 2147483647);
+  for (let i = 0; i < 5; i++) rand();
+  // Bruchflächen: Richtung und Abstand von der Mitte; oben und an den Seiten steile Wände, dazwischen Schrägen
+  const flach = Array.from({ length: 15 }, (_, k) => {
+    const a = k * 2.4 + rand(), y = k < 2 ? 0.75 + 0.25 * rand() : -0.35 + 1.05 * rand(), s = Math.sqrt(Math.max(0, 1 - y * y));
+    return [Math.cos(a) * s, y, Math.sin(a) * s, 0.31 + 0.15 * rand()];
+  });
+  const roh = new THREE.IcosahedronGeometry(1, detail);
+  roh.deleteAttribute('normal');
+  roh.deleteAttribute('uv');
+  const g = mergeVertices(roh, 1e-4), P = g.attributes.position, col = [];
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+    let a = 0.56, b = 0.56;
+    for (const [nx, ny, nz, h] of flach) {
+      const d = x * nx + y * ny + z * nz;
+      if (d < 0.2) continue;
+      const w = h / d;
+      if (w < a) [a, b] = [w, a];
+      else if (w < b) b = w;
+    }
+    // Kanten runden, dazu Schichten und grobe Körnung
+    const kante = Math.max(0, 1 - (b - a) / 0.05);
+    const k = a - 0.018 * kante * kante + 0.012 * Math.sin(y * 21 + 3 * Math.sin(x * 4 + z * 5)) + 0.01 * Math.sin(x * 17.3 + seed) * Math.sin(z * 15.1 + y * 9);
+    P.setXYZ(i, x * k, y * k + 0.42, z * k);
+    const hell = (0.72 + 0.28 * Math.min(1, Math.max(0, (y * k + 0.42) * 2.2))) * (1 + 0.16 * kante + 0.13 * Math.sin(y * 26 + x * 7) * Math.sin(z * 11));
+    col.push(hell, hell * 0.985, hell * 0.96);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  roh.dispose();
+  return g;
+}
+
 export class Landscape {
   constructor(scene, sunDir, assets) {
     this.scene = scene;
@@ -491,6 +531,7 @@ export class Landscape {
       roofs: mat('Landschaft Dächer', { vertexColors: true, map: roofTexture(), side: THREE.DoubleSide }, 'mid'),
       solid: mat('Landschaft Bauten', { vertexColors: true }, 'mid'),
       things: mat('Landschaft Dinge', {}, 'instance'),
+      fels: mat('Landschaft Felsen', { vertexColors: true }, 'instance'),
       road: mat('Landschaft Straßen', { vertexColors: true, map: roadTexture(), side: THREE.DoubleSide }),
       shadow: new THREE.MeshBasicMaterial({
         name: 'Landschaft Schatten', color: 0x0c0a12, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
@@ -513,7 +554,8 @@ export class Landscape {
   _hill(x, z, K) {
     const away = smooth(FLAT0, FLAT1, Math.hypot(x, z));
     const n = fbm(x / 260, z / 260, K.seed) - 0.5;
-    return away * Math.max(-6, n * 2 * K.hills);
+    // an der Küste keine Senken: Dort lag sonst ein ganzer Ort unter dem Meeresspiegel
+    return away * Math.max(K.ships ? 1.4 : -6, n * 2 * K.hills);
   }
 
   // Berge in einem Ring, noch ohne Täler; zum Rand des Geländes hin fallen sie wieder ab (sonst wären sie
@@ -1120,7 +1162,7 @@ export class Landscape {
         geo.dispose();
         return;
       }
-      const mesh = new THREE.InstancedMesh(geo, this.mats.things, list.length);
+      const mesh = new THREE.InstancedMesh(geo, geo.attributes.color ? this.mats.fels : this.mats.things, list.length);
       mesh.name = name;
       list.forEach((t, i) => {
         m.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.yaw || 0), s.set(t.w, t.h, t.d));
@@ -1156,7 +1198,8 @@ export class Landscape {
       ship(x, z, 46 + rand() * 70, yaw);
     }
     add(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), plain, 'Schiffe');
-    add(new THREE.IcosahedronGeometry(0.5, 0).translate(0, 0.5, 0), rocks, 'Felsen');
+    // drei verschiedene Brocken im Wechsel
+    for (let k = 0; k < 3; k++) add(brocken(5 + k * 17, this.level < 2 ? 2 : 5), rocks.filter((_, i) => i % 3 === k), 'Felsen');
   }
 
   /** alles abbauen (Karte ohne Landschaft) */

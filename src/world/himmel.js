@@ -214,8 +214,11 @@ export function himmelMesh({ sonne, boden, nebelTon, panoMax }) {
         float hof = max(s, 0.0), hof2 = hof * hof, hof8 = hof2 * hof2;
         hof8 *= hof8;
         c += vec3(0.34, 0.3, 0.22) * hof8 + vec3(0.5, 0.45, 0.35) * pow(hof, 70.0);
-        vec3 w = texture2D(uWolken, wolkenStelle(d)).rgb;
+        // zur Sonne hin überstrahlt das Licht die feinen Ränder: dort weicher lesen, und dünne Stellen leuchten hell auf
+        float nah = smoothstep(0.6, 0.97, s);
+        vec3 w = texture2D(uWolken, wolkenStelle(d), 2.4 * nah).rgb;
         c = wolkenVor(c, w, h, dunst);
+        c += vec3(1.0, 0.95, 0.85) * (nah * w.r * (1.0 - w.r) * (1.2 + 3.0 * hof8));
         // die Sonne selbst, hinter Wolkenrändern etwas matter
         c += vec3(1.0, 0.93, 0.8) * (1.0 - 0.7 * w.r) * (16.0 * smoothstep(0.99988, 0.99994, s) + 1.6 * pow(hof, 1100.0));
         // Dunst: aus der Luft hoch hinauf, am Boden ein schmaler Streifen über dem Horizont
