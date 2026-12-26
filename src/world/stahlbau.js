@@ -21,7 +21,7 @@ export function stahlFertig(arena) {
   });
 }
 
-export const GUMMI = [1, 1, 1], WEISS = [0.86, 0.86, 0.84], DUNKEL = [0.1, 0.103, 0.11], STAHL = [0.36, 0.375, 0.39], ZINK = [0.6, 0.62, 0.63], WARNGELB = [0.86, 0.6, 0.05];
+export const GUMMI = [1, 1, 1], WEISS = [0.86, 0.86, 0.84], DUNKEL = [0.1, 0.103, 0.11], STAHL = [0.36, 0.375, 0.39], ZINK = [0.6, 0.62, 0.63], WARNGELB = [0.72, 0.44, 0.045];
 
 /** alles, was fn baut, ein zweites Mal um die Mitte der Karte gedreht (die Arenen sind punktsymmetrisch) */
 export function doppelt(M, fn) {

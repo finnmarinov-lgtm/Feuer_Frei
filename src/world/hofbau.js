@@ -247,10 +247,10 @@ function podest(K, T, Q, B) {
   const ton = (u, y) => mal([0.98, 0.93, 0.84], y < 0.1 ? 0.7 : 1);
   flaeche(Q, F, 0, F.len, 0, 2.4, [], { farbe: ton, sy: [0.4] });
   flaeche(Q, E, E.len - 1.8, E.len, 0, 2.4, [], { farbe: ton, sy: [0.4] });
-  // vier zugemauerte Bögen: Bruchstein im Schatten der Leibung, davor der Bogen aus Werkstein
+  // vier zugemauerte Bögen: Bruchstein, nur oben im Schatten der Leibung (davor soll man Gegner gut sehen), davor der Bogen
   for (let i = 0; i < 4; i++) {
     const u = 1.5 + i * 3, r = 0.95, y = 1.15, ax = [[1, 0.3], [1, 0.3], [1, 0.3], [1, 0.3]], uv = (a, b) => [a / 3 + i * 0.3, b / 3];
-    const w = 0.012, hell = mal(STEIN, 0.72), dunkel = mal(STEIN, 0.36), fuss = mal(STEIN, 0.5);
+    const w = 0.012, hell = mal(STEIN, 1.0), dunkel = mal(STEIN, 0.6), fuss = mal(STEIN, 0.84);
     vier(K, [F.p(u - r, 0, w), F.p(u + r, 0, w), F.p(u + r, y, w), F.p(u - r, y, w)], [uv(-r, 0), uv(r, 0), uv(r, y), uv(-r, y)], [fuss, fuss, hell, hell], false, ax);
     for (let k = 0; k < 8; k++) {
       const a = (k * Math.PI) / 8, b = ((k + 1) * Math.PI) / 8, p = (t) => [Math.cos(t) * r, y + Math.sin(t) * r], [q0, q1] = [p(a), p(b)];
