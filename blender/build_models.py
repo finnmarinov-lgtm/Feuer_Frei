@@ -949,44 +949,6 @@ def build_soldier():
     return root
 
 
-# ---------- Kisten ----------
-def build_crates():
-    wood = textured_mat('CrateWood', 'wood_planks')
-    frame = textured_mat('CrateFrame', 'wood_planks')
-    # Kanten nur einmal abgeschrägt (ein Segment): sieht im Spiel gleich aus, halb so viele Dreiecke
-    for name, s, xo in (('Crate_S', 1.0, -0.8), ('Crate_L', 1.3, 0.9)):
-        root = empty(name, (xo, 0, 0))
-        t, inset = 0.08 * s, 0.03 * s
-        box(f'{name}_Panels', (s - 2 * inset, s - 2 * inset, s - 2 * inset), (xo, 0, s / 2), wood,
-            bevel=0.006, segs=1, uv_tile=1.0, parent=root)
-        h = s / 2 - t / 2
-        k = 0
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                box(f'{name}_Post{k}', (t, t, s), (xo + sx * h, sy * h, s / 2), frame, bevel=0.008, segs=1,
-                    uv_tile=1.0, uv_long=2, parent=root)
-                k += 1
-        for sy in (-1, 1):
-            for zz in (t / 2, s - t / 2):
-                box(f'{name}_BeamX{k}', (s - 2 * t, t, t), (xo, sy * h, zz), frame, bevel=0.008, segs=1,
-                    uv_tile=1.0, uv_long=0, parent=root)
-                k += 1
-        for sx in (-1, 1):
-            for zz in (t / 2, s - t / 2):
-                box(f'{name}_BeamY{k}', (t, s - 2 * t, t), (xo + sx * h, 0, zz), frame, bevel=0.008, segs=1,
-                    uv_tile=1.0, uv_long=1, parent=root)
-                k += 1
-        # Diagonalstrebe auf zwei Seiten
-        diag = math.sqrt(2) * (s - 2 * t)
-        for sy in (-1, 1):
-            box(f'{name}_Brace{sy}', (diag - 0.02, 0.03, t * 0.9), (xo, sy * (s / 2 - inset - 0.012), s / 2),
-                frame, bevel=0.006, segs=1, rot=(0, math.radians(45 * sy), 0), uv_tile=1.0, uv_long=0, parent=root)
-        obj = join_meshes(list(root.children), f'{name}_Mesh', parent=root)
-        print(f'PROP Kiste {name}: {triangle_count(obj)} Dreiecke')
-    shrink_images(PROP_TEXTURE_SIZE)
-    return None
-
-
 # ---------- Munitionskiste (Finn 11.12.2026) ----------
 def vc_mat(name, metal, rough):
     """Material, dessen Farbe aus den Eckfarben ('Col') kommt: Teile mit verschiedenen Farben
@@ -1374,7 +1336,6 @@ BUILDS = [
     ('brand', build_brand, (1.0, -0.6, 0.4)),
     ('nashorn', build_nashorn, (1.0, -0.2, 0.3)),
     ('habicht', build_habicht, (1.0, -0.2, 0.3)),
-    ('crates', build_crates, (0.5, -1.0, 0.55)),
     ('ammo', build_ammo, (0.8, -1.0, 0.75)),
     ('target', build_target, (0.6, -1.0, 0.3)),
     ('props', build_props, (0.5, -1.0, 0.5)),
@@ -1393,7 +1354,7 @@ for name, fn, view in BUILDS:
     # Waffen und Granaten: 10 cm pro Kachel, längs zur Waffe (Y)
     AUTO_UV['tile'] = 0.1 if name in WEAPON_MODELS else 0.12 if name == 'soldier' else None
     fn()
-    export(f'{name}.glb', jpeg=name in ('props', 'crates', 'natter', 'karambit', 'butterfly', 'f22'), compact=name == 'f22')
+    export(f'{name}.glb', jpeg=name in ('props', 'natter', 'karambit', 'butterfly', 'f22'), compact=name == 'f22')
     if PREVIEW:
         flug = name in [f[0] for f in FLUGGERAETE + FAHRZEUGE]
         render_preview(name, direction=view, **(dict(res=(1280, 720)) if flug else {}))
@@ -1401,7 +1362,7 @@ for name, fn, view in BUILDS:
             # dazu von hinten oben und von unten
             render_preview(name + '_hinten', direction=(-0.7, -1.0, 0.5), res=(1280, 720))
             render_preview(name + '_unten', direction=(0.5, 0.4, -1.0), res=(1280, 720))
-        elif name not in ('crates', 'target', 'props', 'soldier'):
+        elif name not in ('target', 'props', 'soldier'):
             render_preview(name + '_detail', direction=(1.0, -0.12, 0.18), hide=('Hand', 'Wrist', 'Sleeve'))
         if name in ('natter', 'kobra', 'hornisse'):
             # so ähnlich sieht man die Pistole im Spiel: von links hinten oben
