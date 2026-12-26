@@ -19,7 +19,7 @@ const VERSION = 4;
 export const QUALITY = {
   sehrniedrig: { label: 'Sehr niedrig', pixelRatio: 1, shadowSize: 1024, farSize: 2048, ao: false, msaa: 0, staticShadows: true, aniso: 1, simple: true },
   niedrig: { label: 'Niedrig', pixelRatio: 1, shadowSize: 2048, farSize: 4096, ao: false, msaa: 0, staticShadows: true, aniso: 2 },
-  mittel: { label: 'Mittel', pixelRatio: 1, shadowSize: 2048, farSize: 4096, near: 30, ao: false, msaa: 4, staticShadows: false, aniso: 4 },
+  mittel: { label: 'Mittel', pixelRatio: 1, shadowSize: 2048, farSize: 4096, near: 30, ao: false, msaa: 2, staticShadows: false, aniso: 4 },
   hoch: { label: 'Hoch', pixelRatio: 1.5, sharp: 0.1, shadowSize: 4096, farSize: 4096, near: 34, clouds: 0.5, ao: true, msaa: 4, staticShadows: false, aniso: 8, bloom: 0.5 },
   // für starke Grafikkarten (Wunsch eines Zuschauers, 04.11.2026): volle Auflösung auch auf 4K-Bildschirmen, feinere
   // Schatten und Verdeckung, dichteres Gras

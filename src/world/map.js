@@ -592,6 +592,8 @@ export class Arena {
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, this._material(key));
       mesh.name = `Arena_${key}`;
+      // das Meer nach dem Boden (siehe dort)
+      if (key === 'water') mesh.renderOrder = 6;
       // Lampen werfen keinen Schatten (hängen unter dem Dach)
       mesh.castShadow = key !== 'lamp';
       mesh.receiveShadow = key !== 'lamp';
@@ -708,6 +710,8 @@ export class Arena {
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, this._material(key));
     mesh.name = 'Arena_ground';
+    // nach Häusern und Pflanzen: Was sie verdecken, muss nicht gerechnet werden (das Meer kommt danach, dann der Himmel)
+    mesh.renderOrder = 5;
     mesh.receiveShadow = true;
     this.group.add(mesh);
   }
@@ -721,6 +725,8 @@ export class Arena {
     this.onDetail((level) => bodenStufe(m, level));
     const mesh = new THREE.Mesh(inselNetz({ coast: this.map.coastAt, groundY: this.map.groundY }), m);
     mesh.name = 'Arena_ground';
+    // nach Häusern und Pflanzen: Was sie verdecken, muss nicht gerechnet werden (das Meer kommt danach, dann der Himmel)
+    mesh.renderOrder = 5;
     mesh.receiveShadow = true;
     this.group.add(mesh);
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp01, seeded } from './zufall.js';
 import { windMaterial } from './wind.js';
+import { ZUR_SONNE } from './look.js';
 
 // Bausteine für Pflanzen: gemalte Blätterbilder, Blätterkarten, Äste, gemeinsames Laubmaterial. Genutzt von
 // baeume.js und buesche.js.
@@ -328,7 +329,9 @@ export function laubMaterial({ name = 'laub', map, normalMap = null, licht = 0.5
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uLaub;')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/normal \*= faceDirection;/g, ''))
-      .replace('#include <lights_fragment_begin>', laubLicht());
+      .replace('#include <lights_physical_fragment>', `#ifdef LAUB_EINFACH\n${LAUB_EINFACH}\n#else\n#include <lights_physical_fragment>`)
+      .replace('#include <lights_fragment_begin>', laubLicht())
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#endif');
   };
   m.userData.licht = { value: licht };
   m.customProgramCacheKey = () => 'laub-licht';
@@ -338,9 +341,51 @@ export function laubMaterial({ name = 'laub', map, normalMap = null, licht = 0.5
   return m;
 }
 
+// Bis Mittel (laubStufe): dasselbe Licht ohne Glanz. Blätter liegen in vielen Schichten übereinander, jede wird gerechnet;
+// das volle Material kostete auf schwachen Karten mehr als alles andere im Bild.
+const LAUB_EINFACH = /* glsl */ `
+	vec3 laubFarbe = diffuseColor.rgb * RECIPROCAL_PI;
+	vec3 laubUmgebung = ambientLightColor;
+	#if defined( USE_LIGHT_PROBES )
+	laubUmgebung += getLightProbeIrradiance( lightProbe, normal );
+	#endif
+	#if NUM_HEMI_LIGHTS > 0
+	laubUmgebung += getHemisphereLightIrradiance( hemisphereLights[ 0 ], normal );
+	#endif
+	reflectedLight.indirectDiffuse += laubFarbe * laubUmgebung;
+	// ein Hauch Himmel auf den Blättern, sonst wirken sie zu satt grün
+	reflectedLight.indirectSpecular += 0.007 * laubUmgebung;
+	#if NUM_DIR_LIGHTS > 0
+	vec3 laubSonne = directionalLights[ 0 ].color;
+	#if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
+	vec3 schattenX = dFdx( vDirectionalShadowCoord[ 0 ].xyz ), schattenY = dFdy( vDirectionalShadowCoord[ 0 ].xyz );
+	#if NUM_DIR_LIGHT_SHADOWS > 1
+	vec2 schattenFern = fwidth( vDirectionalShadowCoord[ 1 ].xy );
+	#else
+	vec2 schattenFern = vec2( 0.0 );
+	#endif
+	if ( receiveShadow ) laubSonne *= sonnenSchatten( schattenX, schattenY, schattenFern );
+	#endif
+	float auf = dot( normal, directionalLights[ 0 ].direction );
+	float gegen = saturate( dot( normalize( vViewPosition ), - directionalLights[ 0 ].direction ) );
+	gegen *= gegen;
+	reflectedLight.directDiffuse += laubFarbe * laubSonne * ( vec3( max( auf, 0.0 ) ) + vec3( 1.15, 1.1, 0.55 ) * uLaub * ( saturate( 0.3 - 0.7 * auf ) + 1.4 * gegen * gegen ) );
+	#endif
+	#if NUM_POINT_LIGHTS > 0
+	#pragma unroll_loop_start
+	for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+		if ( pointLights[ i ].color.r > 0.0 ) {
+			IncidentLight feuer;
+			getPointLightInfo( pointLights[ i ], - vViewPosition, feuer );
+			reflectedLight.directDiffuse += laubFarbe * feuer.color * ( 0.3 + 0.7 * saturate( dot( normal, feuer.direction ) ) );
+		}
+	}
+	#pragma unroll_loop_end
+	#endif`;
+
 // im Block der Sonne nach dem gewöhnlichen Licht: was durch das Blatt kommt (directLight.color enthält schon den Schatten)
 function laubLicht() {
-  const src = THREE.ShaderChunk.lights_fragment_begin;
+  const src = THREE.ShaderChunk.lights_fragment_begin.replace(ZUR_SONNE, '');
   const at = src.indexOf('directionalLight = directionalLights[ i ];');
   const call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
   const k = src.indexOf(call, at) + call.length;
@@ -352,12 +397,27 @@ function laubLicht() {
 		}${src.slice(k)}`;
 }
 
-/** weiche Blattränder, wo Kantenglättung läuft (ab Mittel); map: das Bild für den Schatten mit Blattlücken */
+/** volles Licht mit Glanz ab Hoch, darunter das sparsame; dazu die Schärfe der Bilder bei schräg stehenden Zweigen */
+export function laubLichtStufe(m, level) {
+  const n = level < 2 ? 1 : level < 3 ? 2 : 8;
+  if (m.map && m.map.anisotropy !== n) {
+    m.map.anisotropy = n;
+    m.map.needsUpdate = true;
+  }
+  const einfach = level < 3;
+  if ('LAUB_EINFACH' in m.defines === einfach) return;
+  if (einfach) m.defines.LAUB_EINFACH = '';
+  else delete m.defines.LAUB_EINFACH;
+  m.needsUpdate = true;
+}
+
+/** Laub nach Grafikstufe: weiche Blattränder, wo Kantenglättung läuft (ab Mittel), dazu laubLichtStufe */
 export function laubStufe(arena, m) {
   arena.onDetail((level) => {
-    const on = level >= 2;
-    if (m.alphaToCoverage === on) return;
-    m.alphaToCoverage = on;
+    laubLichtStufe(m, level);
+    const weich = level >= 2;
+    if (m.alphaToCoverage === weich) return;
+    m.alphaToCoverage = weich;
     m.needsUpdate = true;
   });
 }
