@@ -1,7 +1,8 @@
 """Spielfigur (soldier.glb): Mensch in Einsatzkleidung, aus Formeln gebaut, Stofffalten aus einer Simulation.
 
-  blender --background --factory-startup --python blender/soldat.py -- [falten] [nur-bau] [bild=vorn,kopf]
+  blender --background --factory-startup --python blender/soldat.py -- [falten] [probe] [bild=vorn,kopf]
     falten    Stoffsimulation neu rechnen (sonst blender/soldat/falten.npz)
+    probe     schneller Bau mit gröberen Bildern
     bild=     danach Vorschaubilder nach blender/preview (auch ohne neuen Bau: nur-bild)
 
 Vorbild ist heutige Ausrüstung allgemein, ohne Marken und Abzeichen: Helm mit Stoffüberzug, Schienen und Nachtsicht-

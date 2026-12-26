@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 from mathutils import Vector
 from lib import (reset, mat, textured_mat, box, cyl, cyl_between, sphere, dome, torus, tube, profile, empty,
-                 parent_all, export, loft, shell, render_preview, join_meshes, triangle_count, ROOT,
+                 parent_all, export, shell, render_preview, join_meshes, triangle_count, ROOT,
                  pbr_mat, tex_brushed, tex_grain, tex_stipple, text_mesh, AUTO_UV, weapon_surfaces)
 from fluggeraet import FLUGGERAETE
 from fahrzeuge import FAHRZEUGE
