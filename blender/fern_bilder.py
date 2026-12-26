@@ -33,11 +33,18 @@ def sichern(A, name, q):
     print(name, A.shape[1], 'x', A.shape[0], round(os.path.getsize(f) / 1024), 'KB', flush=True)
 
 
-nur = O.get('nur', 'hof,hof-winter,halle,hafen,insel').split(',')
+nur = O.get('nur', 'hof,hof-winter,halle,hafen,insel,hof-relief,halle-relief,hafen-relief').split(',')
 for k in nur:
     if k == 'insel':
         continue
     A = np.load(f'{AUS}/{k}.npy')
+    if k.endswith('-relief'):
+        # Farbe des Bodens (0 bis 1), auch als Wurzel; Alpha: wo Berge sind
+        A = A.astype(np.float32)
+        f = os.path.join(ZIEL, f'{k}.webp')
+        roh(np.concatenate([np.sqrt(np.clip(A[..., :3], 0, 1)) * (A[..., 3:4] > 0), A[..., 3:4]], -1), f, 62)
+        print(k, round(os.path.getsize(f) / 1024), 'KB', flush=True)
+        continue
     if A.shape[1] > 5000:
         sichern(A, f'{k}_fein.webp', Q)
         A = halb(A)

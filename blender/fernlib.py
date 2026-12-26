@@ -817,7 +817,8 @@ def rundbild(auge, unten, oben, w, h, proben, datei, von=-180.0, bis=180.0, dreh
     y.device = 'CPU'
     y.samples = proben
     y.use_adaptive_sampling = True
-    y.adaptive_threshold = 0.03
+    y.adaptive_threshold = 0.06
+    y.adaptive_min_samples = 8
     y.use_denoising = True
     y.denoiser = 'OPENIMAGEDENOISE'
     y.max_bounces, y.diffuse_bounces, y.glossy_bounces, y.transmission_bounces, y.transparent_max_bounces = 3, 2, 1, 2, 16

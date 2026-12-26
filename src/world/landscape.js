@@ -70,6 +70,8 @@ const GROUND_FRAG = /* glsl */ `
 #include <fog_pars_fragment>
 uniform sampler2D uGrain;
 uniform sampler2D uOver;
+uniform sampler2D uRelief;
+uniform float uReliefDa;
 uniform vec4 uOverRect;
 uniform float uSnow;
 varying vec3 vBase;
@@ -79,7 +81,7 @@ varying float vSteep;
 varying float vY;
 void main() {
   // zwei Größen, gegeneinander verdreht: sonst sieht man aus der Luft die Kacheln
-  float grain = texture2D(uGrain, vXZ / 34.0).r * (0.55 + 0.72 * texture2D(uGrain, vXZ.yx / 211.0 + 0.3).r);
+  float grain = texture2D(uGrain, vXZ / 34.0).r * (0.55 + 0.72 * texture2D(uGrain, vXZ.yx / 211.0 + 0.3).r) * (0.42 + 0.94 * texture2D(uGrain, vXZ / 5.3 + 0.7).r);
   vec4 over = texture2D(uOver, (vXZ - uOverRect.xy) * uOverRect.zw);
   // an steilen Hängen wäre das Luftbild lang gezogen (Streifen): dort nur die Farbe des Geländes
   float paint = over.a * (1.0 - smoothstep(0.25, 0.45, vSteep));
@@ -91,6 +93,11 @@ void main() {
     float kluft = texture2D(uGrain, vec2((vXZ.x + vXZ.y) / 190.0, vY / 120.0)).r;
     float band = texture2D(uGrain, vec2((vXZ.x - vXZ.y) / 1900.0, vY / 74.0 + kluft * 0.09)).r;
     albedo *= mix(1.0, (0.35 + 1.05 * kluft) * (0.42 + 0.95 * band), smoothstep(0.12, 0.34, vSteep));
+  }
+  if (uReliefDa > 0.0 && dot(vXZ, vXZ) > 360000.0) {
+    // Berge aus der Luft: Farbe, Rinnen und Grate aus Blender (blender/fernsicht.py relief=1)
+    vec4 re = texture2D(uRelief, vXZ / 3600.0 + 0.5);
+    albedo = mix(albedo, re.rgb * re.rgb * (0.7 + 0.48 * grain), re.a * uReliefDa);
   }
   // Schnee: an steilen Felsen bleibt nichts liegen, dazwischen schaut der Boden durch, Felder und Wege bleiben aus der Luft erkennbar
   albedo = mix(albedo, ${SNOW_COLOR} * (0.7 + 0.4 * smoothstep(0.42, 0.78, grain)), uSnow * smoothstep(0.42, 0.2, vSteep + (0.6 - grain) * 0.35) * (0.96 - 0.42 * paint));
@@ -250,17 +257,28 @@ const roofTexture = () => canvasTexture(256, 256, (g, w, h) => {
   }
 });
 
-/** Straße: Asphalt mit gestricheltem Mittelstreifen und dunklem Rand */
-const roadTexture = () => canvasTexture(64, 128, (g, w, h) => {
-  g.fillStyle = '#ffffff';
+/** Straße: Asphalt mit hellen Randlinien und gestricheltem Mittelstreifen (Grau 0,23 mal helle Farbe, _paveRoads) */
+const roadTexture = () => canvasTexture(128, 256, (g, w, h) => {
+  g.fillStyle = 'rgb(132, 132, 132)';
   g.fillRect(0, 0, w, h);
-  g.fillStyle = 'rgba(0, 0, 0, 0.12)';
-  for (let i = 0; i < 260; i++) g.fillRect(Math.random() * w, Math.random() * h, 2, 3);
-  g.fillStyle = 'rgba(0, 0, 0, 0.35)';
-  g.fillRect(0, 0, 4, h);
-  g.fillRect(w - 4, 0, 4, h);
-  g.fillStyle = 'rgba(0, 0, 0, 0.3)';
-  g.fillRect(w / 2 - 2, 0, 4, h * 0.5);
+  for (let i = 0; i < 1500; i++) {
+    g.fillStyle = Math.random() < 0.5 ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.07)';
+    g.fillRect(Math.random() * w, Math.random() * h, 2, 2 + Math.random() * 3);
+  }
+  // Fahrspuren etwas dunkler, Ränder brüchig und sandig
+  for (const x of [w * 0.27, w * 0.73]) {
+    g.fillStyle = 'rgba(0, 0, 0, 0.09)';
+    g.fillRect(x - 13, 0, 26, h);
+  }
+  for (let y = 0; y < h; y += 3) {
+    g.fillStyle = 'rgba(214, 196, 160, 0.4)';
+    g.fillRect(0, y, 2 + Math.random() * 4, 3);
+    g.fillRect(w - 2 - Math.random() * 4, y, 6, 3);
+  }
+  g.fillStyle = 'rgba(246, 244, 236, 0.8)';
+  g.fillRect(8, 0, 2.5, h);
+  g.fillRect(w - 10.5, 0, 2.5, h);
+  g.fillRect(w / 2 - 1.5, 0, 3, h * 0.45);
 });
 
 const ZERO_UV = [0, 0];
@@ -457,6 +475,8 @@ export class Landscape {
           uSnow: SNOW,
           uGrain: { value: this.grain },
           uOver: { value: CLEAR },
+          uRelief: { value: CLEAR },
+          uReliefDa: { value: 0 },
           uOverRect: { value: new THREE.Vector4(-PAINT.half, -PAINT.half, 1 / (2 * PAINT.half), 1 / (2 * PAINT.half)) },
         },
         vertexShader: GROUND_VERT,
@@ -747,7 +767,8 @@ export class Landscape {
 
   _paveRoads(K, roads, into = this.group, bis = Infinity) {
     const b = new Builder();
-    const c = K.road;
+    // das Bild ist mittelgrau, damit die Striche heller sein können als der Belag
+    const c = K.road.map((v) => v * 4.4);
     const water = (MAP.water ?? 0) - 0.3;
     const [mw, md] = MAP.size || [66, 46];
     for (const pts of roads) {
@@ -1145,8 +1166,28 @@ export class Landscape {
     this.hs = null;
   }
 
+  // Berge von oben: erst laden, wenn jemand abhebt (am Boden sieht man sie nie)
+  _reliefLaden() {
+    const datei = `${MAP.id}-relief.webp`, u = this.mats.land.uniforms;
+    if (this.relief === datei) return;
+    this.relief = datei;
+    u.uReliefDa.value = 0;
+    new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}assets/textures/fern/${datei}`).then((t) => {
+      if (this.relief !== datei) {
+        t.dispose();
+        return;
+      }
+      t.flipY = false;
+      t.anisotropy = 4;
+      if (u.uRelief.value !== CLEAR) u.uRelief.value.dispose();
+      u.uRelief.value = t;
+      u.uReliefDa.value = 1;
+    }).catch(() => {});
+  }
+
   show(on) {
     if (on) this.build();
+    if (on && MAP.land !== 'meer') this._reliefLaden();
     this.group.visible = on && MAP.land !== 'meer';
     this.near.visible = !on;
     if (!on) this.blast(0, 0, -1);

@@ -8,7 +8,8 @@ Licht und Dunst wie im Spiel (Werte aus dem Export), gespeichert wird wie fruehe
 Helligkeit durch PANO_MAX (panorama.js).
 
   blender --background --factory-startup --python blender/fernsicht.py -- karte=hof daten=<Ordner> aus=<Ordner>
-          [schnee=1] [breite=8192] [proben=48] [nur=hoehe]
+          [schnee=1] [breite=8192] [proben=48]
+          relief=1: statt des Rundbilds die Berge von oben (Farbe und Rinnen) fuer die Luftansicht
 """
 import bpy, json, math, os, subprocess, sys, time
 import numpy as np
@@ -101,14 +102,23 @@ rr = np.array(rr, np.float32)
 aa = np.arange(Na, dtype=np.float32) / Na * 2 * math.pi
 R, W = np.meshgrid(rr, aa, indexing='ij')
 X, Z = np.cos(W) * R, np.sin(W) * R
+RELIEF = 'relief' in O
+if RELIEF:
+    # dieselben Farben auf einem quadratischen Raster von oben (Luftansicht, landscape.js)
+    zz = (np.arange(1024, dtype=np.float32) + 0.5) / 1024 * 3600 - 1800
+    X, Z = np.meshgrid(zz, zz)
+    R = np.hypot(X, Z)
 Y = hoehe(X, Z)
 mk = bilinear(maske, ix(X), ix(Z))
 fein = grate(X / 46, Z / 46, 301, 4) - 0.45
 Y = Y + mk * (fein * 9 + (fbm(X / 13, Z / 13, 302, 3) - 0.5) * 5)
 Y = Y + (1 - mk) * smooth(110, 260, R) * (fbm(X / 24, Z / 24, 303, 3) - 0.5) * 0.8
 # Steigung aus dem Netz
-dr = np.gradient(Y, axis=0) / np.gradient(R, axis=0)
-dw = (np.roll(Y, -1, 1) - np.roll(Y, 1, 1)) / (R * 2 * (aa[1] - aa[0]))
+if RELIEF:
+    dr, dw = np.gradient(Y, 3600 / 1024)
+else:
+    dr = np.gradient(Y, axis=0) / np.gradient(R, axis=0)
+    dw = (np.roll(Y, -1, 1) - np.roll(Y, 1, 1)) / (R * 2 * (aa[1] - aa[0]))
 steil = np.hypot(dr, dw)
 
 # Farbe des Bodens
@@ -168,6 +178,18 @@ al = L[..., 3:4] * (1 - smooth(0.3, 0.6, S))
 g = (L[..., :3] @ c(0.25, 0.65, 0.1))[..., None]
 lf = mix(g * c(1.06, 1.0, 0.86), L[..., :3], 0.72) * 1.55
 farbe = mix(farbe, lf * (0.8 + 0.4 * n2), al)
+if RELIEF:
+    # Licht der Rinnen und Grate, geteilt durch das Licht der glatten Berge, die das Spiel als Dreiecke zeichnet
+    sonne = D['licht']['uSunDir']
+
+    def hell(gz, gx):
+        n = np.sqrt(1 + gx * gx + gz * gz)
+        return 0.62 + 2.1 * np.maximum(0, (-gx * sonne[0] + sonne[1] - gz * sonne[2]) / n)
+    ha, hb = hell(dr, dw), hell(*np.gradient(plan_h(X, Z), 3600 / 1024))
+    farbe = farbe * np.clip(ha / hb, 0.3, 1.7)[..., None]
+    np.save(f'{AUS}/{KARTE}-relief.npy', np.concatenate([farbe, (smooth(0.05, 0.6, mk) * (1 - smooth(1640, 1760, R)))[..., None]], -1).astype(np.float16))
+    sag('Relief')
+    sys.exit(0)
 sag('Netz', len(rr), 'x', Na)
 
 welt(D['licht'])
