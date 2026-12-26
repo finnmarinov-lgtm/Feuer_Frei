@@ -1,4 +1,5 @@
 import BLATT from './haeuserblatt.json';
+import ARENEN from './arenenblatt.json';
 
 // Werkzeug für alles, was an Häusern kein glatter Kasten ist (haeuser.js, orte.js): Flächen, Bahnen und Balken mit
 // Texturen vom Blatt der Bauteile (blender/haeuser.py), die direkt in die gesammelten Geometrien der Karte geschrieben
@@ -7,7 +8,8 @@ import BLATT from './haeuserblatt.json';
 // acc: Sammler { pos, nrm, uv, col, idx }, beim Kalkputz dazu aux (Putz ab, schmutzig; stoffe.js).
 // Punkte sind [x, y, z] in Metern, Farben [r, g, b] (linear) oder je Ecke eine.
 
-export const TEIL = BLATT;
+// Bauteile der Häuser (Material teile) und die von Halle und Hafen (Material bau) liegen auf zwei Blättern
+export const TEIL = { ...BLATT, ...ARENEN };
 
 /** Haufen nach Gegend, damit der Rechner weglassen kann, was hinter einem liegt */
 export function gegend(x, z) {
@@ -96,7 +98,7 @@ const norm = (a) => {
 export const plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 
 /** Balken, Stange oder Seil von a nach b, breit (quer) und hoch, enden: auch die Stirnseiten */
-export function balken(acc, name, a, b, breit, hoch, col, { enden = true, ab = 0, seiten = [1, 1, 1, 1] } = {}) {
+export function balken(acc, name, a, b, breit, hoch, col, { enden = true, ab = 0, seiten = [1, 1, 1, 1], skala = 1 } = {}) {
   const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
   const len = Math.hypot(...d);
   const dir = norm(d);
@@ -106,10 +108,10 @@ export function balken(acc, name, a, b, breit, hoch, col, { enden = true, ab = 0
   const H = TEIL[name][5];
   const f = (m) => Math.min(1, m / H);
   // rechts, links, oben, unten
-  if (seiten[0]) bahn(acc, name, len, (s, t) => at(s, 1, t * 2 - 1), col, { ab, t1: f(hoch) });
-  if (seiten[1]) bahn(acc, name, len, (s, t) => at(len - s, -1, t * 2 - 1), col, { ab, t1: f(hoch) });
-  if (seiten[2]) bahn(acc, name, len, (s, t) => at(s, 1 - t * 2, 1), col, { ab, t1: f(breit) });
-  if (seiten[3]) bahn(acc, name, len, (s, t) => at(s, t * 2 - 1, -1), col, { ab, t1: f(breit) });
+  if (seiten[0]) bahn(acc, name, len, (s, t) => at(s, 1, t * 2 - 1), col, { ab, skala, t1: f(hoch) });
+  if (seiten[1]) bahn(acc, name, len, (s, t) => at(len - s, -1, t * 2 - 1), col, { ab, skala, t1: f(hoch) });
+  if (seiten[2]) bahn(acc, name, len, (s, t) => at(s, 1 - t * 2, 1), col, { ab, skala, t1: f(breit) });
+  if (seiten[3]) bahn(acc, name, len, (s, t) => at(s, t * 2 - 1, -1), col, { ab, skala, t1: f(breit) });
   if (enden) {
     const aus = [0, 0, Math.min(1, breit / TEIL[name][4]), f(hoch)];
     tafel(acc, name, [at(0, -1, -1), at(0, 1, -1), at(0, 1, 1), at(0, -1, 1)], col, { aus });

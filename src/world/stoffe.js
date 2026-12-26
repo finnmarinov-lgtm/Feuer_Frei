@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { T } from './parts.js';
 import { LIGHT } from './simple.js';
+import { BAU_GLSL, KASTEN_GLSL } from './stahlglsl.js';
 import { WAND_FARBE, WAND_FRAG_PARS, WAND_NORMAL } from './haeuserglsl.js';
 import { KACHEL, PFLASTER, grasBoden, kaiBoden, pflasterBoden } from './boden.js';
-import { KORN, MOLE } from './kai.js';
+import { HALLE, KORN, MOLE } from './kai.js';
 
 // Stoffe der Arena: aus welcher Textur, wie groß gekachelt, welcher Klang bei Schritten und Treffern (MATS), und wie
 // das Material dazu aussieht. Kästen in den Karten nennen nur den Schlüssel (mat: 'plaster') und einen Farbton (tint).
@@ -17,6 +18,7 @@ export const MATS = {
   // Beton und Asphalt der Häfen (kai.js): auf der Insel und die Mole der Karte "Hafen"
   kai: { tex: 'concrete_floor_worn_001', tile: KORN, surface: 'stone' },
   mole: { tex: 'concrete_floor_worn_001', tile: KORN, surface: 'stone' },
+  halle: { tex: 'concrete_floor_worn_001', tile: KORN, surface: 'stone' },
   sandstone: { tex: 'sandstone_blocks_08', tile: 2.6, surface: 'stone' },
   plaster: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
   // Oberflächen der Häuser (blender/haeuser.py). Kalkputz (Insel): die Farbe kommt aus tint (weiß, ocker, rosa ...),
@@ -28,6 +30,10 @@ export const MATS = {
   fliesen: { tex: 'haeuser/fliesen', tile: 2.4, surface: 'stone' },
   // Bauteile auf einem Blatt (Läden, Türen, Gewände, Säcke ...), haeuser.js
   teile: { tex: 'haeuser/blatt', surface: 'stone' },
+  // Halle und Hafen (blender/arenen.py): Blech mit Sicken wie an Seecontainern, Bauteile aus Stahl auf einem Blatt, Backstein
+  kasten: { tex: 'arenen/kasten', tile: 2.8, surface: 'metal' },
+  bau: { tex: 'arenen/blatt', surface: 'metal' },
+  backstein: { tex: 'arenen/backstein', tile: 2.4, surface: 'stone' },
   concrete: { tex: 'concrete_floor_worn_001', tile: 2.2, surface: 'stone' },
   metal: { tex: 'rusty_corrugated_iron', tile: 2.4, surface: 'metal' },
   // gestrichenes Trapezblech: Farbe aus tint, Rost aus der Textur
@@ -70,6 +76,7 @@ const STOFFE = {
   pflaster: pflasterBoden,
   kai: kaiBoden,
   mole: (assets) => kaiBoden(assets, MOLE),
+  halle: (assets) => kaiBoden(assets, HALLE),
   glass(assets) {
     return new THREE.MeshStandardMaterial({ color: 0x151b20, roughness: 0.12, metalness: 0.2 });
   },
@@ -78,7 +85,7 @@ const STOFFE = {
     return new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.35, 2.15) });
   },
   paint(assets) {
-    return new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.06, vertexColors: true });
+    return mitBodenlicht(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, metalness: 0.06, vertexColors: true }));
   },
   rail(assets) {
     return new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...T.yellow), roughness: 0.55, metalness: 0.25 });
@@ -139,6 +146,42 @@ const STOFFE = {
     m.userData.wand = true;
     return mitBodenlicht(m);
   },
+  kasten(assets) {
+    const t = assets.textures[MATS.kasten.tex];
+    const m = new THREE.MeshStandardMaterial({ name: 'kasten', map: t.diff, normalMap: t.nor, roughness: 0.62, metalness: 0.08, vertexColors: true });
+    const uniforms = { uMakro: { value: t.arm } };
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, uniforms);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 aux;\nvarying vec2 vAux;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vAux = aux;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>\n${KASTEN_GLSL}`)
+        .replace('#include <map_fragment>', '  diffuseColor.rgb = kastenFarbe(texture2D(map, vMapUv).rgb, vColor.rgb);')
+        .replace('#include <color_fragment>', '#undef USE_COLOR\n#include <color_fragment>');
+    };
+    m.customProgramCacheKey = () => 'kasten';
+    m.userData.simple = {
+      zusatz: { vertPars: 'attribute vec2 aux;\nvarying vec2 vAux;', vert: 'vAux = aux;', fragPars: KASTEN_GLSL, farbe: '  albedo = kastenFarbe(tex.rgb, vBase.rgb);', uniforms },
+    };
+    return mitBodenlicht(m);
+  },
+  bau(assets) {
+    const t = assets.textures[MATS.bau.tex];
+    const m = new THREE.MeshStandardMaterial({ name: 'bau', map: t.diff, normalMap: t.nor, roughness: 0.6, metalness: 0.08, vertexColors: true, alphaTest: 0.5 });
+    // für map.js: Schattierung wie Wände, nicht wie Laub
+    m.userData.wand = true;
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>\n${BAU_GLSL}`)
+        .replace('#include <map_fragment>', '  vec4 bauT = texture2D(map, vMapUv);\n  diffuseColor = vec4(bauFarbe(bauT.rgb, vColor.rgb), bauT.a);')
+        .replace('#include <color_fragment>', '#undef USE_COLOR\n#include <color_fragment>');
+    };
+    m.customProgramCacheKey = () => 'bau';
+    m.userData.simple = { zusatz: { fragPars: BAU_GLSL, farbe: '  albedo = bauFarbe(tex.rgb, vBase.rgb);' } };
+    return mitBodenlicht(m);
+  },
+  backstein: (assets) => schlicht(assets, 'backstein', 0.92),
   ziegel: (assets) => schlicht(assets, 'ziegel', 0.88),
   bretter: (assets) => schlicht(assets, 'bretter', 0.9),
   quader: (assets) => schlicht(assets, 'quader', 0.95),
@@ -148,9 +191,11 @@ const STOFFE = {
 export function makeMaterial(assets, key) {
   if (STOFFE[key]) return STOFFE[key](assets);
   const t = assets.textures[MATS[key].tex];
-  return new THREE.MeshStandardMaterial({
+  const m = new THREE.MeshStandardMaterial({
     map: t.diff, normalMap: t.nor, roughnessMap: t.arm, metalnessMap: t.arm, aoMap: t.arm,
     // Rost ist stumpf: als reines Metall spiegelte das Blech nur den Himmel und wurde fast schwarz
     roughness: 1, metalness: key === 'metal' ? 0.35 : 1, vertexColors: true,
   });
+  // der Boden selbst bekommt kein Licht vom Boden
+  return key === 'ground' ? m : mitBodenlicht(m);
 }

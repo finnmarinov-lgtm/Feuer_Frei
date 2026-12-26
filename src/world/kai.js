@@ -36,6 +36,23 @@ export const MOLE = {
     [[-10, 5], [-7.6, 11], [-9, 19], [-16, 26.6], [-34, 26.4]],
   ].map((pts) => pts.map(([x, z]) => [x * s, z * s]))),
 };
+/**
+ * Lagerhalle: innen geschliffener Beton mit Schnittfugen, Fahrspuren der Stapler und aufgemalten Flächen (farbe [x0, x1, z0, z1,
+ * Art]: 'gelb', 'weiss', 'schraffur'), davor Höfe aus Asphalt. ton: Farbstich des Betons, trocken: kein Wasser daneben
+ */
+export const HALLE = {
+  flaeche: [-33, 33, -23, 23], n: [1280, 892], feld: [5.5, 5.75], deck: [-1e3, 1e3], land: false, trocken: true, risse: 46, ton: [0.94, 1.0, 1.1],
+  asphalt: [[-40, -17.0, -30, 30], [17.0, 40, -30, 30]], flicken: gespiegelt([[-28, -25.4, -6, -2.6], [-21.4, -19.8, 3, 9]]).map(([a, b, c, d]) => [Math.min(a, b), Math.max(a, b), Math.min(c, d), Math.max(c, d)]),
+  graben: [[-19.0, -18.5, -20, 20], [18.5, 19.0, -20, 20]],
+  oel: gespiegelt([[-9, -14, 5, 9], [-13, 1, 3, 6], [-24, 10, 5, 9], [-26, -4, 4, 6], [-3, -10, 5, 6]]),
+  rost: gespiegelt([[-22.2, -13.4], [-24.4, -13.4], [-28.6, 6.9], [-10.2, -5.2], [-4.2, -6.8]]),
+  spuren: [1, -1].flatMap((s) => [
+    [[-30, 0.4], [-22, 0.2], [-16, 0], [-10.5, -0.6], [-5.4, -3.8], [0, -4.2], [6, -3.9]], [[-19, -11.2], [-15, -11.2], [-10, -12.6], [-6, -9.4], [0, -9], [6, -11], [15, -11.4], [20, -11]],
+    [[-28, 6], [-24, 4], [-20, -2], [-21, -9], [-17, -11.2]], [[-16, 0], [-15.6, 5], [-15.4, 9], [-11, 10], [-4, 9.4]],
+  ].map((pts) => pts.map(([x, z]) => [x * s, z * s]))),
+  farbe: gespiegelt([[-16.4, -14.6, -13, -9.5, 'schraffur'], [-16.4, -14.6, -1.8, 1.8, 'schraffur'], [-16.4, -14.6, 9.5, 13, 'schraffur'], [-29.9, -26.8, 6.4, 6.56, 'weiss'], [-26.9, -26.74, 6.4, 19.6, 'weiss'],
+    [-25.2, -25.05, -19.9, -13, 'weiss'], [-21.6, -21.45, -19.9, -13, 'weiss'], [-26.6, -26.45, -20, -12, 'weiss']]).map(([a, b, c, d, k]) => [Math.min(a, b), Math.max(a, b), Math.min(c, d), Math.max(c, d), k]),
+};
 /** Kantenlänge der Betontextur (m) */
 export const KORN = 2.2;
 // Farben (linear)
@@ -137,7 +154,7 @@ export function kaiKarte(plan) {
       const n1 = lies(F, x, z, 38), n2 = lies(G, 0.8 * x + 0.6 * z, 0.8 * z - 0.6 * x, 13), n3 = lies(F, z, x, 4.1), f1 = lies(H, x, z, 13);
       const fx = (x - x0) / FELD[0], fz = (z - oz) / FELD[1], id = Math.max(0, Math.floor(fz)) * nx + Math.floor(fx);
       // Abstand zur Wasserkante
-      const kante = z > deck1 || z < deck0, wasser = Math.min(z1 - z, deck0 > z0 ? z - z0 : 99);
+      const kante = z > deck1 || z < deck0, wasser = plan.trocken ? 99 : Math.min(z1 - z, deck0 > z0 ? z - z0 : 99);
       let fugen = 1;
       if (kante) {
         // Decksteine aus Granit, je 1,3 m lang
@@ -156,6 +173,7 @@ export function kaiKarte(plan) {
         const ecke = dx + dz + 0.10 * f1;
         if (ecke < 0.34 && art[(id * 7 + (fx % 1 > 0.5 ? 3 : 1)) % art.length] < 0.3) zu(FARBE.erde, 0.8 * weich(0.34, 0.2, ecke));
         mal(1 + 0.09 * n1 + 0.10 * n2 + 0.07 * n3 + 0.05 * f1);
+        if (plan.ton) for (let q = 0; q < 3; q++) c[q] *= plan.ton[q];
       }
       // Salz und Möwen an der Wasserseite, Feuchte und Moos an der Landseite
       zu(SALZ, 0.30 * weich(4.5, 0.5, wasser - 0.8 * n3) * weich(-0.4, 1.4, n2 + 0.5 * f1));
@@ -191,6 +209,14 @@ export function kaiKarte(plan) {
       // gelbe Linie vor der Kante, abgelaufen
       const gelb = weich(0.075, 0.055, Math.abs(wasser - 1.8)) * weich(-0.5, 0.35, 0.8 * n3 + 0.8 * f1 + 0.4);
       if (gelb > 0) zu([0.50, 0.32, 0.045], 0.75 * gelb);
+      // aufgemalte Flächen und Linien (Halle), von Rädern abgefahren
+      if (plan.farbe) for (let u = 0; u < plan.farbe.length; u++) {
+        const a = plan.farbe[u], q = Math.min(x - a[0], a[1] - x, z - a[2], a[3] - z) + 0.012 * f1;
+        if (q < -0.02) continue;
+        const da = weich(-0.02, 0.02, q) * weich(-1.0, 0.5, 0.7 * n3 + 0.7 * f1 + 0.5) * (sp < 0.3 ? 0.45 : 0.85);
+        if (a[4] === 'schraffur') zu([0.52, 0.34, 0.045], da * Math.max(weich(0.16, 0.12, q), weich(0.03, 0.0, Math.abs((((x + z) / 0.9) % 1 + 1) % 1 - 0.5) - 0.2)));
+        else zu(a[4] === 'gelb' ? [0.52, 0.34, 0.045] : [0.5, 0.49, 0.46], da);
+      }
       if (schwarz[k]) zu(OEL, schwarz[k]);
       if (rot[k]) zu(ROST, rot[k]);
       if (riss[k]) mal(1 - riss[k]);

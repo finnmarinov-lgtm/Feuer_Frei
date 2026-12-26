@@ -11,6 +11,10 @@ import { waterMaterial } from './water.js';
 import { MATS, makeMaterial } from './stoffe.js';
 import { bodenAn, bodenStufe, inselNetz } from './boden.js';
 import { LEVEL } from '../settings.js';
+import { balken } from './hausbau.js';
+import { staender, stahlkasten, warenform } from './stahlbau.js';
+import { halleBauen } from './hallenbau.js';
+import { LEER } from './haeuser.js';
 
 // Drei Arenen, alle punktsymmetrisch um die Mitte: der Host startet im Westen, der Gast gespiegelt
 // im Osten (im Training startet man im Westen). Alle Angaben in Metern, y = Höhe.
@@ -146,10 +150,13 @@ const HOF = {
 // ---------- Lagerhalle ----------
 
 function halleLayout({ B, mirror, cap }) {
+  // leer: nur Kollision, das Aussehen baut hallenbau.js (Blechwände, Dachbinder, Tore, Ware, Höfe)
+  const leer = (add) => (x0, x1, y0, y1, z0, z1, mat, o) => add(x0, x1, y0, y1, z0, z1, mat, { ...o, form: LEER });
+  const lB = leer(B), lm = leer(mirror);
   // Boden und Außenmauern: die Halle reicht von Nord- bis Südwand, davor zwei Höfe
   B(-33, 33, -1, 0, -23, 23, 'ground');
-  B(-17.3, 17.3, 0, 9.3, 20, 21, 'sheet', { tint: T.clad });
-  B(-17.3, 17.3, 0, 9.3, -21, -20, 'sheet', { tint: T.clad });
+  lB(-17.3, 17.3, 0, 9.3, 20, 21, 'sheet', { tint: T.clad });
+  lB(-17.3, 17.3, 0, 9.3, -21, -20, 'sheet', { tint: T.clad });
   mirror(-31, -17.3, 0, 6, 20, 21, 'concrete');
   mirror(-31, -17.3, 0, 6, -21, -20, 'concrete');
   mirror(-31, -30, 0, 6, -20, 20, 'concrete');
@@ -164,21 +171,20 @@ function halleLayout({ B, mirror, cap }) {
   // Keine Fläche darf genau auf einer anderen liegen, sonst flimmern beide (z-fighting): Sockel
   // schmaler als die Torrahmen, Rahmen ragen etwas in die Öffnung, Rolltor endet in den Rahmen.
   for (const [z0, z1] of [[-20, -13], [-9.5, -1.8], [1.8, 9.5], [13, 20]]) {
-    mirror(-17.3, -16.7, 0, 9.2, z0, z1, 'sheet', { tint: T.clad });
+    lm(-17.3, -16.7, 0, 9.2, z0, z1, 'sheet', { tint: T.clad });
     mirror(-17.38, -16.62, 0, 1.1, z0, z1, 'concrete');
   }
   for (const [z0, z1] of [[-13, -9.5], [-1.8, 1.8], [9.5, 13]]) {
-    mirror(-17.3, -16.7, 4.2, 9.2, z0, z1, 'sheet', { tint: T.clad });
-    mirror(-17.12, -16.88, 3.0, 4.2, z0 + 0.01, z1 - 0.01, 'sheet', { tint: T.door });
+    lm(-17.3, -16.7, 4.2, 9.2, z0, z1, 'sheet', { tint: T.clad });
+    lm(-17.12, -16.88, 3.0, 4.2, z0 + 0.01, z1 - 0.01, 'sheet', { tint: T.door });
     mirror(-17.42, -16.58, 0, 4.24, z0 - 0.14, z0 + 0.04, 'paint', { tint: T.yellow, collider: 'none' });
     mirror(-17.42, -16.58, 0, 4.24, z1 - 0.04, z1 + 0.14, 'paint', { tint: T.yellow, collider: 'none' });
   }
 
   // Dach mit drei offenen Lichtbändern: dort scheint die Sonne herein
-  for (const [z0, z1] of [[-20, -12], [-9, -1.5], [1.5, 9], [12, 20]]) B(-17.4, 17.4, 9, 9.3, z0, z1, 'sheet', { tint: T.roof });
-  for (const [z0, z1] of [[-12, -9], [-1.5, 1.5], [9, 12]]) mirror(-17.4, -15, 9, 9.3, z0, z1, 'sheet', { tint: T.roof });
-  // Dachträger und Lampen (nur zum Ansehen)
-  for (const x of [-14, -7, 0, 7, 14]) B(x - 0.15, x + 0.15, 8.4, 9, -20, 20, 'paint', { tint: T.dark, collider: 'none' });
+  for (const [z0, z1] of [[-20, -12], [-9, -1.5], [1.5, 9], [12, 20]]) lB(-17.4, 17.4, 9, 9.3, z0, z1, 'sheet', { tint: T.roof });
+  for (const [z0, z1] of [[-12, -9], [-1.5, 1.5], [9, 12]]) lm(-17.4, -15, 9, 9.3, z0, z1, 'sheet', { tint: T.roof });
+  // Lampen (nur zum Ansehen)
   for (const x of [-12, -4, 4, 12]) {
     for (const z of [-15.5, -4.5, 4.5, 15.5]) {
       B(x - 1.6, x + 1.6, 7.05, 7.16, z - 0.13, z + 0.13, 'lamp', { collider: 'none' });
@@ -193,21 +199,21 @@ function halleLayout({ B, mirror, cap }) {
     const H = 4.2;
     mirror(x0, x1, 0, H, z0, z1, null, { surface: 'metal' });
     const zm = (z0 + z1) / 2;
-    mirror(x0 + 0.05, x1 - 0.05, 0.1, H - 0.14, zm - 0.02, zm + 0.02, 'paint', { tint: T.dark, collider: 'none' });
+    mirror(x0 + 0.05, x1 - 0.05, 0.1, H - 0.14, zm - 0.02, zm + 0.02, 'paint', { tint: [0.3, 0.32, 0.34], collider: 'none' });
     // Stützen: etwas hinter den Querträgern, an den Enden 1 cm vorstehend, oben in der Abdeckung
     const n = Math.max(1, Math.round((x1 - x0) / 2.3));
     for (let i = 0; i <= n; i++) {
       const x = i === 0 ? x0 - 0.01 : i === n ? x1 - 0.09 : x0 + ((x1 - x0) * i) / n - 0.05;
-      for (const z of [z0 + 0.02, z1 - 0.12]) mirror(x, x + 0.1, 0, H - 0.05, z, z + 0.1, 'paint', { tint: T.blue, collider: 'none' });
+      for (const z of [z0 + 0.02, z1 - 0.12]) mirror(x, x + 0.1, 0, H - 0.05, z, z + 0.1, 'bau', { tint: T.blue, collider: 'none', form: staender });
     }
     for (const y of [1.45, 3.0]) {
       for (const z of [z0, z1 - 0.08]) mirror(x0, x1, y, y + 0.12, z, z + 0.08, 'paint', { tint: T.orange, collider: 'none' });
-      mirror(x0 + 0.02, x1 - 0.02, y + 0.1, y + 0.14, z0 + 0.05, z1 - 0.05, 'metal', { tint: T.grey, collider: 'none' });
+      mirror(x0 + 0.02, x1 - 0.02, y + 0.1, y + 0.14, z0 + 0.05, z1 - 0.05, 'paint', { tint: T.grey, collider: 'none' });
     }
     mirror(x0, x1, H - 0.1, H, z0, z1, 'paint', { tint: T.orange, collider: 'none' });
   };
   // Ware in den Regalen: Kartons und eingeschweißte Paletten (Kisten stehen bei den Requisiten)
-  const goods = (x0, x1, y, z0, z1, h, tint) => mirror(x0, x1, y, y + h, z0, z1, 'paint', { tint, collider: 'none' });
+  const goods = (x0, x1, y, z0, z1, h, tint) => mirror(x0, x1, y, y + h, z0, z1, 'bau', { form: warenform(tint === T.card ? 'karton' : 'wickel'), collider: 'none' });
   // Reihe im Süden (in der Westhälfte) mit Lücke, Reihe im Norden mit Lücke
   shelf(-14.5, -10, -6.6, -5.4);
   shelf(-8.4, -4, -6.6, -5.4);
@@ -223,10 +229,9 @@ function halleLayout({ B, mirror, cap }) {
   goods(-8.1, -6.65, 1.59, 5.55, 6.45, 1.0, T.card);
 
   // Büro-Container in der Mitte: versperrt die Sicht von Tor zu Tor
-  B(-3, 3, 0, 3, -2.4, 2.4, 'sheet', { tint: T.white });
+  lB(-3, 3, 0, 3, -2.4, 2.4, 'sheet', { tint: T.white });
   B(-3.1, 3.1, 3, 3.12, -2.5, 2.5, 'paint', { tint: T.dark });
-  for (const x of [-2.2, 1.0]) mirror(x, x + 1.2, 1.1, 2.1, -2.43, -2.4, 'glass');
-  mirror(-3.03, -3, 0, 2.2, -0.5, 0.5, 'paint', { tint: T.door, collider: 'none' });
+  for (const x of [-2.2, 1.0]) lm(x, x + 1.2, 1.1, 2.1, -2.43, -2.4, 'glass');
 
   // Laufsteg an der Nordwand (Westhälfte) bzw. Südwand (Osthälfte): Boden auf Stützen, darunter frei
   mirror(-16.7, -8, 2.9, 3.2, 16.2, 20, 'concrete');
@@ -253,18 +258,16 @@ function halleLayout({ B, mirror, cap }) {
   }
 
   // Gabelstapler in der Südgasse (Westhälfte), Gabel nach Osten
-  forklift(mirror, -9.2, -14.2);
+  forklift(lm, -9.2, -14.2);
 
   // Sattelauflieger im Hof an der Außenmauer (unten nur für Spieler zu, Kugeln fliegen drunter durch)
   const tx0 = -29.6, tx1 = -27.1, tz0 = 7, tz1 = 19;
-  mirror(tx0, tx1, 1.05, 3.9, tz0, tz1, 'paint', { tint: T.white });
-  mirror(tx0 - 0.02, tx1 + 0.02, 2.3, 2.6, tz0 + 0.2, tz1 - 0.2, 'paint', { tint: T.blue, collider: 'none' });
-  mirror(tx0 + 0.2, tx1 - 0.2, 0.75, 1.05, tz0, tz1, 'paint', { tint: T.dark });
+  lm(tx0, tx1, 1.05, 3.9, tz0, tz1, 'paint', { tint: T.white });
+  lm(tx0 + 0.2, tx1 - 0.2, 0.75, 1.05, tz0, tz1, 'paint', { tint: T.dark });
   mirror(tx0, tx1, 0, 0.75, tz0, tz1, null, { collider: 'clip' });
-  for (const z of [tz1 - 3.2, tz1 - 1.9]) mirror(tx0 + 0.05, tx1 - 0.05, 0, 0.95, z - 0.47, z + 0.47, 'paint', { tint: T.dark });
-  mirror(tx0 + 0.5, tx1 - 0.5, 0, 0.75, tz0 + 1.2, tz0 + 1.4, 'paint', { tint: T.dark, collider: 'none' });
+  for (const z of [tz1 - 3.2, tz1 - 1.9]) lm(tx0 + 0.05, tx1 - 0.05, 0, 0.95, z - 0.47, z + 0.47, 'paint', { tint: T.dark });
   // Überseecontainer im Hof
-  mirror(-24.5, -22.1, 0, 2.6, -19.6, -13.6, 'sheet', { tint: T.red });
+  lm(-24.5, -22.1, 0, 2.6, -19.6, -13.6, 'sheet', { tint: T.red });
 
   // gelbe Linien am Boden neben den Regalen und um das Büro
   for (const z of [-7.25, 7.25]) B(-16.6, 16.6, 0, 0.012, z - 0.06, z + 0.06, 'paint', { tint: T.yellow, collider: 'none' });
@@ -278,9 +281,8 @@ const HALLE = {
   // in der Halle gibt es keinen Luftschlag (unter einem Dach passt er nicht)
   airstrike: false,
   desc: 'Halle mit Hochregalen, Büro in der Mitte, Laufsteg und Rolltoren. Enger, mehr Nahkampf.',
-  ground: 'concrete',
-  // Boden: in den Höfen dunkler (Asphalt), in der Halle heller Beton
-  groundTint: (x) => (Math.abs(x) > 17.2 ? 0.62 : 1),
+  // Boden: in der Halle Beton mit Fugen und Markierungen, in den Höfen Asphalt (kai.js)
+  ground: 'halle',
   bounds: { x0: -30, x1: 30, z0: -20, z1: 20 },
   size: [66, 46],
   shadow: 38,
@@ -299,6 +301,8 @@ const HALLE = {
   // schräge Handläufe: [x unten, Höhe unten, x oben, Höhe oben, z], gespiegelt
   rails: [[-2.2, 1.0, -8, 4.2, 17.16]],
   layout: halleLayout,
+  stahl: true,
+  extras: halleBauen,
   props: [
     // Kisten in den Regalen (Westhälfte, gespiegelt in die Osthälfte)
     ['Crate_S', -11, -6, 0, 0], ['Crate_S', -13.2, -6, 0.05, 3.14], ['Crate_L', -7.5, -6, 0, 0],
@@ -368,6 +372,8 @@ function defineLayout(map) {
   };
   const cap = (x0, x1, z0, z1, y, add = B) => add(x0 - 0.08, x1 + 0.08, y, y + 0.15, z0 - 0.08, z1 + 0.08, 'concrete');
   map.layout({ B, mirror, wall, cap });
+  // Halle und Hafen: gestrichener Stahl mit abgegriffenem Lack statt glatter Farbe (stahlbau.js), Klang bleibt Metall
+  if (map.stahl) for (const b of list) if (b.mat === 'paint' && !b.form) Object.assign(b, { mat: 'bau', form: stahlkasten });
   return list;
 }
 
@@ -535,8 +541,8 @@ export class Arena {
     // Bauteile der Häuser liegen in mehreren Haufen (teile_dorf, klein_dorf ...), alle mit demselben Material
     const kind = key.split('_')[0];
     const blatt = kind === 'teile' || kind === 'klein' || kind === 'innen';
-    if (blatt) {
-      const old = this.materials.find((m) => m.name === 'teile');
+    if (blatt || kind === 'bau') {
+      const old = this.materials.find((m) => m.name === (blatt ? 'teile' : 'bau'));
       if (old) return old;
     }
     const m = key === 'water' ? waterMaterial(this.map) : makeMaterial(this.assets, blatt ? 'teile' : kind);
@@ -589,10 +595,10 @@ export class Arena {
       if (grp) grp.colliders.push(c);
     }
     this._addRamps();
-    this._buildRails();
     this._buildWater();
     // extras darf in dieselben Geometrien schreiben (haeuser.js), das spart Zeichenaufrufe
     this.byMat = byMat;
+    this._buildRails();
     this.map.extras?.(this);
     this.byMat = null;
     for (const [key, acc] of Object.entries(byMat)) {
@@ -661,6 +667,11 @@ export class Arena {
   _buildRails() {
     const rails = this.map.rails || [];
     if (!rails.length) return;
+    if (this.map.stahl) {
+      const acc = (this.byMat.bau ||= { pos: [], nrm: [], uv: [], col: [], idx: [] });
+      for (const [x0, y0, x1, y1, z] of rails) for (const s of [1, -1]) balken(acc, 'lackb', [x0 * s, y0, z * s], [x1 * s, y1, z * s], 0.06, 0.06, T.yellow, { skala: 4 });
+      return;
+    }
     const mat = this._material('rail');
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
