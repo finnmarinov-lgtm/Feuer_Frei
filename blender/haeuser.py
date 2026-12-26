@@ -462,7 +462,7 @@ def blech():
         h -= 0.0014 * glatt(np.abs((X - 0.8 * k - 0.392 + 1.2) % 2.4 - 1.2), 0.005, 0.0)
     quer = np.abs((Y - 1.21 + 1.2) % 2.4 - 1.2)
     h += 0.003 * glatt(Y - 1.2, -0.003, 0.003) * glatt(1.6 - Y, 0, 0.4)
-    rost = 1.25 * glatt(n1 * 0.7 + n0 * 0.8, 1.3, 2.7) + 0.55 * glatt(0.06 - quer, 0, 0.05) * glatt(n1, 0.1, 1.6)
+    rost = 0.3 * glatt(n1 * 0.7 + n0 * 0.8, 1.3, 2.7) + 0.55 * glatt(0.06 - quer, 0, 0.05) * glatt(n1, 0.1, 1.6)
     lauf = np.zeros((n, n), F)
     for y in (0.06, 0.66, 1.26, 1.86):
         for i in range(0, 32, 3):

@@ -79,7 +79,7 @@ const STOFFE = {
   },
   kalk(assets) {
     const t = assets.textures[MATS.kalk.tex], b = assets.textures['haeuser/bruch'];
-    const m = new THREE.MeshStandardMaterial({ name: 'kalk', map: t.diff, normalMap: t.nor, roughness: 0.94, metalness: 0, vertexColors: true });
+    const m = new THREE.MeshStandardMaterial({ name: 'kalk', map: t.diff, normalMap: t.nor, roughness: 0.94, metalness: 0, vertexColors: true, normalScale: new THREE.Vector2(0.7, 0.7) });
     const uniforms = { uHaft: { value: t.arm }, uBruch: { value: b.diff }, uBruchNor: { value: b.nor } };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
@@ -136,7 +136,7 @@ const STOFFE = {
   ziegel: (assets) => schlicht(assets, 'ziegel', 0.88),
   bretter: (assets) => schlicht(assets, 'bretter', 0.9),
   quader: (assets) => schlicht(assets, 'quader', 0.95),
-  fliesen: (assets) => schlicht(assets, 'fliesen', 0.72),
+  fliesen: (assets) => schlicht(assets, 'fliesen', 0.9),
 };
 
 export function makeMaterial(assets, key) {

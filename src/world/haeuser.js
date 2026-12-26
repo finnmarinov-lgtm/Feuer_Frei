@@ -1,5 +1,5 @@
 import { seeded } from './zufall.js';
-import { blechSeite, hafenZeug, hallenDach, kirche, kisteAussen, kraut, leuchtturm, scheunenSeite } from './orte.js';
+import { blechSeite, drehkoerper, hafenZeug, hallenDach, kirche, kisteAussen, kraut, leuchtturm, scheunenSeite } from './orte.js';
 import { auxNach, bahn, balken, flaeche, gegend, kasten, mal, misch, plus, seite, tafel, vier } from './hausbau.js';
 
 // Häuser der Insel nach Vorbildern aus Korsika, Sardinien und Kreta (seit 26.12.2026; vorher glatte Kästen): Kalkputz, der
@@ -152,7 +152,10 @@ function haus(acc, h, nr) {
       }
       if (stil.ecken) ecksteine(t, F, 0.02, oben ? h.h - 0.27 : h.h, s);
     }
-    if (wohn) seitenZier(t, k, F, loecher, h, r, s, z, oben);
+    if (wohn) {
+      seitenZier(t, k, F, loecher, h, r, s, z, oben);
+      stube(acc(`innen_${G}`), I, li, h, r, s);
+    }
     if (h.mat === 'sheet') blechSeite(acc, t, k, acc(`innen_${G}`), F, I, loecher, h, r, s);
     if (h.mat === 'bretter') scheunenSeite(acc, t, k, acc(`innen_${G}`), F, I, loecher, h, r, s);
     kraut(k, F, loecher, r, h.mat === 'bretter' ? 0.075 : 0.055);
@@ -186,6 +189,15 @@ function haus(acc, h, nr) {
       balken(acc(`innen_${G}`), 'bohle', p((lang ? h.z0 : h.x0) + T), p((lang ? h.z1 : h.x1) - T), 0.13, 0.15, mal(HOLZ, 0.75), { enden: false, ab: i * 0.7, seiten: [1, 1, 0, 1] });
     }
   }
+  if (wohn && h.h > 2.75) {
+    // Lampe an der Decke, über Kopfhöhe
+    const x = (h.x0 + h.x1) / 2, zm = (h.z0 + h.z1) / 2, n = acc(`innen_${G}`);
+    if (!(h.innen || []).length) {
+      balken(n, 'seil', [x, h.h - 0.42, zm], [x, h.h, zm], 0.015, 0.015, [0.15, 0.15, 0.15], { enden: false });
+      drehkoerper(n, [x, h.h - 0.5, zm], [[0.01, 0.03], [0.17, 0], [0.12, 0.055], [0.03, 0.08], [0.02, 0.1]], [0.25, 0.4, 0.38], 10);
+      drehkoerper(n, [x, h.h - 0.53, zm], [[0.01, 0], [0.045, 0.02], [0.045, 0.05], [0.02, 0.07]], [1.6, 1.5, 1.2], 8);
+    }
+  }
   // begehbares Flachdach: Tonfliesen, am Rand dunkel
   if (putz && !h.kind && !z.ohne) {
     const y = h.h + 0.232, f = acc('fliesen'), i = 0.2, x = [h.x0 + i, h.x0 + 1, h.x1 - 1, h.x1 - i], zz = [h.z0 + i, h.z0 + 1, h.z1 - 1, h.z1 - i];
@@ -195,6 +207,52 @@ function haus(acc, h, nr) {
     }
   }
   if (h.mat === 'sheet' && h.h > 5) hallenDach(t, h, h.h + 0.16, o.sheet);
+}
+
+/** Zier an der Wand einer Stube: Bord mit Krügen (über Kopfhöhe), kleines Meerbild, Hakenleiste mit Tuch; höchstens 3 cm tief */
+function stube(t, I, loecher, h, r, s) {
+  const frei = (u, b) => u - b > 0.3 && u + b < I.len - 0.3 && loecher.every(([a, e, y0]) => u + b < a - (y0 < 0.1 ? 1.15 : 0.12) || u - b > e + (y0 < 0.1 ? 1.15 : 0.12));
+  const belegt = [];
+  const platz = (b) => {
+    for (let i = 0; i < 8; i++) {
+      const u = I.len * (0.12 + 0.76 * r());
+      if (!frei(u, b) || belegt.some(([v, c]) => Math.abs(u - v) < b + c)) continue;
+      belegt.push([u, b + 0.1]);
+      return u;
+    }
+    return null;
+  };
+  const holz = mal(HOLZ, 0.7 + r() * 0.3);
+  if (s === 'n' || s === 'e') {
+    const u = platz(0.75);
+    if (u !== null && h.h > 2.65) {
+      kasten(t, 'bohle', I, u - 0.7, u + 0.7, 2.22, 2.255, 0, 0.2, holz);
+      for (const [d, g, c] of [[-0.5, 0.8, [1, 0.95, 0.9]], [-0.2, 0.62, [0.85, 0.9, 1]], [0.12, 0.95, [1.05, 0.9, 0.75]], [0.5, 0.7, [1, 1, 1]]]) {
+        const m = I.p(u + d, 2.255, 0.1);
+        drehkoerper(t, m, [[0.045, 0], [0.085, 0.07], [0.075, 0.15], [0.04, 0.19], [0.055, 0.23]].map(([a, b]) => [a * g, b * g]), c, 8, 'ton');
+      }
+    }
+  }
+  if (s !== 'e') {
+    const u = platz(0.4);
+    if (u !== null) {
+      // Bild: Himmel, Meer, Strand, zwei Segel
+      const b = 0.3, y0 = 1.5, y1 = 1.92, B = (n, a, e, c, d, col, w = 0.012) => tafel(t, n, [I.p(a, c, w), I.p(e, c, w), I.p(e, d, w), I.p(a, d, w)], col, { aus: [0.2, 0.2, 0.7, 0.7] });
+      kasten(t, 'bohle', I, u - b - 0.045, u + b + 0.045, y0 - 0.045, y1 + 0.045, 0, 0.01, holz);
+      B('lack', u - b, u + b, y0 + 0.17, y1, [0.62, 0.76, 0.86]);
+      B('lack', u - b, u + b, y0 + 0.05, y0 + 0.17, [0.12, 0.38, 0.5]);
+      B('lack', u - b, u + b, y0, y0 + 0.05, [0.8, 0.68, 0.45]);
+      for (const [x, g] of [[-0.1, 1], [0.13, 0.65]]) tafel(t, 'lack', [I.p(u + x, y0 + 0.14, 0.015), I.p(u + x + 0.08 * g, y0 + 0.14, 0.015), I.p(u + x, y0 + 0.14 + 0.15 * g, 0.015), I.p(u + x, y0 + 0.14 + 0.15 * g, 0.015)], [0.95, 0.92, 0.85]);
+    }
+  }
+  if (s === 'w' || s === 's') {
+    const u = platz(0.5);
+    if (u !== null) {
+      kasten(t, 'bohle', I, u - 0.45, u + 0.45, 1.72, 1.8, 0, 0.025, holz);
+      for (const d of [-0.35, -0.12, 0.12, 0.35]) kasten(t, 'lack', I, u + d - 0.01, u + d + 0.01, 1.73, 1.76, 0.025, 0.06, [0.15, 0.15, 0.16]);
+      tafel(t, 'tuch', [I.p(u - 0.31, 1.18, 0.02), I.p(u + 0.07, 1.18, 0.02), I.p(u + 0.02, 1.76, 0.035), I.p(u - 0.26, 1.76, 0.035)], [0.9, 0.86, 0.78]);
+    }
+  }
 }
 
 /** Fenster oder Tür: Gewände, Sturz, Bank, Läden, Türblätter */
