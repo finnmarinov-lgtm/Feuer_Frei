@@ -34,6 +34,9 @@ export const MATS = {
   kasten: { tex: 'arenen/kasten', tile: 2.8, surface: 'metal' },
   bau: { tex: 'arenen/blatt', surface: 'metal' },
   backstein: { tex: 'arenen/backstein', tile: 2.4, surface: 'stone' },
+  // Mauern aus Betonfertigteilen (Halle, Hafen): Platten von 1,25 m, vier je Bild
+  beton: { tex: 'arenen/beton', tile: 5, surface: 'stone' },
+  kiste: { tex: 'arenen/kiste', surface: 'wood' },
   concrete: { tex: 'concrete_floor_worn_001', tile: 2.2, surface: 'stone' },
   metal: { tex: 'rusty_corrugated_iron', tile: 2.4, surface: 'metal' },
   // gestrichenes Trapezblech: Farbe aus tint, Rost aus der Textur
@@ -180,7 +183,13 @@ const STOFFE = {
     m.userData.simple = { zusatz: { fragPars: BAU_GLSL, farbe: '  albedo = bauFarbe(tex.rgb, vBase.rgb);' } };
     return mitBodenlicht(m);
   },
+  // Versandkisten (kiste.js), der Farbton kommt je Kiste dazu
+  kiste(assets) {
+    const t = assets.textures[MATS.kiste.tex];
+    return mitBodenlicht(new THREE.MeshStandardMaterial({ name: 'kiste', map: t.diff, normalMap: t.nor, roughness: 0.88, metalness: 0 }));
+  },
   backstein: (assets) => schlicht(assets, 'backstein', 0.92),
+  beton: (assets) => schlicht(assets, 'beton', 0.93),
   ziegel: (assets) => schlicht(assets, 'ziegel', 0.88),
   bretter: (assets) => schlicht(assets, 'bretter', 0.9),
   quader: (assets) => schlicht(assets, 'quader', 0.95),

@@ -6,7 +6,7 @@ import { DUNKEL, STAHL, WEISS, ZINK, doppelt, fachwerk, klotz, rad, rohr, seecon
 // Ware und die beiden Höfe. Die Kästen in map.js tragen weiter Kollision, Radar und Schattierung (dort form: LEER). Was hier
 // unter 2,2 m vorsteht, bleibt über dem Betonsockel (15 cm) oder ist nur wenige Zentimeter dick.
 
-const AUSSEN = [0.47, 0.53, 0.58], INNEN = [0.66, 0.68, 0.67], DACH = [0.62, 0.63, 0.62], TRAG = [0.2, 0.3, 0.38], ROHR = [0.55, 0.06, 0.045], GELB = [0.86, 0.6, 0.05];
+const AUSSEN = [0.47, 0.53, 0.58], INNEN = [0.66, 0.68, 0.67], DACH = [0.62, 0.63, 0.62], TRAG = [0.2, 0.3, 0.38], ROHR = [0.55, 0.06, 0.045], GELB = [0.7, 0.42, 0.045];
 // saubere Zeile im Bild der ganzen Seiten (blender/arenen.py, makro)
 const V0 = 0.0016, V1 = 0.125 - 0.0016;
 
@@ -235,10 +235,10 @@ function hof(K, T) {
     const n = Math.round(G.len / 5);
     for (let i = 1; i < n; i++) {
       const u = (i * G.len) / n;
-      bahn(T, 'betonb', 6, (q, t) => G.p(u - 0.2 + t * 0.4, q, 0.045), [0.76, 0.76, 0.76], { hoch: true, skala: 1.5, t1: 0.4 });
-      for (const [a, g] of [[u - 0.2, 0], [u + 0.2, 1]]) bahn(T, 'betonb', 6, (q, t) => G.p(a, q, g ? 0.045 - t * 0.045 : t * 0.045), [0.6, 0.6, 0.6], { hoch: true, skala: 1.5, t1: 0.05 });
+      bahn(T, 'betonb', 6, (q, t) => G.p(u - 0.2 + t * 0.4, q, 0.045), [0.92, 0.9, 0.86], { hoch: true, skala: 1.5, t1: 0.4 });
+      for (const [a, g] of [[u - 0.2, 0], [u + 0.2, 1]]) bahn(T, 'betonb', 6, (q, t) => G.p(a, q, g ? 0.045 - t * 0.045 : t * 0.045), [0.7, 0.68, 0.65], { hoch: true, skala: 1.5, t1: 0.05 });
     }
-    bahn(T, 'betonb', G.len, (q, t) => G.p(q, t * 0.28, 0.02), [0.5, 0.5, 0.5], { skala: 2, t1: 0.3 });
+    bahn(T, 'betonb', G.len, (q, t) => G.p(q, t * 0.28, 0.02), [0.6, 0.58, 0.54], { skala: 2, t1: 0.3 });
     for (let i = 0; i < n; i += 2) wandlampe(T, G, ((i + 0.5) * G.len) / n, 4.4);
   }
 }

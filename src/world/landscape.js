@@ -1071,6 +1071,9 @@ export class Landscape {
   /** Grafikstufe: Schwache Rechner zeigen auch die Bäume hinter den Mauern nur als Bild */
   setDetail(level = this.level ?? 1) {
     this.level = level;
+    // nach der Arena und ihrem Boden zeichnen, vor dem Himmel: Von unten steht fast überall eine Mauer davor, und was
+    // verdeckt ist, wird dann nicht gerechnet (auf Intel ein Zehntel der Bildzeit)
+    for (const o of this.near.children) if (!o.material?.transparent) o.renderOrder = 8;
     for (const o of this.near.children) if (o.userData.baum) o.visible = (o.userData.baum === 'fern') === level < 2;
   }
 

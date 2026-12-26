@@ -12,8 +12,10 @@ import { MATS, makeMaterial } from './stoffe.js';
 import { bodenAn, bodenStufe, inselNetz } from './boden.js';
 import { LEVEL } from '../settings.js';
 import { balken } from './hausbau.js';
-import { staender, stahlkasten, warenform } from './stahlbau.js';
+import { rueckwand, staender, stahlFertig, stahlkasten, warenform } from './stahlbau.js';
 import { halleBauen } from './hallenbau.js';
+import { kisteAnders, kisteBauen } from './kiste.js';
+import { reihenfolge } from './tiefe.js';
 import { LEER } from './haeuser.js';
 import { hofBauen, hofFertig } from './hofbau.js';
 import { FORM } from './orte.js';
@@ -33,7 +35,7 @@ import { FORM } from './orte.js';
 
 function hofLayout({ B, mirror }) {
   // leer: nur Kollision, das Aussehen baut hofbau.js (Hauswände, Mauern, Balkon, Haus in der Mitte)
-  const N = { form: LEER }, SOCKEL = { tint: [0.92, 0.87, 0.78] }, BRUESTUNG = { tint: [0.9, 0.85, 0.74] };
+  const N = { form: LEER }, SOCKEL = { tint: [0.92, 0.87, 0.78] };
   const wall = (x0, x1, z0, z1, h, add = B) => {
     add(x0, x1, 0, h, z0, z1, 'kalk', N);
     add(x0 - 0.05, x1 + 0.05, 0, 0.3, z0 - 0.05, z1 + 0.05, 'quader', SOCKEL);
@@ -82,8 +84,8 @@ function hofLayout({ B, mirror }) {
   for (let k = 0; k < 7; k++) {
     mirror(-18 + 0.55 * k, -18 + 0.55 * (k + 1), 0, 2.1 - 0.3 * k, 16.3, 19.9, 'quader', { collider: 'stair', tint: [1, 0.95, 0.86] });
   }
-  mirror(-30, -18, 2.4, 3.45, 14.5, 14.8, 'kalk', BRUESTUNG);
-  mirror(-18.3, -18, 2.4, 3.45, 14.8, 16.3, 'kalk', BRUESTUNG);
+  mirror(-30, -18, 2.4, 3.45, 14.5, 14.8, 'kalk', N);
+  mirror(-18.3, -18, 2.4, 3.45, 14.8, 16.3, 'kalk', N);
 
   // Container mitten in den Gassen
   mirror(-3, 3, 0, 2.6, 15, 17.5, 'metal', N);
@@ -216,7 +218,7 @@ function halleLayout({ B, mirror, cap }) {
     const H = 4.2;
     mirror(x0, x1, 0, H, z0, z1, null, { surface: 'metal' });
     const zm = (z0 + z1) / 2;
-    mirror(x0 + 0.05, x1 - 0.05, 0.1, H - 0.14, zm - 0.02, zm + 0.02, 'paint', { tint: [0.3, 0.32, 0.34], collider: 'none' });
+    mirror(x0 + 0.05, x1 - 0.05, 0.1, H - 0.14, zm - 0.02, zm + 0.02, 'kasten', { tint: [0.4, 0.42, 0.44], collider: 'none', form: rueckwand });
     // Stützen: etwas hinter den Querträgern, an den Enden 1 cm vorstehend, oben in der Abdeckung
     const n = Math.max(1, Math.round((x1 - x0) / 2.3));
     for (let i = 0; i <= n; i++) {
@@ -320,6 +322,7 @@ const HALLE = {
   layout: halleLayout,
   stahl: true,
   extras: halleBauen,
+  fertig: stahlFertig,
   props: [
     // Kisten in den Regalen (Westhälfte, gespiegelt in die Osthälfte)
     ['Crate_S', -11, -6, 0, 0], ['Crate_S', -13.2, -6, 0.05, 3.14], ['Crate_L', -7.5, -6, 0, 0],
@@ -389,8 +392,12 @@ function defineLayout(map) {
   };
   const cap = (x0, x1, z0, z1, y, add = B) => add(x0 - 0.08, x1 + 0.08, y, y + 0.15, z0 - 0.08, z1 + 0.08, 'concrete');
   map.layout({ B, mirror, wall, cap });
-  // Halle und Hafen: gestrichener Stahl mit abgegriffenem Lack statt glatter Farbe (stahlbau.js), Klang bleibt Metall
-  if (map.stahl) for (const b of list) if (b.mat === 'paint' && !b.form) Object.assign(b, { mat: 'bau', form: stahlkasten });
+  // Halle und Hafen: gestrichener Stahl mit abgegriffenem Lack statt glatter Farbe (stahlbau.js), Klang bleibt Metall;
+  // Mauern, Sockel und Abdeckungen aus Betonfertigteilen
+  if (map.stahl) for (const b of list) {
+    if (b.mat === 'paint' && !b.form) Object.assign(b, { mat: 'bau', form: stahlkasten });
+    if (b.mat === 'concrete') b.mat = 'beton';
+  }
   return list;
 }
 
@@ -403,6 +410,9 @@ const PROP_SURFACE = {
   Crate_L: 'wood', Crate_S: 'wood', wooden_crate_02: 'wood', old_military_crate: 'wood',
   Barrel_01: 'metal', barrel_03: 'metal', metal_jerrycan: 'metal', concrete_road_barrier: 'stone',
 };
+
+// Die Bilder dieser Requisiten sind sehr dunkel und braun, vor den hellen Wänden der Arenen standen sie wie Löcher
+const HELL = { concrete_road_barrier: [1.8, 1.95, 2.2], wooden_crate_02: [1.6, 2.15, 2.7], old_military_crate: [1.3, 1.35, 1.35] };
 
 // Box mit Welt-UVs, damit die Texturen über alle Bauteile gleich groß und nahtlos laufen
 const FACES = [
@@ -513,6 +523,7 @@ export class Arena {
     this.textures.push(buildShade(this));
     for (const o of this.group.children) if (o.isMesh) (o.material.alphaTest && !o.material.userData.wand ? snowLeaves : shadeMaterial)(o.material);
     if (this.simple) this.setSimple(true);
+    if (!this.map.bodenkarte) reihenfolge(this);
     // nichts davon bewegt sich: die Lage nicht in jedem Bild neu rechnen (Zeiger und Glocke des Uhrturms
     // stellen sich selbst, siehe clocktower.js)
     this.group.traverse((o) => {
@@ -780,16 +791,8 @@ export class Arena {
   _template(name) {
     this._templates ||= {};
     if (this._templates[name]) return this._templates[name];
-    const lib = name.startsWith('Crate_') ? this.assets.models.crates : this.assets.models.props;
-    const src = lib.getObjectByName(name).clone();
+    const src = name.startsWith('Crate_') ? kisteBauen(this.assets, name) : this.assets.models.props.getObjectByName(name).clone();
     src.position.set(0, 0, 0);
-    src.traverse((o) => {
-      if (o.isMesh && o.material.name === 'CrateFrame') {
-        this._frameMat ||= Object.assign(o.material.clone(), { name: 'CrateFrameTinted' });
-        this._frameMat.color.setScalar(0.58);
-        o.material = this._frameMat;
-      }
-    });
     src.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(src);
     this._templates[name] = { src, box };
@@ -809,7 +812,9 @@ export class Arena {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const p = new THREE.Vector3();
+    const farbe = new THREE.Color();
     for (const [name, list] of Object.entries(placements)) {
+      const kiste = name.startsWith('Crate_'), hell = !this.map.bodenkarte && HELL[name];
       const { src, box } = this._template(name);
       const parts = [];
       const meshes = [];
@@ -819,7 +824,10 @@ export class Arena {
         inst.name = `${name}_${part.name}`;
         inst.castShadow = inst.receiveShadow = true;
         list.forEach(([x, z, yaw, y], i) => {
-          m.compose(p.set(x, y, z), q.setFromAxisAngle(up, yaw), one).multiply(part.matrixWorld);
+          q.setFromAxisAngle(up, yaw);
+          if (kiste) inst.setColorAt(i, kisteAnders(i, x, z, q, farbe) && farbe);
+          else if (hell) inst.setColorAt(i, farbe.setRGB(...hell));
+          m.compose(p.set(x, y, z), q, one).multiply(part.matrixWorld);
           inst.setMatrixAt(i, m);
         });
         inst.instanceMatrix.needsUpdate = true;

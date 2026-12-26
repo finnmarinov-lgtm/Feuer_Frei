@@ -12,10 +12,10 @@ export const spawns = (x) => ({
   east: { pos: new THREE.Vector3(x, 0, 0), yaw: -FACE_EAST },
 });
 
-// Farben (Anstrich, Tönung der Texturen)
+// Farben (Anstrich, Tönung der Texturen). Gelb ist das Signalgelb alter Geländer: nachgedunkelt, nicht leuchtend
 export const T = {
   clad: [0.66, 0.72, 0.8], cladDark: [0.46, 0.5, 0.56], roof: [0.42, 0.44, 0.48],
-  blue: [0.12, 0.27, 0.55], orange: [0.95, 0.42, 0.08], yellow: [0.96, 0.74, 0.1],
+  blue: [0.12, 0.27, 0.55], orange: [0.95, 0.42, 0.08], yellow: [0.7, 0.42, 0.045],
   dark: [0.13, 0.14, 0.16], grey: [0.5, 0.52, 0.55], white: [0.86, 0.87, 0.86],
   card: [0.6, 0.44, 0.27], wrap: [0.8, 0.83, 0.84], red: [0.6, 0.14, 0.1], door: [0.24, 0.3, 0.4],
 };

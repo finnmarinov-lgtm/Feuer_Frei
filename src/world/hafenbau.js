@@ -5,7 +5,7 @@ import { DUNKEL, STAHL, WEISS, ZINK, doppelt, fachwerk, fase, gelaender, klotz, 
 // Hafen: alles, was mehr ist als ein glatter Kasten. Die Kästen in hafen.js tragen weiter Kollision, Radar und
 // Schattierung, gezeichnet wird hier (dort form: LEER). Gebaut wird die Westhälfte, doppelt() dreht sie in die Osthälfte.
 
-const GELB = [0.74, 0.47, 0.055], ROT = [0.62, 0.085, 0.06], LICHT = [2.6, 2.5, 2.2];
+const GELB = [0.74, 0.47, 0.055], ROT = [0.48, 0.058, 0.045], LICHT = [2.6, 2.5, 2.2];
 
 export function hafenBauen(arena, kisten) {
   const M = arena.byMat;
@@ -86,6 +86,16 @@ function speicher(T, Z) {
   for (const u of [m - 3.0, m + 3.0]) wandlampe(T, F, u, 5.6);
   tafel(T, 'tuer_b', [P(U(6.9), 0, 0.03), P(U(5.8), 0, 0.03), P(U(5.8), 2.2, 0.03), P(U(6.9), 2.2, 0.03)], [0.2, 0.29, 0.26]);
   kasten(T, 'lackb', F, U(6.95), U(5.75), 2.35, 2.42, 0, 0.6, STAHL, 'h');
+  // Flachdach: Bahnen aus Dachpappe zwischen den Abdeckplatten, Entlüfter, Ausstieg (vom Kran und aus der Luft zu sehen)
+  for (let i = 0; i < 60; i++) {
+    const z = -30 + i, k = 0.2 + 0.05 * Math.abs(Math.sin(i * 7.7)), v = (i * 0.37) % 0.6;
+    bahn(T, 'betonb', 2.5, (s, t) => [-46.75 + s, 11.158 + (t > 0.5 ? 0.008 : 0), z + 1 - t], [k * 1.05, k, k * 0.96], { ab: i * 0.7, t0: v * 0.5, t1: v * 0.5 + 0.5 });
+  }
+  for (const z of [-24.4, -11.3, 7.8, 20.6]) {
+    rohr(T, [-45.3, 11.15, z], [-45.3, 11.6, z], 0.11, ZINK, { n: 8 });
+    rohr(T, [-45.3, 11.6, z], [-45.3, 11.68, z], 0.19, mal(ZINK, 0.8), { n: 8, enden: true });
+  }
+  klotz(T, [-46.3, -45.3, 11.15, 11.5, 0.6, 1.6], mal(ZINK, 0.7));
   for (const z of [-26.45, -8.45, 9.55, 27.55]) {
     const q = P(U(z), 0, 0.07);
     rohr(Z, [q[0], 0.05, q[2]], [q[0], 10.6, q[2]], 0.055, ZINK, { n: 6 });
@@ -105,8 +115,8 @@ function meisterei(T, Z) {
   const R = { x0: -27, x1: -20, z0: -22, z1: -17 }, BLAU = [0.06, 0.14, 0.26];
   for (const s of ['n', 's', 'e', 'w']) {
     const F = seite(R, s), P = F.p;
-    // gemalter Streifen über dem Sockel, oben ein schmales Gesims
-    if (s === 'w') bahn(T, 'betonb', F.len - 2.0, (q, t) => P(q, t * 0.55, 0.012), BLAU, { skala: 2 });
+    // gemalter Streifen über dem Sockel (im Westen endet er an der Treppe), oben ein schmales Gesims
+    if (s === 'w') bahn(T, 'betonb', F.len - 2.0, (q, t) => P(2 + q, t * 0.55, 0.012), BLAU, { skala: 2 });
     else bahn(T, 'betonb', F.len, (q, t) => P(q, t * 0.55, 0.012), BLAU, { skala: 2 });
     bahn(T, 'lackb', F.len, (q, t) => P(q, 0.55, 0.012 - t * 0.012), BLAU, { skala: 5 });
     const oben = seite({ x0: -27.1, x1: -19.9, z0: -22.1, z1: -16.9 }, s);
