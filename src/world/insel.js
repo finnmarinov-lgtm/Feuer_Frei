@@ -27,11 +27,11 @@ const C = {
   white: [0.9, 0.88, 0.84], cream: [0.88, 0.8, 0.64], ochre: [0.86, 0.66, 0.42], rose: [0.86, 0.68, 0.6],
   halle: [0.4, 0.47, 0.49], fliesen: [1.15, 1.08, 1.0], bruch: [1.12, 1.08, 1.02],
   sky: [0.72, 0.84, 0.92], sill: [0.86, 0.85, 0.82], floor: [1.9, 1.7, 1.45], roof: [0.8, 0.78, 0.74], pave: [1.75, 1.62, 1.4],
-  quay: [1.5, 1.48, 1.42], slab: [1.6, 1.6, 1.55],
+  quay: [2.35, 2.25, 2.05], slab: [1.6, 1.6, 1.55],
   blue: [0.1, 0.3, 0.55], green: [0.15, 0.35, 0.22], teal: [0.1, 0.42, 0.45], ox: [0.45, 0.14, 0.08],
   olive: [0.36, 0.4, 0.27], khaki: [0.55, 0.49, 0.34], straw: [0.8, 0.66, 0.34], wood: [0.36, 0.25, 0.15], base: [0.74, 0.73, 0.7],
   tile: [0.62, 0.27, 0.15], tileDark: [0.48, 0.2, 0.12], slate: [0.3, 0.32, 0.35], barn: [1.02, 0.56, 0.44],
-  grey: [0.6, 0.6, 0.58], stone: [1.0, 0.97, 0.9], red: [0.72, 0.12, 0.08],
+  grey: [0.6, 0.6, 0.58], stone: [0.93, 0.92, 0.89], red: [0.72, 0.12, 0.08],
 };
 
 // Öffnungen in Wänden: von bis (Höhe in Metern)
@@ -352,7 +352,7 @@ function inselLayout({ B }) {
     [32, 32.4, -69.6, -52], [32, 32.4, -46, -30.4], [71.6, 72, -69.6, -30.4]]) {
     pieces('wall', x0, x1, z0, z1, 2, (a0, a1, b0, b1, o) => {
       B(a0, a1, 0, 2.6, b0, b1, 'kalk', { ...o, tint: C.base });
-      B(a0, a1, 2.6, 3.0, b0, b1, 'teile_ost', { ...o, form: FORM.draht, collider: 'none' });
+      B(a0, a1, 2.6, 3.0, b0, b1, 'klein_ost', { ...o, form: FORM.draht, collider: 'none' });
     });
   }
   // Torpfosten
@@ -414,7 +414,7 @@ function inselLayout({ B }) {
   house(B, 54, 61, 72, 79, 3.2, { n: [[3.5, 1.1, 'door']], w: [[3.5, 1.2]], e: [[3.5, 1.2]] }, { tint: C.white, shutter: C.blue, gable: 1.6 });
 
   // ===== Hafen (Süden): Kai, Lagerhalle, Container, Büro mit Dachterrasse, Steg ins Meer =====
-  B(-28, 28, 0, 0.02, 72, 98, 'concrete', { collider: 'none', tint: C.quay });
+  B(-28, 28, 0, 0.02, 72, 98, 'concrete', { collider: 'none', tint: C.quay, form: FORM.platten });
   house(B, -24, -6, 76, 88, 6.5, {
     n: [[9, 4, 'gate']], s: [[9, 4, 'gate']], e: [[6, 1.2, 'door']], w: [[3, 1.6, 'high'], [9, 1.6, 'high']],
   }, { mat: 'sheet', tint: C.halle, roof: C.halle, sheet: 1.2, ridge: 'x' });
@@ -431,7 +431,7 @@ function inselLayout({ B }) {
   kiste(3, 91, BOX.short, true, 0, T.red, -1, 1);
   kiste(23, 86.5, BOX.short, false, 0, T.blue, 1, 0);
   // Poller an der Kaikante
-  for (let x = -24; x <= 24; x += 8) B(x - 0.2, x + 0.2, 0, 0.55, 96.6, 97, 'paint', { tint: T.dark });
+  for (let x = -24; x <= 24; x += 8) B(x - 0.2, x + 0.2, 0, 0.55, 96.6, 97, 'teile_sued', { form: FORM.poller, surface: 'metal' });
   // Steg (nur zum Ansehen: hinter der Grenze)
   B(-1.6, 1.6, 0.15, 0.4, 98, 136, 'bretter', { collider: 'none' });
   for (let z = 100; z <= 134; z += 4) {

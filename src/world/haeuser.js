@@ -1,5 +1,5 @@
 import { seeded } from './zufall.js';
-import { blechSeite, hallenDach, kirche, kisteAussen, kraut, leuchtturm, scheunenSeite } from './orte.js';
+import { blechSeite, hafenZeug, hallenDach, kirche, kisteAussen, kraut, leuchtturm, scheunenSeite } from './orte.js';
 import { auxNach, bahn, balken, flaeche, gegend, kasten, mal, misch, plus, seite, tafel, vier } from './hausbau.js';
 
 // Häuser der Insel nach Vorbildern aus Korsika, Sardinien und Kreta (seit 26.12.2026; vorher glatte Kästen): Kalkputz, der
@@ -28,6 +28,7 @@ export function haeuserBauen(arena, { haeuser, daecher, kisten }) {
   haeuser.forEach((h, i) => haus(acc, h, i));
   daecher.forEach((r, i) => dach(arena, acc, r, i));
   for (const k of kisten) kisteAussen(acc, k);
+  hafenZeug(acc('teile_sued'), acc('klein_sued'));
   kirche(acc);
   leuchtturm(acc);
   kabel(acc);
@@ -41,7 +42,8 @@ export function haeuserFertig(arena) {
   let weit = 0;
   arena.onDetail((level) => {
     weit = level >= 3 ? 170 : level === 2 ? 110 : 34;
-    for (const m of klein) m.castShadow = level >= 3;
+    // Kabel und Draht würfen nur gezackte Striche auf den Boden
+    for (const m of klein) m.castShadow = false;
     // auf den unteren Stufen stehen die Schatten fest und kosten je Bild nichts, bei Mittel zählt jedes Dreieck
     for (const m of teile) m.castShadow = level !== 2;
     if (ziegel) ziegel.visible = level >= 2;

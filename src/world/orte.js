@@ -66,6 +66,27 @@ export const FORM = {
       vier(acc, [W(p, c1, y0), W(p + 0.02, c1 - e, y1), W(p + 0.02, c0 + e, y1), W(p, c0, y0)], uv, mal(c, 0.6), !X, ax);
     }
   },
+  /** Hafenboden: Betonplatten zu 4 m mit Fugen, jede anders ausgeblichen, dazwischen Ölflecken */
+  platten(acc, b, col) {
+    const [x0, y1, z0] = [b.min[0], b.max[1], b.min[2]], nx = Math.round((b.max[0] - x0) / 4), nz = Math.round((b.max[2] - z0) / 4);
+    const sx = (b.max[0] - x0) / nx, sz = (b.max[2] - z0) / nz, f = 0.0032, q = [f, 0.12, 0.88, 1 - f];
+    const c4 = (c) => [c, c, c, c];
+    vier(acc, [[x0, y1 - 0.006, b.max[2]], [b.max[0], y1 - 0.006, b.max[2]], [b.max[0], y1 - 0.006, z0], [x0, y1 - 0.006, z0]], [[0, 0], [20, 0], [20, 9], [0, 9]], mal(col, 0.3));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const w = (n) => Math.abs(Math.sin((i * 12.9898 + j * 78.233 + n * 3.7) * 43.7)), k = 0.8 + 0.3 * w(1), fleck = w(2) > 0.72 ? [1 + Math.floor(w(3) * 2), 1 + Math.floor(w(4) * 2)] : null;
+      const at = (a, e) => [x0 + (i + q[a]) * sx, y1, z0 + (j + q[e]) * sz];
+      const c = (a, e) => mal(col, k * (a % 3 && e % 3 ? 1 : 0.8) * (fleck && a === fleck[0] && e === fleck[1] ? 0.45 : 1));
+      for (let a = 0; a < 3; a++) for (let e = 0; e < 3; e++) {
+        const p = [at(a, e + 1), at(a + 1, e + 1), at(a + 1, e), at(a, e)];
+        vier(acc, p, p.map((v) => [v[0] / 2.2 + w(5), -v[2] / 2.2 + w(6)]), [c(a, e + 1), c(a + 1, e + 1), c(a + 1, e), c(a, e)]);
+      }
+      void c4;
+    }
+  },
+  /** Poller: gegossen, oben breiter */
+  poller(acc, b) {
+    drehkoerper(acc, [(b.min[0] + b.max[0]) / 2, 0, (b.min[2] + b.max[2]) / 2], [[0.24, 0], [0.24, 0.05], [0.15, 0.09], [0.13, 0.34], [0.23, 0.42], [0.24, 0.49], [0.16, 0.55], [0.01, 0.56]], [0.2, 0.21, 0.23], 12);
+  },
   /** Pfosten, Latte: Balken entlang der längsten Seite */
   holz(acc, b) {
     const d = [0, 1, 2].map((i) => b.max[i] - b.min[i]), m = [0, 1, 2].map((i) => (b.max[i] + b.min[i]) / 2);
@@ -391,7 +412,7 @@ export function kisteAussen(acc, [x, z, len, ax, y, c, door, logo]) {
         for (let j = 0; j < 4; j++) {
           const [a, wa] = q[j], [b, wb] = q[j + 1];
           const f = [1, 0.84, 0.9, 1.06][j];
-          tafel(t, 'lack', [P((i + a) * p, y + 0.02, wa), P((i + b) * p, y + 0.02, wb), P((i + b) * p, y + H - 0.02, wb), P((i + a) * p, y + H - 0.02, wa)], [mal(col, f * 0.72), mal(col, f * 0.72), mal(col, f), mal(col, f)], { aus: [(i % 5) / 5, 0, (i % 5) / 5 + 0.05, 1] });
+          tafel(t, 'lack', [P((i + a) * p, y, wa), P((i + b) * p, y, wb), P((i + b) * p, y + H, wb), P((i + a) * p, y + H, wa)], [mal(col, f * 0.72), mal(col, f * 0.72), mal(col, f), mal(col, f)], { aus: [(i % 5) / 5, 0, (i % 5) / 5 + 0.05, 1] });
         }
       }
     }
@@ -408,6 +429,29 @@ export function kisteAussen(acc, [x, z, len, ax, y, c, door, logo]) {
   }
   // Dach
   vier(acc('sheet'), [[R.x0, y + H, R.z1], [R.x1, y + H, R.z1], [R.x1, y + H, R.z0], [R.x0, y + H, R.z0]], [[0, 0], [(R.x1 - R.x0) / 2.4, 0], [(R.x1 - R.x0) / 2.4, (R.z1 - R.z0) / 2.4], [0, (R.z1 - R.z0) / 2.4]], mal(c, 0.9));
+}
+
+/** Kaikante aus Stein, Netze, Taurollen und ein Rettungsring: flach oder an der Wand */
+export function hafenZeug(t, k) {
+  const E = { p: (u, y, w = 0) => [u - 28, y, 98 + w] };
+  bahn(t, 'band', 56, (q, v) => E.p(q, 0.035, -v * 0.62), STEIN, { skala: 1.4, kehr: false });
+  bahn(t, 'band', 56, (q, v) => E.p(q, -0.3 + v * 0.335, 0.01), mal(STEIN, 0.8), { skala: 1.2 });
+  const netz = (x, z, g, w, col) => {
+    const c = Math.cos(w) * g, s = Math.sin(w) * g;
+    tafel(t, 'netz', [[x - c + s, 0.045, z + s + c], [x + c + s, 0.045, z - s + c], [x + c - s, 0.045, z - s - c], [x - c - s, 0.045, z + s - c]], col);
+  };
+  netz(-9, 94.2, 1.5, 0.4, [1, 1, 1]);
+  netz(-10.1, 93.3, 1.2, 1.7, [1.1, 0.9, 0.6]);
+  netz(15, 92.6, 1.4, 2.4, [1, 1, 1]);
+  const rolle = (x, z, col) => {
+    for (const [r, y] of [[0.36, 0.05], [0.33, 0.1], [0.29, 0.15]]) {
+      const n = 14, P = (i) => [x + Math.cos((i / n) * 6.2832) * r, y, z + Math.sin((i / n) * 6.2832) * r];
+      for (let i = 0; i < n; i++) balken(k, 'seil', P(i), P(i + 1), 0.055, 0.055, col, { enden: false });
+    }
+  };
+  rolle(-15.1, 95.6, [1.1, 1, 0.8]);
+  rolle(8.7, 95.9, [1.1, 1, 0.8]);
+  rolle(17.2, 95.2, [0.5, 0.7, 0.9]);
 }
 
 /** Kraut am Mauerfuß entlang einer Wandseite, vor den Türen frei; steht flach an der Wand */
