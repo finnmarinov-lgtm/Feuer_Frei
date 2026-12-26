@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DROP, MOVE, TICK } from '../config.js';
+import { skinDetail } from '../engine/haut.js';
 import { flattenParts } from '../engine/merge.js';
 import { LEVEL } from '../settings.js';
 import { MAP } from '../world/map.js';
@@ -118,24 +119,6 @@ function propeller() {
   return { geometry, material };
 }
 
-/** Bild halb so groß (schwache Rechner: ein Viertel des Grafikspeichers) */
-function half(t) {
-  const { width, height } = t.image;
-  const c = document.createElement('canvas');
-  c.width = width / 2;
-  c.height = height / 2;
-  const g = c.getContext('2d');
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(t.image, 0, 0, c.width, c.height);
-  const s = new THREE.CanvasTexture(c);
-  s.colorSpace = t.colorSpace;
-  s.flipY = t.flipY;
-  s.wrapS = t.wrapS;
-  s.wrapT = t.wrapT;
-  return s;
-}
-
-const SKIN_MAPS = ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap'];
 // Licht im Laderaum: rot, bis gesprungen werden darf, danach weiß mit einem Hauch Grün (0 bis 1 je Farbe)
 const HOLD_RED = new THREE.Color(1.5, 0.12, 0.07);
 const HOLD_GREEN = new THREE.Color(0.72, 1.12, 0.74);
@@ -262,25 +245,9 @@ export class Drop {
     return c;
   }
 
-  /** Grafikstufe (game.js): unter Mittel die Haut halb so groß und ohne Relief, das spart Speicher und Rechenzeit */
+  /** Grafikstufe (game.js) */
   setDetail(level) {
-    const m = this.skin;
-    if (!m) return;
-    const big = (this.maps ||= Object.fromEntries(SKIN_MAPS.map((k) => [k, m[k]])));
-    for (const k of SKIN_MAPS) if (big[k]) big[k].anisotropy = 8;
-    const low = level < 2;
-    if (low && !this.small) {
-      const done = new Map();
-      this.small = Object.fromEntries(SKIN_MAPS.map((k) => {
-        const t = k === 'normalMap' ? null : big[k];
-        if (t && !done.has(t)) done.set(t, half(t));
-        return [k, t ? done.get(t) : null];
-      }));
-    }
-    const maps = low ? this.small : big;
-    if (m.map === maps.map) return;
-    Object.assign(m, maps);
-    m.needsUpdate = true;
+    skinDetail(this.skin, level);
   }
 
   // ---------- Start ----------

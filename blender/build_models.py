@@ -1354,7 +1354,7 @@ for name, fn, view in BUILDS:
     # Waffen und Granaten: 10 cm pro Kachel, längs zur Waffe (Y)
     AUTO_UV['tile'] = 0.1 if name in WEAPON_MODELS else 0.12 if name == 'soldier' else None
     fn()
-    export(f'{name}.glb', jpeg=name in ('props', 'natter', 'karambit', 'butterfly', 'f22'), compact=name in ('f22', 'transport'))
+    export(f'{name}.glb', jpeg=name in ('props', 'natter', 'karambit', 'butterfly', 'f22'), compact=name in ('f22', 'transport', 'bomber'))
     if PREVIEW:
         flug = name in [f[0] for f in FLUGGERAETE + FAHRZEUGE]
         render_preview(name, direction=view, **(dict(res=(1280, 720)) if flug else {}))

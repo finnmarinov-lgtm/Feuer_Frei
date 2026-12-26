@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { NUKE } from '../config.js';
+import { skinDetail } from '../engine/haut.js';
 import { flattenParts } from '../engine/merge.js';
 import { sparkTexture } from '../effects/textures.js';
+import { LEVEL } from '../settings.js';
 import { MAP } from '../world/map.js';
 import { packPlane } from './plane.js';
 
@@ -120,8 +122,9 @@ export function hitPlane(root, origin, dir, maxDist) {
   return hitBoxes(root, origin, dir, maxDist, BOXES);
 }
 
-/** Bomber: Rumpf ein Zeichenaufruf, dazu Positionslichter und die Bombenklappen (beweglich) */
-function bomberModel(src) {
+/** Bomber (blender/bomber.py): Rumpf samt Schacht ein Zeichenaufruf, dazu Positionslichter und die Bombenklappen
+ * (beweglich, gleiche Haut). nuke: Modell der Bombe, sie hängt bis zum Abwurf im Schacht. */
+function bomberModel(src, nuke) {
   const model = src.clone();
   const doors = [];
   for (const s of ['L', 'R']) {
@@ -130,8 +133,16 @@ function bomberModel(src) {
     doors.push([`Door${s}`, panel]);
     panel.removeFromParent();
   }
-  flattenParts(model, ['BomberLightL', 'BomberLightR', 'BomberBeacon'], ['DoorL', 'DoorR', 'Drop', 'EngL', 'EngR']);
+  flattenParts(model, ['BomberSkin', 'BomberLightL', 'BomberLightR', 'BomberBeacon'], ['DoorL', 'DoorR', 'Drop', 'EngL', 'EngR']);
   for (const [n, panel] of doors) model.getObjectByName(n)?.add(panel);
+  const bomb = nuke.clone();
+  bomb.getObjectByName('Chute')?.removeFromParent();
+  flattenParts(bomb, [], []);
+  bomb.name = 'Bombe';
+  bomb.position.y = -0.2;
+  bomb.scale.setScalar(1.05);
+  bomb.visible = false;
+  model.add(bomb);
   // ohne Nebel: sonst sähe man ihn vom Boden aus nicht kommen
   model.traverse((o) => { if (o.isMesh) o.material.fog = false; });
   // Glühen der Triebwerke
@@ -211,7 +222,9 @@ class Trail {
 export class Flight {
   constructor(game) {
     this.g = game;
-    this.template = bomberModel(game.assets.models.bomber);
+    this.template = bomberModel(game.assets.models.bomber, game.assets.models.atombombe);
+    this.template.traverse((o) => { if (o.material?.name === 'BomberSkin') this.skin = o.material; });
+    this.setDetail(LEVEL[game._quality()]);
     // 'fly' = man steuert, 'away' = Bombe ist abgeworfen, der Bomber fliegt allein weiter, 'crash' = gerade
     // abgestürzt (die Kamera schaut noch kurz hin); null = am Boden
     this.state = null;
@@ -254,6 +267,11 @@ export class Flight {
     this.zone = ring(NUKE.zone - 4, NUKE.zone, 0xff4a2a, 0.75);
     this.zoneIn = ring(22, 24.5, 0xff4a2a, 0.75);
     this.mark = ring(9, 12, 0xffd24a, 0.95);
+  }
+
+  /** Grafikstufe (game.js) */
+  setDetail(level) {
+    skinDetail(this.skin, level);
   }
 
   /** man steuert gerade den Bomber */
@@ -630,11 +648,14 @@ export class Flight {
     const p = this.plane;
     p.position.copy(this.pos);
     p.rotation.set(this.pitch, this.yaw, this.roll);
-    this._doors(p, this.doors);
+    this._doors(p, this.doors, this.state === 'fly');
     p.updateMatrixWorld(true);
   }
 
-  _doors(root, k) {
+  // Klappen auf (k = 1) oder zu; loaded: die Bombe hängt noch im Schacht (zu sehen nur bei offenen Klappen)
+  _doors(root, k, loaded) {
+    const bomb = root.getObjectByName('Bombe');
+    if (bomb) bomb.visible = loaded && k > 0.02;
     const l = root.getObjectByName('DoorL'), r = root.getObjectByName('DoorR');
     if (l) l.rotation.z = -1.35 * smooth(k);
     if (r) r.rotation.z = 1.35 * smooth(k);
@@ -705,7 +726,7 @@ export class Flight {
       o.root.rotation.set(pl.pitch, pl.yaw, pl.roll);
       o.hp = pl.hp;
       o.doors = clamp(o.doors + (Math.hypot(pl.x, pl.z) < DOORS ? dt : -dt) * 0.9, 0, 1);
-      this._doors(o.root, o.doors);
+      this._doors(o.root, o.doors, !g.nuke.cur);
       o.root.updateMatrixWorld(true);
       o.trails.forEach((t, i) => t.update(_o.copy(TIPS[i]).applyMatrix4(o.root.matrixWorld), g.camera));
       o.engine?.move(o.root.position);

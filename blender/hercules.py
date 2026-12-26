@@ -224,7 +224,7 @@ class Netz:
             lo, hi = (mid, hi) if versuch(mid) else (lo, mid)
         self.felder = versuch(lo)
         flaeche = sum(f['w'] * f['h'] for f in self.felder.values()) / N ** 2
-        print(f'HERCULES Haut: {lo:.1f} Punkte je Meter, {len(self.felder)} Felder, {flaeche * 100:.0f} % belegt')
+        print(f'Haut: {lo:.1f} Punkte je Meter, {len(self.felder)} Felder, {flaeche * 100:.0f} % belegt')
         return lo
 
     def pixel(self, name, u, v):
