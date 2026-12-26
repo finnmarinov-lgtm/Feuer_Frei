@@ -312,6 +312,9 @@ def atlas(nur=()):
             glut = np.clip(ff * 1.5, 0, 1.6) ** 1.6 + 0.55 * np.clip((hh - 0.75) * 1.6, 0, 1) ** 2 * dd
             re, li, ob, gl, al = bild(dd + ff * 0.35, 26 * g / 1.6, glut, 9 * g, detail=0.75, saat=21)
             al = np.clip(al * 1.04, 0, 1) * r
+            # gegen Ende stößt der Qualm an die Decke der Simulation: dort auslaufen lassen, statt ihn gerade abzuschneiden
+            hoehe = mitte[i] + g * (0.5 - np.arange(N)[:, None] / N)
+            al = al * np.clip((box[1] - hoehe) / 0.55, 0, 1) ** 0.7
             setze(i // 8, i % 8 * N, (np.clip(1 - np.exp(-gl), 0, 1), re, ob), al)
         mass['feuerball'] = {'groesse': [round(float(v), 3) for v in groesse], 'mitte': [round(float(v), 3) for v in mitte]}
         print('Feuerball', mass['feuerball'], flush=True)

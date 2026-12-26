@@ -202,7 +202,7 @@ export class Grenades {
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { opacity: { value: 0 }, uBoden: { value: -1e3 }, uSonne: { value: 1 } }]);
     uniforms.map = { value: atlasTexture() };
     for (const k of ['uSunDir', 'uSunColor', 'uAmb0']) uniforms[k] = LIGHT[k];
-    const defines = { DICHTE: '1.2', RAUCHWEISS: 'vec3(0.6, 0.605, 0.61)' };
+    const defines = { DICHTE: '0.72', RAUCHWEISS: 'vec3(0.6, 0.605, 0.61)' };
     if (this.fein) defines.FEIN = 1;
     return new THREE.ShaderMaterial({
       name: 'Rauchwolke', defines, uniforms, vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG,
