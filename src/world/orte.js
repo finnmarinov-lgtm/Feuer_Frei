@@ -239,7 +239,7 @@ function brunnen(t) {
     for (const s of ['n', 's', 'w', 'e']) {
       const F = seite(R, s);
       bahn(t, 'gesims', F.len + 0.1, (q, v) => F.p(q - 0.05, 0.54 + v * 0.1, 0.05), stein);
-      bahn(t, 'gesims', F.len + 0.1, (q, v) => F.p(q - 0.05, 0.64, 0.05 - v * (tief + 0.08)), stein, { ab: 0.7 });
+      bahn(t, 'gesims', F.len + 0.1, (q, v) => F.p(q - 0.05, s === 'n' || s === 's' ? 0.64 : 0.645, 0.05 - v * (tief + 0.08)), stein, { ab: 0.7 });
     }
   }
   const m = [0, 0.3, -5];
@@ -492,8 +492,8 @@ export function hafenZeug(t, k) {
   bahn(t, 'band', 56, (q, v) => E.p(q, 0.035, -v * 0.62), STEIN, { skala: 1.4, kehr: false });
   bahn(t, 'band', 56, (q, v) => E.p(q, -0.3 + v * 0.335, 0.01), mal(STEIN, 0.8), { skala: 1.2 });
   const netz = (x, z, g, w, col) => {
-    const c = Math.cos(w) * g, s = Math.sin(w) * g;
-    tafel(t, 'netz', [[x - c + s, 0.045, z + s + c], [x + c + s, 0.045, z - s + c], [x + c - s, 0.045, z - s - c], [x - c - s, 0.045, z + s - c]], col);
+    const c = Math.cos(w) * g, s = Math.sin(w) * g, y = 0.03 + g * 0.02;
+    tafel(t, 'netz', [[x - c + s, y, z + s + c], [x + c + s, y, z - s + c], [x + c - s, y, z - s - c], [x - c - s, y, z + s - c]], col);
   };
   netz(-9, 94.2, 1.5, 0.4, [1, 1, 1]);
   netz(-10.1, 93.3, 1.2, 1.7, [1.1, 0.9, 0.6]);
