@@ -847,12 +847,13 @@ def kraut():
 
     t = Topf(rng)
     grund(t, 18, 0.16, oben=np.array([0.15, 0.19, 0.10]))
-    for k in range(4):
-        x = (k - 1.5) * 0.062 + rng.normal(0, 0.012)
-        p = t.stiel((x * 0.3, 0, 0), (x, rng.uniform(-0.03, 0.02), rng.uniform(0.2, 0.31)), 0.003, g0, np.array([0.14, 0.18, 0.10]), rng.normal(0, 0.015), 8)
-        t.kugeln([p[-1] - np.array([0, 0, 0.004])], 0.0065, g1 * 0.8, (1.2, 1.4))
-        blau = np.array([0.085, 0.10, 0.58]) * rng.uniform(0.85, 1.15)
-        t.bluete(p[-1] + np.array([0, 0, 0.004]), (rng.normal(0, 0.4), -0.8, 0.8), 0.021, 9, 0.013, 0.4, blau * 0.6, blau, (0.14, 0.05, 0.34), 0.007, form=1.5)
+    # Höhe und Abstand wild gemischt und Blüten verschieden groß: vier gleiche auf einer Linie wurden aus der Ferne, wo
+    # die Stiele im Gras verschwinden, zu schnurgeraden blauen Punktreihen (26.12.2026)
+    for x, h, r in ((-0.098, 0.165, 0.0135), (-0.052, 0.292, 0.0185), (-0.012, 0.205, 0.0165), (0.022, 0.318, 0.015), (0.083, 0.238, 0.0185), (0.112, 0.135, 0.0125)):
+        p = t.stiel((x * 0.3, 0, 0), (x + rng.normal(0, 0.006), rng.uniform(-0.03, 0.02), h), 0.003, g0, np.array([0.14, 0.18, 0.10]), rng.normal(0, 0.015), 8)
+        t.kugeln([p[-1] - np.array([0, 0, 0.004])], 0.0062, g1 * 0.8, (1.2, 1.4))
+        blau = np.array([0.095, 0.125, 0.46]) * rng.uniform(0.75, 1.15)
+        t.bluete(p[-1] + np.array([0, 0, 0.004]), (rng.normal(0, 0.6), -0.8, rng.uniform(0.5, 1.1)), r, 9, r * 0.62, 0.4, blau * 0.55, blau, (0.14, 0.05, 0.30), r * 0.33, form=1.5)
     t.fertig('Kornblumen', 3, m)
 
     t = Topf(rng)
