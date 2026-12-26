@@ -101,7 +101,7 @@ function house(B, x0, x1, z0, z1, h, holes, o = {}) {
     innen.push([axis, at, a0, a1, wallRun(B, axis, a0, a1, at - 0.1, at + 0.1, h, [[door, 1.0, 'door']], mat)]);
   }
   const wohnung = mat === 'kalk' && o.shutter;
-  B(x0 + t, x1 - t, 0, 0.025, z0 + t, z1 - t, wohnung ? 'fliesen' : 'concrete', { collider: 'none', tint: wohnung ? C.fliesen : o.floor || C.floor });
+  B(x0 + t, x1 - t, 0, 0.025, z0 + t, z1 - t, wohnung ? 'fliesen' : o.boden || 'concrete', { collider: 'none', tint: wohnung ? C.fliesen : o.floor || C.floor });
   if (kind) {
     // Decke in der Farbe der Wände (ihr Rand ist unter dem Dachüberstand zu sehen), darauf das Dach (buildRoofs)
     B(x0, x1, h, h + 0.16, z0, z1, mat === 'sheet' || mat === 'bretter' ? mat : 'kalk', { tint: o.zier?.haut ? C.white : o.tint || C.white });
@@ -307,7 +307,7 @@ function inselLayout({ B }) {
   house(B, -5, 5, -33, -17, 7.4, {
     s: [[5, 2.2, 'door']], w: [[4, 1.0, 'high'], [8, 1.0, 'high'], [12, 1.0, 'high']], e: [[4, 1.0, 'high'], [8, 1.0, 'high']],
     n: [[5, 1.2, 'high']],
-  }, { tint: C.white, gable: 3.6, ridge: 'z', dunkel: true, kamin: false });
+  }, { tint: C.white, gable: 3.6, ridge: 'z', dunkel: true, kamin: false, boden: 'fliesen', floor: [0.95, 1.45, 1.8] });
   B(-1.6, 1.6, 0, 0.6, -24.6, -22.6, 'quader', { tint: C.stone });
   // Turm: hohl, oben die Glockenstube mit vier Bögen, darüber ein spitzes Dach
   house(B, 3, 7, -37, -33, 15, {

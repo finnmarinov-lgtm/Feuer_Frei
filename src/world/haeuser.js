@@ -30,7 +30,7 @@ export function haeuserBauen(arena, { haeuser, daecher, kisten }) {
   daecher.forEach((r, i) => dach(arena, acc, r, i));
   for (const k of kisten) kisteAussen(acc, k);
   hafenZeug(acc('teile_sued'), acc('klein_sued'));
-  kirche(acc);
+  kirche(acc, haeuser.find((h) => h.o.boden));
   leuchtturm(acc);
   kabel(acc);
 }

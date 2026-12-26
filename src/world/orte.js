@@ -269,7 +269,42 @@ function brunnen(t) {
   }
 }
 
-export function kirche(acc) {
+/** Kirchenschiff innen: flache Wandpfeiler, Gesimse, Deckenbalken, Kreuz über dem Altar, zwei Hängelampen */
+function kirchenschiff(t, loecher) {
+  const R = { x0: -5, x1: 5, z0: -33, z1: -17 }, H = 7.4, stein = [0.98, 0.94, 0.86], holz = mal(HOLZ, 0.62);
+  for (const s of ['n', 's', 'w', 'e']) {
+    const I = seite(R, s, 0.3), hoch = 6.35;
+    bahn(t, 'gesims', I.len, (q, v) => I.p(q, hoch + v * 0.24, 0.015 + v * 0.12), stein);
+    bahn(t, 'gesims', I.len, (q, v) => I.p(q, hoch + 0.24, 0.135 - v * 0.135), stein);
+    if (s === 'w' || s === 'e') {
+      // Pfeiler nur dort, wo kein Fenster ist (Öffnungen in Weltkoordinaten)
+      const x = I.p(0, 0)[0], offen = loecher[s].map(([a, b]) => [I.u(x, a), I.u(x, b)].sort((p, q) => p - q));
+      for (let i = 0; i <= 4; i++) {
+        const u = 0.3 + (i * (I.len - 0.6)) / 4, frei = offen.every(([a, b]) => u + 0.27 < a || u - 0.27 > b);
+        if (!frei) continue;
+        kasten(t, 'gesims', I, u - 0.22, u + 0.22, 0, hoch, 0, 0.04, stein);
+        kasten(t, 'gesims', I, u - 0.26, u + 0.26, hoch - 0.22, hoch, 0, 0.06, stein);
+      }
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const z = -33 + 0.3 + ((i + 0.5) * 15.4) / 6;
+    balken(t, 'bohle', [-4.7, H - 0.16, z], [4.7, H - 0.16, z], 0.24, 0.32, holz, { enden: false, ab: i });
+    for (const x of [-1, 1]) balken(t, 'bohle', [x * 4.7, H - 1.0, z], [x * 3.9, H - 0.28, z], 0.16, 0.16, holz, { enden: false });
+  }
+  for (const x of [-2.35, 0, 2.35]) balken(t, 'bohle', [x, H - 0.07, -32.7], [x, H - 0.07, -17.3], 0.14, 0.14, holz, { enden: false, ab: x });
+  const N = seite(R, 'n', 0.3), m = N.len / 2, top = Math.min(...loecher.n.map((l) => l[2])) - 0.25;
+  kasten(t, 'bohle', N, m - 0.06, m + 0.06, top - 1.35, top, 0.005, 0.04, holz);
+  kasten(t, 'bohle', N, m - 0.42, m + 0.42, top - 0.5, top - 0.38, 0.005, 0.04, holz);
+  for (const z of [-21, -28.5]) {
+    balken(t, 'seil', [0, 4.1, z], [0, H - 0.3, z], 0.018, 0.018, [0.2, 0.18, 0.15], { enden: false });
+    drehkoerper(t, [0, 3.7, z], [[0.02, 0], [0.12, 0.05], [0.26, 0.16], [0.3, 0.2], [0.27, 0.22], [0.05, 0.24], [0.02, 0.42]], [0.62, 0.42, 0.14], 12);
+    for (let i = 0; i < 6; i++) drehkoerper(t, [Math.cos(i * 1.047) * 0.24, 3.91, z + Math.sin(i * 1.047) * 0.24], [[0.018, 0], [0.018, 0.12], [0.004, 0.14]], [1.1, 1.05, 0.9], 5);
+  }
+}
+
+export function kirche(acc, schiff) {
+  kirchenschiff(acc('innen_dorf'), schiff.loecher);
   const t = acc('teile_dorf'), W = [0.95, 0.9, 0.8];
   brunnen(t);
   const S = { x0: -5, x1: 5, z0: -33, z1: -17 };
@@ -416,6 +451,8 @@ export function kisteAussen(acc, [x, z, len, ax, y, c, door, logo]) {
         }
       }
     }
+    // Rückwand hinter den Türblättern: über ihnen sähe man sonst durch den Container hindurch
+    if (tuer) tafel(t, 'lack', [P(0, y, 0), P(F.len, y, 0), P(F.len, y + H, 0), P(0, y + H, 0)], mal(col, 0.6));
     if (lang) {
       const L = Math.min(len * 0.62, 5.6), h = L * 0.13, u0 = len > 8 ? len * 0.2 : len * 0.12, k = logo % 2;
       tafel(t, 'kiste', [P(u0, y + 1.0, 0.006), P(u0 + L, y + 1.0, 0.006), P(u0 + L, y + 1.0 + h * 1.35, 0.006), P(u0, y + 1.0 + h * 1.35, 0.006)], [0.95, 0.95, 0.92], { aus: [0, 0.75 - k * 0.25, 1, 1 - k * 0.25] });
