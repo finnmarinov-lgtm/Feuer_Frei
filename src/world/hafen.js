@@ -197,9 +197,8 @@ export const HAFEN = {
   name: 'Hafen',
   airstrike: true,
   desc: 'Groß und offen: Containerhafen auf einer Mole mit Wasser zu beiden Seiten, Kran in der Mitte. Für 3 gegen 3 und 4 gegen 4.',
-  ground: 'concrete',
-  // die Kranbahn in der Mitte ist asphaltiert (dunkler)
-  groundTint: (x, z) => (Math.abs(z) < 9.4 ? 0.74 : 1),
+  // Betonfelder, in der Mitte die asphaltierte Kranbahn (kai.js)
+  ground: 'mole',
   bounds: { x0: -44, x1: 44, z0: -30, z1: 30 },
   size: [94, 60],
   shadow: 56,

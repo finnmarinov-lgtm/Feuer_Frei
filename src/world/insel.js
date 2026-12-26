@@ -6,6 +6,9 @@ import { bodenKarte } from './bodenkarte.js';
 import { TEIL, gegend, tafel, vier } from './hausbau.js';
 import { FORM } from './orte.js';
 import { LEER, haeuserBauen, haeuserFertig } from './haeuser.js';
+import { PLATZ } from './bodenglsl.js';
+import { pflasterStufe } from './boden.js';
+import { buildFields } from './feld.js';
 
 // "Insel" (seit 11.12.2026): große Karte für das Battle Royale (Finn: „eine große vierte Map als Battle
 // Royale Map … mit Büschen … ein oder zwei Panzer, die man fahren kann"). Eine runde Mittelmeerinsel,
@@ -27,7 +30,7 @@ const C = {
   white: [0.9, 0.88, 0.84], cream: [0.88, 0.8, 0.64], ochre: [0.86, 0.66, 0.42], rose: [0.86, 0.68, 0.6],
   halle: [0.4, 0.47, 0.49], fliesen: [1.15, 1.08, 1.0], bruch: [1.12, 1.08, 1.02],
   sky: [0.72, 0.84, 0.92], sill: [0.86, 0.85, 0.82], floor: [1.9, 1.7, 1.45], roof: [0.8, 0.78, 0.74], pave: [1.75, 1.62, 1.4],
-  quay: [2.35, 2.25, 2.05], slab: [1.6, 1.6, 1.55],
+  slab: [1.6, 1.6, 1.55],
   blue: [0.1, 0.3, 0.55], green: [0.15, 0.35, 0.22], teal: [0.1, 0.42, 0.45], ox: [0.45, 0.14, 0.08],
   olive: [0.36, 0.4, 0.27], khaki: [0.55, 0.49, 0.34], straw: [0.8, 0.66, 0.34], wood: [0.36, 0.25, 0.15], base: [0.74, 0.73, 0.7],
   tile: [0.62, 0.27, 0.15], tileDark: [0.48, 0.2, 0.12], slate: [0.3, 0.32, 0.35], barn: [1.02, 0.56, 0.44],
@@ -288,7 +291,7 @@ function inselLayout({ B }) {
   B(-150, 150, -1, 0, -150, 150, 'ground');
 
   // ===== Dorf in der Mitte =====
-  // Platz mit Pflaster und Brunnen
+  // Platz mit Pflaster und Brunnen (am Rand fehlen Platten: PLATZ in bodenglsl.js nennt dieselben Maße)
   B(-10, 10, 0, 0.02, -15, 5, 'pflaster', { collider: 'none', even: true });
   // bis vor die Kirchentür
   B(-2.4, 2.4, 0, 0.018, -17.4, -15, 'pflaster', { collider: 'none', even: true });
@@ -414,7 +417,7 @@ function inselLayout({ B }) {
   house(B, 54, 61, 72, 79, 3.2, { n: [[3.5, 1.1, 'door']], w: [[3.5, 1.2]], e: [[3.5, 1.2]] }, { tint: C.white, shutter: C.blue, gable: 1.6 });
 
   // ===== Hafen (Süden): Kai, Lagerhalle, Container, Büro mit Dachterrasse, Steg ins Meer =====
-  B(-28, 28, 0, 0.02, 72, 98, 'concrete', { collider: 'none', tint: C.quay, form: FORM.platten });
+  B(-28, 28, 0, 0.02, 72, 98, 'kai', { collider: 'none', even: true });
   house(B, -24, -6, 76, 88, 6.5, {
     n: [[9, 4, 'gate']], s: [[9, 4, 'gate']], e: [[6, 1.2, 'door']], w: [[3, 1.6, 'high'], [9, 1.6, 'high']],
   }, { mat: 'sheet', tint: C.halle, roof: C.halle, sheet: 1.2, ridge: 'x' });
@@ -756,6 +759,8 @@ function inselExtras(arena) {
   buildBorder(arena);
   const spec = plantSpec(arena);
   buildFlora(arena, spec, 11);
+  buildFields(arena, CROPS);
+  arena.onDetail((level) => { for (const m of arena.materials) if (m.name === 'pflaster' || m.name === 'kai') pflasterStufe(m, level); });
   // fürs Radar (Büsche, Bäume, Felsen als Punkte)
   arena.floraSpec = spec;
   arena.floraStats = { bushes: spec.bushes.length, trees: spec.trees.length, rocks: spec.rocks.length };
@@ -771,7 +776,7 @@ export const INSEL = {
   groundY,
   groundColor,
   coastAt: coast,
-  bodenkarte: (arena) => bodenKarte(arena, { coast, roads: ROADS, paths: PATHS, fields: CROPS, yards: YARDS }),
+  bodenkarte: (arena) => bodenKarte(arena, { coast, roads: ROADS, paths: PATHS, fields: CROPS, yards: YARDS, platz: PLATZ }),
   bounds: { x0: -R_NAV, x1: R_NAV, z0: -R_NAV, z1: R_NAV, inside: (x, z) => Math.hypot(x, z) < R_NAV - 0.6 },
   // Radar: Ausschnitt von 80 m Breite um den Spieler, die Insel rund mit Meer drumherum
   radarSpan: 80,

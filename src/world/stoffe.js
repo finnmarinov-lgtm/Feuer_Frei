@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { T } from './parts.js';
 import { LIGHT } from './simple.js';
 import { WAND_FARBE, WAND_FRAG_PARS, WAND_NORMAL } from './haeuserglsl.js';
-import { KACHEL, grasBoden, pflasterBoden } from './boden.js';
+import { KACHEL, PFLASTER, grasBoden, kaiBoden, pflasterBoden } from './boden.js';
+import { KORN, MOLE } from './kai.js';
 
 // Stoffe der Arena: aus welcher Textur, wie groß gekachelt, welcher Klang bei Schritten und Treffern (MATS), und wie
 // das Material dazu aussieht. Kästen in den Karten nennen nur den Schlüssel (mat: 'plaster') und einen Farbton (tint).
@@ -12,7 +13,10 @@ export const MATS = {
   // Boden der Insel: Wiese, Wege, Felder und Strand nach der Bodenkarte (boden.js, bodenkarte.js)
   gras: { tex: 'gras', tile: KACHEL, surface: 'sand' },
   // Kalksteinplatten auf dem Dorfplatz (blender/wiese.py)
-  pflaster: { tex: 'pflaster', tile: 3.0, surface: 'stone' },
+  pflaster: { tex: 'pflaster', tile: PFLASTER, surface: 'stone' },
+  // Beton und Asphalt der Häfen (kai.js): auf der Insel und die Mole der Karte "Hafen"
+  kai: { tex: 'concrete_floor_worn_001', tile: KORN, surface: 'stone' },
+  mole: { tex: 'concrete_floor_worn_001', tile: KORN, surface: 'stone' },
   sandstone: { tex: 'sandstone_blocks_08', tile: 2.6, surface: 'stone' },
   plaster: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
   // Oberflächen der Häuser (blender/haeuser.py). Kalkputz (Insel): die Farbe kommt aus tint (weiß, ocker, rosa ...),
@@ -64,6 +68,8 @@ function schlicht(assets, key, roughness) {
 const STOFFE = {
   gras: grasBoden,
   pflaster: pflasterBoden,
+  kai: kaiBoden,
+  mole: (assets) => kaiBoden(assets, MOLE),
   glass(assets) {
     return new THREE.MeshStandardMaterial({ color: 0x151b20, roughness: 0.12, metalness: 0.2 });
   },

@@ -12,7 +12,7 @@ const PAKETE = {
   spiel: { models: ['crates', 'target', 'props', 'soldier', 'ammo'] },
   geraet: { models: ['hornisse', 'f22', 'bomber', 'atombombe', 'drohne', 'heli', 'panzer', 'transport', 'chute'] },
   arena: { textures: ['sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001', 'rusty_corrugated_iron'] },
-  boden: { textures: ['gras', 'trocken', 'weg', 'pflaster'] },
+  boden: { textures: ['gras', 'trocken', 'weg', 'pflaster'], bilder: ['boden/nah.jpg', 'pflaster/platten.png', 'wiese/kraut.webp'] },
   baeume: { models: ['baeume'], textures: ['baeume'] },
   buesche: { models: ['buesche'], textures: ['kalkfels'] },
   haeuser: { textures: ['putz', 'bruch', 'quader', 'ziegel', 'bretter', 'blech', 'fliesen', 'blatt'].map((n) => `haeuser/${n}`) },
@@ -22,6 +22,8 @@ const PAKETE = {
 };
 export const TEXTURE_SETS = Object.values(PAKETE).flatMap((p) => p.textures || []);
 export const MODELS = Object.values(PAKETE).flatMap((p) => p.models || []);
+// einzelne Bilder unter assets/textures, unverändert in assets.bilder[<Pfad>] (Laubbilder mit Alpha, Bilder mit Werten)
+export const BILDER = Object.values(PAKETE).flatMap((p) => p.bilder || []);
 
 // Feinere Fassungen einzelner Texturen: '<Ordner>/<diff|nor|arm>' -> Datei <diff|nor|arm>_fein.jpg im selben Ordner, ab
 // dieser Grafikstufe (3 hoch, 4 Ultra). Sie werden erst geladen, wenn jemand die Stufe einstellt (refine).
@@ -36,6 +38,7 @@ const FEIN = {
   'haeuser/ziegel/nor': 3,
   'haeuser/blatt/diff': 3,
   'haeuser/blatt/nor': 3,
+  'pflaster/diff': 3,
 };
 
 // Endung der Bilder: Texturen der Häuser sind WebP (halb so groß, das Blatt mit den Bauteilen hat Alpha)
@@ -105,6 +108,10 @@ export async function loadAssets(renderer, onProgress) {
       .then(([col, arm, nor]) => { surfaces[id] = { col, arm, nor }; }));
   }
 
+  const bilder = {};
+  const imgLoader = new THREE.ImageLoader(manager);
+  for (const id of BILDER) jobs.push(imgLoader.loadAsync(`${BASE}textures/${id}`).then((i) => { bilder[id] = i; }));
+
   const models = {};
   for (const name of MODELS) {
     jobs.push(gltfLoader.loadAsync(`${BASE}models/${name}.glb`).then((g) => { models[name] = g.scene; }));
@@ -117,7 +124,7 @@ export async function loadAssets(renderer, onProgress) {
 
   await Promise.all(jobs);
   applySurfaces(models, surfaces);
-  return { textures, models, sky };
+  return { textures, models, bilder, sky };
 }
 
 /**

@@ -66,23 +66,6 @@ export const FORM = {
       vier(acc, [W(p, c1, y0), W(p + 0.02, c1 - e, y1), W(p + 0.02, c0 + e, y1), W(p, c0, y0)], uv, mal(c, 0.6), !X, ax);
     }
   },
-  /** Hafenboden: Betonplatten zu 4 m mit Fugen, jede anders ausgeblichen, dazwischen Ölflecken */
-  platten(acc, b, col) {
-    const [x0, y1, z0] = [b.min[0], b.max[1], b.min[2]], nx = Math.round((b.max[0] - x0) / 4), nz = Math.round((b.max[2] - z0) / 4);
-    const sx = (b.max[0] - x0) / nx, sz = (b.max[2] - z0) / nz, f = 0.0032, q = [f, 0.12, 0.88, 1 - f];
-    const c4 = (c) => [c, c, c, c];
-    vier(acc, [[x0, y1 - 0.006, b.max[2]], [b.max[0], y1 - 0.006, b.max[2]], [b.max[0], y1 - 0.006, z0], [x0, y1 - 0.006, z0]], [[0, 0], [20, 0], [20, 9], [0, 9]], mal(col, 0.3));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const w = (n) => Math.abs(Math.sin((i * 12.9898 + j * 78.233 + n * 3.7) * 43.7)), k = 0.8 + 0.3 * w(1), fleck = w(2) > 0.72 ? [1 + Math.floor(w(3) * 2), 1 + Math.floor(w(4) * 2)] : null;
-      const at = (a, e) => [x0 + (i + q[a]) * sx, y1, z0 + (j + q[e]) * sz];
-      const c = (a, e) => mal(col, k * (a % 3 && e % 3 ? 1 : 0.8) * (fleck && a === fleck[0] && e === fleck[1] ? 0.45 : 1));
-      for (let a = 0; a < 3; a++) for (let e = 0; e < 3; e++) {
-        const p = [at(a, e + 1), at(a + 1, e + 1), at(a + 1, e), at(a, e)];
-        vier(acc, p, p.map((v) => [v[0] / 2.2 + w(5), -v[2] / 2.2 + w(6)]), [c(a, e + 1), c(a + 1, e + 1), c(a + 1, e), c(a, e)]);
-      }
-      void c4;
-    }
-  },
   /** Poller: gegossen, oben breiter */
   poller(acc, b) {
     drehkoerper(acc, [(b.min[0] + b.max[0]) / 2, 0, (b.min[2] + b.max[2]) / 2], [[0.24, 0], [0.24, 0.05], [0.15, 0.09], [0.13, 0.34], [0.23, 0.42], [0.24, 0.49], [0.16, 0.55], [0.01, 0.56]], [0.2, 0.21, 0.23], 12);

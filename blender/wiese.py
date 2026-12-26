@@ -2,7 +2,9 @@
 #   gras      dichte Wiese: gebogene Halme, Klee, Blattrosetten
 #   trocken   ausgeblichenes, dünnes Gras auf nackter Erde
 #   weg       festgefahrene helle Erde mit Kies
-#   pflaster  Kalksteinplatten in Bahnen, Fugen mit Erde und Moos (Dorfplatz)
+#   pflaster  abgetretene Kalksteinplatten verschiedener Größe, Fugen mit Erde und Moos (Dorfplatz); dazu platten.png:
+#             zu welcher Platte jeder Bildpunkt gehört. Mit px=2048 entsteht auch die feine Fassung
+#   nah       Halme, Kies und Büschel aus gras, weg und trocken in einem Bild, für die schwachen Stufen (danach aufrufen)
 #   kraut     Atlas mit Blumen, Ähren, Klee, Strandgras, Lavendel, Laub und Zweigen (webp mit Alpha)
 #
 # Aufruf: blender --background --factory-startup --python blender/wiese.py -- gras weg [px=1024] [proben=64]
@@ -443,15 +445,15 @@ def trocken():
     teile = [erdboden(S, N, h, erde_farbe(N, 23, ERDE), erd)]
     dicht = rausch(N, 16, 0.9, 25, 3)
     # umgefallenes, ausgeblichenes Gras liegt kreuz und quer, dazwischen stehen noch kurze Büschel
-    M = 26000
+    M = 62000
     x, y = rng.uniform(0, S, M), rng.uniform(0, S, M)
     da = rng.random(M) < np.clip(0.5 + 0.35 * lies(dicht, x, y, S), 0.08, 1)
     x, y = x[da], y[da]
     M = len(x)
     ob = waehle(rng, STROH, M, 0.2) * np.where(rng.random(M) < 0.3, 0.7, 1.0)[:, None]
-    co, ec, col = halme(rng, x, y, rng.gamma(7, 0.0115, M), rng.uniform(0.0024, 0.0044, M), np.full(M, 0.97), rng.uniform(0.02, 0.12, M), rng.uniform(0, 6.28, M), ob * 0.8, ob, z0=0.004)
+    co, ec, col = halme(rng, x, y, rng.gamma(7, 0.0115, M), rng.uniform(0.0028, 0.005, M), np.full(M, 0.97), rng.uniform(0.02, 0.12, M), rng.uniform(0, 6.28, M), ob * 0.8, ob, z0=0.004)
     teile.append(netz('Stroh', co, ec, col, blatt))
-    B, je = 640, 22
+    B, je = 900, 22
     bx, by = rng.uniform(0, S, B), rng.uniform(0, S, B)
     da = rng.random(B) < np.clip(0.45 + 0.4 * lies(dicht, bx, by, S), 0.05, 1)
     bx, by = bx[da], by[da]
@@ -478,17 +480,17 @@ def weg():
     N = 640
     # festgefahren: flach, mit feiner Körnung und einzelnen flachen Rissen
     riss = np.abs(rausch(N, 26, 0.9, 41, 3))
-    h = rausch(N, 50, 1.2, 42, 3) * 0.0028 + rausch(N, 290, 0.35, 43) * 0.0009 - 0.0035 * np.exp(-(riss / 0.035) ** 2)
+    h = rausch(N, 50, 1.2, 42, 3) * 0.0028 + rausch(N, 290, 0.35, 43) * 0.0009 - 0.0009 * np.exp(-(riss / 0.035) ** 2)
     f = np.array([0.40, 0.315, 0.215])[None, None] * (1 + 0.09 * rausch(N, 70, 0.8, 44, 3) + 0.10 * rausch(N, 290, 0.2, 45))[..., None]
-    f = f * (1 - 0.3 * np.exp(-(riss / 0.045) ** 2))[..., None]
+    f = f * (1 - 0.07 * np.exp(-(riss / 0.045) ** 2))[..., None]
     teile = [erdboden(S, N, h, np.clip(f, 0.03, 1), erd)]
     dicht = rausch(N, 20, 0.7, 46, 4)
-    for K, r0, fein in ((17000, 0.0015, False), (900, 0.0045, True)):
+    for K, r0, fein in ((34000, 0.0019, False), (3400, 0.0044, True)):
         x, y = rng.uniform(0, S, K), rng.uniform(0, S, K)
-        r = np.clip(r0 * (1 - rng.random(K)) ** -0.5, r0, 0.005 if not fein else 0.017)
+        r = np.clip(r0 * (1 - rng.random(K)) ** -0.45, r0, 0.0055 if not fein else 0.018)
         da = rng.random(K) < np.clip(0.45 + 0.35 * lies(dicht, x, y, S), 0.05, 1)
         x, y, r = x[da], y[da], r[da]
-        co, ec, col = steine(rng, x, y, r, lies(h, x, y, S) - r * 0.25, waehle(rng, KIES, len(x), 0.14), fein=fein)
+        co, ec, col = steine(rng, x, y, r, lies(h, x, y, S) - r * 0.05, waehle(rng, KIES, len(x), 0.16) * 0.92, fein=fein)
         teile.append(netz('Kies', co, ec, col, st))
     M = 380
     ob = waehle(rng, STROH, M)
@@ -500,87 +502,227 @@ def weg():
 
 
 def pflaster():
-    S = 3.0
-    rng = np.random.default_rng(91)
-    st, erd, blatt = stoff('Stein'), stoff('Boden'), stoff('Halm', 0.25)
+    S = 4.0
+    rng = np.random.default_rng(92)
+    st, erd, blatt, moos = stoff('Stein'), stoff('Boden'), stoff('Halm', 0.25), stoff('Moos')
     N = 1024
-    fein, mittel, korn = rausch(N, 150, 0.6, 61), rausch(N, 28, 1.0, 62, 2), rausch(N, 460, 0.15, 63)
-    # Bahnen verschiedener Breite, darin Platten verschiedener Länge
-    bahn = np.array([0.40, 0.33, 0.46, 0.36, 0.43, 0.34, 0.38, 0.30])
-    bahn *= S / bahn.sum()
-    platten, y0 = [], 0.0
-    for b in bahn:
-        la, x0 = [], rng.uniform(0, S)
-        while sum(la) < S - 0.3:
-            la.append(rng.uniform(0.32, 0.74))
-        for w in np.array(la) * S / sum(la):
-            platten.append((x0, y0, w, b))
-            x0 += w
-        y0 += b
-    G = 34
+    fein, mittel = rausch(N, 220, 0.5, 61), rausch(N, 40, 1.0, 62, 2)
+    # Platten von 25 cm bis 1 m auf einem Raster, über den Rand der Kachel hinweg gelegt: keine langen geraden Fugen.
+    # Erst ein paar große irgendwohin, dann der Reihe nach auffüllen
+    F, feld = 16, S / 16
+    frei = np.ones((F, F), bool)
+    form = [(3, 2, 5), (2, 3, 4), (3, 3, 2.5), (2, 2, 5), (4, 2, 2), (2, 4, 1.5), (4, 3, 1), (2, 1, 2.5), (1, 2, 2), (3, 1, 0.8), (1, 1, 0.8)]
+    platten = []
+
+    def lege(j, i, moegl):
+        gew = np.array([q[2] for q in moegl], float)
+        for n in rng.choice(len(moegl), len(moegl), replace=False, p=gew / gew.sum()):
+            w, h = moegl[n][:2]
+            wo = np.ix_((j + np.arange(h)) % F, (i + np.arange(w)) % F)
+            if frei[wo].all():
+                frei[wo] = False
+                platten.append((i * feld, j * feld, w * feld, h * feld))
+                return
+    for _ in range(26):
+        j, i = rng.integers(0, F, 2)
+        if frei[j, i]:
+            lege(j, i, form[:7])
+    for j in range(F):
+        for i in range(F):
+            if frei[j, i]:
+                lege(j, i, form)
+    # von Hand gelegt: das ganze Raster ist sanft verzogen
+    vx, vy = rausch(N, 5, 0.6, 71, 1) * 0.024, rausch(N, 5, 0.6, 72, 1) * 0.024
+
+    def verzug(x, y):
+        return x + lies(vx, x, y, S), y + lies(vy, x, y, S)
+    G = 72
     u = np.linspace(-1, 1, G)
     # am Rand engere Reihen, damit die Kante rund wird
-    u = np.sign(u) * (1 - (1 - np.abs(u)) ** 1.6)
+    u = np.sign(u) * (1 - (1 - np.abs(u)) ** 1.4)
     U, V = np.meshgrid(u, u)
-    co, ec, col = [], [], []
-    ton = np.array([[0.52, 0.465, 0.375], [0.56, 0.51, 0.425], [0.47, 0.41, 0.32], [0.55, 0.485, 0.375], [0.50, 0.46, 0.395], [0.43, 0.385, 0.315]])
+    co, ec, col, nr = [], [], [], []
+    ton = np.array([[0.40, 0.362, 0.297], [0.42, 0.385, 0.325], [0.38, 0.34, 0.275], [0.41, 0.37, 0.295], [0.39, 0.367, 0.325]])
     for k, (x0, y0, w, b) in enumerate(platten):
-        fuge = rng.uniform(0.007, 0.014)
+        fuge = rng.uniform(0.006, 0.013)
         hx, hy = w / 2 - fuge, b / 2 - fuge
-        # abgelaufene Ecken: Rechteck weich verziehen, Kanten leicht wellig
-        rund = rng.uniform(0.05, 0.12)
-        X = U * (1 - rund * V ** 6 * 0.6) * hx
-        Y = V * (1 - rund * U ** 6 * 0.6) * hy
-        ph = rng.uniform(0, 6.28, 4)
-        X += (0.006 * np.sin(V * 3.1 + ph[0]) + 0.003 * np.sin(V * 9 + ph[1])) * np.abs(U)
-        Y += (0.006 * np.sin(U * 3.3 + ph[2]) + 0.003 * np.sin(U * 10 + ph[3])) * np.abs(V)
-        X, Y = X + x0 + w / 2, Y + y0 + b / 2
+        rund = rng.uniform(0.06, 0.16)
+        X = U * (1 - rund * V ** 8 * 0.6) * hx
+        Y = V * (1 - rund * U ** 8 * 0.6) * hy
+        # ausgebrochene Ecken, wellige Kanten
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                if rng.random() < 0.3:
+                    a = np.clip((sx * U + sy * V - 1.45) / 0.55, 0, 1) * rng.uniform(0.01, 0.045)
+                    X, Y = X - sx * a, Y - sy * a
+        ph = rng.uniform(0, 6.28, 6)
+        X += (0.005 * np.sin(V * 3.1 + ph[0]) + 0.003 * np.sin(V * 11 + ph[1]) + 0.0015 * np.sin(V * 27 + ph[4])) * np.abs(U)
+        Y += (0.005 * np.sin(U * 3.3 + ph[2]) + 0.003 * np.sin(U * 12 + ph[3]) + 0.0015 * np.sin(U * 25 + ph[5])) * np.abs(V)
+        dreh = rng.normal(0, 0.012)
+        X, Y = X - Y * dreh + x0 + w / 2, Y + X * dreh + y0 + b / 2
         rand = np.minimum((1 - np.abs(U)) * hx, (1 - np.abs(V)) * hy)
-        kante = np.clip(rand / 0.016, 0, 1)
-        z = 0.022 * np.sqrt(np.clip(1 - (1 - kante) ** 2, 0, 1)) - 0.012
-        z += rng.uniform(-0.0025, 0.0025) + rng.normal(0, 0.0035) * U + rng.normal(0, 0.0035) * V
-        z += 0.0016 * lies(mittel, X, Y, S) + 0.0007 * lies(fein, X, Y, S)
-        z -= 0.004 * np.clip(lies(fein, X + 0.7, Y + 0.3, S) - 1.7, 0, 1)
-        F = (ton[rng.integers(0, len(ton))] * rng.uniform(0.88, 1.1))[None, None] * (1 + 0.05 * lies(mittel, X, Y, S) + 0.06 * lies(fein, X, Y, S))[..., None]
-        # Rand etwas dunkler und grünlicher: dort sammelt sich Schmutz
-        F = F * (1 - (0.32 * (1 - np.clip(rand / 0.03, 0, 1)))[..., None] * np.array([1.0, 0.9, 1.0]))
+        # abgetretene Kanten: breit gerundet, in der Mitte leicht ausgelaufen
+        kante = np.clip(rand / 0.026, 0, 1)
+        z = 0.022 * np.sqrt(np.clip(1 - (1 - kante) ** 2.2, 0, 1)) - 0.012
+        z += rng.uniform(-0.003, 0.003) + rng.normal(0, 0.003) * U + rng.normal(0, 0.003) * V
+        z -= 0.0028 * np.clip(1 - U ** 2 - V ** 2, 0, 1) * rng.random()
+        z += 0.0019 * lies(mittel, X, Y, S) + 0.0006 * lies(fein, X, Y, S)
+        # kleine Löcher im Kalk
+        z -= 0.004 * np.clip(lies(fein, X + 0.7, Y + 0.3, S) - 1.5, 0, 1)
+        F_ = (ton[rng.integers(0, len(ton))] * rng.uniform(0.95, 1.05))[None, None] * (1 + 0.07 * lies(mittel, X, Y, S) + 0.05 * lies(fein, X, Y, S))[..., None]
+        # am Rand sammelt sich Schmutz
+        F_ = F_ * (1 - (0.38 * (1 - np.clip(rand / 0.04, 0, 1)))[..., None] * np.array([1.0, 0.88, 1.05]))
+        X, Y = verzug(X, Y)
         i = (np.arange(G - 1)[:, None] * G + np.arange(G - 1)[None, :]).ravel() + k * G * G
         co.append(np.stack([X, Y, z], -1).reshape(-1, 3))
-        col.append(F.reshape(-1, 3))
+        col.append(F_.reshape(-1, 3))
+        nr.append(np.full(G * G, (k + 1) / 256))
         ec.append(np.stack([i, i + 1, i + G + 1, i + G], -1))
-    teile = [netz('Platten', np.vstack(co), np.vstack(ec), np.clip(np.vstack(col), 0.02, 1), st)]
-    n = 384
-    teile.append(erdboden(S, n, rausch(n, 80, 0.8, 65) * 0.0015 - 0.008, erde_farbe(n, 66, np.array([0.20, 0.155, 0.10])), erd))
-    # Moos und Gräschen nur in den Fugen
-    M = 60000
+    stein = netz('Platten', np.vstack(co), np.vstack(ec), np.clip(np.vstack(col), 0.02, 1), st)
+    zahl = np.concatenate(nr)
+    stein.data.color_attributes.new('Nr', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.repeat(zahl[:, None], 4, 1).astype(np.float32).ravel())
+    n = 400
+    teile = [stein, erdboden(S, n, rausch(n, 80, 0.8, 65) * 0.0015 - 0.006, erde_farbe(n, 66, np.array([0.21, 0.165, 0.11])), erd)]
+    # Moos und Gräser nur in den Fugen, mal mehr und mal weniger; ein wenig wächst über die Kanten
+    M = 200000
     x, y = rng.uniform(0, S, M), rng.uniform(0, S, M)
     ab = np.full(M, 9.0)
     for x0, y0, w, b in platten:
         for ox in (0, -S):
-            innen = np.maximum(np.abs(x - (x0 + ox + w / 2)) - w / 2, np.abs(y - (y0 + b / 2)) - b / 2)
-            ab = np.minimum(ab, np.where(innen < 0, -innen, 9))
-    da = (ab < 0.012) & (rng.random(M) < np.clip(0.35 + 0.5 * lies(rausch(n, 14, 0.9, 67, 2), x, y, S), 0, 1))
-    x, y = x[da], y[da]
+            for oy in (0, -S):
+                innen = np.maximum(np.abs(x - (x0 + ox + w / 2)) - w / 2, np.abs(y - (y0 + oy + b / 2)) - b / 2)
+                ab = np.minimum(ab, np.where(innen < 0, -innen, 9))
+    viel = np.clip(0.42 + 0.5 * lies(rausch(n, 9, 0.8, 67, 1), x, y, S), 0, 1)
+    da = (ab < 0.006 + 0.016 * viel) & (rng.random(M) < viel)
+    x, y, viel = x[da], y[da], viel[da]
+    x, y = verzug(x, y)
     K = len(x)
-    gr = waehle(rng, np.array([[0.10, 0.14, 0.04], [0.13, 0.155, 0.05], [0.075, 0.105, 0.035]]), K, 0.2)
-    teile.append(netz('Moos', *steine(rng, x, y, rng.uniform(0.002, 0.0055, K), np.full(K, -0.006), gr, (0.7, 1.1)), stoff('Moos')))
-    P = min(K, 2600)
-    ob = waehle(rng, GRUEN, P)
-    teile.append(netz('Halme', *halme(rng, x[:P], y[:P], rng.uniform(0.01, 0.035, P), rng.uniform(0.0018, 0.003, P), np.full(P, 0.75), np.full(P, 0.5), rng.uniform(0, 6.28, P),
-                                      ob * 0.6, ob, z0=-0.006), blatt))
+    gr = waehle(rng, np.array([[0.085, 0.125, 0.035], [0.12, 0.145, 0.045], [0.065, 0.095, 0.030], [0.14, 0.13, 0.055]]), K, 0.2)
+    teile.append(netz('Moos', *steine(rng, x, y, rng.uniform(0.003, 0.0075, K), np.full(K, -0.004), gr, (0.7, 1.1)), moos))
+    P = min(K, 7000)
+    wahl = rng.permutation(K)[:P]
+    ob = np.where((rng.random(P) < 0.25)[:, None], waehle(rng, STROH, P), waehle(rng, GRUEN, P))
+    teile.append(netz('Halme', *halme(rng, x[wahl], y[wahl], rng.gamma(4, 0.0085, P), rng.uniform(0.0022, 0.004, P), np.full(P, 0.8), np.full(P, 0.5), rng.uniform(0, 6.28, P),
+                                      ob * 0.6, ob, z0=0.0), blatt))
     farbe, lage = kachel('pflaster', S, teile, -0.012, 0.022)
-    # Pflaster kommt ohne Umrechnung ins Spiel: gleich in der richtigen Helligkeit, dazu feines Korn im Stein
-    f = eben(farbe, 0.7, 2, 0.40) * (1 + 0.05 * (rausch(PX, 430, 0.1, 64)))[..., None]
     n2 = (lage[..., :2] - 0.5) * 2
     n2 -= n2.mean((0, 1))
-    nz = np.sqrt(np.clip(1 - (n2 ** 2).sum(-1), 0.05, 1))
-    speichern(srgb(f), 'pflaster', 'diff' + FEIN, 5)
-    speichern(np.dstack([n2 * 0.5 + 0.5, nz * 0.5 + 0.5]), 'pflaster', 'nor' + FEIN, 6, True)
-    if not FEIN:
-        # Verdeckung steckt schon in der Farbe, hier nur die Rauheit: Fugen stumpf, Platten etwas glatter
-        q = np.clip(lage[::2, ::2, 2], 0, 1)
-        speichern(np.dstack([0.75 + 0.25 * q, 0.97 - 0.17 * np.clip((q - 0.6) * 3, 0, 1), np.zeros_like(q)]), 'pflaster', 'arm', 8)
-    print('pflaster: Mittel', np.round(srgb(f.mean((0, 1))), 3), 'Platten', len(platten), 'Moos', K)
+
+    # noch einmal ohne Licht: welche Platte liegt an welchem Bildpunkt, und aus welcher Nachbarkachel kommt sie
+    m = _new_material('Nummer')
+    nt = m.node_tree
+    nt.nodes.clear()
+    neu, link = nt.nodes.new, nt.links.new
+    att, ort, sa, so, kom, em, out = (neu(q) for q in ('ShaderNodeAttribute', 'ShaderNodeObjectInfo', 'ShaderNodeSeparateXYZ', 'ShaderNodeSeparateXYZ', 'ShaderNodeCombineXYZ', 'ShaderNodeEmission', 'ShaderNodeOutputMaterial'))
+    att.attribute_name = 'Nr'
+    link(att.outputs['Color'], sa.inputs[0])
+    link(ort.outputs['Location'], so.inputs[0])
+    link(sa.outputs['X'], kom.inputs[0])
+    for k, a in ((1, 'X'), (2, 'Y')):
+        mu = neu('ShaderNodeMath')
+        mu.operation = 'MULTIPLY_ADD'
+        mu.inputs[1].default_value, mu.inputs[2].default_value = 1 / (4 * S), 0.5
+        link(so.outputs[a], mu.inputs[0])
+        link(mu.outputs[0], kom.inputs[k])
+    link(kom.outputs[0], em.inputs['Color'])
+    link(em.outputs[0], out.inputs['Surface'])
+    leer = _new_material('Leer')
+    leer.node_tree.nodes.clear()
+    e2, o2 = leer.node_tree.nodes.new('ShaderNodeEmission'), leer.node_tree.nodes.new('ShaderNodeOutputMaterial')
+    e2.inputs['Color'].default_value = (0, 0, 0, 1)
+    leer.node_tree.links.new(e2.outputs[0], o2.inputs['Surface'])
+    for ob in teile:
+        ob.data.materials[0] = m if ob is stein else leer
+    sc = bpy.context.scene
+    sc.cycles.samples, sc.cycles.use_denoising = 1, False
+    sc.cycles.pixel_filter_type, sc.cycles.filter_width = 'BOX', 0.01
+    q = rendern('pflaster_nummer')[..., :3]
+    num = np.round(q[..., 0] * 256).astype(int) - 1
+    oi, oj = np.round((q[..., 1] - 0.5) * 4).astype(int), np.round((q[..., 2] - 0.5) * 4).astype(int)
+    mitte = np.array([[(x0 + w / 2) / S, (y0 + b / 2) / S, min(1, max(w, b) / 2 + 0.02)] for x0, y0, w, b in platten])
+    auf = num >= 0
+
+    # Risse, Flechten und feines Korn im Stein direkt im Bild
+    px = farbe.shape[0]
+    gx, gy = np.meshgrid((np.arange(px) + 0.5) / px * S, (px - np.arange(px) - 0.5) / px * S)
+    wob = lies(mittel, gx, gy, S) * 0.008 + lies(fein, gx, gy, S) * 0.0015
+    for k in np.where(np.max([[w, b] for _, _, w, b in platten], 1) > 0.45)[0]:
+        if rng.random() > 0.24:
+            continue
+        w = rng.uniform(0, 3.14)
+        d = (gx - (mitte[k, 0] + oi) * S) * math.cos(w) + (gy - (mitte[k, 1] + oj) * S) * math.sin(w) + rng.uniform(-0.12, 0.12) + wob
+        r = np.where(num == k, np.exp(-(d / 0.0024) ** 2), 0)
+        farbe = farbe * (1 - 0.62 * r)[..., None]
+        n2 = n2 + (d / 0.0024 * r * 0.5)[..., None] * np.array([math.cos(w), math.sin(w)])
+    hellf = np.clip(rausch(px, 80, 0.8, 81, 8) - 1.25, 0, 1) * auf
+    dunkel = np.clip(rausch(px, 110, 0.7, 82, 10) - 1.5, 0, 1) * auf
+    farbe = farbe * (1 + 0.32 * hellf - 0.38 * dunkel + 0.05 * rausch(px, px * 0.42, 0.1, 64))[..., None]
+    f = eben(farbe, 0.6, 2, 0.25)
+
+    def halb(a):
+        return a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, -1).mean((1, 3))
+    if px == 2048:
+        speichern(srgb(f), 'pflaster', 'diff_fein', 7)
+        f, n2, lage = halb(f), halb(n2), halb(lage)
+    speichern(srgb(f), 'pflaster', 'diff', 4)
+    # Rot und Grün Neigung, Blau Höhe wie bei den anderen Böden; die dritte Datei erwartet nur der Lader
+    speichern(np.dstack([n2 * 0.5 + 0.5, np.clip(lage[..., 2], 0, 1)]), 'pflaster', 'nor', 7, True)
+    speichern(np.full((8, 8, 3), [1, 0.85, 0]), 'pflaster', 'arm', 5)
+
+    # platten.png: Rot und Grün die Mitte der Platte (1/128 Kachel, 64 = linker bzw. unterer Rand dieser Kachel), Blau
+    # der Halbmesser (127 = 1 m), dazu 128, wo wirklich Platte ist und nicht Fuge. Fugen bekommen die nächste Platte
+    t = px // 512
+    num, oi, oj, da = (a[t // 2::t, t // 2::t] for a in (num, oi, oj, auf))
+    cx = np.round((mitte[num, 0] + oi + 0.5) * 128).astype(int)
+    cy = np.round((mitte[num, 1] + oj + 0.5) * 128).astype(int)
+    cr = np.round(mitte[num, 2] * 127).astype(int)
+    voll = da.copy()
+    for _ in range(24):
+        if voll.all():
+            break
+        for ax, s, achse, plus in ((1, 1, 0, -128), (1, -1, 0, 128), (0, 1, 1, 128), (0, -1, 1, -128)):
+            v = np.roll(voll, s, ax)
+            c = [np.roll(a, s, ax).copy() for a in (cx, cy, cr)]
+            kante = [slice(None), slice(None)]
+            kante[ax] = 0 if s == 1 else -1
+            c[achse][tuple(kante)] += plus
+            hol = v & ~voll & (c[0] >= 0) & (c[0] < 256) & (c[1] >= 0) & (c[1] < 256)
+            for a, b in zip((cx, cy, cr), c):
+                a[hol] = b[hol]
+            voll |= hol
+    print('pflaster: Platten', len(platten), 'Moos', K, 'ohne Nummer', int((~voll).sum()), 'Fugen', round(float(1 - da.mean()), 3), 'Bereich', cx.min(), cx.max(), cy.min(), cy.max())
+    roh = os.path.join(ROH, 'roh.rgb')
+    np.clip(np.dstack([cx, cy, cr + 128 * da]), 0, 255).astype(np.uint8).tofile(roh)
+    p = os.path.join(TEX_DIR, 'pflaster', 'platten.png')
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '512x512', '-i', roh, p], check=True)
+    os.remove(roh)
+    print(f'PLATTEN {os.path.getsize(p) / 1024:.0f} KB')
+
+
+def nah():
+    """
+    ein Bild für die schwachen Stufen: Rot Halme, Grün Kies (Helligkeit, 0,5 = mittel), Blau wie hoch die Büschel stehen.
+    Das Relief ist schon ins Licht der Sonne gerechnet: Sie steht im Spiel fest (sonne=x,y,z), so braucht es dort keins
+    """
+    def lade(name):
+        roh = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', os.path.join(TEX_DIR, name), '-vf', 'scale=1024:1024', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], check=True, capture_output=True).stdout
+        return np.frombuffer(roh, np.uint8).reshape(1024, 1024, 3).astype(np.float64) / 255
+    so = np.array([float(v) for v in OPT.get('sonne', '0.55,0.62,0.56').split(',')])
+
+    def licht(n):
+        nx, nu = n[..., 0] * 2 - 1, n[..., 1] * 2 - 1
+        nz = np.sqrt(np.clip(1 - nx ** 2 - nu ** 2, 0.05, 1))
+        return 0.35 + 0.65 * np.clip(nx * so[0] - nu * so[2] + nz * so[1], 0, None) / so[1]
+
+    def hell(name, hoch):
+        f = lade(name + '/diff.jpg')
+        f = np.where(f < 0.04045, f / 12.92, ((f + 0.055) / 1.055) ** 2.4)
+        v = ((f @ LUM) * licht(lade(name + '/nor.jpg'))) ** hoch
+        return np.clip(v / v.mean() * 0.5, 0, 1)
+    b = lade('trocken/nor.jpg')[..., 2]
+    b = weichz(b, 90)
+    b = np.clip(0.5 + (b - b.mean()) / b.std() * 0.24, 0, 1)
+    speichern(np.dstack([hell('gras', 1.15), hell('weg', 1.1), b]), 'boden', 'nah', 7, True)
 
 
 # ---------- Kräuter (Atlas) ----------
@@ -650,6 +792,9 @@ class Topf:
 
     def fertig(self, name, zelle, material):
         co = np.vstack(self.co)
+        # was über die Zelle hinausragt, weich hineinziehen, sonst wächst es ins Nachbarbild
+        co[:, 0] = np.tanh(co[:, 0] / 0.19) * 0.19
+        co[:, 2] = np.where(co[:, 2] > 0.33, 0.33 + 0.05 * np.tanh((co[:, 2] - 0.33) / 0.05), np.maximum(co[:, 2], 0.0))
         co[:, 0] += (zelle % 4 + 0.5) * Z
         co[:, 2] += (3 - zelle // 4) * Z + 0.006
         netz(name, co, np.vstack(self.ec), np.vstack(self.col), material)
