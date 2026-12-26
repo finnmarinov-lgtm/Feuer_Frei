@@ -83,11 +83,17 @@ def trennen(p):
     # gilt die Helligkeit von nebenan, sonst bekommen die Wolken dunkle Säume
     klar = np.percentile(hell, 12, axis=1)
     klar = np.convolve(np.pad(klar, 12, 'edge'), np.ones(25) / 25, 'valid')[:, None]
-    rein = np.clip((hell - (1 - a) * klar) / np.maximum(a, 0.2), 0, HELL)
+    rein = np.clip((hell - (1 - a) * klar) / np.maximum(a, 0.2), 0, 9)
     g = (a ** 3)[..., None]
     nah = weich(rein[..., None] * g, 4)[..., 0] / np.maximum(weich(g, 4)[..., 0], 1e-4)
     m = stufe(0.35, 0.85, a)
     hell = np.where(weich(g, 4)[..., 0] > 0.002, rein * m + np.maximum(nah, rein * m) * (1 - m), np.maximum(rein, 0.7))
+    # Wolken zur Sonne hin sind im HDR um ein Vielfaches heller als gegenüber und wären im Spiel nur weiße Flächen: die
+    # Helligkeit im Großen angleichen, die Zeichnung im Kleinen behalten
+    g = (a ** 2)[..., None]
+    gross = weich(hell[..., None] * g, 26)[..., 0] / np.maximum(weich(g, 26)[..., 0], 1e-3)
+    gross = np.clip(gross, 0.35, 9)
+    hell = (hell / gross) ** 1.15 * 0.84 * gross ** 0.3
     # unmittelbar vor der Sonne keine Wolke, sonst stünde sie im Spiel dahinter
     a *= 0.25 + 0.75 * stufe(0.05, 0.17, sonne)
     b = np.minimum(hell, HELL) * (1 - 0.35 * np.exp(-(sonne / 0.2) ** 2))

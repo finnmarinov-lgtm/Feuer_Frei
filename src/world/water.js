@@ -158,8 +158,10 @@ void main() {
   float tief = clamp((vD + 5.5) / 16.0, 0.0, 1.0);
   tief = 3.6 * tief * tief * (3.0 - 2.0 * tief) - 1.0;
   // Der gezeichnete Boden hört 7,5 m vor der Linie auf. Schräg gesehen trifft der Blick ihn weiter draußen als die Oberfläche;
-  // bis dorthin muss das Wasser ganz dicht sein
-  float schraeg = clamp(-dot(V.xz, normalize(p)) / max(V.y, 0.05), 0.0, 6.0) * min(2.3, 2.1 * max(tief, 0.0));
+  // wo er daran vorbeiginge, muss das Wasser dicht sein. Vom Land aus flach gesehen (flacher als der Hang mit 0,3) trifft er
+  // ihn nie; am Rand hat das Wasser dann selbst die Farbe von nassem Sand
+  float hinaus = -dot(V.xz, normalize(p));
+  float schraeg = hinaus > 0.0 ? (max(tief, 0.0) + 0.03) / max(V.y / hinaus - 0.3, 0.003) : 0.0;
   float A = mix(1.0 - exp(-1.05 * max(tief, 0.0)), 1.0, smoothstep(3.0, 7.3, vD + schraeg));
   // Das Wasser läuft mit jeder Welle den Strand hinauf (schnell) und wieder zurück (langsam)
   float lauf = fract(phase + welle * 0.2), nr0 = floor(phase + welle * 0.2);
@@ -178,8 +180,10 @@ void main() {
   #endif
   // nasser Sand oberhalb des Wassers: dunkler, bei flachem Blick spiegelt er
   float feucht = smoothstep(-3.7, -2.5, vD + (gross.g - 0.5) * 1.4 + b.z * 0.9) * (1.0 - nass);
-  A += feucht * (0.4 + 0.5 * F) * (1.0 - A);
-  P += sky * (feucht * F * 0.55);
+  // (auch hier: wo der Blick unter der Kante hindurchginge, selbst die Farbe von nassem Sand annehmen)
+  float kante = feucht * smoothstep(3.0, 7.3, schraeg);
+  A += max(feucht * 0.42, kante) * (1.0 - A);
+  P += sky * (feucht * min(F, 0.5) * 0.3) + vec3(0.3, 0.26, 0.18) * light * kante;
   // Schaum: die Front der einlaufenden Wellen, dahinter ein zerfallendes Netz; am Rand des Wassers ein Saum
   float breit = mix(0.62, 0.22, smoothstep(0.5, 9.0, vD));
   float s = smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.04, breit, u)) * zone * (0.62 + 0.5 * wurf);
