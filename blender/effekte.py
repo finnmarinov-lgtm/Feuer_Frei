@@ -1,6 +1,6 @@
 """Bilder für Rauch, Feuer, Explosionen, Mündungsfeuer und Einschläge (Aufruf über Blender):
 
-    blender --background --factory-startup --python blender/effekte.py -- sim explosion qualm flamme staub
+    blender --background --factory-startup --python blender/effekte.py -- sim explosion qualm staub
     blender --background --factory-startup --python blender/effekte.py -- atlas          (oder nur Teile: atlas flamme staub)
     blender --background --factory-startup --python blender/effekte.py -- marken
 
@@ -26,6 +26,9 @@ import time
 
 import bpy
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from flammen import flammen  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUS = os.path.join(ROOT, 'public', 'assets', 'textures', 'effekte')
@@ -133,18 +136,6 @@ def sim_qualm():
         quelle((weit * q * np.cos(a), weit * q * np.sin(a), 1.3 + weit * z), 0.17 + 0.12 * r.random(), 2 + i % 4, art='SMOKE', normal=1.0, zufall=1.5,
                tempo=(v * q * np.cos(a) + w[0], v * q * np.sin(a) + w[1], v * z + w[2]), dichte=1.0, hitze=0.4)
     rechne('qualm', s, o, [6, 10, 14, 18, 22, 26, 30, 34])
-
-
-def sim_flamme():
-    """loderndes Feuer am Boden: kleine Quellen, Zungen, die sich nach oben verjüngen und abreißen"""
-    s, o = szene(96, (0.9, 1.6), 76, 'f1', vorticity=0.45, alpha=0.2, beta=1.5, burning_rate=2.3, flame_smoke=0.2, flame_vorticity=1.0,
-                 flame_max_temp=2.0, flame_ignition=1.2)
-    r = random.Random(4)
-    for i in range(6):
-        a = i * 1.047 + 0.4 * r.random()
-        q = 0.17 if i % 2 else 0.1
-        quelle((q * np.cos(a), q * np.sin(a), 0.02), 0.06 + 0.035 * r.random(), 0, normal=0.25, zufall=1.0, tempo=(0, 0, 0.45), dichte=0.1, glut=1.0 + 0.5 * r.random(), hitze=1.4)
-    rechne('flamme', s, o, list(range(36, 76)))
 
 
 def sim_staub():
@@ -340,27 +331,10 @@ def atlas(nur=()):
                 re, li, ob, _, al = bild(dd / max(dd.max(), 1e-3), 34, detail=0.9, saat=41 + k * 7)
                 setze(3 + k, i * N, (re, li, ob), np.clip(al * 1.05, 0, 1) * rund)
 
-    # Flamme: 16 Bilder, die ohne Sprung wieder von vorn anfangen (Ende und Anfang überblendet)
+    # Flamme: 16 gerechnete Bilder (flammen.py), eine Simulation würde in dieser Größe zu einer gefüllten Wolke
     if dran('flamme'):
-        box = (0.9, 1.6)
-        daten = lade('flamme')
-        r2 = rand(N, 128, 0.09)
-        r2[-24:] = r2[N // 2]
-        # der Fuß läuft rund und weich aus, eine gerade Unterkante sähe aus wie Pappe
-        y, x = np.mgrid[0:N, 0:128]
-        r2 = r2 * np.clip(((N - 1 - y) / N - 0.09 * (x / 63.5 - 1) ** 2) / 0.1, 0, 1) ** 0.8
-        n, schritt = 16, 1.5
-        bei = lambda x: [(1 - x % 1) * p + (x % 1) * q for p, q in zip(daten[int(x)], daten[min(int(x) + 1, len(daten) - 1)])]
-        for i in range(n):
-            # ab dem elften Bild schon das einblenden, was dem ersten vorausging
-            u, x = max(0.0, (i - (n - 5)) / 5), 10 + i * schritt
-            f = bei(x)[1] * (1 - u) + (bei(x - n * schritt)[1] * u if u else 0)
-            schnitt = lambda p: ausschnitt(p, 0, 0.0, 0.56, 0.84, (N, 64, 128), box)
-            ff = schnitt(f)
-            glut = np.clip(ff * 1.4, 0, 1.4) ** 2.4
-            *_, gl, al = bild(ff, 8, glut, 3.4, detail=0.9, saat=61)
-            gl = np.clip(1 - np.exp(-gl), 0, 1) * r2
-            setze(5, i * 128, (gl, gl, gl), np.clip(al * 1.1, 0, 1) * r2, 128, licht=False)
+        for i, (gl, al) in enumerate(zip(*flammen())):
+            setze(5, i * 128, (gl, gl, gl), al, 128, licht=False)
 
     # Staubstoß: der Fuß sitzt in der Mitte der unteren Kante
     if dran('staub'):
@@ -589,7 +563,7 @@ if __name__ == '__main__':
     arg = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['atlas']
     if arg[0] == 'sim':
         for n in arg[1:]:
-            {'explosion': sim_explosion, 'qualm': sim_qualm, 'flamme': sim_flamme, 'staub': sim_staub}[n]()
+            {'explosion': sim_explosion, 'qualm': sim_qualm, 'staub': sim_staub}[n]()
     elif arg[0] == 'atlas':
         atlas(arg[1:])
     elif arg[0] == 'marken':
