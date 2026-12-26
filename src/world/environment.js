@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { readSky } from '../engine/assets.js';
 import { LIGHT } from './simple.js';
-import { HAZE } from './water.js';
+import { HAZE, himmelMesh, wolkenStufe, wolkenZug } from './himmel.js';
+import { MEER } from './water.js';
 import { PANO_MAX } from './panorama.js';
 import { NEBEL_TON, setLookSun } from './look.js';
 
@@ -42,81 +43,6 @@ function desaturated(renderer, sky, amount) {
   return rt;
 }
 
-// Der Himmel als eigenes Objekt statt scene.background: Er wird nach der Arena gezeichnet, nur dort, wo
-// noch nichts davor ist. Vorher füllte er jedes Bild erst ganz, und die Arena malte ihn wieder zu
-// (auf Intel UHD bis 0,7 ms pro Bild umsonst). Beim Flug mit dem Bomber liegt unter dem Horizont Dunst.
-function skyMesh(renderer, sky, rot) {
-  const cube = new THREE.WebGLCubeRenderTarget(Math.min(1024, sky.image.height));
-  cube.fromEquirectangularTexture(renderer, sky);
-  const mat = new THREE.ShaderMaterial({
-    name: 'Himmel',
-    uniforms: {
-      envMap: { value: cube.texture },
-      uRot: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(rot)).transpose() },
-      uIntensity: { value: 1 },
-      // Dunst am Horizont und darunter (nur von weit oben zu sehen): Farbe und Stärke
-      uHaze: HAZE,
-      uHazeAmount: { value: 0 },
-      // Sicht am Boden: Aufnahme der Landschaft (panorama.js), wo die Kamera zu ihrer Mitte steht, ihr Radius
-      uPano: { value: null },
-      uPanoAt: { value: new THREE.Vector3() },
-      uPanoReach: { value: 500 },
-      uFloor: { value: new THREE.Color(FOG_COLOR) },
-      uSonne: { value: new THREE.Vector3(0, 1, 0) },
-    },
-    vertexShader: /* glsl */ `
-      varying vec3 vDir;
-      void main() {
-        vDir = position;
-        vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
-        gl_Position = p.xyww;
-      }`,
-    fragmentShader: /* glsl */ `
-      uniform samplerCube envMap;
-      uniform mat3 uRot;
-      uniform float uIntensity;
-      uniform vec3 uHaze;
-      uniform float uHazeAmount;
-      uniform samplerCube uPano;
-      uniform vec3 uPanoAt;
-      uniform float uPanoReach;
-      uniform vec3 uFloor;
-      uniform vec3 uSonne;
-      varying vec3 vDir;
-      ${NEBEL_TON}
-      void main() {
-        vec3 d = normalize(vDir);
-        vec3 c = textureCube(envMap, uRot * d).rgb * uIntensity;
-        // Dunst: aus der Luft hoch hinauf, am Boden ein schmaler Streifen über dem Horizont
-        vec3 ton = nebelTon(dot(d, uSonne));
-        c = mix(c, uHaze * ton, max(uHazeAmount * smoothstep(0.16, -0.005, d.y), 0.85 * smoothstep(0.1, 0.0, d.y)));
-        // am Boden: unter dem Horizont die Gegend im Dunst, davor die Aufnahme der Landschaft. Der Blickstrahl
-        // trifft eine Kugel um die Mitte der Karte, so verschiebt sich der Hintergrund beim Laufen
-        float ground = 1.0 - uHazeAmount;
-        c = mix(c, mix(uHaze, uFloor, 0.5) * ton, ground * smoothstep(0.0, -0.05, d.y));
-        vec3 o = uPanoAt / uPanoReach;
-        float b = dot(o, d);
-        vec4 p = textureCube(uPano, o + d * (sqrt(max(0.0, b * b - dot(o, o) + 1.0)) - b));
-        c = mix(c, p.rgb * p.rgb * ${PANO_MAX.toFixed(1)} * uIntensity, p.a * ground);
-        gl_FragColor = vec4(c, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-    side: THREE.BackSide,
-    depthWrite: false,
-    depthFunc: THREE.LessEqualDepth,
-    fog: false,
-    // in Durchgängen mit Ersatzmaterial (Verdeckung auf Hoch) hat der Himmel nichts verloren
-    allowOverride: false,
-  });
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), mat);
-  mesh.name = 'Himmel';
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 1000;
-  mesh.matrixAutoUpdate = false;
-  return mesh;
-}
-
 export function setupEnvironment(renderer, scene, viewScene, sky) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const softSky = desaturated(renderer, sky, GREY);
@@ -129,8 +55,6 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
   pmrem.dispose();
 
   const rot = new THREE.Euler(0, SKY_ROTATION, 0);
-  const skyBox = skyMesh(renderer, sky, rot);
-  scene.add(skyBox);
   scene.environment = envMap;
   scene.environmentRotation.copy(rot);
   scene.environmentIntensity = 0.85;
@@ -165,7 +89,8 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
   }
 
   setLookSun(sunDir);
-  skyBox.material.uniforms.uSonne.value.copy(sunDir);
+  const skyBox = himmelMesh({ sonne: sunDir, boden: FOG_COLOR, nebelTon: NEBEL_TON, panoMax: PANO_MAX });
+  scene.add(skyBox);
 
   const sun = new THREE.DirectionalLight(0xfff1dc, 3.2);
   sun.castShadow = true;
@@ -303,9 +228,14 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
     clouds.x += dt * 0.021;
     clouds.y += dt * 0.008;
     fern.color.setRGB(clouds.x, clouds.y, clouds.power, THREE.LinearSRGBColorSpace);
+    // dieselben Wolkenschatten auf dem Meer, dazu die Wolken am Himmel
+    MEER.uSchatten.value.set(clouds.x, clouds.y, clouds.power);
+    wolkenZug(dt, SKY_ROTATION);
     // der Blitz der Atombombe hellt die Umgebung kurz auf
     sonde.intensity = scene.environmentIntensity;
   };
+  MEER.uFern.value = fern.shadow.matrix;
+  wolkenStufe(1);
   tick(0);
 
   // Der Himmel enthält keinen Boden, also fehlt das warme Streulicht vom sonnigen Sand.
@@ -346,5 +276,5 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
     syncSimple();
   };
 
-  return { setGround, sun, fern, viewSun, sunDir, envMap, setShadows, followShadow, bakeFar, tick, sky: skyBox, bounce, syncSimple };
+  return { setGround, sun, fern, viewSun, sunDir, envMap, setShadows, setDetail: wolkenStufe, followShadow, bakeFar, tick, sky: skyBox, bounce, syncSimple };
 }

@@ -38,6 +38,14 @@ export function setLookSun(dir) {
 /** Bedingung im Lichtblock: Was von der Sonne weg zeigt, braucht keinen Schatten. Laub schon, dort scheint sie durch (laub.js) */
 export const ZUR_SONNE = ' && dot( geometryNormal, directLight.direction ) > 0.0';
 
+/** Wolkenschatten: wie dunkel es an einer Stelle ist (auch auf dem Meer, water.js) */
+export const WOLKEN_SCHATTEN = /* glsl */ `float wolken( vec2 p ) {
+  p += 0.55 * sin( p.yx * 1.31 + vec2( 1.7, 4.2 ) );
+  float n = sin( p.x * 1.07 + 0.6 ) * sin( p.y * 0.93 + 2.1 ) + 0.5 * sin( p.x * 2.3 + p.y * 1.7 ) * sin( p.y * 2.9 - p.x * 0.8 + 1.0 );
+  return smoothstep( -0.05, 0.75, n );
+}
+`;
+
 const SCHATTEN = /* glsl */ `
 #if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0 && defined( MIT_LICHTERN )
 // Kante aus vier versetzten Stellen; jede mischt schon 2 x 2 Punkte der Karte. t: Abstand der Stellen. Überall textureLod:
@@ -56,12 +64,7 @@ float festerSchatten( sampler2DShadow karte, vec3 c, float t, float fein ) {
   return s;
 }
 #if NUM_DIR_LIGHT_SHADOWS > 1
-float wolken( vec2 p ) {
-  p += 0.55 * sin( p.yx * 1.31 + vec2( 1.7, 4.2 ) );
-  float n = sin( p.x * 1.07 + 0.6 ) * sin( p.y * 0.93 + 2.1 ) + 0.5 * sin( p.x * 2.3 + p.y * 1.7 ) * sin( p.y * 2.9 - p.x * 0.8 + 1.0 );
-  return smoothstep( -0.05, 0.75, n );
-}
-// Halbschatten nach Abstand: An sechs Stellen wird gefragt, ob dort etwas im Weg ist, und ob auch noch 1,2 und 5 m näher
+${WOLKEN_SCHATTEN}// Halbschatten nach Abstand: An sechs Stellen wird gefragt, ob dort etwas im Weg ist, und ob auch noch 1,2 und 5 m näher
 // an der Sonne. Daraus folgt grob, wie weit weg der Schattenwerfer ist, und daraus, wie breit der Rand wird.
 float weicherSchatten( sampler2DShadow karte, float texel, float breit, vec3 c, vec2 steig ) {
   float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
