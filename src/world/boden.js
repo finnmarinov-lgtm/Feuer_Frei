@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FARBE, KARTE } from './bodenkarte.js';
-import { BODEN_EINFACH, KACHEL, PFLASTER, PFLASTER_EINFACH, WIESE_GLSL, v3 } from './bodenglsl.js';
+import { BODEN_EINFACH, KACHEL, PFLASTER, PFLASTER_EINFACH, PLATZ, WIESE_GLSL, v3 } from './bodenglsl.js';
 import { KAI, KAI_GLSL, KORN, kaiKarte, kaiWerte } from './kai.js';
 import { LIGHT } from './simple.js';
 
@@ -278,9 +278,12 @@ export function inselNetz({ coast, groundY }) {
  * Pflaster des Dorfplatzes: abgetretene Kalksteinplatten verschiedener Größe, Moos in den Fugen. Jede Platte hat ihren
  * eigenen Ton und liegt ein wenig anders, am Rand fehlen Platten (bodenglsl.js).
  */
-export function pflasterBoden(assets) {
+/** Rechtecke mit Pflaster als Werte für den Shader (PLATZ der Insel oder platz einer Karte) */
+export const platzWerte = (platz = PLATZ) => ({ value: platz.map((r) => new THREE.Vector4(...r)) });
+
+export function pflasterBoden(assets, platz) {
   const t = assets.textures.pflaster;
-  const u = { uPlatten: { value: plattenTextur(assets) }, uPflasterN: { value: t.nor } };
+  const u = { uPlatten: { value: plattenTextur(assets) }, uPlatz: platzWerte(platz), uPflasterN: { value: t.nor } };
   const m = new THREE.MeshStandardMaterial({ name: 'pflaster', map: t.diff, roughness: 0.82, metalness: 0, vertexColors: true });
   m.defines.MATT = '';
   m.onBeforeCompile = (sh) => {
@@ -301,7 +304,7 @@ export function pflasterBoden(assets) {
     mattesLicht(sh);
   };
   m.customProgramCacheKey = () => 'pflaster';
-  m.userData.simple = { uv: `vec2(position.x, -position.z) * ${(1 / PFLASTER).toFixed(6)}`, pflaster: { uPlatten: u.uPlatten } };
+  m.userData.simple = { uv: `vec2(position.x, -position.z) * ${(1 / PFLASTER).toFixed(6)}`, pflaster: { uPlatten: u.uPlatten, uPlatz: u.uPlatz } };
   return m;
 }
 

@@ -15,6 +15,8 @@ import { balken } from './hausbau.js';
 import { staender, stahlkasten, warenform } from './stahlbau.js';
 import { halleBauen } from './hallenbau.js';
 import { LEER } from './haeuser.js';
+import { hofBauen, hofFertig } from './hofbau.js';
+import { FORM } from './orte.js';
 
 // Drei Arenen, alle punktsymmetrisch um die Mitte: der Host startet im Westen, der Gast gespiegelt
 // im Osten (im Training startet man im Westen). Alle Angaben in Metern, y = Höhe.
@@ -29,56 +31,65 @@ import { LEER } from './haeuser.js';
 
 // ---------- Hof ----------
 
-function hofLayout({ B, mirror, wall, cap }) {
+function hofLayout({ B, mirror }) {
+  // leer: nur Kollision, das Aussehen baut hofbau.js (Hauswände, Mauern, Balkon, Haus in der Mitte)
+  const N = { form: LEER }, SOCKEL = { tint: [0.92, 0.87, 0.78] }, BRUESTUNG = { tint: [0.9, 0.85, 0.74] };
+  const wall = (x0, x1, z0, z1, h, add = B) => {
+    add(x0, x1, 0, h, z0, z1, 'kalk', N);
+    add(x0 - 0.05, x1 + 0.05, 0, 0.3, z0 - 0.05, z1 + 0.05, 'quader', SOCKEL);
+  };
+  const cap = (x0, x1, z0, z1, y, add = B) => add(x0 - 0.08, x1 + 0.08, y, y + 0.15, z0 - 0.08, z1 + 0.08, 'quader', N);
   // Boden und Außenmauern
   B(-33, 33, -1, 0, -23, 23, 'ground');
-  B(-31, 31, 0, 7, -21, -20, 'sandstone');
-  B(-31, 31, 0, 7, 20, 21, 'sandstone');
-  B(-31, -30, 0, 7, -20, 20, 'sandstone');
-  B(30, 31, 0, 7, -20, 20, 'sandstone');
+  B(-31, 31, 0, 7, -21, -20, 'kalk', N);
+  B(-31, 31, 0, 7, 20, 21, 'kalk', N);
+  B(-31, -30, 0, 7, -20, 20, 'kalk', N);
+  B(30, 31, 0, 7, -20, 20, 'kalk', N);
   cap(-31, 31, -21, -20, 7);
   cap(-31, 31, 20, 21, 7);
   cap(-31, -30, -20, 20, 7);
   cap(30, 31, -20, 20, 7);
-  B(-30, 30, 0, 0.35, -20, -19.92, 'concrete');
-  B(-30, 30, 0, 0.35, 19.92, 20, 'concrete');
-  B(-30, -29.92, 0, 0.35, -19.92, 19.92, 'concrete');
-  B(29.92, 30, 0, 0.35, -19.92, 19.92, 'concrete');
+  B(-30, 30, 0, 0.35, -20, -19.92, 'quader', SOCKEL);
+  B(-30, 30, 0, 0.35, 19.92, 20, 'quader', SOCKEL);
+  B(-30, -29.92, 0, 0.35, -19.92, 19.92, 'quader', SOCKEL);
+  B(29.92, 30, 0, 0.35, -19.92, 19.92, 'quader', SOCKEL);
 
   // Trennmauern zwischen Mitte und den Gassen, jeweils mit Durchgang
-  wall(-22, -16, -8.3, -7.7, 4, 'plaster', mirror);
-  wall(-14, -6, -8.3, -7.7, 4, 'plaster', mirror);
-  mirror(-16, -14, 2.7, 4, -8.3, -7.7, 'plaster');
+  wall(-22, -16, -8.3, -7.7, 4, mirror);
+  wall(-14, -6, -8.3, -7.7, 4, mirror);
+  mirror(-16, -14, 2.7, 4, -8.3, -7.7, 'kalk', N);
   cap(-22, -6, -8.3, -7.7, 4, mirror);
-  wall(-22, -11, 7.7, 8.3, 4, 'plaster', mirror);
-  wall(-9, -6, 7.7, 8.3, 4, 'plaster', mirror);
-  mirror(-11, -9, 2.7, 4, 7.7, 8.3, 'plaster');
+  wall(-22, -11, 7.7, 8.3, 4, mirror);
+  wall(-9, -6, 7.7, 8.3, 4, mirror);
+  mirror(-11, -9, 2.7, 4, 7.7, 8.3, 'kalk', N);
   cap(-22, -6, 7.7, 8.3, 4, mirror);
 
   // Gebäude in der Mitte mit Tunnel
-  wall(-4, 4, -5, -1.4, 5, 'plaster', mirror);
-  B(-4, 4, 3, 5, -1.4, 1.4, 'plaster');
+  wall(-4, 4, -5, -1.4, 5, mirror);
+  B(-4, 4, 3, 5, -1.4, 1.4, 'kalk', N);
   cap(-4, 4, -5, 5, 5);
-  B(-4, 4, 0, 0.012, -1.4, 1.4, 'concrete', { collider: 'none' });
-  // angedeutete Fenster (dunkles Glas mit Betonsims)
+  // Pflaster um das Haus und als Weg durch den Tunnel (platz unten: wo Platten liegen)
+  B(-7, 7, 0, 0.02, -8, 8, 'pflaster', { collider: 'none', even: true });
+  mirror(-22, -7, 0, 0.02, -2, 2, 'pflaster', { collider: 'none', even: true });
+  // Fenster mit Sims (zu sehen: hofbau.js)
   for (const x of [-2.2, 2.2]) {
-    mirror(x - 0.6, x + 0.6, 3.1, 4.3, -5.03, -5.0, 'glass');
-    mirror(x - 0.7, x + 0.7, 2.98, 3.1, -5.12, -5.0, 'concrete');
+    mirror(x - 0.6, x + 0.6, 3.1, 4.3, -5.03, -5.0, 'glass', N);
+    mirror(x - 0.7, x + 0.7, 2.98, 3.1, -5.12, -5.0, 'concrete', N);
   }
 
   // Podest (Balkon) mit Treppe und Brüstung, im Westen der Südgasse bzw. gespiegelt im Osten der Nordgasse
-  mirror(-30, -18, 0, 2.4, 14.5, 20, 'concrete');
+  mirror(-30, -18, 0, 2.4, 14.5, 20, 'quader', N);
   for (let k = 0; k < 7; k++) {
-    mirror(-18 + 0.55 * k, -18 + 0.55 * (k + 1), 0, 2.1 - 0.3 * k, 16.3, 19.9, 'concrete', { collider: 'stair' });
+    mirror(-18 + 0.55 * k, -18 + 0.55 * (k + 1), 0, 2.1 - 0.3 * k, 16.3, 19.9, 'quader', { collider: 'stair', tint: [1, 0.95, 0.86] });
   }
-  mirror(-30, -18, 2.4, 3.45, 14.5, 14.8, 'concrete');
-  mirror(-18.3, -18, 2.4, 3.45, 14.8, 16.3, 'concrete');
+  mirror(-30, -18, 2.4, 3.45, 14.5, 14.8, 'kalk', BRUESTUNG);
+  mirror(-18.3, -18, 2.4, 3.45, 14.8, 16.3, 'kalk', BRUESTUNG);
 
   // Container mitten in den Gassen
-  mirror(-3, 3, 0, 2.6, 15, 17.5, 'metal');
+  mirror(-3, 3, 0, 2.6, 15, 17.5, 'metal', N);
   // niedrige Deckungsmauern
-  mirror(-12, -8, 0, 1.1, 12, 12.4, 'concrete');
-  mirror(-24, -20, 0, 1.1, -12.3, -11.9, 'concrete');
+  mirror(-12, -8, 0, 1.1, 12, 12.4, 'kalk', { form: FORM.stein });
+  mirror(-24, -20, 0, 1.1, -12.3, -11.9, 'kalk', { form: FORM.stein });
 
   // Uhrturm auf dem Haus in der Mitte
   clockTowerLayout(B);
@@ -111,8 +122,14 @@ const HOF = {
   // unsichtbare Rampen über den Treppen: [x unten, x oben, Höhe oben, z0, z1], gespiegelt
   ramps: [[-13.6, -18, 2.4, 16.3, 19.9]],
   layout: hofLayout,
-  // Teile, die keine Kästen sind (Zifferblätter, Zeiger, Glocke, Dach)
-  extras: (arena) => buildClockTower(arena.group, (m) => arena.materials.push(m)),
+  // Rechtecke [x0, x1, z0, z1], in denen das Pflaster liegt (boden.js)
+  platz: [[-6.6, 6.6, -7.6, 7.6], [-21.6, 21.6, -1.8, 1.8]],
+  // Häuser ringsum, Mauern, Balkon; dazu Zifferblätter, Zeiger, Glocke und Dach des Turms
+  extras: (arena) => {
+    hofBauen(arena);
+    buildClockTower(arena.group, (m) => arena.materials.push(m));
+  },
+  fertig: hofFertig,
   // Requisiten: [Modell, x, z, Drehung, Höhe], jeweils gespiegelt in die andere Hälfte
   props: [
     ['Crate_L', -12, -6.2, 0, 0], ['Crate_S', -12, -6.2, 0.3, 1.3], ['Crate_S', -13.25, -6.4, 0.1, 0],
@@ -545,7 +562,7 @@ export class Arena {
       const old = this.materials.find((m) => m.name === (blatt ? 'teile' : 'bau'));
       if (old) return old;
     }
-    const m = key === 'water' ? waterMaterial(this.map) : makeMaterial(this.assets, blatt ? 'teile' : kind);
+    const m = key === 'water' ? waterMaterial(this.map) : makeMaterial(this.assets, blatt ? 'teile' : kind, this.map);
     this.materials.push(m);
     return m;
   }

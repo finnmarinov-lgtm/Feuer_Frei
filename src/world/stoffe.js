@@ -73,7 +73,6 @@ function schlicht(assets, key, roughness) {
 // Materialien mit eigener Machart; alles andere bekommt unten die üblichen drei Texturen
 const STOFFE = {
   gras: grasBoden,
-  pflaster: pflasterBoden,
   kai: kaiBoden,
   mole: (assets) => kaiBoden(assets, MOLE),
   halle: (assets) => kaiBoden(assets, HALLE),
@@ -188,7 +187,9 @@ const STOFFE = {
   fliesen: (assets) => schlicht(assets, 'fliesen', 0.9),
 };
 
-export function makeMaterial(assets, key) {
+/** map: die Karte (nur fürs Pflaster: wo es liegt) */
+export function makeMaterial(assets, key, map = {}) {
+  if (key === 'pflaster') return pflasterBoden(assets, map.platz);
   if (STOFFE[key]) return STOFFE[key](assets);
   const t = assets.textures[MATS[key].tex];
   const m = new THREE.MeshStandardMaterial({
