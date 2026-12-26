@@ -121,19 +121,21 @@ function hausfront(K, T, Z, F, u0, u1, o, nr) {
 }
 
 /**
- * Bougainvillea an der Hauswand: Stamm vom Boden, der sich über Kopfhöhe teilt, daran Büschel aus gedrehten, nach vorn
- * geneigten Blättertafeln (bis 45 cm vor der Wand, alles Laub über 2,3 m)
+ * Bougainvillea an der Hauswand: Stamm vom Boden, der sich über Kopfhöhe teilt und unter den Fenstern entlangzieht, daran
+ * Büschel aus gedrehten Blättertafeln: bis Kopfhöhe flach an der Wand, darüber nach vorn geneigt (höchstens 45 cm)
  */
 function ranke(T, F, u, r) {
   const holz = [0.42, 0.36, 0.3], ast = (p, q, d) => balken(T, 'bohle', F.p(...p), F.p(...q), d, d, holz, { enden: false, ab: p[0], skala: 0.5 });
   const S = [[0.12, 0, 0.05], [0.05, 0.8, 0.04], [0.14, 1.6, 0.05], [0.04, 2.5, 0.06], [0.1, 3.3, 0.08]].map(([a, y, w]) => [u + a, y, w]);
   for (let i = 0; i < 4; i++) ast(S[i], S[i + 1], 0.07 - i * 0.009);
-  ast(S[3], [u - 0.7, 3.7, 0.07], 0.035);
-  ast(S[4], [u + 1.0, 3.9, 0.08], 0.035);
-  ast(S[4], [u - 0.1, 4.7, 0.08], 0.03);
-  for (const [du, y, g, w] of [[0.05, 2.95, 1.0, 0.1], [-0.55, 3.45, 0.95, 0.09], [0.6, 3.5, 1.1, 0.12], [1.15, 3.85, 0.95, 0.08], [0.1, 3.75, 1.2, 0.2], [-0.6, 4.1, 0.95, 0.12], [0.55, 4.3, 1.1, 0.14], [-0.15, 4.75, 1.0, 0.1], [0.35, 3.3, 0.8, 0.27], [-0.25, 4.25, 0.8, 0.26]]) {
+  ast([u + 0.16, 0, 0.09], [u + 0.02, 1.5, 0.05], 0.05);
+  ast(S[3], [u - 0.9, 3.55, 0.07], 0.035);
+  ast(S[3], [u + 1.3, 3.15, 0.08], 0.04);
+  ast([u + 1.3, 3.15, 0.08], [u + 2.4, 3.6, 0.07], 0.03);
+  ast(S[4], [u - 0.1, 4.5, 0.08], 0.03);
+  for (const [du, y, g, w] of [[-0.05, 1.35, 0.5, 0.03], [0.25, 1.85, 0.7, 0.03], [-0.1, 2.35, 0.85, 0.05], [0.5, 2.75, 1.0, 0.1], [-0.5, 2.95, 0.85, 0.08], [1.1, 3.05, 1.0, 0.1], [0.1, 3.25, 1.1, 0.2], [-0.9, 3.45, 0.75, 0.07], [1.75, 3.3, 0.9, 0.09], [0.7, 3.5, 1.0, 0.14], [2.35, 3.55, 0.7, 0.06], [-0.35, 3.95, 0.9, 0.1], [1.35, 2.75, 0.6, 0.2], [0.1, 4.45, 0.7, 0.06]]) {
     const a = (r() - 0.5) * 2.4, c = Math.cos(a) * g / 2, s = Math.sin(a) * g / 2, hell = 0.78 + 0.6 * w + r() * 0.1;
-    const P = (x, z) => F.p(u + du + x * c - z * s, y + x * s + z * c, w + 0.14 - 0.12 * ((x * s + z * c) / g) + x * 0.05);
+    const P = (x, z) => F.p(u + du + x * c - z * s, y + x * s + z * c, w + (y < 2.4 ? 0.02 : 0.14 - 0.12 * ((x * s + z * c) / g) + x * 0.05));
     tafel(T, 'ranke', [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], mal([0.95, 1, 0.9], hell), { spiegel: r() < 0.5 });
   }
 }
@@ -263,8 +265,16 @@ function podest(K, T, Q, B) {
   }
   for (const [G, a, b] of [[F, 0, F.len], [E, E.len - 1.8, E.len]]) bahn(T, 'gesims', b - a, (s, t) => G.p(a + s, 2.26 + t * 0.16, 0.012 + t * 0.03), STEIN, { ab: a });
   vier(B, [[-30, 2.404, 20], [-18, 2.404, 20], [-18, 2.404, 14.5], [-30, 2.404, 14.5]], [[0, 0], [5, 0], [5, 2.29], [0, 2.29]], [1.1, 1.0, 0.9]);
-  // Brüstung: Deckplatten
+  // Brüstung: verputztes Bruchsteinmäuerchen in der Farbe des Hauses, Deckplatten
   for (const r of [{ x0: -30, x1: -18, z0: 14.5, z1: 14.8 }, { x0: -18.3, x1: -18, z0: 14.8, z1: 16.3 }]) {
+    for (const s of ['n', 's', 'w', 'e']) {
+      const G = seite(r, s), n = Math.max(1, Math.round(G.len / 0.75)), su = Array.from({ length: n }, (_, i) => (i * G.len) / n);
+      const loch = (u) => { const q = Math.sin(u * 1.13 + r.z0 + (s === 'n' ? 0 : 2)) + 0.6 * Math.sin(u * 2.9 + 1); return Math.max(0, q - 0.55); };
+      flaeche(K, G, 0, G.len, 2.4, 3.4, [], {
+        su, sy: [2.52, 2.9, 3.2], ab: [0.13, 0.41], farbe: (u, y) => mal(SAND, (y < 2.45 ? 0.82 : 1) * (0.98 + 0.05 * Math.sin(u * 0.9))),
+        schaden: (u, y) => [Math.min(1, (y < 2.45 ? 0.55 : y > 3.3 ? 0.35 : 0) + loch(u) * (y < 3 ? 0.75 : 0.3)), y < 2.45 ? 0.6 : y > 3.3 ? 0.45 : 0.12],
+      });
+    }
     for (const s of ['n', 's', 'w', 'e']) { const G = seite(r, s); bahn(T, 'band', G.len + 0.05, (q, t) => G.p(q - 0.025, 3.36 + t * 0.095, 0.025), STEIN, { t1: 0.35 }); }
     const X = r.x1 - r.x0 > 1, len = X ? r.x1 - r.x0 : r.z1 - r.z0;
     bahn(T, 'band', len, (s, t) => (X ? [r.x0 + s, 3.455, r.z1 + 0.025 - t * 0.35] : [r.x1 + 0.025 - t * 0.35, 3.455, r.z1 - s]), STEIN, { kehr: !X });

@@ -34,7 +34,7 @@ import { FORM } from './orte.js';
 
 function hofLayout({ B, mirror }) {
   // leer: nur Kollision, das Aussehen baut hofbau.js (Hauswände, Mauern, Balkon, Haus in der Mitte)
-  const N = { form: LEER }, SOCKEL = { tint: [0.92, 0.87, 0.78] }, BRUESTUNG = { tint: [0.9, 0.85, 0.74] };
+  const N = { form: LEER }, SOCKEL = { tint: [0.92, 0.87, 0.78] };
   const wall = (x0, x1, z0, z1, h, add = B) => {
     add(x0, x1, 0, h, z0, z1, 'kalk', N);
     add(x0 - 0.05, x1 + 0.05, 0, 0.3, z0 - 0.05, z1 + 0.05, 'quader', SOCKEL);
@@ -83,8 +83,8 @@ function hofLayout({ B, mirror }) {
   for (let k = 0; k < 7; k++) {
     mirror(-18 + 0.55 * k, -18 + 0.55 * (k + 1), 0, 2.1 - 0.3 * k, 16.3, 19.9, 'quader', { collider: 'stair', tint: [1, 0.95, 0.86] });
   }
-  mirror(-30, -18, 2.4, 3.45, 14.5, 14.8, 'kalk', BRUESTUNG);
-  mirror(-18.3, -18, 2.4, 3.45, 14.8, 16.3, 'kalk', BRUESTUNG);
+  mirror(-30, -18, 2.4, 3.45, 14.5, 14.8, 'kalk', N);
+  mirror(-18.3, -18, 2.4, 3.45, 14.8, 16.3, 'kalk', N);
 
   // Container mitten in den Gassen
   mirror(-3, 3, 0, 2.6, 15, 17.5, 'metal', N);
