@@ -129,12 +129,14 @@ function artSpalte(m) {
 // ---------- Geometrie ----------
 // Anteil der Zweige, die gezeichnet werden (rund, Hecke, hoch): volle Büsche verdeckten eine hockende Figur fast ganz
 const DICHTE = [0.85, 0.72, 0.55];
+// ganz nah (ab Hoch) sind es mehr und feinere Zweige: dort stärker auslichten, damit auf jeder Stufe gleich viel zu sehen ist
+const DICHTE_NAH = [0.76, 0.71, 0.4];
 
 /**
  * Aus den Zweigkarten (buesche.glb: ein Punkt je Karte mit Spitze, Seite, Biegung und den Normalen der vier Ecken) ein
  * Netz spannen. reihen: Ecken längs; 3 = in der Mitte gebogen, nur von nahem.
  */
-function aufspannen(punkte, reihen, form) {
+function aufspannen(punkte, reihen, form, dichte) {
   const [halbB, halbT] = MASSE[form];
   const a = punkte.geometry.attributes;
   const F = a.position.array, S = a._spitze.array, Q = a._seite.array, K = a._art.array;
@@ -145,7 +147,7 @@ function aufspannen(punkte, reihen, form) {
     return [Math.hypot(m[0] / halbB, (m[1] / hoehe - 0.35) * 1.3, m[2] / halbT), k];
   }).sort((p, q) => q[0] - p[0]).map((p) => p[1])
     // innen ausgelichtet, damit man eine Figur im Busch noch so gut erkennt wie früher (gemessen, siehe DICHTE)
-    .filter((_, k, alle) => (k * 0.618034) % 1 >= 2 * (1 - DICHTE[form]) * (k / alle.length));
+    .filter((_, k, alle) => (k * 0.618034) % 1 >= 2 * (1 - dichte) * (k / alle.length));
   const n = reihe.length, ecken = n * reihen * 2;
   const pos = new Float32Array(ecken * 3), nor = new Int8Array(ecken * 4), uv = new Uint16Array(ecken * 2);
   const col = new Float32Array(ecken * 3), wind = new Uint8Array(ecken * 4), idx = new Uint16Array(n * (reihen - 1) * 6);
@@ -327,7 +329,7 @@ export function buildBushes(arena, list, r) {
     const karten = modell.getObjectByName(`${g.name}_${FEINHEIT[fein]}`), kern = modell.getObjectByName(`${g.name}_${FEINHEIT[fein]}_holz`);
     const art = new THREE.InstancedBufferAttribute(new Float32Array(g.zahl), 1);
     const farben = new THREE.InstancedBufferAttribute(new Float32Array(g.zahl * 3), 3);
-    const paar = [[aufspannen(karten, fein ? 2 : 3, g.kind), laub, laubSchatt], [teilen(kern.geometry), holz, holzSchatt]].map(([geo, mat, schatt], i) => {
+    const paar = [[aufspannen(karten, fein ? 2 : 3, g.kind, (fein ? DICHTE : DICHTE_NAH)[g.kind]), laub, laubSchatt], [teilen(kern.geometry), holz, holzSchatt]].map(([geo, mat, schatt], i) => {
       geo.setAttribute('aArt', art);
       const m = new THREE.InstancedMesh(geo, mat, g.zahl);
       m.name = i ? 'Insel_buschholz' : 'Insel_busch';
