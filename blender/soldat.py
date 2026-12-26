@@ -717,6 +717,25 @@ def m_schal_kopf(k):
     k.dunkel(stufe(z, 1.672, 1.685) * haut, 0.35)            # Schatten unter dem Helmrand
 
 
+WULST = Rohr([((0, -0.006, 1.496), 0.070, 0.064), ((0, -0.004, 1.505), 0.0815, 0.0745), ((0, -0.002, 1.522), 0.0865, 0.0810), ((0, 0.002, 1.540), 0.0825, 0.0790),
+              ((0, 0.004, 1.552), 0.0740, 0.0720), ((0, 0.004, 1.556), 0.062, 0.060)], start=-math.pi / 2)
+
+
+def schalwulst(U, V):
+    """Schlauchschal, am Hals zusammengeschoben: Wülste laufen schräg herum"""
+    P = WULST(U, V)
+    ph = V * 2.3 + 0.30 * np.sin(TAU * U + 0.6) + 0.12 * np.sin(TAU * 2 * U + 2.0)
+    r = norm(P * V3(1, 1, 0))
+    d = 0.0062 * (np.abs(np.sin(math.pi * ph)) - 0.62) * np.sin(math.pi * np.clip(V, 0, 1)) ** 0.7
+    return P + r * d[..., None] + V3(0, 0, 1) * (0.004 * np.sin(TAU * U + 2.2) * np.sin(math.pi * V))[..., None]
+
+
+def m_wulst(k):
+    k.grund(F['schal'], 0.95, 0.14, 0.18)
+    n = rausch(k.P * V3(1, 1, 2.0), 30, 61, 2)
+    k.h += 0.0016 * (1 - np.abs(np.sin(n * 11 + k.V * 6 + 2 * np.sin(TAU * k.U)))) ** 2
+
+
 def auge(k, x, z):
     """Augenpartie hinter dem Glas: Lid, Augapfel, Iris, Brauenschatten"""
     f = np.ones(x.shape + (3,)) * F['haut'] * 0.8
@@ -1035,6 +1054,7 @@ def bauen(falt):
     falt = dict(falt)
     for t in 'RL':
         gurte = [(hv(z), 0.024) for z in GURT_KNIE] + ([(hv(z), 0.028) for z in GURT_BEIN] if t == 'R' else [])
+        gurte.append((hv(0.224), 0.044))                 # Gummizug am Saum über dem Stiefel
         falt['hose' + t] = schnueren(falt['hose' + t], gurte, 0.84)
         falt['arm' + t] = schnueren(falt['arm' + t], [(BINDE, 0.046)], 0.60)
 
@@ -1071,10 +1091,11 @@ def bauen(falt):
     A = 'Ausruestung'
     stueck('Kopf', A, kopf, g_rumpf, m_schal_kopf, 0.52, 0.27, (kopf_u(16, 14), np.concatenate([np.linspace(0, 0.33, 5), np.linspace(0.33, 0.83, 13)[1:], [0.92, 1]])),
            (kopf_u(8, 7), np.array([0, 0.16, 0.30, 0.37, 0.47, 0.55, 0.60, 0.66, 0.74, 0.82, 1])), 1.55, zu=True, glatt=0)
+    stueck('Schal', A, schalwulst, g_rumpf, m_wulst, 0.50, 0.085, (np.linspace(0, 1, 25), np.linspace(0, 1, 12)), (np.linspace(0, 1, 13), np.linspace(0, 1, 6)), 1.0, zu=True, glatt=0)
     stueck('Glas', A, glas, fest('Head'), m_glas, 0.184, 0.046, (np.concatenate([[0, 0.012], np.linspace(0.012, 0.988, 15)[1:-1], [0.988, 1]]), [0, 0.04, 0.35, 0.65, 0.96, 1]),
            (np.array([0, 0.012, 0.2, 0.38, 0.5, 0.62, 0.8, 0.988, 1]), [0, 0.04, 0.96, 1]), 2.3, glatt=0)
     m2 = [spiegel]
-    kissen('Hoerer', A, eben((0.0835, -0.004, 1.618), (0, 1, 0.05), (0.10, 0, 1)), 0.066, 0.082, 0.026, fest('Head'), m_hoerer, (2, 3), (1, 1), 1.0, r=0.012, ecke=0.032, kopien=m2)
+    kissen('Hoerer', A, eben((0.0835, -0.004, 1.618), (0, 1, 0.05), (0.10, 0, 1)), 0.066, 0.082, 0.026, fest('Head'), m_hoerer, (2, 3), (2, 2), 1.0, r=0.012, ecke=0.032, kopien=m2)
     kissen('Schiene', A, auf_helm(-90, 66, 0.12), 0.115, 0.022, 0.010, fest('Head'), m_hart('schwarz', 0.5), (3, 1), (1, 1), 0.8, r=0.004, ecke=0.008, kopien=m2)
     kissen('Nachtsicht', A, auf_helm(0, 52), 0.048, 0.050, 0.012, fest('Head'), m_schnalle, (2, 2), (1, 1), 1.0, r=0.004, ecke=0.010)
     kissen('Gegengewicht', A, auf_helm(180, 78), 0.075, 0.048, 0.020, fest('Head'), m_stoff('tasche', saum=0.006), (2, 2), (1, 1), 0.9, r=0.008, ecke=0.012)
@@ -1110,7 +1131,7 @@ def bauen(falt):
     sr = [(0.092, 0.137, 1.345), (0.097, 0.133, 1.392), (0.103, 0.112, 1.436), (0.108, 0.062, 1.470), (0.110, 0.0, 1.483), (0.108, -0.062, 1.468), (0.103, -0.112, 1.432), (0.097, -0.134, 1.385), (0.092, -0.138, 1.340)]
     sn = [(0.35, 1, 0.05), (0.35, 0.95, 0.3), (0.25, 0.8, 0.75), (0.2, 0.4, 1), (0.22, 0, 1), (0.2, -0.4, 1), (0.25, -0.8, 0.75), (0.3, -0.95, 0.3), (0.3, -1, 0.05)]
     r = Riemen(sr, sn, 0.064, 0.016, ende=0.010)
-    stueck('Schultergurt', A, r, fest('Spine'), m_schulter, 0.088, r.lang, ([0, 0.18, 0.3, 0.7, 0.82, 1], r.linien(13)), ([0, 0.25, 0.75, 1], r.linien(7)), 0.8, kopien=m2, glatt=0)
+    stueck('Schultergurt', A, r, fest('Spine'), m_schulter, 0.088, r.lang, ([0, 0.18, 0.3, 0.7, 0.82, 1], r.linien(13)), ([0, 0.25, 0.75, 1], r.linien(10)), 0.8, kopien=m2, glatt=0)
     kissen('Rucksack', A, tasche_hinten(hint, 0, -0.012), 0.228, 0.290, 0.050, fest('Spine'), m_ruecken, (5, 5), (3, 3), 0.9, r=0.022, ecke=0.03)
     seit = um_leib(lambda z: np.interp(z, [1.09, 1.23, 1.4], [0.185, 0.196, 0.2]), lambda z: 0.129 + 0 * z, 0.002, 183, 1.205)
     kissen('Funktasche', A, seit, 0.066, 0.115, 0.034, fest('Spine'), m_ifak, (2, 2), (1, 1), 0.8, r=0.008, ecke=0.008)
