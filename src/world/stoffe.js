@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { T } from './parts.js';
+import { WAND_FARBE, WAND_FRAG_PARS, WAND_NORMAL } from './haeuserglsl.js';
 import { KACHEL, grasBoden, pflasterBoden } from './boden.js';
 
 // Stoffe der Arena: aus welcher Textur, wie groß gekachelt, welcher Klang bei Schritten und Treffern (MATS), und wie
@@ -13,17 +14,30 @@ export const MATS = {
   pflaster: { tex: 'pflaster', tile: 3.0, surface: 'stone' },
   sandstone: { tex: 'sandstone_blocks_08', tile: 2.6, surface: 'stone' },
   plaster: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
-  // Kalkputz (Insel): nur die Helligkeit des Putzes, die Farbe kommt aus tint (weiß, ocker, rosa ...)
-  kalk: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
+  // Oberflächen der Häuser (blender/haeuser.py). Kalkputz (Insel): die Farbe kommt aus tint (weiß, ocker, rosa ...),
+  // darunter Bruchstein, wo der Putz ab ist
+  kalk: { tex: 'haeuser/putz', tile: 3.0, surface: 'stone' },
+  quader: { tex: 'haeuser/quader', tile: 3.0, surface: 'stone' },
+  ziegel: { tex: 'haeuser/ziegel', tile: 2.4, surface: 'stone' },
+  bretter: { tex: 'haeuser/bretter', tile: 2.4, surface: 'wood' },
+  fliesen: { tex: 'haeuser/fliesen', tile: 2.4, surface: 'stone' },
+  // Bauteile auf einem Blatt (Läden, Türen, Gewände, Säcke ...), haeuser.js
+  teile: { tex: 'haeuser/blatt', surface: 'stone' },
   concrete: { tex: 'concrete_floor_worn_001', tile: 2.2, surface: 'stone' },
   metal: { tex: 'rusty_corrugated_iron', tile: 2.4, surface: 'metal' },
-  // gestrichenes Trapezblech: nur das Relief der Wellblech-Textur, Farbe aus tint
-  sheet: { tex: 'rusty_corrugated_iron', tile: 2.4, surface: 'metal' },
+  // gestrichenes Trapezblech: Farbe aus tint, Rost aus der Textur
+  sheet: { tex: 'haeuser/blech', tile: 2.4, surface: 'metal' },
   // glatter Anstrich ohne Textur (Regale, Stapler, Geländer), die Farbe kommt aus tint
   paint: { surface: 'metal' },
   glass: { surface: 'stone' },
   lamp: { surface: 'metal' },
 };
+
+/** Farbe und Relief, sonst nichts (Verschattung steckt schon im Farbbild) */
+function schlicht(assets, key, roughness) {
+  const t = assets.textures[MATS[key].tex];
+  return new THREE.MeshStandardMaterial({ name: key, map: t.diff, normalMap: t.nor, roughness, metalness: 0, vertexColors: true });
+}
 
 // Materialien mit eigener Machart; alles andere bekommt unten die üblichen drei Texturen
 const STOFFE = {
@@ -43,25 +57,63 @@ const STOFFE = {
     return new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...T.yellow), roughness: 0.55, metalness: 0.25 });
   },
   kalk(assets) {
-    const t = assets.textures[MATS.kalk.tex];
-    const m = new THREE.MeshStandardMaterial({
-      name: 'kalk', map: t.diff, normalMap: t.nor, roughnessMap: t.arm, aoMap: t.arm, roughness: 1, metalness: 0,
-      vertexColors: true,
-    });
+    const t = assets.textures[MATS.kalk.tex], b = assets.textures['haeuser/bruch'];
+    const m = new THREE.MeshStandardMaterial({ name: 'kalk', map: t.diff, normalMap: t.nor, roughness: 0.94, metalness: 0, vertexColors: true });
+    const uniforms = { uHaft: { value: t.arm }, uBruch: { value: b.diff }, uBruchNor: { value: b.nor } };
     m.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
-  float lum = dot(texture2D(map, vMapUv).rgb, vec3(0.299, 0.587, 0.114));
-  diffuseColor.rgb *= mix(0.74, lum * 2.44, 0.6);
-#endif`);
+      Object.assign(sh.uniforms, uniforms);
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 aux;\nvarying vec2 vAux;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vAux = aux;');
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>\nuniform sampler2D uBruchNor;\n${WAND_FRAG_PARS}`)
+        // die Farbe des Anstrichs gilt nur für den Putz, nicht für die Steine darunter: hier schon einrechnen
+        .replace('#include <map_fragment>', '  diffuseColor.rgb = wandFarbe(texture2D(map, vMapUv).rgb, vMapUv, vColor.rgb);')
+        .replace('#include <color_fragment>', '#undef USE_COLOR\n#include <color_fragment>')
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${WAND_NORMAL}`);
     };
     m.customProgramCacheKey = () => 'kalk';
-    m.userData.simple = { luma: 2.44 };
+    m.userData.simple = {
+      zusatz: { vertPars: 'attribute vec2 aux;\nvarying vec2 vAux;', vert: 'vAux = aux;', fragPars: WAND_FRAG_PARS, farbe: WAND_FARBE, uniforms },
+    };
     return m;
   },
   sheet(assets) {
     const t = assets.textures[MATS.sheet.tex];
-    return new THREE.MeshStandardMaterial({ normalMap: t.nor, roughness: 0.5, metalness: 0.3, vertexColors: true });
+    const m = new THREE.MeshStandardMaterial({ name: 'blech', map: t.diff, normalMap: t.nor, roughness: 0.55, metalness: 0.15, vertexColors: true });
+    // Rost (Alpha der Textur) behält seine Farbe, der Lack bekommt die aus tint
+    const rost = (tex, ton) => `mix(${tex}.rgb * 1.6, ${tex}.rgb * 1.3 * ${ton}, clamp(${tex}.a * 1.25 - 0.25, 0.0, 1.0))`;
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <map_fragment>', `  vec4 lack = texture2D(map, vMapUv);\n  diffuseColor.rgb = ${rost('lack', 'vColor.rgb')};`)
+        .replace('#include <color_fragment>', '#undef USE_COLOR\n#include <color_fragment>')
+        // Wellen (32 je Kachel) laufen aus, bevor sie schmaler als etwa zwei Bildpunkte werden: sonst flimmern sie als Streifen
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  normal = normalize(mix(normal, nonPerturbedNormal, smoothstep(0.14, 0.42, fwidth(vMapUv.x) * 32.0)));`);
+    };
+    m.customProgramCacheKey = () => 'blech';
+    // ohne Relief: Wellen als schwache helle und dunkle Streifen, die genauso auslaufen
+    m.userData.simple = {
+      zusatz: {
+        farbe: `  float welle = 1.0 - smoothstep(0.1, 0.36, fwidth(vUvS.x) * 32.0);
+  albedo = ${rost('tex', 'vBase.rgb')} * (1.0 + 0.2 * welle * sin(vUvS.x * 201.06));`,
+      },
+    };
+    return m;
   },
+  teile(assets) {
+    const t = assets.textures[MATS.teile.tex];
+    const m = new THREE.MeshStandardMaterial({
+      name: 'teile', map: t.diff, normalMap: t.nor, roughness: 0.82, metalness: 0, vertexColors: true, alphaTest: 0.5,
+    });
+    // für map.js: Schattierung wie Wände, nicht wie Laub
+    m.userData.wand = true;
+    return m;
+  },
+  ziegel: (assets) => schlicht(assets, 'ziegel', 0.88),
+  bretter: (assets) => schlicht(assets, 'bretter', 0.9),
+  quader: (assets) => schlicht(assets, 'quader', 0.95),
+  fliesen: (assets) => schlicht(assets, 'fliesen', 0.72),
 };
 
 export function makeMaterial(assets, key) {

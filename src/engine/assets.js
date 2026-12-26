@@ -15,7 +15,7 @@ const PAKETE = {
   boden: { textures: ['gras', 'trocken', 'weg', 'pflaster'] },
   baeume: { models: ['baeume'], textures: ['baeume'] },
   buesche: { models: ['buesche'], textures: ['kalkfels'] },
-  haeuser: { models: [], textures: [] },
+  haeuser: { textures: ['putz', 'bruch', 'quader', 'ziegel', 'bretter', 'blech', 'fliesen', 'blatt'].map((n) => `haeuser/${n}`) },
   landschaft: { models: [], textures: [] },
   himmel: { models: [], textures: [] },
   effekte: { models: [], textures: [] },
@@ -28,7 +28,18 @@ export const MODELS = Object.values(PAKETE).flatMap((p) => p.models || []);
 const FEIN = {
   'baeume/diff': 3,
   'baeume/nor': 3,
+  'haeuser/putz/diff': 3,
+  'haeuser/putz/nor': 3,
+  'haeuser/bruch/diff': 3,
+  'haeuser/bruch/nor': 3,
+  'haeuser/ziegel/diff': 3,
+  'haeuser/ziegel/nor': 3,
+  'haeuser/blatt/diff': 3,
+  'haeuser/blatt/nor': 3,
 };
+
+// Endung der Bilder: Texturen der Häuser sind WebP (halb so groß, das Blatt mit den Bauteilen hat Alpha)
+const endung = (id) => (id.startsWith('haeuser/') ? 'webp' : 'jpg');
 
 /**
  * Texturen passend zur Grafikstufe: ab Hoch bzw. Ultra die feinen Fassungen nachladen und in dieselbe Textur einsetzen
@@ -38,13 +49,14 @@ export async function refine(assets, level) {
   assets.fine ||= new Map();
   const loader = new THREE.ImageLoader();
   await Promise.all(Object.entries(FEIN).map(async ([key, from]) => {
-    const [id, kind] = key.split('/');
+    const cut = key.lastIndexOf('/');
+    const id = key.slice(0, cut), kind = key.slice(cut + 1);
     const t = assets.textures[id]?.[kind];
     if (!t) return;
     let f = assets.fine.get(key);
     if (!f) assets.fine.set(key, (f = { small: t.image, big: null, on: false, want: false }));
     f.want = level >= from;
-    if (f.want && !f.big) f.big = await loader.loadAsync(`${BASE}textures/${id}/${kind}_fein.jpg`).catch(() => null);
+    if (f.want && !f.big) f.big = await loader.loadAsync(`${BASE}textures/${id}/${kind}_fein.${endung(id)}`).catch(() => null);
     if (f.want === f.on || (f.want && !f.big)) return;
     f.on = f.want;
     // andere Größe: alte Textur auf der Grafikkarte erst freigeben
@@ -73,7 +85,8 @@ export async function loadAssets(renderer, onProgress) {
   const jobs = [];
   for (const id of TEXTURE_SETS) {
     const dir = `${BASE}textures/${id}/`;
-    jobs.push(Promise.all([tex(dir + 'diff.jpg', true), tex(dir + 'nor.jpg', false), tex(dir + 'arm.jpg', false)])
+    const e = endung(id);
+    jobs.push(Promise.all([tex(`${dir}diff.${e}`, true), tex(`${dir}nor.${e}`, false), tex(`${dir}arm.${e}`, false)])
       .then(([diff, nor, arm]) => { textures[id] = { diff, nor, arm }; }));
   }
 

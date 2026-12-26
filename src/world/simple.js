@@ -54,7 +54,9 @@ varying vec4 vBase;
 attribute float SIMPLE_BLENDE;
 varying float vBlende;
 #endif
+// ZUSATZ_VERT_PARS
 void main() {
+  // ZUSATZ_VERT
   #ifdef SIMPLE_BLENDE
   vBlende = SIMPLE_BLENDE;
   #endif
@@ -111,6 +113,7 @@ ${SHADE_FRAG_PARS}
 #ifdef SIMPLE_BLENDE
 varying float vBlende;
 #endif
+// ZUSATZ_FRAG_PARS
 void main() {
   #ifdef SIMPLE_BLENDE
   ${BLENDE_FRAG}
@@ -133,6 +136,7 @@ void main() {
   #ifdef SIMPLE_MAP
   albedo *= tex.rgb;
   #endif
+  // ZUSATZ_FARBE
   float sh = 1.0;
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_PCF)
   vec3 c = vDirectionalShadowCoord[0].xyz;
@@ -159,6 +163,16 @@ void main() {
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
+
+/**
+ * Eigene Farbrechnung eines Materials (material.userData.simple.zusatz): vertPars, vert, fragPars, farbe (setzt albedo aus tex,
+ * vUvS und vBase), uniforms. So sehen z. B. abgeplatzter Putz und Rost auch auf "Sehr niedrig" richtig aus (stoffe.js).
+ */
+function mitZusatz(code, z) {
+  if (!z) return code;
+  return code.replace('// ZUSATZ_VERT_PARS', () => z.vertPars || '').replace('// ZUSATZ_VERT', () => z.vert || '')
+    .replace('// ZUSATZ_FRAG_PARS', () => z.fragPars || '').replace('// ZUSATZ_FARBE', () => z.farbe || '');
+}
 
 const cache = new WeakMap();
 
@@ -193,10 +207,11 @@ export function simpleMaterial(full) {
       uColor: { value: new THREE.Vector3(full.color.r, full.color.g, full.color.b) },
       map: { value: full.map },
       ...extra.boden,
+      ...extra.zusatz?.uniforms,
     },
     // Pflanzen bewegen sich im Wind wie im normalen Material (wind.js)
-    vertexShader: full.userData.wind ? windVertex(VERT, full.userData.wind) : VERT,
-    fragmentShader: FRAG,
+    vertexShader: full.userData.wind ? windVertex(VERT, full.userData.wind) : mitZusatz(VERT, extra.zusatz),
+    fragmentShader: mitZusatz(FRAG, extra.zusatz),
     lights: true,
     fog: true,
     vertexColors: !!full.vertexColors,

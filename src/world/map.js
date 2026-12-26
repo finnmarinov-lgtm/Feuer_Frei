@@ -483,7 +483,7 @@ export class Arena {
     this._placeProps();
     // Schattierung in Ecken und unter Dächern (shade.js); das Laub bleibt, wie es ist
     this.textures.push(buildShade(this));
-    for (const o of this.group.children) if (o.isMesh) (o.material.alphaTest ? snowLeaves : shadeMaterial)(o.material);
+    for (const o of this.group.children) if (o.isMesh) (o.material.alphaTest && !o.material.userData.wand ? snowLeaves : shadeMaterial)(o.material);
     if (this.simple) this.setSimple(true);
     // nichts davon bewegt sich: die Lage nicht in jedem Bild neu rechnen (Zeiger und Glocke des Uhrturms
     // stellen sich selbst, siehe clocktower.js)
@@ -532,7 +532,13 @@ export class Arena {
   }
 
   _material(key) {
-    const m = key === 'water' ? waterMaterial(this.map) : makeMaterial(this.assets, key);
+    // Bauteile der Häuser liegen in mehreren Haufen (teile_dorf, klein_dorf ...), alle mit demselben Material
+    const kind = key.split('_')[0];
+    if (kind === 'teile' || kind === 'klein') {
+      const old = this.materials.find((m) => m.name === 'teile');
+      if (old) return old;
+    }
+    const m = key === 'water' ? waterMaterial(this.map) : makeMaterial(this.assets, kind === 'klein' ? 'teile' : kind);
     this.materials.push(m);
     return m;
   }
@@ -567,7 +573,9 @@ export class Arena {
         const k = b.even ? 0.96 + rand() * 0.02 : b.mat === 'paint' ? 0.96 + rand() * 0.05 : 0.9 + rand() * 0.14;
         const t = b.tint || [1, 1, 1];
         const from = acc.pos.length / 3;
-        pushBox(acc, b.min, b.max, MATS[b.mat]?.tile ?? 1, [t[0] * k, t[1] * k, t[2] * k]);
+        // form: eigene Gestalt statt eines glatten Kastens (haeuser.js: Säcke, Steine, Balken; Hauswände baut es selbst)
+        if (b.form) b.form(acc, b, [t[0] * k, t[1] * k, t[2] * k]);
+        else pushBox(acc, b.min, b.max, MATS[b.mat]?.tile ?? 1, [t[0] * k, t[1] * k, t[2] * k]);
         if (grp) grp.parts.push({ mat: b.mat, from, to: acc.pos.length / 3 });
       }
       if (b.collider === 'none') continue;
@@ -581,13 +589,19 @@ export class Arena {
     this._addRamps();
     this._buildRails();
     this._buildWater();
+    // extras darf in dieselben Geometrien schreiben (haeuser.js), das spart Zeichenaufrufe
+    this.byMat = byMat;
     this.map.extras?.(this);
+    this.byMat = null;
     for (const [key, acc] of Object.entries(byMat)) {
+      if (!acc.pos.length) continue;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(acc.pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(acc.nrm, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(acc.uv, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(acc.col, 3));
+      // je Ecke: wie viel Putz ab ist, wie schmutzig (stoffe.js, kalk)
+      if (acc.aux) g.setAttribute('aux', new THREE.Float32BufferAttribute(acc.aux, 2));
       g.setIndex(acc.idx);
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, this._material(key));
@@ -602,10 +616,11 @@ export class Arena {
     }
     for (const { kind, min, max, parts, colliders } of groups.values()) {
       this.breakables.add({
-        kind, parts, colliders, y: min[1], h: max[1] - min[1],
+        kind, parts: parts.filter((p) => p.mesh && p.to > p.from), colliders, y: min[1], h: max[1] - min[1],
         x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2,
       });
     }
+    this.map.fertig?.(this);
     this._buildGround();
   }
 
