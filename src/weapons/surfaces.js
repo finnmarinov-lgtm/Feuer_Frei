@@ -79,18 +79,6 @@ export function applySurfaces(models, sets) {
       m.needsUpdate = true;
     });
   }
-  // Uniform der Spielerfigur: Stoff. Uniform und Helm malt das Spiel ohnehin je in einem eigenen
-  // Zeichenaufruf (Teamfarbe, Skins), die Textur kostet also keinen weiteren. Skins behalten das Relief.
-  models.soldier?.traverse((o) => {
-    const m = o.material;
-    if (!o.isMesh || m?.name !== 'Uniform' || !o.geometry.attributes.uv || done.has(m)) return;
-    done.add(m);
-    m.map = tex('stoff', 'col', 1);
-    m.roughnessMap = m.metalnessMap = tex('stoff', 'arm', 1);
-    m.normalMap = tex('stoff', 'nor', 1);
-    m.normalScale.set(0.45, 0.45);
-    m.needsUpdate = true;
-  });
 }
 
 /**

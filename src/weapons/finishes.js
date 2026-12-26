@@ -187,6 +187,12 @@ const SHINE = {
   stripes: [0.1, 0.5], carbon: [0.55, 0.32], plasma: [0.3, 0.3], crystal: [0.9, 0.08],
 };
 
+const FALTEN = /* glsl */ `
+  #ifdef USE_AOMAP
+    float ffFalte = texture2D(aoMap, vAoMapUv).r;
+    diffuseColor.rgb *= 0.35 + 0.65 * ffFalte;
+  #endif`;
+
 const cache = new Map();
 
 /**
@@ -207,10 +213,18 @@ export function finishMaterial(base, id, scale = 22) {
   m.roughnessMap = null;
   m.vertexColors = false;
   m.color.set(0xffffff);
+  // Spielfigur: Das Muster ersetzt die Bemalung, Falten und Nähte kommen aus dem Verdeckungsbild (rot) zurück
+  const falten = base.userData.falten ? FALTEN : '';
   if (f.kind === 'metal' || f.kind === 'paint') {
     m.color.copy(hex(f.color));
     m.metalness = f.kind === 'metal' ? 1 : 0.15;
     m.roughness = f.rough;
+    if (falten) {
+      m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${falten}`);
+      };
+      m.customProgramCacheKey = () => 'ff-falten';
+    }
   } else {
     [m.metalness, m.roughness] = SHINE[f.kind];
     const colors = (f.colors || ['#000', '#000', '#000', '#000']).map(hex);
@@ -233,10 +247,11 @@ export function finishMaterial(base, id, scale = 22) {
   {
     vec3 p = vFfPos * uFfScale;
     ${PATTERN[kind]}
-  }`)
+  }
+${falten}`)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += ffGlow;');
     };
-    m.customProgramCacheKey = () => `ff-${kind}${digital ? '-d' : ''}`;
+    m.customProgramCacheKey = () => `ff-${kind}${digital ? '-d' : ''}${falten ? '-f' : ''}`;
   }
   m.needsUpdate = true;
   cache.set(key, m);
