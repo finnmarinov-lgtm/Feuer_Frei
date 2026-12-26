@@ -18,7 +18,7 @@ const PAKETE = {
   haeuser: { textures: ['putz', 'bruch', 'quader', 'ziegel', 'bretter', 'blech', 'fliesen', 'blatt'].map((n) => `haeuser/${n}`) },
   landschaft: { models: [], textures: [] },
   himmel: { models: [], textures: [] },
-  effekte: { models: [], textures: [] },
+  effekte: { bilder: ['effekte/atlas_klein.webp', 'effekte/marken.webp', 'effekte/marken_nor.webp'] },
 };
 export const TEXTURE_SETS = Object.values(PAKETE).flatMap((p) => p.textures || []);
 export const MODELS = Object.values(PAKETE).flatMap((p) => p.models || []);

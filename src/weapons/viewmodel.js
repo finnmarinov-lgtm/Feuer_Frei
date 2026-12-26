@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ITEMS, KNIFE_SKINS, WEAPONS } from '../config.js';
-import { muzzleTexture, sparkTexture } from '../effects/textures.js';
+import { sparkTexture } from '../effects/textures.js';
+import { muendungsfeuer } from '../effects/muendung.js';
 import { mergeByMaterial } from '../engine/merge.js';
 import { applyFinish } from './finishes.js';
 import { itemMesh } from './items.js';
@@ -212,21 +213,7 @@ export class Viewmodel {
     this.onToss = null;
     this.reloadTilt = { ...RELOAD_TILT };
 
-    // Mündungsfeuer: zwei Längsflächen und eine Frontfläche
-    const mat = new THREE.MeshBasicMaterial({
-      map: muzzleTexture(), color: new THREE.Color(3, 2.4, 1.6), transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    });
-    this.flash = new THREE.Group();
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-    this.flash.add(front);
-    for (const r of [0, Math.PI / 2]) {
-      const side = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 1.6).rotateX(Math.PI / 2).translate(0, 0, -0.6), mat);
-      side.rotation.z = r;
-      this.flash.add(side);
-    }
-    this.flash.traverse((o) => { o.frustumCulled = false; });
-    this.flash.visible = false;
+    this.flash = muendungsfeuer(1.5);
     this.flashLight = new THREE.PointLight(0xffb060, 0, 1.2, 2);
     scene.add(this.flashLight);
 
@@ -475,7 +462,7 @@ export class Viewmodel {
     this.kickRot += kick[1];
     this.flashT = def.anim === 'shotgun' ? 0.06 : 0.045;
     this.flash.visible = true;
-    this.flash.rotation.z = Math.random() * Math.PI;
+    this.flash.userData.wurf();
     this.inspectT = -1;
     if (def.slide) this.slideBack = 1;
     if (def.rocket) this.setRound(false);

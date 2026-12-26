@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { KNIFE_SKINS, MOVE, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
 import { GROUP, groups } from '../engine/physics.js';
 import { flattenParts, skinParts, worldMaterial } from '../engine/merge.js';
-import { muzzleTexture } from '../effects/textures.js';
+import { muendungsfeuer } from '../effects/muendung.js';
 import { applyFinish } from '../weapons/finishes.js';
 import { PAINT, emptyLooks, skinOf } from './cosmetics.js';
 import { mixHeli, mixPlane, unpackHeli, unpackPlane } from './plane.js';
@@ -170,11 +170,7 @@ export class RemotePlayer {
       }
       this.weapons[id] = this._weaponModel(def, def.model, def.anim);
     }
-    this.flash = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: muzzleTexture(), color: new THREE.Color(3, 2.3, 1.4), transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }));
-    this.flash.visible = false;
+    this.flash = muendungsfeuer(1.6);
 
     // Trefferzonen in Ruhelage an die Gelenke hängen, damit sie jede Bewegung mitmachen
     this.hitboxes = [];
@@ -400,8 +396,8 @@ export class RemotePlayer {
     this.kick = def.anim === 'shotgun' || def.anim === 'sniper' || def.anim === 'launcher' ? 1 : 0.5;
     this.flashT = 0.05;
     this.flash.visible = true;
-    this.flash.material.rotation = Math.random() * Math.PI;
-    this.flash.scale.setScalar({ pistol: 0.25, sniper: 0.5, shotgun: 0.55, launcher: 0.75 }[def.anim] ?? 0.38);
+    this.flash.userData.wurf();
+    this.flash.scale.setScalar({ pistol: 0.25, sniper: 0.48, shotgun: 0.5, launcher: 0.7 }[def.anim] ?? 0.36);
   }
 
   /** kurzer Stoß nach vorne (Messer, Granatenwurf) */
