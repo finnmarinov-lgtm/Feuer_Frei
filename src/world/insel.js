@@ -4,7 +4,7 @@ import { BOX, T, container, spawns } from './parts.js';
 import { buildFlora, seeded } from './flora.js';
 import { bodenKarte } from './bodenkarte.js';
 import { TEIL, gegend, tafel, vier } from './hausbau.js';
-import { FORM } from './orte.js';
+import { FORM, ruine, schutt } from './orte.js';
 import { LEER, haeuserBauen, haeuserFertig } from './haeuser.js';
 import { PLATZ } from './bodenglsl.js';
 import { pflasterStufe } from './boden.js';
@@ -33,7 +33,7 @@ const C = {
   slab: [1.6, 1.6, 1.55],
   blue: [0.1, 0.3, 0.55], green: [0.15, 0.35, 0.22], teal: [0.1, 0.42, 0.45], ox: [0.45, 0.14, 0.08],
   olive: [0.36, 0.4, 0.27], khaki: [0.55, 0.49, 0.34], straw: [0.8, 0.66, 0.34], wood: [0.36, 0.25, 0.15], base: [0.74, 0.73, 0.7],
-  tile: [0.62, 0.27, 0.15], tileDark: [0.48, 0.2, 0.12], slate: [0.3, 0.32, 0.35], barn: [1.02, 0.56, 0.44],
+  tile: [0.62, 0.27, 0.15], tileDark: [0.48, 0.2, 0.12], slate: [0.3, 0.32, 0.35], barn: [1.06, 0.8, 0.62],
   grey: [0.6, 0.6, 0.58], stone: [0.93, 0.92, 0.89], red: [0.72, 0.12, 0.08],
 };
 
@@ -269,7 +269,8 @@ function ruinWall(B, axis, a0, c0, c1, heights) {
     if (h <= 0) return;
     const u0 = a0 + i * 2, u1 = u0 + 2;
     // niedrige Reste fallen unter dem Panzer, die hohen Burgmauern halten
-    const o = h < 3 ? { brk: 'wall', grp: ++GROUPS, tint: C.stone } : { tint: C.stone };
+    const form = ruine(axis === 'x', heights[i - 1] || 0, heights[i + 1] || 0);
+    const o = h < 3 ? { brk: 'wall', grp: ++GROUPS, tint: C.stone, form } : { tint: C.stone, form };
     if (axis === 'x') B(u0, u1, 0, h, c0, c1, 'quader', o);
     else B(c0, c1, 0, h, u0, u1, 'quader', o);
   });
@@ -455,7 +456,7 @@ function inselLayout({ B }) {
     { tint: C.cream, shutter: C.green, gable: 1.8, inner: [['x', 1, 7]] });
   house(B, -70, -54, 12, 26, 6.0, {
     w: [[7, 4, 'gate']], e: [[7, 4, 'gate']], n: [[4, 1.4, 'high'], [12, 1.4, 'high']], s: [[8, 1.2, 'door']],
-  }, { mat: 'bretter', tint: C.barn, gable: 2.6, ridge: 'x', dunkel: true, kamin: false });
+  }, { mat: 'bretter', tint: C.barn, gable: 2.6, ridge: 'x', dunkel: true, kamin: false, boden: 'bretter', floor: [0.92, 0.84, 0.72] });
   // Heu: in der Scheune gestapelt und draußen
   for (const [x, z, y] of [[-68, 14.5, 0], [-66.6, 14.5, 0], [-68, 14.5, 0.8], [-58, 23.2, 0], [-56.6, 23.2, 0], [-57.3, 23.2, 0.8],
     [-74, 30, 0], [-72.6, 30, 0], [-50, 8, 0], [-50, 9.4, 0], [-50, 8.7, 0.8]]) {
@@ -474,7 +475,7 @@ function inselLayout({ B }) {
   house(B, -40, -35, -84, -79, 7.5, { s: [[2.5, 1.1, 'door']], n: [[2.5, 0.6, 'slit']], w: [[2.5, 0.6, 'slit']], e: [[2.5, 0.6, 'slit']] },
     { mat: 'quader', tint: C.stone, roof: C.stone, crenel: true });
   for (const [x, z, w, h] of [[-33, -77, 1.4, 0.7], [-31.5, -74, 1.0, 0.5], [-38, -73, 1.6, 0.9], [-29.5, -81, 1.2, 1.0], [-44.5, -78, 1.3, 0.6]]) {
-    B(x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2, 'quader', { tint: C.stone });
+    B(x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2, 'quader', { tint: C.stone, form: schutt });
   }
   LOOT.push([-31, -80, 0], [-40, -75, 0]);
 
