@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { plattenTextur } from './boden.js';
+import { plattenTextur, platzWerte } from './boden.js';
 import { PLATTEN_GLSL, WIESE_GLSL, v3 } from './bodenglsl.js';
 import { FARBE, KARTE } from './bodenkarte.js';
 import { laubTextur } from './laub.js';
@@ -393,7 +393,7 @@ export class Grass {
       for (const m of Object.values(this.meshes)) m.visible = false;
       return;
     }
-    this.u ||= { uKarteA: { value: null }, uKarteB: { value: null }, uSonne: { value: null }, uPlatten: { value: plattenTextur(this.g.assets) }, uCam: { value: new THREE.Vector2() }, uVor: { value: new THREE.Vector2(0, -1) } };
+    this.u ||= { uKarteA: { value: null }, uKarteB: { value: null }, uSonne: { value: null }, uPlatten: { value: plattenTextur(this.g.assets) }, uPlatz: platzWerte(), uCam: { value: new THREE.Vector2() }, uVor: { value: new THREE.Vector2(0, -1) } };
     this.u.uKarteA.value = karte.a;
     this.u.uKarteB.value = karte.b;
     const halme = [0, 1].map((k) => this._mesh(`Halme${k}`, HALM_VERT, EINFACH_FRAG));

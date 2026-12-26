@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { BOX, T, container, forklift, spawns } from './parts.js';
+import { BOX, T, forklift, spawns } from './parts.js';
+import { LEER } from './haeuser.js';
+import { hafenBauen } from './hafenbau.js';
+import { stufe } from './stahlbau.js';
 
 // ---------- Hafen ----------
 // Große, offene Karte für 3 gegen 3 und 4 gegen 4: eine Mole (88 x 59 m zum Laufen) mit Wasser an
@@ -15,7 +18,7 @@ import { BOX, T, container, forklift, spawns } from './parts.js';
 
 // Farben (Tönung der Texturen bzw. Anstrich)
 const H = {
-  brick: [1.0, 0.64, 0.52], plaster: [1.0, 0.95, 0.86], crane: [0.72, 0.46, 0.06],
+  plaster: [0.84, 0.81, 0.73], crane: [0.72, 0.46, 0.06],
   dark: [0.08, 0.08, 0.09], steel: [0.33, 0.35, 0.37], cab: [0.7, 0.1, 0.07], gate: [0.2, 0.3, 0.26],
 };
 // Containerfarben, der Reihe nach vergeben
@@ -26,7 +29,19 @@ const PAINT = [
 ];
 const { long: L, short: S, tiny: S10, w: W, level: LV } = BOX;
 
+// alle Seecontainer der Karte für hafenbau.js (füllt hafenLayout)
+let KISTEN = [];
+/** nur Kollision: Das Aussehen baut hafenbau.js */
+const leer = (add) => (x0, x1, y0, y1, z0, z1, mat, o) => add(x0, x1, y0, y1, z0, z1, mat, { ...o, form: LEER });
+
 function hafenLayout({ B, mirror, cap }) {
+  KISTEN = [];
+  const lB = leer(B), lm = leer(mirror);
+  const container = (add, x, z, len, ax, y, c, door = 1) => {
+    const [w, d] = ax ? [len, W] : [W, len];
+    (add === mirror ? lm : lB)(x, x + w, y, y + BOX.h, z, z + d, 'sheet', { tint: c });
+    KISTEN.push({ R: { x0: x, x1: x + w, z0: z, z1: z + d }, y, c, ax, door, nr: KISTEN.length, beide: add === mirror, unten: y > 1 && y % LV > 0.1 });
+  };
   // ---- Mole: Boden (nur Kollision, gezeichnet wird er extra), Kaimauern, Kante, Poller ----
   B(-47, 47, -1, 0, -30, 30, 'ground');
   mirror(-46.9, 46.9, -2.6, 0, 30, 30.35, 'concrete');
@@ -34,29 +49,21 @@ function hafenLayout({ B, mirror, cap }) {
   // unsichtbare Wand vor der Kante, nur für Spieler (Kugeln und Granaten fliegen hindurch)
   mirror(-44, 44, 0, 3, 29.5, 29.8, null, { collider: 'clip' });
   for (let x = -40; x <= 40; x += 8) {
-    mirror(x - 0.19, x + 0.19, 0.2, 0.78, 29.88, 30.26, 'paint', { tint: H.dark });
-    mirror(x - 0.25, x + 0.25, 0.78, 0.86, 29.82, 30.32, 'paint', { tint: H.dark });
+    lm(x - 0.19, x + 0.19, 0.2, 0.78, 29.88, 30.26, 'paint', { tint: H.dark });
+    lm(x - 0.25, x + 0.25, 0.78, 0.86, 29.82, 30.32, 'paint', { tint: H.dark });
   }
   // Fender aus Gummi außen an der Kaimauer
   for (const x of [-36, -20, -4, 12, 28]) mirror(x - 1.1, x + 1.1, -1.15, -0.3, 30.35, 30.6, 'paint', { tint: H.dark, collider: 'none' });
 
   // ---- Speicher aus Backstein hinter den Startpunkten ----
   // (steht 5 cm über die Kaimauer hinaus, damit keine Flächen aufeinanderliegen)
-  mirror(-47, -44, -2.6, 11, -30.4, 30.4, 'sandstone', { tint: H.brick });
+  mirror(-47, -44, -2.6, 11, -30.4, 30.4, 'backstein');
   cap(-47, -44, -30.4, 30.4, 11, mirror);
-  for (const z of [-27, -18, -9, 9, 18, 27]) mirror(-44, -43.7, 0, 11, z - 0.45, z + 0.45, 'sandstone', { tint: H.brick });
-  for (const z of [-22.5, -13.5, -4.5, 4.5, 13.5, 22.5]) {
-    for (const [y0, y1] of [[4.4, 6.4], [7.8, 9.8]]) {
-      if (y0 < 7 && Math.abs(z) < 6) continue;
-      mirror(-44.02, -43.97, y0, y1, z - 1.2, z + 1.2, 'glass', { collider: 'none' });
-      mirror(-44.04, -43.88, y0 - 0.14, y0, z - 1.35, z + 1.35, 'concrete', { collider: 'none' });
-      mirror(-44.03, -43.94, y1, y1 + 0.28, z - 1.35, z + 1.35, 'concrete', { collider: 'none' });
-    }
-  }
-  // Ladetor hinter dem Startpunkt
-  mirror(-44.03, -43.96, 0, 4.4, -3.2, 3.2, 'sheet', { tint: H.gate, collider: 'none' });
-  mirror(-44.05, -43.9, 4.4, 4.7, -3.4, 3.4, 'concrete', { collider: 'none' });
-  for (const z of [-3.4, 3.2]) mirror(-44.05, -43.9, 0, 4.4, z, z + 0.2, 'concrete', { collider: 'none' });
+  for (const z of [-27, -18, -9, 9, 18, 27]) mirror(-44, -43.7, 0, 11, z - 0.45, z + 0.45, 'backstein');
+  // Gurtgesims und Kranzgesims mit Zahnschnitt (über Kopfhöhe, ohne Kollision); Fenster und Ladetor baut hafenbau.js
+  mirror(-44, -43.9, 6.72, 6.96, -30.4, 30.4, 'backstein', { collider: 'none' });
+  mirror(-44, -43.82, 10.62, 11, -30.4, 30.4, 'backstein', { collider: 'none' });
+  for (let z = -30; z < 30.2; z += 0.6) mirror(-44, -43.88, 10.44, 10.62, z, z + 0.3, 'backstein', { collider: 'none' });
 
   // ---- Container ----
   let n = 0;
@@ -111,7 +118,7 @@ function hafenLayout({ B, mirror, cap }) {
   // ---- Treppe auf den Ausguck (Container im Stapelfeld), aus Stahl, seitlich zu ----
   for (let k = 0; k < 10; k++) {
     const x1 = -9 - 0.5 * k;
-    mirror(x1 - 0.5, x1, 0, 2.6 * (1 - (k + 0.5) / 10), 13.1, 14.5, 'paint', { tint: H.steel, collider: 'stair' });
+    mirror(x1 - 0.5, x1, 0, 2.6 * (1 - (k + 0.5) / 10), 13.1, 14.5, 'bau', { tint: H.steel, collider: 'stair', form: stufe });
   }
   for (const [z0, z1] of [[12.98, 13.1], [14.5, 14.62]]) mirror(-14, -9, 0, 3.8, z0, z1, null, { collider: 'clip' });
   for (const z of [13.03, 14.53]) {
@@ -123,54 +130,42 @@ function hafenLayout({ B, mirror, cap }) {
   // ---- Sattelzug auf der Kranbahn: Auflieger mit Container, davor die Zugmaschine (nach +X) ----
   const truck = (x0, z0) => {
     const z1 = z0 + 2.5;
-    mirror(x0, x0 + 12.2, 0.95, 1.25, z0 + 0.3, z1 - 0.3, 'paint', { tint: H.dark });
+    lm(x0, x0 + 12.2, 0.95, 1.25, z0 + 0.3, z1 - 0.3, 'paint', { tint: H.dark });
     // unter dem Auflieger nur für Spieler zu: Kugeln fliegen zwischen den Rädern durch
     mirror(x0, x0 + 12.2, 0, 0.95, z0, z1, null, { collider: 'clip' });
     container(mirror, x0 + 0.005, z0 + 0.03, L, true, 1.25, PAINT[3], -1);
     for (const x of [x0 + 0.7, x0 + 1.75, x0 + 2.8]) {
-      for (const [a, b] of [[z0, z0 + 0.55], [z1 - 0.55, z1]]) mirror(x - 0.48, x + 0.48, 0, 0.96, a, b, 'paint', { tint: H.dark });
+      for (const [a, b] of [[z0, z0 + 0.55], [z1 - 0.55, z1]]) lm(x - 0.48, x + 0.48, 0, 0.96, a, b, 'paint', { tint: H.dark });
     }
-    for (const z of [z0 + 0.5, z1 - 0.6]) mirror(x0 + 8.6, x0 + 8.7, 0, 0.95, z, z + 0.1, 'paint', { tint: H.dark, collider: 'none' });
-    mirror(x0 + 10.6, x0 + 15, 0.45, 0.95, z0 + 0.35, z1 - 0.35, 'paint', { tint: H.dark });
-    mirror(x0 + 12.4, x0 + 15, 0.95, 3.35, z0, z1, 'paint', { tint: H.cab });
+    lm(x0 + 10.6, x0 + 15, 0.45, 0.95, z0 + 0.35, z1 - 0.35, 'paint', { tint: H.dark });
+    lm(x0 + 12.4, x0 + 15, 0.95, 3.35, z0, z1, 'paint', { tint: H.cab });
     for (const x of [x0 + 11.6, x0 + 14.25]) {
-      for (const [a, b] of [[z0 - 0.02, z0 + 0.5], [z1 - 0.5, z1 + 0.02]]) mirror(x - 0.5, x + 0.5, 0, 1.0, a, b, 'paint', { tint: H.dark });
+      for (const [a, b] of [[z0 - 0.02, z0 + 0.5], [z1 - 0.5, z1 + 0.02]]) lm(x - 0.5, x + 0.5, 0, 1.0, a, b, 'paint', { tint: H.dark });
     }
-    mirror(x0 + 14.99, x0 + 15.02, 2.05, 3.05, z0 + 0.18, z1 - 0.18, 'glass', { collider: 'none' });
-    for (const [a, b] of [[z0 - 0.02, z0 + 0.01], [z1 - 0.01, z1 + 0.02]]) mirror(x0 + 13.6, x0 + 14.8, 2.05, 2.95, a, b, 'glass', { collider: 'none' });
-    mirror(x0 + 15, x0 + 15.06, 1.05, 1.85, z0 + 0.45, z1 - 0.45, 'paint', { tint: H.dark, collider: 'none' });
   };
   truck(-22.5, 4.4);
 
   // ---- Portalkran über der Mitte: vier Beine auf Fahrwerken, oben Träger und Laufkatze mit
   // Kabine, darunter hängt ein Container ----
   for (const x of [-6.5, 5.5]) {
-    mirror(x, x + 1, 0.9, 15.6, 8.4, 9.4, 'paint', { tint: H.crane });
-    mirror(x - 0.8, x + 1.8, 0, 0.9, 8.3, 9.5, 'paint', { tint: H.dark });
+    lm(x, x + 1, 0.9, 15.6, 8.4, 9.4, 'paint', { tint: H.crane });
+    lm(x - 0.8, x + 1.8, 0, 0.9, 8.3, 9.5, 'paint', { tint: H.dark });
   }
-  mirror(-6.5, 6.5, 15.6, 16.8, 8.4, 9.4, 'paint', { tint: H.crane });
-  mirror(-6.3, -5.7, 16.8, 17.6, -9.4, 9.4, 'paint', { tint: H.crane });
-  B(-6.5, 6.5, 17.6, 18.5, -1.5, 1.5, 'paint', { tint: H.crane });
-  B(-1.1, 1.1, 15.2, 17.6, -1, 1, 'paint', { tint: PAINT[4] });
-  B(-1.13, 1.13, 15.6, 16.9, -1.03, 1.03, 'glass', { collider: 'none' });
-  for (const z of [0.86, -0.94]) mirror(4.46, 4.54, 9.3, 17.6, z, z + 0.08, 'paint', { tint: H.dark, collider: 'none' });
-  B(-6.2, 6.2, 9.02, 9.3, -1.32, 1.32, 'paint', { tint: H.crane });
+  lm(-6.5, 6.5, 15.6, 16.8, 8.4, 9.4, 'paint', { tint: H.crane });
+  lm(-6.3, -5.7, 16.8, 17.6, -9.4, 9.4, 'paint', { tint: H.crane });
+  lB(-6.5, 6.5, 17.6, 18.5, -1.5, 1.5, 'paint', { tint: H.crane });
+  lB(-1.1, 1.1, 15.2, 17.6, -1, 1, 'paint', { tint: PAINT[4] });
+  lB(-6.2, 6.2, 9.02, 9.3, -1.32, 1.32, 'paint', { tint: H.crane });
   container(B, -L / 2, -W / 2, L, true, 6.4, PAINT[1]);
 
   // ---- Hafenmeisterei: flaches Haus, auf dem Dach eine Brüstung (stehend schaut man darüber,
   // geduckt ist man dahinter geschützt), Treppe an der Westseite ----
-  mirror(-27, -20, 0, 3.45, -22, -17, 'plaster', { tint: H.plaster });
+  mirror(-27, -20, 0, 3.45, -22, -17, 'kalk', { tint: H.plaster });
   mirror(-27.1, -19.9, 3.45, 3.6, -22.1, -16.9, 'concrete');
-  mirror(-27.1, -19.9, 3.6, 4.9, -17.1, -16.9, 'plaster', { tint: H.plaster });
-  mirror(-27.1, -19.9, 3.6, 4.9, -22.1, -21.9, 'plaster', { tint: H.plaster });
-  mirror(-20.1, -19.9, 3.6, 4.9, -21.9, -17.1, 'plaster', { tint: H.plaster });
-  mirror(-27.1, -26.9, 3.6, 4.9, -20.15, -17.1, 'plaster', { tint: H.plaster });
-  for (const x of [-25.4, -22.2]) {
-    mirror(x - 0.8, x + 0.8, 1.1, 2.4, -17.02, -16.96, 'glass', { collider: 'none' });
-    mirror(x - 0.8, x + 0.8, 1.1, 2.4, -22.04, -21.98, 'glass', { collider: 'none' });
-  }
-  mirror(-20.02, -19.96, 1.1, 2.4, -21.3, -20.1, 'glass', { collider: 'none' });
-  mirror(-20.03, -19.96, 0, 2.2, -19.1, -17.9, 'sheet', { tint: H.gate, collider: 'none' });
+  mirror(-27.1, -19.9, 3.6, 4.9, -17.1, -16.9, 'kalk', { tint: H.plaster });
+  mirror(-27.1, -19.9, 3.6, 4.9, -22.1, -21.9, 'kalk', { tint: H.plaster });
+  mirror(-20.1, -19.9, 3.6, 4.9, -21.9, -17.1, 'kalk', { tint: H.plaster });
+  mirror(-27.1, -26.9, 3.6, 4.9, -20.15, -17.1, 'kalk', { tint: H.plaster });
   for (let k = 0; k < 14; k++) {
     const x1 = -27.1 - 0.5 * k;
     mirror(x1 - 0.5, x1, 0, 3.6 * (1 - (k + 0.5) / 14), -21.75, -20.25, 'concrete', { collider: 'stair' });
@@ -183,12 +178,11 @@ function hafenLayout({ B, mirror, cap }) {
   }
 
   // ---- Gabelstapler am Bombenplatz, Lichtmasten ----
-  forklift(mirror, -16, -15.5);
+  forklift(lm, -16, -15.5);
   for (const [x, z] of [[-36, 23.5], [-14, 23.5], [0, 21.6], [-28, -25], [-9, -25]]) {
-    mirror(x - 0.3, x + 0.3, 0, 0.45, z - 0.3, z + 0.3, 'concrete');
-    mirror(x - 0.12, x + 0.12, 0.45, 13, z - 0.12, z + 0.12, 'paint', { tint: H.steel });
-    mirror(x - 0.9, x + 0.9, 13, 13.28, z - 0.35, z + 0.35, 'paint', { tint: H.dark });
-    mirror(x - 0.8, x + 0.8, 12.96, 13, z - 0.27, z + 0.27, 'lamp', { collider: 'none' });
+    lm(x - 0.3, x + 0.3, 0, 0.45, z - 0.3, z + 0.3, 'concrete');
+    lm(x - 0.12, x + 0.12, 0.45, 13, z - 0.12, z + 0.12, 'paint');
+    lm(x - 0.9, x + 0.9, 13, 13.28, z - 0.35, z + 0.35, 'paint');
   }
 }
 
@@ -220,6 +214,8 @@ export const HAFEN = {
     [-34.1, 1.0, -27.1, 4.6, -21.8], [-34.1, 1.0, -27.1, 4.6, -20.2],
   ],
   layout: hafenLayout,
+  stahl: true,
+  extras: (arena) => hafenBauen(arena, KISTEN),
   props: [
     // am Startpunkt
     ['Crate_L', -42.8, -5.6, 0.05, 0], ['Crate_S', -42.7, -5.5, 0.3, 1.3], ['Crate_S', -41.3, -6.3, 0.1, 0],

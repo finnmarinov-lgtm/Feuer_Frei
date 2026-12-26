@@ -17,43 +17,36 @@ const BELL_TOP = 19.1; // Aufhängung der Glocke (Unterkante des Balkens)
 const BELL_H = 1.9;
 const BELL_R = 1.0; // Radius am Rand unten
 const ROOF_Y = 19.8; // Unterkante des Spitzdachs
-const BRICK = [0.95, 0.7, 0.58];
+const BRICK = [1, 1, 1];
 const CREAM = [1.0, 0.97, 0.9];
 
 export function clockTowerLayout(B) {
-  const brick = { tint: BRICK };
-  B(-2.45, 2.45, ROOF, 5.6, -2.45, 2.45, 'concrete');
-  B(-2.2, 2.2, 5.6, 12.6, -2.2, 2.2, 'sandstone', brick);
+  // Backstein mit Werkstein, die feine Gliederung baut hofbau.js (turm)
+  const brick = { tint: BRICK }, stein = { tint: [0.98, 0.93, 0.84] };
+  B(-2.45, 2.45, ROOF, 5.6, -2.45, 2.45, 'quader', stein);
+  B(-2.2, 2.2, 5.6, 12.6, -2.2, 2.2, 'backstein', brick);
   // Eckpfeiler und schmale Fenster, damit der Schaft nicht wie ein glatter Klotz wirkt
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const [x0, x1] = sx > 0 ? [1.9, 2.32] : [-2.32, -1.9];
       const [z0, z1] = sz > 0 ? [1.9, 2.32] : [-2.32, -1.9];
-      B(x0, x1, 5.6, 12.6, z0, z1, 'sandstone', brick);
+      B(x0, x1, 5.6, 12.6, z0, z1, 'backstein', brick);
     }
   }
-  for (const s of [-1, 1]) {
-    const a = s > 0 ? 2.2 : -2.23;
-    B(-0.3, 0.3, 7.6, 10.4, a, a + 0.03, 'glass', { collider: 'none' });
-    B(a, a + 0.03, 7.6, 10.4, -0.3, 0.3, 'glass', { collider: 'none' });
-    const c = s > 0 ? 2.2 : -2.32;
-    B(-0.42, 0.42, 7.48, 7.6, c, c + 0.12, 'concrete', { collider: 'none' });
-    B(c, c + 0.12, 7.48, 7.6, -0.42, 0.42, 'concrete', { collider: 'none' });
-  }
-  B(-2.42, 2.42, 12.6, 12.9, -2.42, 2.42, 'concrete');
+  B(-2.42, 2.42, 12.6, 12.9, -2.42, 2.42, 'quader', stein);
   // Uhrgeschoss, Gesims und Glockenstube mit vier Eckpfeilern
-  B(-FACE, FACE, 12.9, 16.1, -FACE, FACE, 'plaster', { tint: CREAM });
+  B(-FACE, FACE, 12.9, 16.1, -FACE, FACE, 'kalk', { tint: CREAM });
   // Gesims schmal und ohne Brüstung, Glocke hoch aufgehängt: vom Boden aus sieht man sie ab gut
   // 18 m Abstand (näher dran verdeckt das Gesims sie). Spitze bei 23,4 m, die F-22 fliegt 29 m hoch.
-  B(-2.45, 2.45, 16.1, 16.4, -2.45, 2.45, 'concrete');
+  B(-2.45, 2.45, 16.1, 16.4, -2.45, 2.45, 'quader', stein);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const [x0, x1] = sx > 0 ? [1.75, 2.35] : [-2.35, -1.75];
       const [z0, z1] = sz > 0 ? [1.75, 2.35] : [-2.35, -1.75];
-      B(x0, x1, 16.4, 19.4, z0, z1, 'sandstone', brick);
+      B(x0, x1, 16.4, 19.4, z0, z1, 'backstein', brick);
     }
   }
-  B(-2.55, 2.55, 19.4, ROOF_Y, -2.55, 2.55, 'concrete');
+  B(-2.55, 2.55, 19.4, ROOF_Y, -2.55, 2.55, 'quader', stein);
   B(-2.35, 2.35, BELL_TOP, 19.4, -0.12, 0.12, 'paint', { tint: T.dark, collider: 'none' });
   // nur Kollision: Spitzdach (grob) und Glocke
   B(-2.3, 2.3, ROOF_Y, ROOF_Y + 1.6, -2.3, 2.3, null, { surface: 'stone' });

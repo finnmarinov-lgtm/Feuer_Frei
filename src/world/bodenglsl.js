@@ -43,8 +43,6 @@ vec3 bodenNah(vec2 p) {
   return bFarbe(A, kc, ${v3(FARBE.mittel)}, ${v3(FARBE.erde.map((v, i) => (v + FARBE.weg[i]) / 2))}) * mix(gras, vec3(d.g * 2.0), kc);
 }`;
 
-const rechteck = ([x0, x1, z0, z1]) => `min(min(p.x - (${f(x0)}), ${f(x1)} - p.x), min(p.y - (${f(z0)}), ${f(z1)} - p.y))`;
-
 /**
  * Platten des Dorfplatzes. In uPlatten steht für jede Platte ihre Mitte (1/128 Kachel) und ihr Halbmesser, bei Fugen die der
  * nächsten Platte. So bekommt jede Platte ihren eigenen Zufall, obwohl sich das Bild alle 4 m wiederholt, und am Rand
@@ -52,8 +50,11 @@ const rechteck = ([x0, x1, z0, z1]) => `min(min(p.x - (${f(x0)}), ${f(x1)} - p.x
  */
 export const PLATTEN_GLSL = /* glsl */ `
 uniform sampler2D uPlatten;
+// zwei Rechtecke, in denen Platten liegen: x0, x1, z0, z1
+uniform vec4 uPlatz[2];
+float imRechteck(vec2 p, vec4 r) { return min(min(p.x - r.x, r.y - p.x), min(p.y - r.z, r.w - p.y)); }
 // Abstand zum Rand des Platzes (m), innen positiv
-float platzInnen(vec2 p) { return max(${rechteck(PLATZ[0])}, ${rechteck(PLATZ[1])}); }
+float platzInnen(vec2 p) { return max(imRechteck(p, uPlatz[0]), imRechteck(p, uPlatz[1])); }
 // Zufall der Platte an dieser Stelle (0 bis 1); -2: Fuge; -1: hier liegt keine, der Boden darunter ist zu sehen
 float platte(vec2 p) {
   vec2 uv = vec2(p.x, -p.y) * ${f(1 / PFLASTER)};

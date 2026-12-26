@@ -11,7 +11,7 @@ const PAKETE = {
   waffen: { models: ['wolf', 'luchs', 'falke', 'keiler', 'adler', 'natter', 'kobra', 'karambit', 'butterfly', 'nashorn', 'habicht', 'he', 'flash', 'smoke', 'brand'] },
   spiel: { models: ['crates', 'target', 'props', 'soldier', 'ammo'] },
   geraet: { models: ['hornisse', 'f22', 'bomber', 'atombombe', 'drohne', 'heli', 'panzer', 'transport', 'chute'] },
-  arena: { textures: ['sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001', 'rusty_corrugated_iron'] },
+  arena: { textures: ['sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001', 'rusty_corrugated_iron', 'arenen/kasten', 'arenen/blatt', 'arenen/backstein'] },
   boden: { textures: ['gras', 'trocken', 'weg', 'pflaster'], bilder: ['boden/nah.jpg', 'pflaster/platten.png', 'wiese/kraut.webp'] },
   baeume: { models: ['baeume'], textures: ['baeume'] },
   buesche: { models: ['buesche'], textures: ['kalkfels'] },
@@ -39,10 +39,14 @@ const FEIN = {
   'haeuser/blatt/diff': 3,
   'haeuser/blatt/nor': 3,
   'pflaster/diff': 3,
+  'arenen/kasten/diff': 3,
+  'arenen/kasten/nor': 3,
+  'arenen/blatt/diff': 3,
+  'arenen/blatt/nor': 3,
 };
 
-// Endung der Bilder: Texturen der Häuser sind WebP (halb so groß, das Blatt mit den Bauteilen hat Alpha)
-const endung = (id) => (id.startsWith('haeuser/') ? 'webp' : 'jpg');
+// Endung der Bilder: Texturen der Häuser und Arenen sind WebP (halb so groß, das Blatt mit den Bauteilen hat Alpha)
+const endung = (id) => (/^(haeuser|arenen)\//.test(id) ? 'webp' : 'jpg');
 
 /**
  * Texturen passend zur Grafikstufe: ab Hoch bzw. Ultra die feinen Fassungen nachladen und in dieselbe Textur einsetzen
