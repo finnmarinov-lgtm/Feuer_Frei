@@ -346,5 +346,5 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
     syncSimple();
   };
 
-  return { setGround, sun, viewSun, sunDir, envMap, setShadows, followShadow, bakeFar, tick, sky: skyBox, bounce, syncSimple };
+  return { setGround, sun, fern, viewSun, sunDir, envMap, setShadows, followShadow, bakeFar, tick, sky: skyBox, bounce, syncSimple };
 }

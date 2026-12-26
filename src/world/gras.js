@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { plattenTextur } from './boden.js';
 import { PLATTEN_GLSL, WIESE_GLSL, v3 } from './bodenglsl.js';
 import { FARBE, KARTE } from './bodenkarte.js';
@@ -40,6 +41,7 @@ ${PLATTEN_GLSL}
 attribute vec4 spot;
 uniform sampler2D uKarteA;
 uniform sampler2D uKarteB;
+uniform sampler2D uSonne;
 uniform vec2 uCam;
 uniform vec2 uVor;
 uniform vec2 uL;
@@ -53,9 +55,6 @@ uniform vec3 uGlare;
 #if NUM_DIR_LIGHTS > 1
 struct DirectionalLight { vec3 direction; vec3 color; };
 uniform DirectionalLight directionalLights[ NUM_DIR_LIGHTS ];
-#endif
-#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_PCF)
-uniform highp sampler2DShadow directionalShadowMap[ NUM_DIR_LIGHT_SHADOWS ];
 #endif
 float zufall(float s) { return fract(s * 57.31 + spot.x * 13.7 + spot.y * 7.9); }
 // Wo steht dieses Stück gerade? Liefert, wie weit es ausgewachsen ist (am Rand seiner Kachel 0)
@@ -78,19 +77,12 @@ float wolken(vec2 p) {
   float n = sin(p.x * 1.07 + 0.6) * sin(p.y * 0.93 + 2.1) + 0.5 * sin(p.x * 2.3 + p.y * 1.7) * sin(p.y * 2.9 - p.x * 0.8 + 1.0);
   return smoothstep(-0.05, 0.75, n);
 }
-// Schatten aus der nahen Karte, außerhalb aus der festen für die ganze Insel (environment.js)
+// Wie viel Sonne am Boden ankommt (_sonnenKarte), dazu die ziehenden Wolken aus look.js
 float sonne(vec3 p) {
-  float s = 1.0;
-  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_PCF)
-  vec3 c = (directionalShadowMatrix[0] * vec4(p, 1.0)).xyz;
-  c.z += directionalLightShadows[0].shadowBias;
-  if (c.x > 0.01 && c.x < 0.99 && c.y > 0.01 && c.y < 0.99 && c.z > 0.0 && c.z < 1.0) s = textureLod(directionalShadowMap[0], c, 0.0);
-  #if NUM_DIR_LIGHT_SHADOWS > 1
-  vec3 f = (directionalShadowMatrix[1] * vec4(p, 1.0)).xyz;
-  if (c.x <= 0.01 || c.x >= 0.99 || c.y <= 0.01 || c.y >= 0.99) s = textureLod(directionalShadowMap[1], vec3(f.xy, f.z + directionalLightShadows[1].shadowBias), 0.0);
+  float s = textureLod(uSonne, aufKarte(p.xz), 0.0).r;
+  #if NUM_DIR_LIGHTS > 1 && NUM_DIR_LIGHT_SHADOWS > 1
   vec3 w = directionalLights[1].color;
-  if (w.z > 0.0) s *= 1.0 - w.z * wolken(f.xy * vec2(4.4, 3.2) + w.xy);
-  #endif
+  if (w.z > 0.0) s *= 1.0 - w.z * wolken((directionalShadowMatrix[1] * vec4(p, 1.0)).xy * vec2(4.4, 3.2) + w.xy);
   #endif
   return s;
 }
@@ -297,6 +289,24 @@ void main() {
   ${ENDE}
 }`;
 
+// Feste Schattenkarte auf den Boden der Insel gelegt, von oben gesehen
+const SONNE_FRAG = /* glsl */ `
+uniform highp sampler2DShadow uSchatten;
+uniform mat4 uZurKarte;
+uniform float uAbstand;
+varying vec2 vUv;
+void main() {
+  vec2 p = (vUv - 0.5) * ${KARTE.span.toFixed(1)};
+  vec3 c = (uZurKarte * vec4(p.x, 0.12, p.y, 1.0)).xyz;
+  c.z += uAbstand;
+  float s = 0.0;
+  for (int i = 0; i < 9; i++) {
+    vec2 o = (vec2(float(i % 3), float(i / 3)) - 1.0) * 0.11;
+    s += textureLod(uSchatten, c + (uZurKarte * vec4(o.x, 0.0, o.y, 0.0)).xyz, 0.0);
+  }
+  gl_FragColor = vec4(s / 9.0, 0.0, 0.0, 1.0);
+}`;
+
 /** ein Büschel: je Halm ein Streifen mit teile Abschnitten; position = (Seite, Höhe 0 bis 1, 0), halm = (Richtung, Zufall) */
 function bueschel(je, teile) {
   const pos = [], halm = [], idx = [];
@@ -377,7 +387,7 @@ export class Grass {
       for (const m of Object.values(this.meshes)) m.visible = false;
       return;
     }
-    this.u ||= { uKarteA: { value: null }, uKarteB: { value: null }, uPlatten: { value: plattenTextur(this.g.assets) }, uCam: { value: new THREE.Vector2() }, uVor: { value: new THREE.Vector2(0, -1) } };
+    this.u ||= { uKarteA: { value: null }, uKarteB: { value: null }, uSonne: { value: null }, uPlatten: { value: plattenTextur(this.g.assets) }, uCam: { value: new THREE.Vector2() }, uVor: { value: new THREE.Vector2(0, -1) } };
     this.u.uKarteA.value = karte.a;
     this.u.uKarteB.value = karte.b;
     const halme = [0, 1].map((k) => this._mesh(`Halme${k}`, HALM_VERT, EINFACH_FRAG));
@@ -421,6 +431,36 @@ export class Grass {
     }
     // gleich an, damit die Shader mit übersetzt werden
     for (const m of Object.values(this.meshes)) m.visible = m.userData.da;
+  }
+
+  /**
+   * Sonne und Schatten am Boden als Bild von oben, neu nach jedem Zeichnen der festen Schatten (game.js). Die Halme
+   * schlagen darin nach statt in der Schattenkarte selbst: Vergleichen im Vertex-Shader (sampler2DShadow) brachte auf
+   * NVIDIA den Grafikprozess von Chrome zum Absturz (26.12.2026), und ein einfaches Bild ist auch billiger.
+   */
+  sonnenKarte() {
+    if (!this.on) return;
+    const { renderer, quality } = this.g.renderer, env = this.g.env, licht = quality.staticShadows ? env.sun : env.fern;
+    const tiefe = licht.shadow.map?.depthTexture;
+    if (!tiefe) return;
+    const n = ['sehrniedrig', 'niedrig', 'mittel'].includes(this.level) ? 1024 : 2048;
+    if (this.sonne?.width !== n) {
+      this.sonne?.dispose();
+      this.sonne = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, depthBuffer: false });
+    }
+    this.zeichner ||= new FullScreenQuad(new THREE.ShaderMaterial({
+      name: 'Sonnenkarte', uniforms: { uSchatten: { value: null }, uZurKarte: { value: new THREE.Matrix4() }, uAbstand: { value: 0 } },
+      vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SONNE_FRAG, depthTest: false, depthWrite: false,
+    }));
+    const u = this.zeichner.material.uniforms;
+    u.uSchatten.value = tiefe;
+    u.uZurKarte.value.copy(licht.shadow.matrix);
+    u.uAbstand.value = licht.shadow.bias;
+    const vorher = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.sonne);
+    this.zeichner.render(renderer);
+    renderer.setRenderTarget(vorher);
+    this.u.uSonne.value = this.sonne.texture;
   }
 
   /** Blumen, Ähren, Laub und Zweige (blender/wiese.py); auch für das Lavendelfeld (feld.js) */

@@ -446,6 +446,7 @@ export class Game {
     this.env.bakeFar(true);
     this.renderer.bakeShadows();
     this.env.bakeFar(false);
+    this.grass.sonnenKarte();
     for (const fn of this.arena.bakes) fn(false);
     for (const o of hide) o.visible = true;
   }
