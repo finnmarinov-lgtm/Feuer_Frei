@@ -29,8 +29,13 @@ const HALTUNG = {
   pistole: { a: [0.42, -0.10, -0.90], n: [0.90, 0.10, 0.42] },
   frei: { a: [0.62, 0.30, -0.72], n: [0.70, 0.05, 0.62], punkt: [-0.05, 1.235, -0.30] },
 };
+// weiteste Stelle der linken Hand an langen Waffen (Meter vor dem Griff, vorne = -z)
+const VORN = -0.255;
 // Magazintasche vor dem Bauch: Da holt die linke Hand beim Nachladen das neue Magazin
 const TASCHE = [-0.03, 1.19, -0.23];
+
+// wo die linke Hand liegt, wenn die Figur tot auf dem Rücken liegt (im Oberkörper, hinten = Boden)
+const LIEGT = [-0.46, 0.10, 0.05];
 
 const formen = new WeakMap();
 
@@ -151,7 +156,9 @@ export class Figur {
     this.stoffe = {};
     this.fein = [];
     this.grob = [];
-    for (const m of root.children.filter((c) => c.isMesh)) {
+    const netze = [];
+    root.traverse((o) => { if (o.isMesh) netze.push(o); });
+    for (const m of netze) {
       const [name, art] = m.name.split('_');
       const stoff = (this.stoffe[name] ||= m.material.clone());
       this.nor ||= stoff.normalMap;
@@ -182,6 +189,12 @@ export class Figur {
     this.stufe = this.schau ? 4 : neu;
     this.auffrischen();
     if (this.stufe < 3) this.nah(false);
+  }
+
+  /** Waffe wieder in die normale Haltung (nach dem Tod) */
+  aufstehen() {
+    this.n.anchor.position.copy(this.ankerRuhe);
+    this.n.anchor.rotation.set(0, 0, 0);
   }
 
   /** nach jedem Wechsel von Skin oder Stufe: Bilder passend an die gerade benutzten Materialien hängen */
@@ -227,9 +240,12 @@ export class Figur {
     const a = h ? new THREE.Vector3(...h.a).normalize() : this.handL.a;
     const n = h ? new THREE.Vector3(...h.n) : this.handL.n;
     if (h) n.addScaledVector(a, -n.dot(a)).normalize();
+    const hand = new THREE.Vector3().fromArray(punkt || h.punkt);
+    // nicht weiter vorn als VORN: Die Trefferzone der Arme endet dort, und wer die Hand sieht, soll sie auch treffen
+    if (art === 'lang') hand.z = Math.max(hand.z, VORN);
     this.links = {
       frei: art === 'frei',
-      punkt: new THREE.Vector3().fromArray(punkt || h.punkt).addScaledVector(a, -HAND_WEIT).addScaledVector(n, -HAND_TIEF),
+      punkt: hand.addScaledVector(a, -HAND_WEIT).addScaledVector(n, -HAND_TIEF),
       dreh: achsen(a, n, new THREE.Quaternion()).multiply(this.ruheL),
     };
     if (art === 'frei') this.links.punkt.y -= this.n.spine.position.y + this.n.hips.position.y;
@@ -237,9 +253,10 @@ export class Figur {
 
   /**
    * Hände an die Waffe legen (nach jeder Bewegung des Ankers). laden: 0..1, wie sehr gerade nachgeladen wird,
-   * zeit: Sekunden seit dem Beginn (die linke Hand geht zur Tasche und zurück zum Magazin).
+   * zeit: Sekunden seit dem Beginn (die linke Hand geht zur Tasche und zurück zum Magazin). tot: 0..1, die linke
+   * Hand lässt los und fällt neben den Körper.
    */
-  arme(laden = 0, zeit = 0) {
+  arme(laden = 0, zeit = 0, tot = 0) {
     const anker = this.n.anchor;
     // rechts: fest am Griff
     _ziel.copy(this.griffR).applyQuaternion(anker.quaternion).add(anker.position);
@@ -263,13 +280,17 @@ export class Figur {
       _ziel.lerp(_y, laden);
       _s.slerp(_eins, laden * 0.5);
     }
+    if (tot > 0) {
+      _ziel.lerp(_y.fromArray(LIEGT), tot);
+      _s.slerp(_eins, tot);
+    }
     // zu weit weg (langer Handschutz): die Hand rutscht am Lauf zurück
     for (let i = 0; i < 3; i++) {
       const weit = _ziel.distanceTo(this.armL.schulter) - this.armL.reich;
       if (weit <= 0) break;
       _ziel.add(_y.set(0, 0, weit * 1.12).applyQuaternion(anker.quaternion));
     }
-    this.armL.stellen(_ziel, _s, _pol.set(-0.45, -1, 0.05));
+    this.armL.stellen(_ziel, _s, _pol.set(l.frei ? -0.2 : -0.35, -1, 0.1));
   }
 
   /**
@@ -340,7 +361,7 @@ export function menuHaltung(f, t) {
   n.thighL.rotation.y = 0.30;
   n.thighR.rotation.y = -0.10;
   // Waffe schräg vor dem Körper, Lauf nach unten links
-  n.anchor.position.set(0.105, 1.225 - 1.03 + atem * 0.004, -0.255 - atem * 0.002);
-  n.anchor.rotation.set(-0.62, 0.62, -0.10, 'YXZ');
+  n.anchor.position.set(0.125, 1.215 - 1.03 + atem * 0.004, -0.262 - atem * 0.002);
+  n.anchor.rotation.set(-0.50, 0.98, -0.12, 'YXZ');
   f.arme();
 }

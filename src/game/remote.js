@@ -12,6 +12,10 @@ import { mixHeli, mixPlane, unpackHeli, unpackPlane } from './plane.js';
 // Team-Spiel nach den Teams.
 const RED = { name: 'Rot', uniform: '#6b3a30', helmet: '#442a24', mark: '#9a2d1f' };
 const BLUE = { name: 'Blau', uniform: '#34455f', helmet: '#262f3d', mark: '#23468c' };
+// Tarnmuster und Helmbezug sind im Mittel nur etwa halb so hell wie eine glatte Fläche: damit die Teamfarben
+// so hell bleiben, wie sie oben stehen
+const HELL_STOFF = 1.5;
+const HELL_HELM = 1.35;
 export const TEAMS = { host: RED, guest: BLUE, rot: RED, blau: BLUE };
 
 // Bits im Zustand, den jeder Spieler 30-mal pro Sekunde schickt
@@ -238,7 +242,7 @@ export class RemotePlayer {
     this.flash?.removeFromParent();
     this.fall?.rotation.set(0, 0, 0);
     this.fall?.position.set(0, 0, 0);
-    if (this.n) this.n.anchor.rotation.z = 0;
+    this.figur?.aufstehen();
   }
 
   _weaponModel(def, name, holdKey) {
@@ -302,8 +306,8 @@ export class RemotePlayer {
     for (const [skin, k] of Object.entries(this.knives)) applyFinish(k.model, PAINT[skin] || [], skinOf(this.looks, 'messer'), 40);
     const t = TEAMS[this.team] || TEAMS.rot;
     const player = skinOf(this.looks, 'spieler');
-    this.uniform?.color.set(t.uniform);
-    this.helmet?.color.set(player === 'standard' ? t.helmet : t.mark);
+    this.uniform.color.set(t.uniform).multiplyScalar(HELL_STOFF);
+    this.helmet.color.set(player === 'standard' ? t.helmet : t.mark).multiplyScalar(HELL_HELM);
     for (const m of this.bodyMaterials) m.emissive.setRGB(0, 0, 0);
     applyFinish(this.fall, ['Uniform'], player, 8);
     this.figur.auffrischen();
@@ -442,7 +446,7 @@ export class RemotePlayer {
       this.diedFlying = false;
       this.fall.rotation.set(0, 0, 0);
       this.fall.position.set(0, 0, 0);
-      this.n.anchor.rotation.z = 0;
+      this.figur.aufstehen();
     }
     if (!this.shown) {
       if (!aliveFlag) return;
@@ -518,8 +522,15 @@ export class RemotePlayer {
     n.anchor.rotation.x = this.kick * 0.12 - this.reload * 0.55 - this.sprint * 0.7 - this.busy * 1.1;
     n.anchor.position.z = this.anchorRestZ - jab * 0.18;
     this.reloadT = reloading ? this.reloadT + dt : 0;
-    if (this.reload < 0.02) this.reload = reloading ? this.reload : 0;
-    this.figur.arme(this.weaponId && !this.dead ? this.reload : 0, this.reloadT);
+    let tot = 0;
+    if (this.dead) {
+      // die Waffe sinkt auf den Bauch, flach und mit der Mündung zu den Füßen
+      tot = this.deathT * this.deathT;
+      const a = n.anchor, r = this.figur.ankerRuhe;
+      a.position.set(r.x + (0.09 - r.x) * tot, r.y + (0.13 - r.y) * tot, r.z + (-0.25 - r.z) * tot);
+      a.rotation.set(a.rotation.x * (1 - tot) - 1.3 * tot, 0.35 * tot, 1.35 * tot);
+    }
+    this.figur.arme(this.weaponId && !this.dead ? this.reload : 0, this.reloadT, tot);
     this.figur.abstand(this.g.camera, this.root.position);
     this.flashT -= dt;
     this.flash.visible = this.flashT > 0;
@@ -569,7 +580,7 @@ export class RemotePlayer {
         _fuss[1] * go + (0.055 * ballen + (vorn < 0 ? 0.03 : 0) * slide) * halt,
         _fuss[2] * go * this.dirF + (-0.45 * ballen + (vorn > 0 ? 0.35 : -0.35) * slide) * halt);
       n[`thigh${side}`].rotation.y = -sx * 0.10 * halt;
-      if (tuck > 0.001) f.haengen(side, vorn > 0 ? 0.62 : 0.36, vorn > 0 ? -0.95 : -0.62, -0.35, tuck);
+      if (tuck > 0.001) f.haengen(side, vorn > 0 ? 0.62 : 0.36, vorn > 0 ? -0.95 : -0.62, -0.1, tuck);
     }
     // Oberkörper folgt dem Blick nach oben und unten, beim Ducken leicht vorgebeugt
     n.spine.rotation.x = s.pitch * 0.55 - 0.18 * duck - 0.2 * this.sprint - 0.55 * this.busy;
@@ -591,8 +602,8 @@ export class RemotePlayer {
     n.hips.rotation.set(0, 0, 0);
     n.hips.position.x = 0;
     n.thighL.rotation.y = n.thighR.rotation.y = 0;
-    this.figur.haengen('L', sky ? -0.2 : 0.25, sky ? -1.25 : -0.35, sky ? -0.75 : -0.45);
-    this.figur.haengen('R', sky ? -0.2 : 0.15, sky ? -1.25 : -0.25, sky ? -0.75 : -0.45);
+    this.figur.haengen('L', sky ? -0.2 : 0.25, sky ? -1.25 : -0.35, sky ? -0.75 : -0.3);
+    this.figur.haengen('R', sky ? -0.2 : 0.15, sky ? -1.25 : -0.25, sky ? -0.75 : -0.3);
     if (sky) {
       this.fall.rotation.set(-1.45, 0, 0);
       this.fall.position.set(0, 0.835, 0.94);
@@ -640,7 +651,6 @@ export class RemotePlayer {
     this.fall.rotation.z = k * this.deathSide;
     // so hoch liegt der Rücken mit Rucksack über dem Boden
     this.fall.position.y = k * 0.16;
-    this.n.anchor.rotation.z = k * 0.8;
     // der Körper gibt nach: ein Knie bleibt angewinkelt, Kopf und Schultern sinken zurück
     const f = this.figur;
     f.haengen('L', 0.62, -1.05, -0.35, k * 0.5);

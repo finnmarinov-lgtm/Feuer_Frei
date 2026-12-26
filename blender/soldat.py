@@ -143,7 +143,7 @@ def bein(u, z, enger=0.0, drall=0.0):
 
 def rumpf_ringe(e=0.0):
     r = [(0.99, 0.166, 0.110, -0.004), (1.06, 0.160, 0.106, -0.003), (1.15, 0.166, 0.110, -0.003), (1.25, 0.180, 0.117, -0.002),
-         (1.33, 0.192, 0.120, -0.002), (1.39, 0.200, 0.114, -0.006), (1.425, 0.196, 0.100, -0.012), (1.45, 0.166, 0.086, -0.016), (1.468, 0.122, 0.076, -0.017),
+         (1.33, 0.194, 0.120, -0.002), (1.39, 0.206, 0.116, -0.006), (1.425, 0.204, 0.103, -0.010), (1.448, 0.178, 0.089, -0.014), (1.468, 0.126, 0.077, -0.017),
          (1.482, 0.088, 0.070, -0.014), (1.497, 0.071, 0.067, -0.010)]
     return [((0, y, z), a - e, b - e, 2.5) for z, a, b, y in r]
 
@@ -158,9 +158,11 @@ def arm_ringe(s, e, w, k=1.0):
     q = lambda t: e + d2 * l2 * t
     a, b = p(0.80), q(0.20)
     bz = lambda t: (1 - t) ** 2 * a + 2 * t * (1 - t) * e + t * t * b
-    r = [(s - d1 * 0.050, 0.0, 0.0), (s - d1 * 0.046, 0.024, 0.025), (s - d1 * 0.034, 0.044, 0.045), (s - d1 * 0.012, 0.058, 0.060), (p(0.12), 0.064, 0.066),
-         (p(0.35), 0.062, 0.065), (p(0.6), 0.058, 0.061), (a, 0.057, 0.059), (bz(0.33), 0.056, 0.058), (bz(0.66), 0.056, 0.057), (b, 0.056, 0.056),
-         (q(0.45), 0.055, 0.055), (q(0.7), 0.050, 0.050), (q(0.88), 0.044, 0.044), (q(0.99), 0.038, 0.038)]
+    # Schulter: flacher Bogen, der in den Rumpf übergeht (keine Kugel). Am Handgelenk ist der Saum nach innen umgeschlagen,
+    # der Handschuh steckt darin.
+    r = [(s - d1 * 0.036, 0.0, 0.0), (s - d1 * 0.033, 0.026, 0.025), (s - d1 * 0.022, 0.044, 0.042), (s - d1 * 0.002, 0.056, 0.054), (p(0.16), 0.062, 0.060),
+         (p(0.35), 0.061, 0.063), (p(0.6), 0.058, 0.061), (a, 0.057, 0.059), (bz(0.33), 0.056, 0.058), (bz(0.66), 0.056, 0.057), (b, 0.056, 0.056),
+         (q(0.45), 0.055, 0.055), (q(0.7), 0.050, 0.050), (q(0.86), 0.0455, 0.0455), (q(0.945), 0.0425, 0.0420), (q(0.965), 0.0405, 0.0400), (q(0.95), 0.0335, 0.0335)]
     return [(c, x * k, y * k) for c, x, y in r]
 
 
@@ -218,7 +220,7 @@ def falten(neu=False):
     for t, (s, e, w) in (('R', (SCHULTER_R, ELL_R, HG_R)), ('L', (SCHULTER_L, ELL_L, HG_L))):
         P = Rohr(arm_ringe(s, e, w))(u, v)
         K = Rohr(arm_ringe(s, e, w, 0.76))(*np.meshgrid(np.linspace(0, 1, 25), np.linspace(0.02, 1, 50)))
-        halt = np.maximum(1 - stufe(v, 0.10, 0.17), stufe(v, 0.955, 0.985))
+        halt = np.maximum(1 - stufe(v, 0.08, 0.15), stufe(v, 0.925, 0.955))
         Q = np.where(halt[..., None] >= 1, P, unruhe(P, 21 if t == 'R' else 31))
         out['arm' + t] = S.stoff([(Q, halt, None)], [K], bilder=30, wachs=0.07, biegung=0.9, zug=10)[0]
     os.makedirs(ORDNER, exist_ok=True)
@@ -959,7 +961,7 @@ def finger(basis, richtung, laengen, winkel, r0, r1, spreiz=0.0):
 
 GRIFF = {  # Beugung je Finger (Zeige-, Mittel-, Ring-, kleiner Finger, Daumen)
     'R': [(10, 26, 20), (48, 72, 42), (52, 74, 42), (56, 74, 40), (8, 26, 22)],
-    'L': [(28, 50, 34), (32, 54, 36), (34, 56, 36), (36, 56, 36), (0, 22, 24)],
+    'L': [(56, 44, 40), (58, 46, 42), (60, 46, 42), (60, 48, 42), (4, 30, 30)],
 }
 
 
@@ -968,7 +970,7 @@ def hand_finger(seite):
     maße = [(0.0305, (0.040, 0.026, 0.021), 0.0108), (0.0100, (0.045, 0.029, 0.022), 0.0110), (-0.0105, (0.041, 0.027, 0.021), 0.0106), (-0.0300, (0.032, 0.021, 0.018), 0.0098)]
     out = []
     for i, (s, l, r) in enumerate(maße):
-        sp = (s * 1.4) if seite == 'L' else s * (0.6 if i else 1.6)
+        sp = (s * 0.7) if seite == 'L' else s * (0.6 if i else 1.6)
         out.append(finger((0.088 - 0.006 * abs(i - 1), s, 0.004), (1, sp, 0), l, g[i], r, r * 0.84))
     if seite == 'R':
         out.append(finger((0.030, 0.030, 0.008), (0.80, 0.42, 0.42), (0.040, 0.031, 0.024), g[4], 0.0130, 0.0104))
@@ -1038,13 +1040,16 @@ def bauen(falt):
     # Uniform
     for t in 'RL':
         A = falt['hose' + t]
-        stueck(f'Hose{t}', 'Uniform', A, g_bein, m_hose, 0.60, 0.88, gitter(24, 42), gitter(12, 21), 1.0, zu=True, maske='mitte', glatt=0.22)
+        stueck(f'Hose{t}', 'Uniform', A, g_bein, m_hose, 0.60, 0.88, gitter(28, 48), gitter(16, 26), 1.0, zu=True, maske='mitte', glatt=0.22)
     stueck('Hemd', 'Uniform', RUMPF, g_rumpf, m_hemd, 1.0, 0.52, gitter(28, 12), gitter(16, 7), 0.55, zu=True)
     stueck('Kragen', 'Uniform', Rohr([((0, -0.012, 1.470), 0.087, 0.075), ((0, -0.010, 1.490), 0.080, 0.071), ((0, -0.008, 1.510), 0.077, 0.069), ((0, -0.008, 1.516), 0.074, 0.066),
                                       ((0, -0.008, 1.508), 0.069, 0.062)], start=-math.pi / 2), g_rumpf, m_kragen, 0.46, 0.065, (np.linspace(0, 1, 21), [0, 0.35, 0.68, 0.84, 1]),
            (np.linspace(0, 1, 11), [0, 0.7, 1]), 0.7, zu=True)
-    for t in 'RL':
-        stueck(f'Aermel{t}', 'Uniform', falt['arm' + t], g_arm(t), m_arm(t), 0.36, 0.60, gitter(18, 30), gitter(10, 16), 1.0, zu=True, glatt=0.22, schatten='arm')
+    for t, q in (('R', (SCHULTER_R, ELL_R, HG_R)), ('L', (SCHULTER_L, ELL_L, HG_L))):
+        # Zeilen genau auf dem Umschlag am Handgelenk, sonst wird der Saum zackig
+        ve = Rohr(arm_ringe(*q)).s[-2]
+        zeilen = lambda n: np.concatenate([np.linspace(0, ve, n), [(ve + 1) / 2, 1]])
+        stueck(f'Aermel{t}', 'Uniform', falt['arm' + t], g_arm(t), m_arm(t), 0.36, 0.60, (np.linspace(0, 1, 21), zeilen(38)), (np.linspace(0, 1, 13), zeilen(21)), 1.0, zu=True, glatt=0.22, schatten='arm')
     # Beintaschen außen
     for t in 'RL':
         A = ph(falt['hose' + t], 420, 300)
@@ -1162,7 +1167,7 @@ def bauen(falt):
     stueck('Finger', A, wege[0][0], wege[0][1], m_finger, 0.068, 0.105, (np.linspace(0, 1, 9), fv), (np.linspace(0, 1, 6), [0, 0.26, 0.46, 0.68, 0.92, 1]), 1.35, zu=True, glatt=0, schatten='arm', kopien=wege[1:])
     for t, e, w in (('R', ELL_R, HG_R), ('L', ELL_L, HG_L)):
         d = norm(w - e)
-        st = Rohr([(w - d * 0.040, 0.0375, 0.0375), (w - d * 0.0385, 0.0425, 0.0425), (w - d * 0.015, 0.0400, 0.0385), (w + d * 0.004, 0.0365, 0.0315), (w + d * 0.018, 0.0345, 0.0265)])
+        st = Rohr([(w - d * 0.040, 0.0300, 0.0300), (w - d * 0.0385, 0.0335, 0.0335), (w - d * 0.012, 0.0350, 0.0345), (w + d * 0.004, 0.0360, 0.0315), (w + d * 0.018, 0.0345, 0.0265)])
         if t == 'R':
             erst = st
             stueck('Stulpe', A, st, g_arm('R'), m_stulpe, 0.25, 0.062, (np.linspace(0, 1, 15), [0, st.s[1], 0.4, 0.75, 1]), (np.linspace(0, 1, 9), [0, st.s[1], 0.6, 1]), 0.9, zu=True, glatt=0, schatten='arm', kopien=[])
@@ -1257,7 +1262,7 @@ def schnueren(A, stellen, lang):
     for v0, b in stellen:
         d = np.abs(v - v0) * lang
         t = 1 - stufe(d, b * 0.5, b * 0.5 + 0.016)
-        A = misch(A, Q - N * 0.0025, t * 0.85) + N * 0.0025 * np.exp(-((d - b * 0.5 - 0.022) / 0.012) ** 2)
+        A = misch(A, Q - N * 0.0025, t) + N * 0.0025 * np.exp(-((d - b * 0.5 - 0.022) / 0.012) ** 2)
     return A.astype(np.float32)
 
 
@@ -1269,7 +1274,7 @@ def umring(A, v0, breite, dicke, lang):
     # ringsum fast ein Oval: Falten unter dem Gurt sind gedrückt
     def f(U, V):
         b = np.interp(V, [0, 0.09, 0.91, 1], [-breite / 2, -breite / 2, breite / 2, breite / 2])
-        d = np.interp(V, [0, 0.09, 0.91, 1], [-0.004, dicke, dicke, -0.004])
+        d = np.interp(V, [0, 0.09, 0.91, 1], [-0.004, dicke, dicke, -0.004]) + 0.0012
         v = v0 + b / lang
         return S.tupfen(Q, U, v) + norm(S.tupfen(N, U, v)) * d[..., None]
     return f
@@ -1446,7 +1451,7 @@ def ausgeben(st):
         q = np.maximum(1, np.hypot(n[..., 0], n[..., 1]) / (1.7 * n[..., 2]))
         n[..., :2] /= q[..., None]
         n = norm(n)
-        ao = np.clip(s.ao, 0, 1) ** 1.25 * np.clip(1 - np.maximum(tief, 0), 0.25, 1)
+        ao = 0.2 + 0.8 * np.clip(s.ao, 0, 1) ** 1.25 * np.clip(1 - np.maximum(tief, 0), 0.25, 1)
         # gemaltes Licht: von oben heller, Kanten abgegriffen, damit die Form auch ohne Normalmap zu sehen ist
         licht = 1 + 0.30 * (s.N1[..., 2] - NL_[..., 2]) + 0.35 * np.clip(-tief, 0, 0.5)
         glas_ = s.name == 'Glas'
