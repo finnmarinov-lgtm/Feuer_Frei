@@ -573,6 +573,8 @@ export function kisteAussen(acc, [x, z, len, ax, y, c, door, logo]) {
     if (!tuer) bahn(t, 'rost', F.len, (q, v) => P(q, y + 0.14 + v * 0.34, 0.004), [1, 1, 1], { ab: x * 2 + z + y * 5 + 1.1 });
     bahn(t, 'rost', F.len + 0.04, (q, v) => P(q - 0.02, y + H - 0.14 + v * 0.1, 0.028), [0.9, 0.9, 0.9], { ab: x + z * 2 + y });
   }
+  // Boden der oberen Kisten: Durch die Fuge darunter sähe man sonst von unten in sie hinein und hindurch
+  if (y > 1) tafel(t, 'lack', [[R.x0, y, R.z0], [R.x1, y, R.z0], [R.x1, y, R.z1], [R.x0, y, R.z1]], mal(col, 0.35));
   // Dach
   vier(acc('sheet'), [[R.x0, y + H, R.z1], [R.x1, y + H, R.z1], [R.x1, y + H, R.z0], [R.x0, y + H, R.z0]], [[0, 0], [(R.x1 - R.x0) / 2.4, 0], [(R.x1 - R.x0) / 2.4, (R.z1 - R.z0) / 2.4], [0, (R.z1 - R.z0) / 2.4]], mal(c, 0.9));
 }

@@ -40,7 +40,7 @@ function hafenLayout({ B, mirror, cap }) {
   const container = (add, x, z, len, ax, y, c, door = 1) => {
     const [w, d] = ax ? [len, W] : [W, len];
     (add === mirror ? lm : lB)(x, x + w, y, y + BOX.h, z, z + d, 'sheet', { tint: c });
-    KISTEN.push({ R: { x0: x, x1: x + w, z0: z, z1: z + d }, y, c, ax, door, nr: KISTEN.length, beide: add === mirror, unten: y > 1 && y % LV > 0.1 });
+    KISTEN.push({ R: { x0: x, x1: x + w, z0: z, z1: z + d }, y, c, ax, door, nr: KISTEN.length, beide: add === mirror, unten: y > 1 });
   };
   // ---- Mole: Boden (nur Kollision, gezeichnet wird er extra), Kaimauern, Kante, Poller ----
   B(-47, 47, -1, 0, -30, 30, 'ground');
