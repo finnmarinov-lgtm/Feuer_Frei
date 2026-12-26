@@ -81,8 +81,9 @@ export class Nuke {
     const ours = mine || (!!m.teamOf && m.teamOf(owner) === m.myTeam);
     this.cur = { p: drop.p.clone(), v: drop.v.clone(), i: drop.i.clone(), owner, mine, ours, t: 0, hit: false, beep: Math.ceil(NUKE.fall) };
     this.bomb.visible = true;
-    // kein neuer Alarm beim Abwurf: Er heult seit dem Start des Bombers weiter bis zum Einschlag (Finn,
-    // 04.12.2026), im Fall piepen dazu die letzten Sekunden (tick)
+    // Der Alarm heult seit dem Start des Bombers (Finn, 04.12.2026). Ab hier läuft dieselbe Aufnahme bis zu ihrem Knall
+    // durch; nur ohne sie piepen die letzten Sekunden (tick)
+    this.cur.recorded = g.audio.alarmFall(NUKE.fall);
     if (mine) g.hud.message('Bombe abgeworfen', lookHint(g.input), 2.6);
     else if (ours) g.hud.message('Atombombe deines Teams', `${m.name(owner)} hat sie abgeworfen`, 3);
     else g.hud.message('Atombombe!', 'Dagegen hilft nichts mehr', 3);
@@ -118,7 +119,7 @@ export class Nuke {
       const left = Math.ceil(NUKE.fall - c.t);
       if (left !== c.beep) {
         c.beep = left;
-        if (left > 0 && left <= 4) this.g.audio.play('beep', { freq: left === 1 ? 1180 : 880 });
+        if (left > 0 && left <= 4 && !c.recorded) this.g.audio.play('beep', { freq: left === 1 ? 1180 : 880 });
       }
       if (c.t >= NUKE.fall) this._impact();
       return;
@@ -143,11 +144,12 @@ export class Nuke {
     this.fx.dust = DUST[g.landscape.kind] || DUST.wueste;
     this.fx.start(c.i);
     g.hud.flashbang(0.95, 1);
-    // der Alarm hört mit dem Blitz auf
+    // der Alarm hört mit dem Blitz auf. Aufnahme: der Knall schließt direkt an (wie in der Vorlage); sonst erst ein
+    // Zischen und der Knall nach 1,15 s
+    const recorded = g.audio.hasSample('atom-knall');
     g.audio.alarm(false);
-    g.audio.play('nukeFlash');
-    // Aufnahme: der Knall folgt gleich auf Blitz und Sirene (wie in der Vorlage), sonst erst nach 1,15 s
-    g.audio.play('nukeBlast', { delay: g.audio.hasSample('atom-knall') ? 0.12 : 1.15 });
+    if (!recorded) g.audio.play('nukeFlash');
+    g.audio.play('nukeBlast', { delay: recorded ? 0.02 : 1.15 });
     this.shakeT = 0;
     // Kamera: quer zur Flugrichtung, auf der Seite, auf der die Sonne nicht im Bild steht
     const h = Math.hypot(c.v.x, c.v.z) || 1;

@@ -326,6 +326,7 @@ export class Game {
     this.env.setShadows(QUALITY[key], MAP);
     this.env.setDetail?.(LEVEL[key]);
     this.landscape?.setDetail?.(LEVEL[key]);
+    this.drop?.setDetail(LEVEL[key]);
     this.arena.setDetail(key);
     this.arena.setSimple(simple);
     refine(this.assets, LEVEL[key]).then(() => this._applyTextureFilter());

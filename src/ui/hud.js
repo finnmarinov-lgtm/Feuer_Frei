@@ -628,8 +628,14 @@ export class Hud {
     if (!on) return;
     const w = window.innerWidth;
     this._set(box.style, 'transform', `translate(${Math.round((_p.x * 0.5 + 0.5) * w)}px, ${Math.round((-_p.y * 0.5 + 0.5) * h)}px)`);
-    // beim Aufschalten zieht sich das Kästchen von 84 auf 52 Pixel zusammen
-    const size = `${Math.round(state === 'seek' ? 84 - 32 * k : 52)}px`;
+    // Beim Aufschalten zieht sich das Kästchen von weit außen auf das Ziel zusammen (mitwachsend mit dem Bildschirm).
+    // Am Ende umschließt es das Ziel so groß, wie man es gerade sieht.
+    const u = Math.min(2.6, Math.max(0.75, h / 900));
+    const span = l && g.drones.list.includes(l.ref) ? 1.6 : l && g.heli.others.has(l.ref) ? 13 : l ? 40 : 0;
+    const seen = (span / Math.max(1, camera.position.distanceTo(pos)) / Math.tan((camera.fov * Math.PI) / 360)) * (h / 2);
+    const end = Math.min(190, Math.max(64, (seen * 1.1) / u));
+    const size = `${Math.round((state === 'seek' ? end + (270 - end) * (1 - k) ** 1.5 : end) * u)}px`;
+    this._setVar(box, '--u', u.toFixed(2));
     this._set(box.style, 'width', size);
     this._set(box.style, 'height', size);
     if (box._state !== state) {

@@ -11,6 +11,41 @@ import { installLook } from '../world/look.js';
 
 const _size = new THREE.Vector2();
 
+// Flächenrichtung für die Umgebungsverschattung (GTAOPass), mit ausgestanzten Stellen nach dem Farbbild; eins je Farbbild
+const _normalen = new Map();
+function normalenMitLoechern(map) {
+  let m = _normalen.get(map);
+  if (m) return m;
+  if (map.matrixAutoUpdate) map.updateMatrix();
+  m = new THREE.ShaderMaterial({
+    name: 'Verdeckung Bauteile',
+    uniforms: { map: { value: map }, uvMatrix: { value: map.matrix } },
+    vertexShader: `uniform mat3 uvMatrix;
+varying vec2 vUvN;
+varying vec3 vN;
+#include <common>
+void main() {
+  vUvN = (uvMatrix * vec3(uv, 1.0)).xy;
+  #include <beginnormal_vertex>
+  #include <defaultnormal_vertex>
+  vN = transformedNormal;
+  #include <begin_vertex>
+  #include <project_vertex>
+}`,
+    fragmentShader: `uniform sampler2D map;
+varying vec2 vUvN;
+varying vec3 vN;
+void main() {
+  if (texture2D(map, vUvN).a < 0.5) discard;
+  gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, 1.0);
+}`,
+  });
+  // nicht durch das gemeinsame Material des Durchgangs ersetzen
+  m.allowOverride = false;
+  _normalen.set(map, m);
+  return m;
+}
+
 // Zeichnet erst die Welt, dann die Waffe in der Hand in einem eigenen Durchgang,
 // damit sie nie in Wänden verschwindet.
 export class Renderer {
@@ -175,9 +210,24 @@ export class Renderer {
       g.blendIntensity = 0.9;
       // Rauch, Einschusslöcher und Leuchtspuren dürfen keine Verdeckung werfen. Laub auch nicht: Dieser Durchgang kennt
       // die Lücken zwischen den Blättern nicht, jede Karte würfe ein ganzes Viereck (die Kronen sind schon schattiert)
+      // Bauteile (Material mit userData.wand: Container, Kisten, Türen, Gitter) haben auch ausgestanzte Stellen, sind aber fest.
+      // Fehlten sie hier, lägen die Umrisse von allem, was hinter ihnen steht, als Schatten auf ihnen, und man sähe Gegner und
+      // Kisten durch die Wand. Sie bekommen deshalb für diesen Durchgang ein Material, das die Löcher kennt.
+      const getauscht = [];
+      g._restoreVisibility = function showAgain() {
+        for (const o of this._visibilityCache) o.visible = true;
+        this._visibilityCache.length = 0;
+        for (const [o, m] of getauscht) o.material = m;
+        getauscht.length = 0;
+      };
       g._overrideVisibility = function hideEffects() {
         const cache = this._visibilityCache;
         this.scene.traverse((o) => {
+          if (o.visible && o.material?.userData?.wand && o.material.alphaTest > 0 && !o.material.transparent) {
+            getauscht.push([o, o.material]);
+            o.material = normalenMitLoechern(o.material.map);
+            return;
+          }
           if (o.visible && (o.isPoints || o.isLine || o.isSprite || o.material?.transparent || o.material?.alphaTest > 0 || o.material?.defines?.SIMPLE_ALPHA !== undefined || o.name === 'Himmel' || o.name === 'Gras' || o.name === 'Möwen')) {
             o.visible = false;
             cache.push(o);

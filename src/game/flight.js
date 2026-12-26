@@ -65,11 +65,16 @@ const TRAIL_MATERIAL = new THREE.ShaderMaterial({
 });
 // Flügelspitzen im Modell
 const TIPS = [new THREE.Vector3(16.6, 0, 5.4), new THREE.Vector3(-16.6, 0, 5.4)];
+// was am Bomber zuerst aufsetzt: Nase, Bauch, Heck und die Flügelspitzen (Maße aus dem Modell); so weit vor der Mitte
+// steckt die Nase in einer Wand
+const TOUCH = [new THREE.Vector3(0, -1, -6.4), new THREE.Vector3(0, -1.1, -1), new THREE.Vector3(0, -0.45, 7), ...TIPS];
+const NOSE = 7;
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _o = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, -1, 0);
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 
@@ -312,7 +317,7 @@ export class Flight {
     g.airstrikes.cancel();
     if (g.buyMenu.open) g.closeBuyMenu();
     this.engine = g.audio.loop('bomber');
-    // der Alarm der Atombombe (Funkknistern und Sirene) schon beim Start (Wunsch von Finn, 02.12.2026); er
+    // der Alarm der Atombombe schon beim Start (Wunsch von Finn, 02.12.2026); er
     // heult, bis die Bombe einschlägt oder der Bomber abgeschossen wird (04.12.2026)
     g.audio.alarm(true, NUKE.flyTime + NUKE.fall + 5);
     g.hud.message('Du sitzt im Bomber', g.input.touch ? 'Wischen lenkt · roter Knopf wirft die Bombe ab' : 'Maus lenkt · Linksklick wirft die Bombe ab', 4);
@@ -418,24 +423,37 @@ export class Flight {
     g.hud.message('Abgestürzt', 'Dein Bomber ist zerschellt, die Bombe mit ihm', 2.6);
   }
 
-  // Rumpf oder eine Flügelspitze im Berg, am Boden oder im Wasser, oder ein Haus der Karte genau voraus:
-  // liefert die Stelle des Aufpralls (sonst null)
+  /**
+   * Höhe der Fläche, auf der man bei (x, z) wirklich aufsetzt: Gelände oder Wasser, an der Karte auch ihr Boden und
+   * ihre Dächer (unterhalb von top). Bis 26.12.2026 galt überall mindestens 0: Die Felder liegen aber bis 6 m tiefer,
+   * dort zerschellte der Bomber in der Luft (Finn: „kurz über der Oberfläche geflogen und trotzdem abgestürzt“).
+   */
+  _floor(x, z, top) {
+    const g = this.g;
+    let y = Math.max(g.landscape.meshY(x, z), MAP.water ?? -Infinity);
+    const b = MAP.bounds;
+    if (x > b.x0 - 40 && x < b.x1 + 40 && z > b.z0 - 40 && z < b.z1 + 40) {
+      const hit = g.physics.raycast(_o.set(x, top, z), DOWN, 80);
+      if (hit) y = Math.max(y, top - hit.distance);
+    }
+    return y;
+  }
+
+  // Rumpf oder eine Flügelspitze berührt Berg, Boden, Wasser oder ein Dach, oder die Nase steckt in einem Haus der
+  // Karte: liefert die Stelle des Aufpralls (sonst null)
   _impactPoint(dt) {
     const g = this.g;
-    const floor = (x, z) => Math.max(g.landscape.meshY(x, z), 0);
     this._place();
-    const f0 = floor(this.pos.x, this.pos.z);
-    if (this.pos.y - 2 < f0) return _v.set(this.pos.x, f0, this.pos.z);
-    for (const tip of TIPS) {
-      _w.copy(tip).applyMatrix4(this.plane.matrixWorld);
-      const f = floor(_w.x, _w.z);
+    for (const p of TOUCH) {
+      _w.copy(p).applyMatrix4(this.plane.matrixWorld);
+      const f = this._floor(_w.x, _w.z, _w.y + 1);
       if (_w.y < f) return _w.setY(f);
     }
     // Häuser und Mauern gibt es nur auf der Karte, weit unten
     const v = this.vel.length();
     if (v > 1 && this.pos.y < 60) {
       _d.copy(this.vel).divideScalar(v);
-      const hit = g.physics.raycast(this.pos, _d, v * dt + 9);
+      const hit = g.physics.raycast(this.pos, _d, v * dt + NOSE);
       if (hit) return _w.copy(this.pos).addScaledVector(_d, hit.distance);
     }
     return null;
@@ -553,8 +571,7 @@ export class Flight {
   // Bodenwarnung: Anzeige rot, dazu schnelles Piepen
   _warnLow(dt) {
     const g = this.g;
-    const ground = Math.max(g.landscape.meshY(this.pos.x, this.pos.z), 0);
-    const above = this.pos.y - ground;
+    const above = this.pos.y - this._floor(this.pos.x, this.pos.z, this.pos.y);
     this.lowWarn = (above < LOW_WARN && this.vel.y < -2) || above < 45;
     this.warnT -= dt;
     if (this.lowWarn && this.warnT <= 0) {

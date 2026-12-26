@@ -1,16 +1,14 @@
 Klänge aus Aufnahmen (alle hier nicht genannten Geräusche erzeugt das Spiel selbst per WebAudio)
 
-Die drei Vorlagen hat Finn am 02.12.2026 ausgesucht. Dem Dateinamen nach (Nutzer-Titel-Nummer) stammen sie
+Die beiden Vorlagen hat Finn am 02.12.2026 ausgesucht. Dem Dateinamen nach (Nutzer-Titel-Nummer) stammen sie
 von Pixabay und stehen damit unter der Pixabay-Inhaltslizenz: frei nutzbar, auch in Spielen, ohne Nennung.
 Genannt werden sie trotzdem.
 
-atom-sirene.mp3  Sirene aus "Siren and Nuke" (Pixabay-Nutzer shrek_30, Nr. 326461), die ersten 5,6 Sekunden,
-                 10,6 dB lauter, unter 180 Hz herausgefiltert.
-atom-grollen.mp3 Grollen und Knistern aus "Nuke" (Pixabay-Nutzer singularitysmarauder, Nr. 542188), die ersten
-                 17,6 Sekunden, in Mono, unter 25 Hz herausgefiltert, ab 1,2 Sekunden gleichmäßig laut. Das Spiel spielt beide zusammen als
-                 Atomalarm ab. Bis zum 11.12.2026 waren sie fest gemischt in einer Datei (atom-alarm.mp3).
-atom-knall.mp3   Explosion aus "Siren and Nuke" (shrek_30, Nr. 326461) ab Sekunde 11,95 bis zum Ende,
-                 am Ende ausgeblendet.
+Alle drei Atom-Klänge stammen aus "Siren and Nuke" (Pixabay-Nutzer shrek_30, Nr. 326461):
+atom-alarm.mp3   Sirene, die ersten 6 Sekunden: dreht hoch, hält, läuft aus (dafür am Ende langsamer abgespielt) und
+                 blendet in das nächste Hochdrehen über. Unter 190 Hz herausgefiltert, Lautstärke angeglichen.
+atom-anlauf.mp3  Sekunde 5,33 bis 11,98, also bis zum Knall; der leise Anfang ist lauter gemacht.
+atom-knall.mp3   Explosion ab Sekunde 11,95 bis zum Ende, am Ende ausgeblendet.
 nachladen.mp3    "Gun Reload 2" (Pixabay-Nutzer dragon-studio, Nr. 511308), in Mono. Im Spiel in drei
                  Stücken: Magazin raus, Magazin rein, Verschluss.
 

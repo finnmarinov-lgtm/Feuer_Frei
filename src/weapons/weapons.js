@@ -5,6 +5,9 @@ import { shotEnd } from '../game/duel.js';
 
 const DEG = Math.PI / 180;
 const MAX_RANGE = 250;
+// Lenkrakete: so weit über der Mitte des Ziels liegt der zweite Sichtpunkt (m); so lange darf es verdeckt sein (s)
+const LOCK_TOP = { plane: 1.8, drone: 0.4 };
+const LOCK_GAP = 0.5;
 
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -533,7 +536,7 @@ export class WeaponSystem {
     const cone = Math.cos(cfg.lockCone * DEG);
     // das bisherige Ziel darf etwas weiter aus der Mitte wandern, bevor es verloren geht
     const keep = Math.cos(cfg.lockCone * 1.7 * DEG);
-    let best = null, bestDot = -2;
+    let best = null, bestDot = -2, hidden = null;
     const look = (kind, ref, pos) => {
       _to.subVectors(pos, _eye);
       const d = _to.length();
@@ -544,8 +547,16 @@ export class WeaponSystem {
       // das gehaltene Ziel geht vor, sonst das, was am nächsten an der Mitte ist
       const score = dot + (held ? 1 : 0);
       if (score <= bestDot) return;
-      // Sicht frei? (Mauern und Dächer der Arena)
-      if (g.physics.raycast(_eye, _to.divideScalar(d), d)) return;
+      // Sicht frei? (Mauern und Dächer der Arena) Schaut nur der obere Teil heraus, genügt das auch.
+      if (g.physics.raycast(_eye, _to.divideScalar(d), d)) {
+        _to.subVectors(pos, _eye);
+        _to.y += LOCK_TOP[kind];
+        const l = _to.length();
+        if (g.physics.raycast(_eye, _to.divideScalar(l), l)) {
+          if (held) hidden = { kind, ref, pos };
+          return;
+        }
+      }
       best = { kind, ref, pos };
       bestDot = score;
     };
@@ -553,13 +564,21 @@ export class WeaponSystem {
     // ein Hubschrauber, der gerade Flares wirft, lässt sich nicht aufschalten (der Suchkopf sieht nur die Fackeln)
     for (const [r, o] of g.heli.others) if (o.enemy && !g.flares.burning(g.rockets._keyOf(r))) look('plane', r, o.root.position);
     for (const d of g.drones.list) if (!d.ours && !d.down) look('drone', d, d.pos);
+    // Fliegt das Ziel kurz hinter einem Turm oder Baum durch, hält der Suchkopf es fest: Das Aufschalten steht
+    // so lange still und fängt nicht von vorn an.
+    if (hidden && this.lock.lost + dt <= LOCK_GAP) {
+      this.lock.lost += dt;
+      this.lock.pos = hidden.pos;
+      return;
+    }
     if (!best) {
       this.lock = null;
       return;
     }
-    if (this.lock?.ref !== best.ref) this.lock = { kind: best.kind, ref: best.ref, pos: best.pos, t: 0, locked: false, beep: 0 };
+    if (this.lock?.ref !== best.ref) this.lock = { kind: best.kind, ref: best.ref, pos: best.pos, t: 0, lost: 0, locked: false, beep: 0 };
     const l = this.lock;
     l.pos = best.pos;
+    l.lost = 0;
     l.t += dt;
     if (!l.locked && l.t >= cfg.lockTime) l.locked = true;
     l.beep -= dt;

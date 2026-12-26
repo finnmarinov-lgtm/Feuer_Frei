@@ -1,5 +1,5 @@
 // Die meisten Geräusche werden per WebAudio erzeugt. Als Datei kommen dazu (public/assets/sounds, Herkunft in
-// public/lizenzen/klaenge.txt): Sirene und Grollen für den Alarm der Atombombe, ihre Explosion, das Nachladen und seit
+// public/lizenzen/klaenge.txt): Alarm und Explosion der Atombombe (eine Aufnahme), das Nachladen und seit
 // 25.12.2026 Schüsse, Explosionen, Schritte und das Nachladen der Pistolen (SETS). Bis sie geladen sind (oder wenn das
 // Laden scheitert), klingt es wie vorher.
 // Mehrere Fassungen je Geräusch (Name-1 bis Name-n), damit es sich nicht wiederholt: siehe _pick()
@@ -9,31 +9,25 @@ const SETS = {
   'schritt-beton': 6, 'schritt-holz': 6, 'schritt-kies': 4, 'schritt-gras': 3, 'schritt-schnee': 3,
 };
 const SAMPLES = [
-  'atom-sirene', 'atom-grollen', 'atom-knall', 'nachladen',
+  'atom-alarm', 'atom-anlauf', 'atom-knall', 'nachladen',
   'pistole-magazin-raus', 'pistole-magazin-rein', 'pistole-verschluss',
   ...Object.entries(SETS).flatMap(([set, n]) => Array.from({ length: n }, (_, i) => `${set}-${i + 1}`)),
 ];
-// Alarm der Atombombe aus zwei Spuren (Sekunden in der jeweiligen Datei): atom-sirene.mp3 dreht bis etwa 2,9 s hoch
-// und heult dann gleichmäßig um 510 Hz, atom-grollen.mp3 ist das tiefe Grollen und Knistern darunter, ab 1,2 s
-// gleichmäßig laut. Beide sind so laut gespeichert, wie sie zusammengehören (Sirene +10,6 dB, wie in der alten
-// Mischung atom-alarm.mp3). Nur die Sirene geht auf und ab (WAIL), das Grollen läuft gleichmäßig weiter. Bis
-// 11.12.2026 lief die ganze Mischung schneller und langsamer, und das Grollen war in der Schleife weggefiltert: Nach
-// dem ersten Aufheulen klang der Alarm dann wie ein anderer, ein dünner Pfeifton (Finn). SIREN_LOOP und RUMBLE_LOOP
-// wiederholen sich, bis die Bombe einschlägt (von der Sirene nur ihr ruhigstes Stück); *_FADE: Überblendung am Ende
-// der Schleife in den Klang kurz vor ihrem Anfang (keine Naht).
-const SIREN_LOOP = [4.55, 5.35];
-const SIREN_FADE = 0.12;
-const RUMBLE_LOOP = [1.8, 17.2];
-const RUMBLE_FADE = 0.6;
-// Auf und ab wie eine Luftschutzsirene (Finn, 11.12.2026: nicht dauernd oben, sondern immer wieder
-// aufheulen und abfallen). Die Sirene läuft dafür schneller und langsamer, das hebt und senkt den Ton wie
-// bei einem Sirenenmotor, der hochdreht und abbremst. start: In der Aufnahme dreht die Sirene bis hier von
-// selbst hoch (Sekunden), danach bleibt sie kurz oben, fällt ab und heult wieder auf; low: tiefster Ton
-// (Anteil vom höchsten); rise/top/fall/bottom: Hochdrehen, oben halten, Abbremsen, unten (Sekunden);
-// quiet: so laut ist es unten im Vergleich zu oben.
-const WAIL = { start: 2.9, low: 0.58, rise: 2.0, top: 0.35, fall: 2.1, bottom: 0.15, quiet: 0.6 };
+// Atombombe: alles aus EINER Aufnahme (Finn, 26.12.2026: „nur einen nehmen, am besten den, den ich dir geschickt habe“).
+// atom-alarm.mp3 ist ihre Sirene: dreht hoch, hält, läuft aus, dreht wieder hoch; ALARM_LOOP (Sekunden) wiederholt sich
+// ohne Naht, solange der Bomber fliegt. atom-anlauf.mp3 sind die 6,6 s vor dem Knall, wie sie in der Aufnahme stehen
+// (die Sirene hält, darunter wächst das Grollen): Sie laufen ab dem Abwurf, der Knall (atom-knall.mp3, die Fortsetzung)
+// kommt bei FALL_HIT. Vorher lief nach 2,9 s ein kurzes Stück der Sirene schneller und langsamer im Kreis, dazu ein
+// Grollen aus einer zweiten Aufnahme: Das klang wie zwei verschiedene Alarme.
+const ALARM_LOOP = [1.2, 6.9];
+const FALL_HIT = 6.62;
+const FALL_FADE = 0.7;
+// Ersatz, solange die Aufnahme nicht geladen ist: erzeugte Sirene, die ebenso auf und ab geht. low: tiefster Ton
+// (Anteil vom höchsten); rise/top/fall/bottom: Hochdrehen, oben halten, Abbremsen, unten (Sekunden); quiet: so laut
+// ist es unten im Vergleich zu oben.
+const WAIL = { low: 0.58, rise: 2.0, top: 0.35, fall: 2.1, bottom: 0.15, quiet: 0.6 };
 
-/** Tonhöhe der Sirene t Sekunden nach dem ersten Aufheulen (1 = höchster Ton, WAIL.low = tiefster) */
+/** Tonhöhe der erzeugten Sirene nach t Sekunden (1 = höchster Ton, WAIL.low = tiefster) */
 function wailAt(t) {
   const { low, rise, top, fall } = WAIL;
   let s = t % (rise + top + fall + WAIL.bottom);
@@ -256,8 +250,7 @@ export class Audio {
 
   /**
    * Alarm der Atombombe: heult vom Start des Bombers, bis alarm(false) kommt (Einschlag, Abschuss,
-   * Rundenende), spätestens nach max Sekunden (Finns Wunsch vom 04.12.2026). Erst knistert der Funk, dann
-   * heult die Sirene immer wieder auf und fällt ab (WAIL, Finns Wunsch vom 11.12.2026).
+   * Rundenende), spätestens nach max Sekunden (Finns Wunsch vom 04.12.2026); ab dem Abwurf übernimmt alarmFall().
    */
   alarm(on, max = 60) {
     if (!this.ctx) return;
@@ -274,34 +267,27 @@ export class Audio {
     if (this._alarm) return;
     const gain = ctx.createGain();
     gain.connect(this._out(null, 1.1, 0.25));
-    // auf und ab: Tonhöhe (Abspieltempo bzw. Frequenz) und Lautstärke als Kurve über die ganze Zeit
-    const swell = ctx.createGain();
-    swell.connect(gain);
-    const { pitch, level } = this._wailCurves(max);
-    swell.gain.setValueCurveAtTime(level, t, max);
-    const nodes = [];
-    const loops = this._alarmLoops();
-    if (loops) {
-      const play = (l, to, rate) => {
-        const src = ctx.createBufferSource();
-        src.buffer = l.buf;
-        src.loop = true;
-        src.loopStart = l.start;
-        src.loopEnd = l.end;
-        if (rate) src.playbackRate.setValueCurveAtTime(rate, t, max);
-        src.connect(to);
-        src.start(t);
-        nodes.push(src);
-      };
-      play(loops.siren, swell, pitch);
-      // Grollen und Knistern: gleichmäßig weiter, unabhängig vom Auf und Ab der Sirene
-      play(loops.rumble, gain, null);
+    const me = this._alarm = { gain, nodes: [], siren: null };
+    const buf = this.samples?.['atom-alarm'];
+    if (buf) {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      [src.loopStart, src.loopEnd] = ALARM_LOOP;
+      // eigener Regler, damit alarmFall() sie ausblenden kann
+      me.siren = ctx.createGain();
+      src.connect(me.siren).connect(gain);
+      src.start(t);
+      me.nodes.push(src);
     } else {
-      // Aufnahme (noch) nicht da: zwei Sägezahntöne folgen derselben Kurve
+      // Aufnahme (noch) nicht da: zwei Sägezahntöne, Tonhöhe und Lautstärke als Kurve über die ganze Zeit
+      const { pitch, level } = this._wailCurves(max);
       const o = ctx.createGain();
       o.gain.setValueAtTime(0.0001, t);
       o.gain.exponentialRampToValueAtTime(0.07, t + 0.5);
-      o.connect(swell);
+      const swell = ctx.createGain();
+      swell.gain.setValueCurveAtTime(level, t, max);
+      o.connect(swell).connect(gain);
       for (const k of [1, 1.335]) {
         const osc = ctx.createOscillator();
         osc.type = 'sawtooth';
@@ -311,89 +297,49 @@ export class Audio {
         osc.frequency.setValueCurveAtTime(pitch.map((p) => 460 * k * p), t, max);
         osc.connect(lp).connect(o);
         osc.start(t);
-        nodes.push(osc);
+        me.nodes.push(osc);
       }
     }
-    const me = { gain, nodes };
-    for (const n of nodes) n.stop(t + max);
-    nodes[0].onended = () => { if (this._alarm === me) this._alarm = null; };
-    this._alarm = me;
+    for (const n of me.nodes) n.stop(t + max);
+    me.nodes[0].onended = () => { if (this._alarm === me) this._alarm = null; };
   }
 
   /**
-   * Kurven für alarm(): pitch = Tonhöhe (1 = höchster Ton), level = Lautstärke, je 50 Werte pro Sekunde über
-   * max Sekunden. Bis WAIL.start läuft die Aufnahme, wie sie ist (Funkknistern, die Sirene dreht hoch), dann
-   * geht es oben weiter: kurz halten, abfallen, wieder aufheulen.
+   * Die Bombe fällt, left Sekunden bis zum Einschlag: Die Aufnahme läuft bis zu ihrem Knall durch, die Sirene blendet
+   * dafür in sie über. Ohne Aufnahme (oder wenn die erzeugte Sirene läuft) heult der Alarm einfach weiter: false.
    */
+  alarmFall(left) {
+    const buf = this.samples?.['atom-anlauf'];
+    if (!this.ctx || !buf) return false;
+    if (!this._alarm) this.alarm(true, left + 5);
+    const a = this._alarm;
+    if (!a.siren) return false;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    a.siren.gain.setValueAtTime(1, t);
+    a.siren.gain.linearRampToValueAtTime(0, t + FALL_FADE);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + FALL_FADE);
+    src.connect(g).connect(a.gain);
+    src.start(t + Math.max(0, left - FALL_HIT), Math.max(0, FALL_HIT - left));
+    a.nodes.push(src);
+    return true;
+  }
+
+  /** Kurven für die erzeugte Sirene: pitch = Tonhöhe (1 = höchster Ton), level = Lautstärke, 50 Werte pro Sekunde */
   _wailCurves(max) {
     const n = Math.max(2, Math.ceil(max * 50) + 1);
     const pitch = new Float32Array(n);
     const level = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const s = (i / (n - 1)) * max;
-      const p = s < WAIL.start ? 1 : wailAt(s - WAIL.start + WAIL.rise);
+      const p = wailAt((i / (n - 1)) * max);
       pitch[i] = p;
-      level[i] = s < WAIL.start ? 1 : WAIL.quiet + (1 - WAIL.quiet) * ((p - WAIL.low) / (1 - WAIL.low));
+      level[i] = WAIL.quiet + (1 - WAIL.quiet) * ((p - WAIL.low) / (1 - WAIL.low));
     }
     return { pitch, level };
-  }
-
-  // Schleifen für den Alarm einmal vorbereiten (siehe _loop)
-  _alarmLoops() {
-    const siren = this.samples?.['atom-sirene'];
-    const rumble = this.samples?.['atom-grollen'];
-    if (!siren || !rumble) return null;
-    const l = this._alarmLoop;
-    if (l?.siren0 === siren && l.rumble0 === rumble) return l;
-    this._alarmLoop = {
-      siren0: siren, rumble0: rumble,
-      siren: this._loop(siren, SIREN_LOOP, SIREN_FADE, true),
-      rumble: this._loop(rumble, RUMBLE_LOOP, RUMBLE_FADE, false),
-    };
-    return this._alarmLoop;
-  }
-
-  // Aufnahme mit einer Schleife ohne Naht: Die letzten fade Sekunden vor dem Ende blenden in den Klang kurz vor dem
-  // Anfang über, so geht es beim Zurückspringen nahtlos weiter. tone: Heulton, das Ende rückt dafür um höchstens
-  // eine Schwingung so, dass er beim Überblenden in Phase ist (sonst würde er dort kurz leiser, gemessen über alle
-  // Kanäle); sonst Rauschen, überblendet mit gleicher Leistung.
-  _loop(buf, [from, to], fade, tone) {
-    const rate = buf.sampleRate;
-    const S = Math.round(from * rate);
-    const X = Math.round(fade * rate);
-    const R = tone ? Math.round(0.0025 * rate) : 0;
-    let E = Math.min(buf.length - R - 1, Math.round(to * rate));
-    if (tone) {
-      const W = Math.round(0.025 * rate);
-      const q0 = S - (X >> 1) - (W >> 1);
-      let best = -Infinity, shift = 0;
-      for (let k = -R; k <= R; k++) {
-        const p0 = E + k - (X >> 1) - (W >> 1);
-        let s = 0;
-        for (let c = 0; c < buf.numberOfChannels; c++) {
-          const x = buf.getChannelData(c);
-          for (let i = 0; i < W; i++) s += x[q0 + i] * x[p0 + i];
-        }
-        if (s > best) {
-          best = s;
-          shift = k;
-        }
-      }
-      E += shift;
-    }
-    const out = this.ctx.createBuffer(buf.numberOfChannels, E, rate);
-    for (let c = 0; c < buf.numberOfChannels; c++) {
-      const src = buf.getChannelData(c);
-      const dst = out.getChannelData(c);
-      dst.set(src.subarray(0, E));
-      for (let j = 0; j < X; j++) {
-        const w = j / X;
-        const keep = tone ? 1 - w : Math.cos((w * Math.PI) / 2);
-        const take = tone ? w : Math.sin((w * Math.PI) / 2);
-        dst[E - X + j] = src[E - X + j] * keep + src[S - X + j] * take;
-      }
-    }
-    return { buf: out, start: S / rate, end: E / rate };
   }
 
   setVolume(v) {
@@ -1531,16 +1477,14 @@ export class Audio {
         this._tone(o, t, { freq: 310, freqEnd: 120, gain: 0.5, decay: 0.16 });
         break;
       }
-      // Haken auf, die Bombe fällt: metallischer Schlag und Pfeifen nach unten
+      // Haken auf, die Bombe fällt: metallischer Schlag
       case 'bombRelease': {
         const o = this._out(null, 0.6 * vol, 0.3);
         this._noise(o, t, { type: 'bandpass', freq: 1300, q: 3, gain: 1, decay: 0.09 });
         this._tone(o, t, { freq: 180, freqEnd: 90, gain: 0.8, decay: 0.25 });
-        this._tone(o, t + 0.4, { type: 'sine', freq: 1500, freqEnd: 520, gain: 0.14, attack: 0.6, decay: 5 });
         break;
       }
-      // Luftschutzsirene der Atombombe: siehe alarm()
-      // Blitz der Atombombe: kurzes Zischen, danach ist es einen Moment still
+      // Blitz der Atombombe ohne Aufnahme: kurzes Zischen, danach ist es einen Moment still
       case 'nukeFlash': {
         const o = this._out(null, 0.5 * vol, 0.4);
         this._noise(o, t, { type: 'highpass', freq: 3200, q: 0.5, gain: 0.8, attack: 0.005, decay: 0.5 });
