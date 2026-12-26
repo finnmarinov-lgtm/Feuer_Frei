@@ -59,9 +59,11 @@ export function vier(acc, p, uv, col, kehr = false, ax = null) {
   else acc.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
 }
 
-/** Bauteil vom Blatt auf ein Viereck; von, bis: Ausschnitt [u0, v0, u1, v1] (0 bis 1) */
-export function tafel(acc, name, p, col, { kehr = false, spiegel = false, aus = [0, 0, 1, 1] } = {}) {
-  const [u0, v0, u1, v1] = TEIL[name];
+const GANZ = [0, 0, 1, 1];
+/** Bauteil vom Blatt auf ein Viereck; aus: Ausschnitt [u0, v0, u1, v1] (0 bis 1). Lack (lackb) behält ohne aus seine Größe */
+export function tafel(acc, name, p, col, { kehr = false, spiegel = false, aus = GANZ } = {}) {
+  const [u0, v0, u1, v1, W, H] = TEIL[name];
+  if (name === 'lackb' && aus === GANZ) aus = [0, 0, Math.min(1, Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]) / W), Math.min(1, Math.hypot(p[3][0] - p[0][0], p[3][1] - p[0][1], p[3][2] - p[0][2]) / H)];
   let a = u0 + (u1 - u0) * aus[0], b = u0 + (u1 - u0) * aus[2];
   if (spiegel) [a, b] = [b, a];
   const c = v0 + (v1 - v0) * aus[1], d = v0 + (v1 - v0) * aus[3];
@@ -74,6 +76,12 @@ export function tafel(acc, name, p, col, { kehr = false, spiegel = false, aus = 
  */
 export function bahn(acc, name, len, P, col, { hoch = false, ab = 0, t0 = 0, t1 = 1, kehr = false, skala = 1 } = {}) {
   const [u0, v0, u1, v1, W, H] = TEIL[name];
+  // Lack ist ein langer Streifen: immer der Länge nach nehmen, höchstens doppelt gestreckt
+  if (name === 'lackb') {
+    if (hoch) kehr = !kehr;
+    hoch = false;
+    skala = Math.min(2, Math.max(1, skala / 4));
+  }
   const L = (hoch ? H : W) * skala;
   const c = (k, s) => (Array.isArray(col[0]) ? misch(col[0], col[1], s / len) : col);
   for (let s = 0, w = ((ab % L) + L) % L; s < len - 1e-4;) {
