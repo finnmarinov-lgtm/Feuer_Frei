@@ -15,6 +15,7 @@ import { balken } from './hausbau.js';
 import { rueckwand, staender, stahlFertig, stahlkasten, warenform } from './stahlbau.js';
 import { halleBauen } from './hallenbau.js';
 import { kisteAnders, kisteBauen } from './kiste.js';
+import { reihenfolge } from './tiefe.js';
 import { LEER } from './haeuser.js';
 import { hofBauen, hofFertig } from './hofbau.js';
 import { FORM } from './orte.js';
@@ -406,7 +407,7 @@ const PROP_SURFACE = {
 };
 
 // Die Bilder dieser Requisiten sind sehr dunkel und braun, vor den hellen Wänden der Arenen standen sie wie Löcher
-const HELL = { concrete_road_barrier: [1.8, 1.95, 2.2], wooden_crate_02: [1.25, 1.6, 1.95], old_military_crate: [1.3, 1.35, 1.35] };
+const HELL = { concrete_road_barrier: [1.8, 1.95, 2.2], wooden_crate_02: [1.6, 2.15, 2.7], old_military_crate: [1.3, 1.35, 1.35] };
 
 // Box mit Welt-UVs, damit die Texturen über alle Bauteile gleich groß und nahtlos laufen
 const FACES = [
@@ -517,6 +518,7 @@ export class Arena {
     this.textures.push(buildShade(this));
     for (const o of this.group.children) if (o.isMesh) (o.material.alphaTest && !o.material.userData.wand ? snowLeaves : shadeMaterial)(o.material);
     if (this.simple) this.setSimple(true);
+    if (!this.map.bodenkarte) reihenfolge(this);
     // nichts davon bewegt sich: die Lage nicht in jedem Bild neu rechnen (Zeiger und Glocke des Uhrturms
     // stellen sich selbst, siehe clocktower.js)
     this.group.traverse((o) => {

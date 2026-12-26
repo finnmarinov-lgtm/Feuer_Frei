@@ -5,7 +5,7 @@ import { DUNKEL, STAHL, WEISS, ZINK, doppelt, fachwerk, fase, gelaender, klotz, 
 // Hafen: alles, was mehr ist als ein glatter Kasten. Die Kästen in hafen.js tragen weiter Kollision, Radar und
 // Schattierung, gezeichnet wird hier (dort form: LEER). Gebaut wird die Westhälfte, doppelt() dreht sie in die Osthälfte.
 
-const GELB = [0.74, 0.47, 0.055], ROT = [0.62, 0.085, 0.06], LICHT = [2.6, 2.5, 2.2];
+const GELB = [0.74, 0.47, 0.055], ROT = [0.48, 0.058, 0.045], LICHT = [2.6, 2.5, 2.2];
 
 export function hafenBauen(arena, kisten) {
   const M = arena.byMat;

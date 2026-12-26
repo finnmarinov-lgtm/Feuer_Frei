@@ -20,9 +20,13 @@ vec3 kastenFarbe(vec3 det, vec3 ton) {
   return mix(c, rost, smoothstep(-0.02, 0.035, r));
 }`;
 
-/** Bauteile vom Blatt: Was dort grau ist, bekommt die Farbe aus tint, Rost, Holz, Pappe und Glas behalten ihre */
+/**
+ * Bauteile vom Blatt: Was dort grau ist, bekommt die Farbe aus tint, Rost, Holz, Pappe und Glas behalten ihre. Je heller, desto
+ * bunter muss es dafür sein: Rostfahnen und die Ränder der Rostflecken sind nur angehaucht und blieben sonst als weiße
+ * Flecken im dunklen Lack stehen.
+ */
 export const BAU_GLSL = /* glsl */ `
 vec3 bauFarbe(vec3 t, vec3 ton) {
   float hoch = max(t.r, max(t.g, t.b)), tief = min(t.r, min(t.g, t.b));
-  return t * mix(ton * 1.28, vec3(1.0), smoothstep(0.10, 0.30, (hoch - tief) / max(hoch, 0.01)));
+  return t * mix(ton * 1.28, vec3(1.0), smoothstep(0.0, 0.2, (hoch - tief) / max(hoch, 0.01) - 0.10 - 0.38 * smoothstep(0.28, 0.55, hoch)));
 }`;
