@@ -1,0 +1,96 @@
+/* Menüs als Schießscheiben (Finns Wunsch vom 26.12.2026: die Oberfläche soll nicht nach KI-Baukasten aussehen).
+   „Feuer frei“ ist das Kommando am Schießstand, also ist jedes Menü ein Bogen Scheibenkarton: sandgelb, schwarz
+   bedruckt, links angeschlagen, rechts bleibt die Welt zu sehen. Gewählt und geschafft heißt: ein Einschussloch.
+   Rot gibt es nur für die eine Hauptaktion je Bogen. */
+:root {
+  --karton: #dcbd84;
+  --karton-hell: #ead3a4;
+  --druck: #191510;
+  --druck-matt: #574627;
+  --rot: #ab2118;
+  --linie: rgba(25, 21, 16, 0.3);
+  --schrift: 'Sofia Sans Condensed', 'Bahnschrift', 'DIN Alternate', 'Arial Narrow', sans-serif;
+  /* Einschussloch: schwarzes Loch, heller aufgerissener Rand, dunkler Abstreifring vom Geschoss */
+  --loch: radial-gradient(circle at 50% 50%, #0b0908 0 36%, #f6e7c6 40% 47%, #6b5a3b 52% 60%, rgba(107, 90, 59, 0) 72%);
+  --leer: radial-gradient(circle at 50% 50%, rgba(25, 21, 16, 0) 0 40%, rgba(25, 21, 16, 0.55) 43% 51%, rgba(25, 21, 16, 0) 54%);
+  --ringe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'%3E%3Cg fill='none' stroke='%23191510' stroke-width='1.6'%3E%3Ccircle cx='300' cy='300' r='290'/%3E%3Ccircle cx='300' cy='300' r='245'/%3E%3Ccircle cx='300' cy='300' r='200'/%3E%3C/g%3E%3Ccircle cx='300' cy='300' r='155' fill='%23191510'/%3E%3Cg fill='none' stroke='%23dcbd84' stroke-width='1.6'%3E%3Ccircle cx='300' cy='300' r='110'/%3E%3Ccircle cx='300' cy='300' r='65'/%3E%3Ccircle cx='300' cy='300' r='22'/%3E%3C/g%3E%3Cg font-family='Bahnschrift,Arial' font-size='20' text-anchor='middle' fill='%23191510'%3E%3Ctext x='300' y='40'%3E4%3C/text%3E%3Ctext x='300' y='85'%3E5%3C/text%3E%3Ctext x='300' y='130'%3E6%3C/text%3E%3Ctext x='32' y='307'%3E4%3C/text%3E%3Ctext x='77' y='307'%3E5%3C/text%3E%3Ctext x='122' y='307'%3E6%3C/text%3E%3C/g%3E%3Cg font-family='Bahnschrift,Arial' font-size='20' text-anchor='middle' fill='%23dcbd84'%3E%3Ctext x='300' y='175'%3E7%3C/text%3E%3Ctext x='300' y='220'%3E8%3C/text%3E%3Ctext x='167' y='307'%3E7%3C/text%3E%3Ctext x='212' y='307'%3E8%3C/text%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* ---------- der Bogen ---------- */
+.screen.dim, .menu-play, .menu-blatt {
+  --text: var(--druck); --muted: var(--druck-matt); --accent: var(--rot); --money: #2c5f1c; --danger: var(--rot);
+  --font: var(--schrift);
+  font-family: var(--schrift); font-stretch: 75%; color: var(--druck); text-shadow: none;
+  background-color: var(--karton);
+}
+.screen.dim { inset: 0 auto 0 0; width: min(700px, 100vw); align-items: flex-start; justify-content: flex-start; gap: 16px; padding: 44px 52px 36px; overflow-y: auto;
+  background: var(--karton) var(--ringe) no-repeat left -40px bottom -330px / 620px; border-right: 6px solid var(--druck); }
+.screen.dim::before { display: none; }
+.screen.dim h1 { font-size: 68px; font-weight: 700; line-height: 0.92; letter-spacing: -0.5px; }
+.screen.dim .hint { max-width: 34em; font-size: 19px; line-height: 1.3; color: var(--druck-matt); }
+
+/* Zeilen mit Auswahl: Wörter statt Knöpfe, unter dem gewählten ein dicker Strich, davor das Loch */
+.screen.dim .opts { width: 100%; max-width: none; background: none; border: 0; padding: 0; border-top: 3px solid var(--druck); }
+.screen.dim .opt { padding: 11px 0 10px; border-bottom: 1px solid var(--linie); }
+.screen.dim .opt .lab { font-size: 19px; font-weight: 400; color: var(--druck-matt); }
+.screen.dim .seg, .menu-play .seg { gap: 2px 20px; background: none; }
+.screen.dim .seg button, .menu-play .seg button { position: relative; padding: 2px 0 2px 0; border: 0; border-radius: 0; background: none; color: var(--druck); font: 600 22px var(--schrift); font-stretch: 75%; opacity: 0.62; }
+.screen.dim .seg button:hover, .menu-play .seg button:hover { opacity: 1; background: none; }
+.screen.dim .seg button.on, .menu-play .seg button.on { opacity: 1; padding-left: 24px; font-weight: 700; background: none; color: var(--druck); }
+.seg button.on::before { content: ''; position: absolute; left: -2px; top: 50%; width: 24px; height: 24px; margin-top: -12px; background: var(--loch); }
+
+/* Knöpfe */
+.screen.dim .buttons { flex-direction: row; flex-wrap: wrap; gap: 12px; width: auto; margin-top: 6px; }
+.screen.dim .buttons button { padding: 9px 26px 10px; border: 3px solid var(--druck); border-radius: 0; background: var(--karton); color: var(--druck); font: 700 25px var(--schrift); font-stretch: 75%; letter-spacing: 0; }
+.screen.dim .buttons button:hover { background: var(--druck); color: var(--karton); }
+.screen.dim .buttons button.primary { background: var(--rot); border-color: var(--rot); color: #fff; }
+.screen.dim .buttons button.primary:hover { background: var(--druck); border-color: var(--druck); }
+
+/* ---------- Hauptmenü ---------- */
+#menu { background: none; padding: 0; gap: 0; grid-template-columns: clamp(300px, 27vw, 400px) minmax(0, 1fr) clamp(270px, 24vw, 340px); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: 'play figur about' 'play foot about'; }
+#menu .menu-head { display: none; }
+.menu-play { align-self: stretch; justify-self: stretch; align-items: flex-start; gap: 0; padding: 30px 30px 26px 36px; border-right: 6px solid var(--druck); overflow: hidden;
+  background: var(--karton) var(--ringe) no-repeat left -230px bottom -300px / 560px; }
+#menu .menu-play .logo { margin-bottom: 26px; font-size: clamp(74px, 8vw, 118px); font-weight: 700; line-height: 0.8; letter-spacing: -2px; color: var(--druck); text-shadow: none; }
+#menu .menu-play .logo span { display: block; color: inherit; }
+.menu-play .buttons { width: 100%; gap: 0; }
+.menu-play .buttons button { position: relative; display: flex; align-items: center; justify-content: flex-start; width: 100%; padding: 3px 0 4px; border: 0; border-radius: 0; background: none; color: var(--druck); font: 700 clamp(27px, 2.5vw, 34px)/1.12 var(--schrift); font-stretch: 75%; letter-spacing: 0; text-align: left; }
+.menu-play .buttons button:hover, .menu-play .buttons button:focus-visible { background: none; padding-left: 38px; }
+.menu-play .buttons button:hover::before, .menu-play .buttons button:focus-visible::before { content: ''; position: absolute; left: -3px; top: 50%; width: 34px; height: 34px; margin-top: -17px; background: var(--loch); }
+.menu-play .buttons button.primary { margin: 0 0 8px; padding: 9px 16px 11px; background: var(--rot); color: #fff; }
+.menu-play .buttons button.primary:hover, .menu-play .buttons button.primary:focus-visible { padding-left: 50px; background: var(--druck); color: #fff; }
+.menu-play .buttons button.primary:hover::before, .menu-play .buttons button.primary:focus-visible::before { left: 9px; }
+.menu-play #btn-locker { margin-top: 12px; }
+.menu-play .kisten-btn em { margin-left: 14px; font-weight: 600; font-size: 0.72em; color: var(--druck-matt); }
+.menu-play .menu-map { align-items: flex-start; gap: 3px; margin-top: 24px; padding-top: 11px; border-top: 3px solid var(--druck); width: 100%; font: 400 18px var(--schrift); font-stretch: 75%; color: var(--druck-matt); text-shadow: none; }
+.menu-play .menu-map .seg { justify-content: flex-start; }
+.menu-play .menu-map small { max-width: 30em; font-size: 16px; font-weight: 400; line-height: 1.25; text-align: left; }
+
+/* rechts: die Tagesaufgaben auf einem kleineren Bogen, je Treffer ein Loch */
+#menu .about { grid-area: about; align-self: start; justify-self: end; width: 100%; max-width: 310px; max-height: calc(100vh - 96px); margin: 76px 22px 0 0; padding: 0; background: none; overflow: visible; }
+.menu-blatt { padding: 14px 18px 16px; border-top: 8px solid var(--druck); }
+#menu .tagesaufgaben { margin: 0; padding: 0; border: 0; }
+.tag-kopf { flex-direction: column; align-items: flex-start; gap: 0; margin-bottom: 12px; }
+#menu .tag-kopf b { font: 700 27px/1 var(--schrift); font-stretch: 75%; color: var(--druck); }
+#menu .tag-kopf span { font-size: 16px; color: var(--druck-matt); text-align: left; }
+#menu .tagesaufgaben ul { gap: 13px; }
+#menu .tagesaufgaben li { grid-template-columns: 1fr auto auto; color: var(--druck); font-size: 18px; font-weight: 600; line-height: 1.15; }
+#menu .tagesaufgaben li b { color: var(--druck); font-weight: 700; }
+#menu .tagesaufgaben li em { display: none; }
+.loecher { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 1px; margin: 1px 0 0 -4px; }
+.loecher i { width: 21px; height: 21px; background: var(--leer); }
+.loecher i.an { background: var(--loch); }
+#menu details { margin-top: 10px; padding: 0; color: #fff; font: 400 16px/1.35 var(--schrift); font-stretch: 75%; }
+
+/* oben rechts und unter der Figur */
+#menu .menu-top { top: 18px; right: 22px; flex-direction: row-reverse; align-items: stretch; gap: 8px; }
+#menu .top-btn { height: 42px; border: 0; border-radius: 0; background: var(--druck); color: var(--karton-hell); font: 600 20px var(--schrift); font-stretch: 75%; letter-spacing: 0; }
+#menu .top-btn:hover { background: var(--karton); color: var(--druck); }
+#menu .top-btn.gear { width: 42px; }
+#menu .konto-chip { padding: 0 16px 0 10px; gap: 6px; }
+#menu .konto-chip .avatar { width: 26px; height: 26px; background: none; color: inherit; }
+#menu .rate-chip { padding: 0 16px; }
+#menu .rate-chip::before { display: none; }
+.menu-foot { padding-bottom: 14px; }
+#menu .online-pill { padding: 0; background: none; font: 600 18px var(--schrift); font-stretch: 75%; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+#menu .online-pill i { display: none; }

@@ -29,6 +29,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://feuerfrei.fmcode.de/vorschau.jpg">
   <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/menues.css">
 </head>
 <body>
   <div id="game"></div>
@@ -249,6 +250,7 @@
     </div>
     <!-- links: das Spielmenü -->
     <div class="menu-play">
+      <div class="logo">FEUER <span>FREI</span></div>
       <div class="buttons">
         <button class="primary" id="btn-duel">Mehrspieler</button>
         <button id="btn-bots">Gegen KI</button>
@@ -264,11 +266,11 @@
     <!-- rechts: Beschreibung für Besucher und Suchmaschinen -->
     <section class="about">
       <!-- Tagesaufgaben: jeden Tag drei neue (game/tagesaufgaben.js) -->
-      <div class="tagesaufgaben" id="menu-tag">
+      <div class="menu-blatt"><div class="tagesaufgaben" id="menu-tag">
         <div class="tag-kopf"><b>Tagesaufgaben</b><span id="menu-tag-info"></span></div>
         <ul id="menu-tag-list"></ul>
-      </div>
-      <h1>Feuer Frei – 3D-Shooter im Browser</h1>
+      </div></div>
+      <details class="ueber"><summary><h1>Feuer Frei – 3D-Shooter im Browser</h1></summary>
       <p>Ein kostenloses Browserspiel: Der Shooter läuft ohne Installation und ohne Konto direkt im Browser, am PC mit Maus und Tastatur, am Handy und Tablet mit Touch-Steuerung.</p>
       <ul>
         <li><b>Mehrspieler:</b> Lobby erstellen, Link verschicken – zu zweit 1 gegen 1, mit mehr Leuten Team-Spiel bis 4 gegen 4.</li>
@@ -281,6 +283,7 @@
       </ul>
       <p class="tech">Gebaut mit Three.js und der Physik-Engine Rapier. <span>Modell der F-22:</span> <a href="lizenzen/f22.txt" target="_blank" rel="noopener">bohmerang (CC BY-NC-SA 4.0)</a></p>
       <p class="tech legal"><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a></p>
+      </details>
     </section>
   </div>
 
