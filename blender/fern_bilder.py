@@ -7,7 +7,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from fernlib import roh, PANO_MAX
 
-O = dict(a.split('=', 1) for a in sys.argv[sys.argv.index('--') + 1:])
+O = dict(a.split('=', 1) for a in sys.argv if '=' in a)
 AUS = O['aus']
 Q = O.get('q', '72')
 ZIEL = os.path.join(os.path.dirname(__file__), '../public/assets/textures/fern')

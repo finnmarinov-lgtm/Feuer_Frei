@@ -1,7 +1,11 @@
 """Bausteine der Fernsicht (blender/fernsicht.py, blender/ferninseln.py): Rauschen, Erosion, Stoffe mit Dunst, Haeuser,
 Strassen, Baeume, Aufnahme als Rundbild. Koordinaten wie im Spiel (x, y nach oben, z); erst beim Bauen der Netze wird
 daraus Blenders (x, -z, y)."""
-import bpy, json, math, os, base64, subprocess
+import json, math, os, base64, subprocess
+try:
+    import bpy
+except ImportError:  # fern_bilder.py laeuft auch mit Blenders Python allein
+    bpy = None
 import numpy as np
 
 HAZE = (0.5457, 0.6105, 0.6724)

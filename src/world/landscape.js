@@ -655,11 +655,11 @@ export class Landscape {
   _nearGround() {
     const [mw, md] = MAP.size || [66, 46];
     const R = Math.hypot(mw, md) / 2;
-    const r0 = Math.min(mw, md) / 2 - 2, rings = 9, segs = 64;
+    const r0 = Math.min(mw, md) / 2 - 2, rings = 11, segs = 72;
     const pos = [], col = [], idx = [];
     const K = KIND[this.kind];
     for (let j = 0; j <= rings; j++) {
-      const r = r0 + (Math.max(CLOSE + 10, R + 25) - r0) * (j / rings);
+      const r = r0 + (Math.max(CLOSE + 40, R + 40) - r0) * (j / rings);
       for (let k = 0; k <= segs; k++) {
         const a = (k / segs) * Math.PI * 2;
         const x = Math.cos(a) * r, z = Math.sin(a) * r, h = this.height(x, z);
