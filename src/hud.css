@@ -126,6 +126,8 @@ body.radar.royale #tasks-hud { top: calc(202px * var(--g)); }
 #hud .trk .prog { height: calc(4px * var(--g)); border-radius: 0; background: rgba(255, 255, 255, 0.35); overflow: visible; box-shadow: 0 0 0 1.5px var(--tinte); }
 #hud .trk .prog i { background: #fff; }
 #hud .trk:is(.hot, .done) .prog i { background: var(--karton-hell); }
+#hud .trk b { color: var(--karton-hell); }
+#hud:has(#chat-menu:not([hidden])) #tasks-hud { visibility: hidden; }
 .trk.hot span { color: var(--karton-hell); }
 #fps { top: 1px; font-size: 13px; }
 
@@ -137,14 +139,15 @@ body.radar.royale #tasks-hud { top: calc(202px * var(--g)); }
 .vital:first-child svg { width: calc(28px * var(--g)); height: calc(28px * var(--g)); }
 .vital.hurt { color: var(--hud-rot); }
 .vital.hurt svg { fill: var(--hud-rot); }
-.vital.leer { opacity: 0.55; }
+.vital.leer { color: #a8a298; }
+.vital.leer svg { fill: #a8a298; }
 #hud-helmet { font-size: calc(18px * var(--g)); font-weight: 600; text-shadow: var(--rand); }
 /* eigene Leben in dieser Runde: volle Punkte = übrig */
 .vital.lives { color: var(--karton-hell); }
 .vital.lives b { font-size: calc(26px * var(--g)); line-height: 1.3; letter-spacing: 2px; }
 .vital.lives svg, .vital.bomb svg { fill: var(--karton-hell); }
 .vital.bomb { font-size: calc(26px * var(--g)); line-height: 1.3; color: var(--karton-hell); }
-.vital.bomb svg { stroke: var(--karton-hell); stroke-width: 0; }
+.vital.bomb svg { width: calc(32px * var(--g)); height: calc(32px * var(--g)); margin-right: calc(-4px * var(--g)); stroke: var(--karton-hell); stroke-width: 1; filter: drop-shadow(0 0 1px var(--tinte)) drop-shadow(0 0 1px var(--tinte)); }
 .vital.broke { animation: vestBroke 0.9s ease-out; }
 @keyframes vestBroke { 0%, 40% { color: #7fb4ff; } 20%, 60% { color: var(--tinte); } }
 
@@ -156,7 +159,7 @@ body.radar.royale #tasks-hud { top: calc(202px * var(--g)); }
 #ammo .count b { font-size: calc(78px * var(--g)); font-weight: 700; }
 #ammo .count span { font-size: calc(34px * var(--g)); margin-left: calc(9px * var(--g)); font-weight: 600; }
 #ammo.empty .count b { color: var(--hud-rot); }
-#ammo.reloading .count b { opacity: 0.45; }
+#ammo.reloading .count b { color: #a8a298; }
 /* Munitionskiste: "+N" über dem Munitionszähler */
 #ammo-gain { position: absolute; right: 0; top: calc(-30px * var(--g)); font-size: calc(28px * var(--g)); font-weight: 700; color: var(--karton-hell); opacity: 0; pointer-events: none; }
 #ammo-gain.gain { animation: ammo-gain 1.5s ease-out forwards; }
@@ -248,8 +251,8 @@ body.radar.royale #tasks-hud { top: calc(202px * var(--g)); }
 #task-toast.show { animation: toastRein 0.3s ease-out; }
 @keyframes toastRein { from { transform: translateY(-14px); opacity: 0; } }
 /* Gefahr: Einschlag, Spähdrohne, außerhalb der Zone */
-#nuke-warn { position: absolute; left: 50%; top: 56vh; transform: translateX(-50%); display: flex; align-items: baseline; gap: calc(14px * var(--g)); font-size: calc(34px * var(--g)); font-weight: 700; white-space: nowrap; text-shadow: var(--rand-gross); }
-#nuke-warn b { min-width: 0.6em; font-size: calc(96px * var(--g)); line-height: 0.9; color: var(--hud-rot); font-variant-numeric: tabular-nums; }
+#nuke-warn { position: absolute; left: 50%; top: calc(50% + 94px * var(--g)); transform: translateX(-50%); display: flex; align-items: baseline; gap: calc(14px * var(--g)); font-size: calc(34px * var(--g)); font-weight: 700; white-space: nowrap; text-shadow: var(--rand-gross); }
+#nuke-warn b { min-width: 0.6em; font-size: calc(84px * var(--g)); line-height: 0.86; color: var(--hud-rot); font-variant-numeric: tabular-nums; }
 #scanned, #zone-warn { position: absolute; left: 50%; top: calc(122px * var(--g)); transform: translateX(-50%); font-size: calc(27px * var(--g)); font-weight: 700; line-height: 1.1; color: var(--hud-rot); white-space: nowrap; }
 #scanned { animation: blink 0.45s infinite alternate; }
 @keyframes blink { from { opacity: 1; } to { opacity: 0.3; } }
@@ -386,8 +389,8 @@ body.radar.royale #tasks-hud { top: calc(202px * var(--g)); }
 .fl-bar i { display: block; height: 100%; width: 100%; background: #fff; }
 #tank-hud.low .fl-bar i { background: var(--hud-rot); }
 /* Steuerung, nur am Anfang */
-.fl-hint { transition: opacity 0.6s; position: absolute; left: 50%; bottom: calc(18px * var(--g)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 540px * var(--g)); font-size: calc(17px * var(--g)); font-weight: 600; line-height: 1.55; text-align: center; text-wrap: balance; }
-.fl-hint kbd { white-space: nowrap; }
+.fl-hint { transition: opacity 0.6s; position: absolute; left: 50%; bottom: calc(18px * var(--g)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 540px * var(--g)); font-size: calc(17px * var(--g)); font-weight: 600; line-height: 1.55; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 calc(20px * var(--g)); }
+.fl-hint > span { white-space: nowrap; }
 #drop-hud .fl-top { padding-left: calc(34px * var(--g)); top: auto; bottom: calc(84px * var(--g)); }
 .dr-lamp { position: absolute; left: 0; bottom: calc(9px * var(--g)); width: calc(24px * var(--g)); height: calc(24px * var(--g)); border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 2px var(--tinte), 0 0 0 4px #fff, 0 0 0 6px var(--tinte); }
 #drop-hud.green .dr-lamp, #drop-hud.pull .fl-top span { animation: blink 0.45s infinite alternate; }
@@ -423,10 +426,10 @@ body.cine #round-end { top: auto; bottom: 11vh; }
 #stats-panel { position: absolute; z-index: 4; left: 0; top: 0; bottom: 0; width: min(calc(460px * var(--g)), 100vw); padding: calc(34px * var(--g)) calc(36px * var(--g)); border-right: 6px solid var(--druck); color: var(--druck); text-shadow: none; font-size: calc(21px * var(--g));
   background: var(--karton) var(--ringe) no-repeat left calc(-70px * var(--g)) bottom calc(-280px * var(--g)) / calc(440px * var(--g)); }
 #stats-panel:has(.royale-board) { background-image: none; }
-#stats-panel h3 { margin: 0 0 calc(14px * var(--g)); padding-bottom: calc(10px * var(--g)); border-bottom: 3px solid var(--druck); font-size: calc(36px * var(--g)); font-weight: 700; line-height: 1; }
+#stats-panel h3 { margin: 0 0 calc(14px * var(--g)); padding-bottom: calc(10px * var(--g)); border-bottom: 3px solid var(--druck); font-size: calc(34px * var(--g)); font-weight: 700; line-height: 1; text-wrap: balance; }
 #stats-panel .row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: calc(6px * var(--g)) 0; border-bottom: 1px solid var(--linie); }
 #stats-panel .row span { color: var(--druck-matt); }
-#stats-panel .row b { font-size: calc(25px * var(--g)); font-variant-numeric: tabular-nums; text-align: right; }
+#stats-panel .row b { white-space: nowrap; font-size: calc(25px * var(--g)); font-variant-numeric: tabular-nums; text-align: right; }
 #stats-panel .board { width: 100%; margin: 0 0 calc(10px * var(--g)); border-collapse: collapse; font-size: inherit; line-height: 1.15; }
 #stats-panel .board th { padding: calc(8px * var(--g)) calc(6px * var(--g)) calc(3px * var(--g)) 0; font-size: calc(16px * var(--g)); font-weight: 400; color: var(--druck-matt); text-align: left; }
 #stats-panel .board th.tname { font-size: calc(24px * var(--g)); font-weight: 700; color: var(--druck); }
@@ -456,10 +459,12 @@ body.cine #round-end { top: auto; bottom: 11vh; }
 .buy-hint { float: right; margin-top: calc(-24px * var(--g)); font-size: calc(15px * var(--g)); color: var(--druck-matt); }
 .buy-item { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: calc(12px * var(--g)); width: 100%; padding: calc(4px * var(--g)) 0 calc(5px * var(--g)) calc(30px * var(--g)); border: 0; border-bottom: 1px solid var(--linie); border-radius: 0; background: none; color: var(--druck); font: 400 calc(16px * var(--g))/1.2 var(--hud-schrift); font-stretch: 75%; text-align: left; cursor: pointer; }
 .buy-item .n, .buy-item .p { font-size: calc(24px * var(--g)); font-weight: 700; line-height: 1.1; }
-.buy-item .p { text-align: right; font-variant-numeric: tabular-nums; }
-.buy-item .t, .buy-item .stat { grid-column: 1; color: var(--druck-matt); }
+.buy-item .p { grid-area: 1 / 2; text-align: right; font-variant-numeric: tabular-nums; }
+.buy-item .n { grid-area: 1 / 1; }
+.buy-item .t { grid-area: 2 / 1; color: var(--druck-matt); }
+.buy-item .t:empty { display: none; }
+.buy-item .stat { grid-area: 3 / 1; color: var(--druck-matt); }
 .buy-item .stat { font-variant-numeric: tabular-nums; }
-.buy-item .t:has(+ .p + .stat:empty) { grid-row: 2; }
 .buy-item .why { grid-column: 2; grid-row: 2 / span 2; max-width: calc(150px * var(--g)); text-align: right; font-weight: 700; color: var(--rot); }
 .buy-item:hover, .buy-item:focus-visible { background: rgba(25, 21, 16, 0.1); outline: none; box-shadow: inset 5px 0 0 var(--druck); }
 .buy-item.owned::before { content: ''; position: absolute; left: calc(-1px * var(--g)); top: calc(4px * var(--g)); width: calc(28px * var(--g)); height: calc(28px * var(--g)); background: var(--loch); }
@@ -482,7 +487,7 @@ body.touch { touch-action: none; -webkit-touch-callout: none; -webkit-user-selec
 #t-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--tinte); opacity: 0.85; }
 #t-stick.sprint #t-knob { background: var(--karton-hell); }
 #t-stick.sprint::after { content: 'Sprint'; position: absolute; left: 50%; top: -26px; transform: translateX(-50%); font: 700 16px var(--hud-schrift); font-stretch: 75%; color: var(--karton-hell); text-shadow: var(--rand); }
-.t-btn { position: absolute; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--tinte); background: rgba(11, 9, 8, 0.4); color: #fff; font: 700 17px var(--hud-schrift); font-stretch: 75%; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.t-btn { position: absolute; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--tinte); background: rgba(11, 9, 8, 0.55); color: #fff; font: 700 17px var(--hud-schrift); font-stretch: 75%; touch-action: none; -webkit-tap-highlight-color: transparent; }
 .t-btn svg { width: 52%; height: 52%; fill: currentColor; stroke-width: 0; }
 .t-btn.on { background: var(--karton-hell); border-color: var(--karton-hell); color: var(--druck); }
 .t-fire { right: 30px; bottom: 58px; width: 92px; height: 92px; border-width: 3px; background: rgba(171, 33, 24, 0.6); }
@@ -544,28 +549,35 @@ body.touch #topbar .duel .side span { max-width: 120px; }
 body.touch #killfeed { top: 58px; right: 10px; transform: scale(0.75); transform-origin: top right; }
 body.touch #ammo { right: auto; left: 50%; bottom: 54px; transform: translateX(-50%) scale(0.62); transform-origin: bottom center; }
 body.touch #chat-log { left: 14px; bottom: auto; top: 226px; transform: scale(0.8); transform-origin: top left; }
-/* Listen zum Antippen: hier als Bogen, weil darunter die Knöpfe liegen */
+/* Listen zum Antippen: hier als Bogen. Solange eine Liste oder die Statistik offen ist, liegt die Anzeige über den
+   Knöpfen: sonst fängt die Wischfläche (#t-look) das Antippen ab, und die Knöpfe stehen auf dem Bogen */
+body.touch:has(:is(#chat-menu, #streak-menu, #stats-panel):not([hidden])):not(:has(.screen:not([hidden]), #buymenu:not([hidden]))) #hud { z-index: 1; }
+body.touch #hud:has(#stats-panel:not([hidden])) :is(#topbar, #tasks-hud, #ammo) { visibility: hidden; }
 body.touch :is(#chat-menu, #streak-menu) { z-index: 6; pointer-events: auto; padding: 10px 14px; background: var(--karton); color: var(--druck); text-shadow: none; border-left: 5px solid var(--druck); }
-body.touch #chat-menu { left: 104px; bottom: 8px; gap: 0; }
-body.touch #chat-menu div[data-chat] { padding: 7px 4px; border-top: 1px solid var(--linie); }
+body.touch #chat-menu { left: 150px; bottom: 52px; gap: 0; }
+body.touch #chat-menu .head { margin: 0; }
+body.touch #chat-menu div[data-chat] { display: grid; align-content: center; min-width: 130px; height: 40px; border-top: 1px solid var(--linie); }
 body.touch #chat-menu kbd { display: none; }
-body.touch #streak-menu { right: 110px; top: 52px; bottom: auto; width: 270px; }
-body.touch #streak-menu .row { grid-template-columns: 26px 1fr; min-height: 44px; padding: 6px 0; font-size: 22px; border-top: 1px solid var(--linie); }
+body.touch #streak-menu { left: 150px; right: auto; bottom: 100px; width: auto; }
+body.touch #streak-menu small { display: none; }
+body.touch #streak-menu .row { grid-template-columns: 26px 1fr; min-height: 44px; padding: 0; font-size: 22px; border-top: 1px solid var(--linie); }
 body.touch #streak-menu svg { fill: var(--druck); stroke-width: 0; }
 body.touch #streak-menu b { color: var(--druck); }
 /* Rundenmeldungen unter der Anzeigetafel; die Aufgaben darunter so lange ausblenden */
 body.touch :is(#center-msg, #round-end) { top: 92px; transform: translateX(-50%) scale(0.62); transform-origin: top center; }
 body.touch #round-end.gross { top: 24%; transform: translateX(-50%); }
 body.touch:has(#center-msg.show, #round-end:not([hidden]), #scanned:not([hidden]), #zone-warn:not([hidden])) #tasks-hud { visibility: hidden; }
-body.touch #task-toast { top: 22%; transform: scale(0.75); transform-origin: top center; }
-body.touch #nuke-warn { top: 54vh; transform: translateX(-50%) scale(0.62); transform-origin: top center; }
+body.touch #task-toast { top: 88px; transform: scale(0.75); transform-origin: top center; }
+body.touch:has(#task-toast:not([hidden])) :is(#center-msg, #round-end) { top: 134px; }
+body.touch #nuke-warn { top: calc(50% + 24px); transform: translateX(-50%) scale(0.5); transform-origin: top center; }
 body.touch :is(#scanned, #zone-warn) { top: 88px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
-body.touch :is(#protect, #useprompt, #usebar, #special-hint) { bottom: 110px; transform: translateX(-50%) scale(0.78); transform-origin: bottom center; }
-body.touch #protect { bottom: 146px; }
+body.touch :is(#protect, #useprompt, #usebar, #special-hint) { bottom: 100px; transform: translateX(-50%) scale(0.78); transform-origin: bottom center; }
+body.touch #protect { bottom: 134px; }
 body.touch #spectate { bottom: 12vh; transform: translateX(-50%) scale(0.72); transform-origin: bottom center; }
 body.touch #kill-note { top: calc(50% + 24px); transform: translateX(-50%) scale(0.72); transform-origin: top center; gap: 3px; }
 body.touch #kill-note .row span { display: none; }
-body.touch #pickup { top: calc(50% + 40px); transform: translateX(-50%) scale(0.85); }
+body.touch #pickup { top: calc(50% + 66px); transform: translateX(-50%) scale(0.85); }
+body.touch #hud:has(#usebar:not([hidden])) #pickup { visibility: hidden; }
 body.touch .fl-top { top: 6px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
 body.touch #drop-hud .fl-top { top: auto; bottom: 38px; transform-origin: bottom center; }
 body.touch .fl-box { transform: translateY(-50%) scale(0.72); }
@@ -580,7 +592,7 @@ body.touch .fl-bar.time { text-align: left; }
 /* unter dem Radar (unten links und rechts liegen Stick und Knöpfe, oben in der Mitte der Spielstand) */
 body.touch .hc-low { top: 98px; transform: scale(0.6); }
 body.touch .hc-cross { transform: scale(0.85); }
-body.touch .hc-state { transform: translateX(-50%) scale(0.8); }
+body.touch .hc-state { top: calc(50% - 66px); transform: translateX(-50%) scale(0.8); }
 body.touch .fl-hint { bottom: 6px; max-width: calc((100vw - 440px) / 0.78); transform: translateX(calc(-50% - 60px)) scale(0.78); transform-origin: bottom center; font-size: 16px; }
 body.touch #drop-hud .fl-hint { max-width: calc((100vw - 400px) / 0.78); transform: translateX(-50%) scale(0.78); }
 body.touch #stats-panel { width: min(400px, 60vw); padding: 14px 18px 10px 20px; font-size: 16px; background-image: none; }
@@ -608,6 +620,13 @@ body.touch .buy-foot { display: none; }
   body.touch #t-slots { left: 144px; right: 266px; gap: 2px; }
   body.touch #t-slots button { padding-inline: 4px; }
   body.touch #stats-panel { width: 62vw; font-size: 15px; }
+  /* Mitte zwischen Stick und Knöpfen */
+  body.touch :is(#protect, #useprompt, #usebar, #special-hint, #spectate) { left: 262px; }
+  body.touch #spectate { bottom: 58px; transform: translateX(-50%) scale(0.6); }
+  body.touch :is(#nuke-warn, #pickup) { left: 296px; }
+  body.touch .fl-box { top: calc(50% - 26px); }
+  body.touch .fl-box.rk { top: calc(50% + 14px); }
+  body.touch .fl-box.fx { top: calc(50% + 54px); }
 }
 /* Abschussliste am Handy: nur so viele Zeilen, wie über den Serien- bzw. Bombe-Knopf passen (neue stehen oben) */
 @media (max-height: 430px) { body.touch #killfeed .kill:nth-child(n+5) { display: none; } }

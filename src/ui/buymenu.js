@@ -49,10 +49,9 @@ export class BuyMenu {
         b.className = 'buy-item';
         const def = WEAPONS[id];
         const name = def ? def.name : ARMOR[id].name;
-        const type = def ? def.type : 'Ausrüstung';
         const dmg = def?.pellets ? `${def.damage}×${def.pellets}` : def?.damage;
         const stat = def?.damage ? `${dmg} Schaden · ${def.rpm}/min · ${def.mag} Schuss` : INFO[id];
-        b.innerHTML = `<span class="n">${name}</span><span class="t">${type}${def?.damage ? ' · ' + INFO[id] : ''}</span>
+        b.innerHTML = `<span class="n">${name}</span><span class="t">${def?.damage ? `${def.type} · ${INFO[id]}` : ''}</span>
           <span class="p"></span><span class="stat">${stat}</span><span class="why"></span>`;
         b.addEventListener('click', () => {
           this.g.match.buy(id);

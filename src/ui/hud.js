@@ -59,6 +59,9 @@ const _q = new THREE.Vector3();
 const PING_TIME = 6;
 const PING_FOE_TIME = 4;
 
+// Steuerungshinweise der Fahrzeuge: jeder Teil für sich, damit er beim Umbrechen zusammenbleibt
+const hinweise = (html) => html.split(' · ').map((teil) => `<span>${teil}</span>`).join('');
+
 export class Hud {
   constructor(game) {
     this.g = game;
@@ -700,9 +703,9 @@ export class Hud {
     if (el.flHint._key !== key) {
       el.flHint._key = key;
       const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
-      el.flHint.innerHTML = touch
+      el.flHint.innerHTML = hinweise(touch
         ? '<span>Wischen lenkt</span> · <span>Stick: Schub und Kurve</span> · <span>roter Knopf wirft ab</span>'
-        : `<span>Maus lenkt</span> · ${k('forward')}${k('back')} <span>Schub</span> · <kbd>${t('Linksklick')}</kbd> <span>Abwurf</span> · <kbd>${t('Rechtsklick')}</kbd> <span>Visier</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+        : `<span>Maus lenkt</span> · ${k('forward')}${k('back')} <span>Schub</span> · <kbd>${t('Linksklick')}</kbd> <span>Abwurf</span> · <kbd>${t('Rechtsklick')}</kbd> <span>Visier</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`);
     }
   }
 
@@ -747,9 +750,9 @@ export class Hud {
     if (el.hcHint._key !== key) {
       el.hcHint._key = key;
       const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
-      el.hcHint.innerHTML = touch
+      el.hcHint.innerHTML = hinweise(touch
         ? '<span>Wischen zielt</span> · <span>Stick fliegt</span> · <span>Pfeile: hoch und runter</span> · <span>Feuerknopf schießt</span> · <span>Raketen-Knopf feuert Raketen</span> · <span>Flare-Knopf wirft Täuschkörper</span>'
-        : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · ${k('reload')} <span>Raketen</span> · ${k('inspect')} <span>Flares</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+        : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · ${k('reload')} <span>Raketen</span> · ${k('inspect')} <span>Flares</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`);
     }
   }
 
@@ -783,7 +786,7 @@ export class Hud {
         chute: `<span>Maus lenkt</span> · ${k('forward')} <span>schneller</span> · ${k('back')} <span>langsamer</span> · ${k('left')}${k('right')} <span>drehen</span>`,
       };
       hints.pull = hints.sky;
-      el.drHint.innerHTML = hints[state];
+      el.drHint.innerHTML = hinweise(hints[state]);
     }
     const left = Math.ceil(d.leftInPlane);
     this._text(el.drTitle, d.second ? 'Zweite Chance' : 'C-130 Hercules');
@@ -830,9 +833,9 @@ export class Hud {
     if (el.tkHint._key !== key) {
       el.tkHint._key = key;
       const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
-      el.tkHint.innerHTML = touch
+      el.tkHint.innerHTML = hinweise(touch
         ? '<span>Stick fährt</span> · <span>Wischen zielt</span> · <span>Feuerknopf schießt</span> · <span>Knopf „Aussteigen“</span>'
-        : `${k('forward')}${k('back')} <span>fahren</span> · ${k('left')}${k('right')} <span>lenken</span> · <span>Maus zielt</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('use')} <span>aussteigen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+        : `${k('forward')}${k('back')} <span>fahren</span> · ${k('left')}${k('right')} <span>lenken</span> · <span>Maus zielt</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('use')} <span>aussteigen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`);
     }
   }
 
