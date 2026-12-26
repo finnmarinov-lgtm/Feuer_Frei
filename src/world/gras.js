@@ -233,14 +233,18 @@ void main() {
   float sh = sonne(pos + vec3(0.0, 0.05, 0.0));
   vec3 V = normalize(pos - cameraPosition);
   float gegen = pow(max(0.0, dot(V, uSunDir)), 3.0) * (1.0 - liegt);
-  float ao = mix(mix(0.5, 1.0, smoothstep(0.0, 0.45, ecke.y)), 1.0, liegt);
+  // weiter weg heller am Fuß und in der Farbe des Bodens: Sonst stehen die Büschel als dunkle Punkte auf der trockenen Wiese
+  float fern = smoothstep(2.0, 20.0, weit);
+  float ao = mix(mix(0.5 + 0.35 * fern, 1.0, smoothstep(0.0, 0.45, ecke.y)), 1.0, liegt);
   vCol = (licht(n, ao, sh) + uSunColor * (sh * ecke.y * (0.12 + 0.9 * gegen))) * mix(1.0, 0.85, liegt);
   // Mohn leuchtet sonst greller als alles andere im Bild
   if (zelle < 1.5) vCol *= 0.8;
   // Ähren: im Bild hell wie Stroh in der Sonne, zwischen den Halmen fielen sie sonst als weiße Zacken auf
   if (zelle > 5.5 && zelle < 7.5) vCol *= mix(vec3(0.40, 0.42, 0.34), vec3(0.72, 0.68, 0.60), fract(h3 * 5.3));
   // reine Grasbüschel in der Farbe der Wiese ringsum (die im Bild ist frisch grün)
-  if (zelle > 14.5) vCol *= mix(wiesenFarbe(clamp(B.r + (h1 - 0.5) * 0.3, 0.0, 1.0)), A.rgb, 0.4 * (1.0 - A.a)) / vec3(0.150, 0.172, 0.062);
+  if (zelle > 14.5) vCol *= mix(wiesenFarbe(clamp(B.r + (h1 - 0.5) * 0.3, 0.0, 1.0)), A.rgb, mix(0.65, 1.0, fern) * (1.0 - A.a)) / vec3(0.150, 0.172, 0.062) * (1.45 + 0.35 * fern);
+  // Strandhafer: von der Sonne gebleicht
+  if (zelle > 7.5 && zelle < 8.5) vCol *= mix(vec3(1.35, 1.25, 0.95), vec3(1.9, 1.65, 1.15), fern);
   ${ENDE}
 }`;
 
