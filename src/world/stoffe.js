@@ -34,6 +34,7 @@ export const MATS = {
   kasten: { tex: 'arenen/kasten', tile: 2.8, surface: 'metal' },
   bau: { tex: 'arenen/blatt', surface: 'metal' },
   backstein: { tex: 'arenen/backstein', tile: 2.4, surface: 'stone' },
+  kiste: { tex: 'arenen/kiste', surface: 'wood' },
   concrete: { tex: 'concrete_floor_worn_001', tile: 2.2, surface: 'stone' },
   metal: { tex: 'rusty_corrugated_iron', tile: 2.4, surface: 'metal' },
   // gestrichenes Trapezblech: Farbe aus tint, Rost aus der Textur
@@ -179,6 +180,11 @@ const STOFFE = {
     m.customProgramCacheKey = () => 'bau';
     m.userData.simple = { zusatz: { fragPars: BAU_GLSL, farbe: '  albedo = bauFarbe(tex.rgb, vBase.rgb);' } };
     return mitBodenlicht(m);
+  },
+  // Versandkisten (kiste.js), der Farbton kommt je Kiste dazu
+  kiste(assets) {
+    const t = assets.textures[MATS.kiste.tex];
+    return mitBodenlicht(new THREE.MeshStandardMaterial({ name: 'kiste', map: t.diff, normalMap: t.nor, roughness: 0.88, metalness: 0 }));
   },
   backstein: (assets) => schlicht(assets, 'backstein', 0.92),
   ziegel: (assets) => schlicht(assets, 'ziegel', 0.88),

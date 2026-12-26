@@ -5,13 +5,13 @@ import { SURFACE_SETS, applySurfaces } from '../weapons/surfaces.js';
 
 const BASE = import.meta.env.BASE_URL + 'assets/';
 
-// Nur was das Spiel wirklich nutzt (die Kisten bringen ihre Holztextur im Modell mit). Texturen: Ordner unter
+// Nur was das Spiel wirklich nutzt (ohne Bilder, die ein Modell selbst mitbringt). Texturen: Ordner unter
 // assets/textures mit diff.jpg, nor.jpg und arm.jpg; Modelle: assets/models/<Name>.glb
 const PAKETE = {
   waffen: { models: ['wolf', 'luchs', 'falke', 'keiler', 'adler', 'natter', 'kobra', 'karambit', 'butterfly', 'nashorn', 'habicht', 'he', 'flash', 'smoke', 'brand'] },
-  spiel: { models: ['crates', 'target', 'props', 'soldier', 'ammo'] },
+  spiel: { models: ['target', 'props', 'soldier', 'ammo'] },
   geraet: { models: ['hornisse', 'f22', 'bomber', 'atombombe', 'drohne', 'heli', 'panzer', 'transport', 'chute'] },
-  arena: { textures: ['sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001', 'rusty_corrugated_iron', 'arenen/kasten', 'arenen/blatt', 'arenen/backstein'] },
+  arena: { textures: ['sandy_gravel_02', 'sandstone_blocks_08', 'patterned_clay_plaster', 'concrete_floor_worn_001', 'rusty_corrugated_iron', 'arenen/kasten', 'arenen/blatt', 'arenen/backstein', 'arenen/kiste'] },
   boden: { textures: ['gras', 'trocken', 'weg', 'pflaster'], bilder: ['boden/nah.jpg', 'pflaster/platten.png', 'wiese/kraut.webp'] },
   baeume: { models: ['baeume'], textures: ['baeume'] },
   buesche: { models: ['buesche'], textures: ['kalkfels'] },
@@ -43,6 +43,8 @@ const FEIN = {
   'arenen/kasten/nor': 3,
   'arenen/blatt/diff': 3,
   'arenen/blatt/nor': 3,
+  'arenen/kiste/diff': 3,
+  'arenen/kiste/nor': 3,
 };
 
 // Endung der Bilder: Texturen der Häuser und Arenen sind WebP (halb so groß, das Blatt mit den Bauteilen hat Alpha)

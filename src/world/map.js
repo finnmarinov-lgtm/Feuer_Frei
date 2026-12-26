@@ -14,6 +14,7 @@ import { LEVEL } from '../settings.js';
 import { balken } from './hausbau.js';
 import { staender, stahlkasten, warenform } from './stahlbau.js';
 import { halleBauen } from './hallenbau.js';
+import { kisteAnders, kisteBauen } from './kiste.js';
 import { LEER } from './haeuser.js';
 import { hofBauen, hofFertig } from './hofbau.js';
 import { FORM } from './orte.js';
@@ -775,16 +776,8 @@ export class Arena {
   _template(name) {
     this._templates ||= {};
     if (this._templates[name]) return this._templates[name];
-    const lib = name.startsWith('Crate_') ? this.assets.models.crates : this.assets.models.props;
-    const src = lib.getObjectByName(name).clone();
+    const src = name.startsWith('Crate_') ? kisteBauen(this.assets, name) : this.assets.models.props.getObjectByName(name).clone();
     src.position.set(0, 0, 0);
-    src.traverse((o) => {
-      if (o.isMesh && o.material.name === 'CrateFrame') {
-        this._frameMat ||= Object.assign(o.material.clone(), { name: 'CrateFrameTinted' });
-        this._frameMat.color.setScalar(0.58);
-        o.material = this._frameMat;
-      }
-    });
     src.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(src);
     this._templates[name] = { src, box };
@@ -804,7 +797,9 @@ export class Arena {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const p = new THREE.Vector3();
+    const farbe = new THREE.Color();
     for (const [name, list] of Object.entries(placements)) {
+      const kiste = name.startsWith('Crate_');
       const { src, box } = this._template(name);
       const parts = [];
       const meshes = [];
@@ -814,7 +809,9 @@ export class Arena {
         inst.name = `${name}_${part.name}`;
         inst.castShadow = inst.receiveShadow = true;
         list.forEach(([x, z, yaw, y], i) => {
-          m.compose(p.set(x, y, z), q.setFromAxisAngle(up, yaw), one).multiply(part.matrixWorld);
+          q.setFromAxisAngle(up, yaw);
+          if (kiste) inst.setColorAt(i, kisteAnders(i, x, z, q, farbe) && farbe);
+          m.compose(p.set(x, y, z), q, one).multiply(part.matrixWorld);
           inst.setMatrixAt(i, m);
         });
         inst.instanceMatrix.needsUpdate = true;

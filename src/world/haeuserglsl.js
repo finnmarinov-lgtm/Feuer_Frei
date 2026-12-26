@@ -3,6 +3,12 @@
 // uHaft sagt je Stelle, wie fest der Putz sitzt: So entstehen aus wenigen Eckpunkten unregelmäßige, scharfe Ränder.
 
 export const WAND_FRAG_PARS = /* glsl */ `
+// darunter fehlen nur einzelne Krümel: die lässt die sparsame Oberfläche weg und spart das Nachschlagen
+#ifdef SIMPLE_MAP
+#define PUTZ_AB 0.03
+#else
+#define PUTZ_AB 0.004
+#endif
 uniform sampler2D uHaft;
 uniform sampler2D uBruch;
 varying vec2 vAux;
@@ -13,7 +19,7 @@ vec3 wandFarbe(vec3 putz, vec2 uv, vec3 ton) {
   // Schmutz folgt den Laufspuren und Flecken im Putz: helle Stellen bleiben heller
   vec3 c = putz * 1.24 * ton * mix(vec3(1.0), vec3(0.66, 0.6, 0.51) * hell * hell, vAux.y);
   wandStein = 0.0;
-  if (vAux.x > 0.004) {
+  if (vAux.x > PUTZ_AB) {
     vec2 dx = dFdx(uv), dy = dFdy(uv);
     float ab = vAux.x > 0.995 ? 1.0 : vAux.x - textureGrad(uHaft, uv, dx, dy).r;
     wandStein = smoothstep(-0.008, 0.008, ab);

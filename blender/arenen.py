@@ -3,10 +3,11 @@
 Wie bei den Häusern (haeuser.py, daher kommen auch die Werkzeuge) entsteht alles als Höhenbild in Metern: Sicken, Beschläge,
 Schrauben und Beulen werden einzeln gesetzt, daraus kommen Relief und Verschattung.
 
-  blender --background --factory-startup --python blender/arenen.py -- kasten makro backstein blatt roh=<Ordner>
+  blender --background --factory-startup --python blender/arenen.py -- kasten makro backstein kiste blatt roh=<Ordner>
 
 kasten: Blech mit Sicken (Kachel 2,8 x 2,6 m). Das Farbbild trägt Werte statt Farben: R Lack, G wie fest der Lack sitzt
         (danach rostet er im Spiel weg), B Kratzer. Die Farbe kommt je Container aus dem Spiel (stoffe.js, kasten).
+kiste:  Holzkiste, vier Ansichten von je 1 m (kiste.js)
 makro:  acht Zeilen mit ganzen Containerseiten: R Rost, G Schmutz, B Schriftzug mit weichem Rand (bleibt so aus der Nähe scharf)
 blatt:  einzelne Bauteile (Türen, Fahrerhaus, Räder, Rolltor, Kartons ...). Was grau ist, färbt das Spiel ein.
 """
@@ -20,7 +21,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import haeuser as H  # noqa: E402
-from haeuser import F, OPT, WAS, Blatt, glatt, halb, himmel, misch, neigung, rang, rausch, schrift, srgb, steinwerk, vielecke, webp, weich  # noqa: E402
+from haeuser import F, OPT, WAS, Blatt, glatt, halb, himmel, maserung, misch, neigung, rang, rausch, schrift, srgb, steinwerk, vielecke, webp, weich  # noqa: E402
 from lib import ROOT, TEX_DIR  # noqa: E402
 
 H.ZIEL = ZIEL = os.path.join(TEX_DIR, 'arenen')
@@ -189,6 +190,172 @@ def backstein():
     f = misch(f, (0.52, 0.47, 0.42), 0.22 * glatt(n0 + 0.5 * rausch(n, n, 60, 0.6, 1006), 1.0, 2.6))
     f = f * (1 - 0.16 * glatt(rausch(n, n, 9, 0.8, 1007), 0.4, 2.2))[..., None]
     H.ablegen('backstein', f, h, ppm, q=(66, 56), dunkel=0.7, weit=0.05, fein=False)
+
+
+# ---------- Holzkiste ----------
+
+FICHTE = [(0.46, 0.37, 0.255), (0.41, 0.345, 0.255), (0.50, 0.385, 0.245), (0.37, 0.325, 0.255), (0.44, 0.35, 0.235)]
+LATTE = [(0.50, 0.40, 0.275), (0.44, 0.365, 0.27)]
+
+
+def _faser(t, seed, quer):
+    """Maserung in Feldgröße: Helligkeit und Höhe, quer = Fasern laufen waagerecht"""
+    k = max(t.w, t.h)
+    a, b = maserung(k, k, t.ppm, seed)
+    if quer:
+        a, b = a.T, b.T
+    return a[:t.h, :t.w] * 0.85, b[:t.h, :t.w]
+
+
+def _nagel(t, x, y, seed):
+    """Drahtstift, halb versenkt, darunter eine Rostfahne in der Faser"""
+    d = np.hypot(t.X - x, t.Y - y)
+    fahne = np.exp(-((t.X - x) / 0.005) ** 2) * glatt(y - t.Y, -0.002, 0.008) * np.exp(-np.maximum(0, y - t.Y) / 0.05)
+    t.f = misch(t.f, (0.13, 0.075, 0.045), np.clip(0.55 * fahne + 0.5 * np.exp(-(d / 0.0075) ** 2), 0, 1))
+    t.f = np.where((d < 0.0042)[..., None], np.asarray((0.17, 0.15, 0.135), F), t.f)
+    t.z -= 0.0016 * (1 - glatt(d, 0.0035, 0.0065))
+
+
+def _latten(t, liste, seed):
+    """aufgesetzte Leisten [x0, x1, y0, y1, liegt], je mit eigener Maserung und eigenem Ton, an den Enden genagelt"""
+    r = np.random.default_rng(seed)
+    for i, (x0, x1, y0, y1, liegt) in enumerate(liste):
+        a, b = _faser(t, seed + 7 * i, liegt)
+        t.kasten(x0, x1, y0, y1, 0.022 + 0.001 * i, np.asarray(LATTE[i % 2]) * r.uniform(0.92, 1.06), 0.006, (a, b))
+
+
+def _stempel(t, maske, seed, farbe=(0.035, 0.034, 0.034)):
+    """Schablonendruck: sitzt auf den Fasern, in den Rissen und Fugen fehlt er"""
+    k = max(t.w, t.h)
+    n = rausch(k, k, k / t.ppm / 0.004, 0.4, seed, tief=k / t.ppm / 0.05, zug=(1, 9))[:t.h, :t.w] + 0.6 * rausch(k, k, 14, 0.6, seed + 1)[:t.h, :t.w]
+    t.f = misch(t.f, farbe, np.clip(maske, 0, 1) * (0.80 * glatt(n, 1.5, 0.3)) * (t.z < 0.012))
+
+
+def _schablone(t, s, x0, y0, b, h):
+    m = np.zeros((t.h, t.w), F)
+    i0, i1, j0, j1 = int((t.hh - y0 - h) * t.ppm), int((t.hh - y0) * t.ppm), int(x0 * t.ppm), int((x0 + b) * t.ppm)
+    a = schrift(s, j1 - j0, i1 - i0, int((i1 - i0) * 0.95), FETT)
+    # Stege der Schablone
+    st = np.abs(((np.arange(j1 - j0) / t.ppm) % 0.052) - 0.026) < 0.0016
+    a[:, st] = 0
+    m[i0:i1, j0:j1] = a
+    return m
+
+
+def _zeichen(t, art, x, y, g):
+    """Handhabungszeichen nach ISO 780: Pfeile nach oben, Glas, Schirm; Mitte unten bei (x, y), g: Höhe"""
+    X, Y = (t.X - x) / g, (t.Y - y) / g
+    if art == 'oben':
+        m = (Y > -0.12) & (Y < -0.05) & (np.abs(X) < 0.42)
+        for s in (-0.24, 0.24):
+            q = np.abs(X - s)
+            m = m | ((q < 0.045) & (Y > 0) & (Y < 0.7)) | ((Y > 0.6) & (Y < 1.0) & (q < (1.0 - Y) * 0.42))
+    elif art == 'glas':
+        q = np.abs(X)
+        m = ((Y > 0.45) & (Y < 1) & (q < 0.13 + 0.16 * np.sqrt(np.clip((Y - 0.45) / 0.55, 0, 1)))) | ((q < 0.035) & (Y > 0.06) & (Y < 0.5)) | ((Y > 0) & (Y < 0.07) & (q < 0.2))
+        m = m & ~((np.abs(X - 0.05 - 0.09 * np.sin(Y * 26)) < 0.022) & (Y > 0.62))
+    else:
+        d = np.hypot(X, Y - 0.55)
+        m = ((d < 0.42) & (Y > 0.55) & ~((np.abs(np.abs(X) - 0.21) < 0.07) & (Y < 0.62))) | ((np.abs(X) < 0.028) & (Y > 0.1) & (Y < 0.6)) | ((np.abs(np.hypot(X - 0.07, Y - 0.1) - 0.07) < 0.028) & (Y < 0.1))
+    return m.astype(F)
+
+
+def _kistenseite(art, seed):
+    t = Blatt(1.0, 1.0, 1024)
+    r = np.random.default_rng(seed)
+    # fünf bis sechs Bretter, waagerecht, verschieden breit, mit Spalt
+    n = 6 if art in 'ad' else 5 if art == 'b' else 7
+    g = np.concatenate([[0], np.cumsum(r.uniform(0.8, 1.2, n))])
+    g = g / g[-1]
+    H_, f_ = H.bretterwand(1024, 1024, 1024, list(g), seed, FICHTE, stoss=False, fuge=0.005, takt=0.76)
+    t.z, t.f, t.a = H_.T[::-1].copy(), np.swapaxes(f_, 0, 1)[::-1].copy(), np.ones((1024, 1024), F)
+    # aus dem Spalt schaut nichts heraus
+    t.f = np.where((t.z < -0.009)[..., None], np.asarray((0.03, 0.024, 0.018), F), t.f)
+    # Äste
+    for _ in range(9):
+        x, y, a = r.uniform(0.1, 0.9), r.uniform(0.05, 0.95), r.uniform(0.006, 0.015)
+        d = np.hypot((t.X - x) / 1.5, t.Y - y) / a
+        t.f = misch(t.f, (0.20, 0.125, 0.07), 0.8 * glatt(d, 1.1, 0.8) * (0.75 + 0.25 * np.sin(d * 14)))
+        t.f = t.f * (1 - 0.16 * np.exp(-((d - 1.4) / 0.5) ** 2))[..., None]
+    if art == 'a':
+        _stempel(t, _schablone(t, 'VENTO SUD', 0.115, 0.765, 0.44, 0.085), 31)
+        _stempel(t, _schablone(t, 'N. 214', 0.115, 0.665, 0.22, 0.062), 32)
+        _stempel(t, np.maximum(_zeichen(t, 'oben', 0.70, 0.15, 0.17), _zeichen(t, 'glas', 0.835, 0.135, 0.17)), 33)
+    if art == 'b':
+        _stempel(t, _schablone(t, 'FRAGILE', 0.17, 0.60, 0.66, 0.135), 34, (0.26, 0.055, 0.035))
+        _stempel(t, np.maximum(np.maximum(_zeichen(t, 'schirm', 0.25, 0.20, 0.18), _zeichen(t, 'oben', 0.41, 0.22, 0.17)), _schablone(t, '86 KG', 0.56, 0.23, 0.27, 0.085)), 35)
+    L = 0.082
+    if art in 'ad':
+        # Strebe: Leiste schräg über die Fläche
+        s = 1 if art == 'a' else -1
+        u, v = (t.X - 0.5) * s, t.Y - 0.5
+        q, w = (u - v) / math.sqrt(2), (u + v) / math.sqrt(2)
+        a, b = _faser(t, seed + 90, True)
+        jj = np.clip(((w + 0.75) * 680).astype(int), 0, 1023)
+        ii = np.clip(((q + 0.75) * 680).astype(int), 0, 1023)
+        a, b = a[ii, jj], b[ii, jj]
+        e = 0.040 - np.abs(q)
+        zz = 0.014 - 0.005 * (1 - np.sqrt(np.clip(1 - (1 - np.clip(e / 0.005, 0, 1)) ** 2, 0, 1))) + b
+        t.setze(e > 0, zz, np.asarray(LATTE[1], F) * np.maximum(0.15, 1 + a)[..., None])
+        for k in (-0.44, -0.2, 0.05, 0.27, 0.45):
+            for o in (-0.018, 0.018):
+                _nagel(t, 0.5 + s * (k + o) / math.sqrt(2), 0.5 + (k - o) / math.sqrt(2), 0)
+    if art == 'c':
+        _latten(t, [(0.2, 0.2 + L, -1, 2, False), (0.8 - L, 0.8, -1, 2, False)], seed + 50)
+    else:
+        _latten(t, [(-1, 2, 0, L, True), (-1, 2, 1 - L, 1, True), (0, L, -1, 2, False), (1 - L, 1, -1, 2, False)], seed + 50)
+        for x in (0.024, 0.058, 0.942, 0.976):
+            for y in np.concatenate([[0.022, 0.06, 0.94, 0.978], (g[:-1] + g[1:])[1:-1] / 2 + 0.012 * r.normal(size=n - 2)]):
+                _nagel(t, x + r.normal(0, 0.003), y, 0)
+        for x in (0.2, 0.37, 0.63, 0.8):
+            _nagel(t, x, 0.04 + r.normal(0, 0.006), 0)
+            _nagel(t, x, 0.96 + r.normal(0, 0.006), 0)
+    if art == 'c':
+        for y in (g[:-1] + g[1:]) / 2:
+            for x in (0.225, 0.258, 0.742, 0.775):
+                _nagel(t, x + r.normal(0, 0.003), y + 0.01 * r.normal(), 0)
+    if art == 'd':
+        # Brandstempel für behandeltes Holz auf der unteren Leiste
+        m = _schablone(t, 'IT 08-214 HT', 0.55, 0.018, 0.28, 0.045)
+        t.f = misch(t.f, (0.05, 0.03, 0.02), 0.75 * m)
+    # vergraut: außen stärker, in großen Flecken; Ränder abgestoßen (helles, frisches Holz), Schmutz in den Winkeln
+    n0, n1 = rausch(1024, 1024, 7, 0.9, seed + 60), rausch(1024, 1024, 160, 0.5, seed + 61, tief=20)
+    lum = (t.f @ np.asarray((0.3, 0.59, 0.11), F))[..., None]
+    t.f = misch(t.f, lum * np.asarray((1.02, 1.0, 0.95), F), np.clip(0.28 + 0.24 * n0, 0, 0.8))
+    z = np.pad(t.z, 24, mode='edge')
+    kante = np.clip((z - weich(z, 5))[24:-24, 24:-24] / 0.0028, -1.5, 1.5)
+    t.f = misch(t.f, (0.58, 0.46, 0.31), 0.60 * glatt(kante + 0.35 * n1, 0.75, 1.35) * (t.z > 0.006))
+    t.f = t.f * (1 - 0.30 * np.clip(-kante, 0, 1) * (t.z > -0.009))[..., None]
+    rand = np.minimum(np.minimum(t.X, 1 - t.X), np.minimum(t.Y, 1 - t.Y))
+    ab = glatt(rand + 0.006 * n1 + 0.004 * n0, 0.011, 0.002)
+    t.f = misch(t.f, (0.55, 0.43, 0.285), 0.55 * ab)
+    t.z -= 0.004 * ab
+    if art != 'c':
+        t.f = t.f * (1 - 0.30 * np.exp(-t.Y / 0.07) * (1 + 0.3 * n0))[..., None]
+    return t
+
+
+def kiste():
+    """Versandkiste aus Fichtenbrettern, vier Ansichten auf einem Bild (2 x 2): Strebe und Aufschrift, FRAGILE, Rückseite, Deckel"""
+    n = 1024
+    farbe, nor = np.zeros((2 * n, 2 * n, 3), F), np.zeros((2 * n, 2 * n, 3), F)
+    for k, (art, seed) in enumerate((('a', 1201), ('b', 1311), ('d', 1421), ('c', 1531))):
+        t = _kistenseite(art, seed)
+        p = 60
+        z = np.pad(t.z, p, mode='edge')
+        ao = himmel(z, t.ppm, 0.08)[p:-p, p:-p]
+        sub = (slice(k // 2 * n, (k // 2 + 1) * n), slice(k % 2 * n, (k % 2 + 1) * n))
+        farbe[sub] = t.f * (0.25 + 0.75 * ao)[..., None]
+        nor[sub] = neigung(z, t.ppm, 1.0)[p:-p, p:-p]
+    d = os.path.join(ZIEL, 'kiste')
+    for aus, q in (('_fein', (64, 56)), ('', (72, 64))):
+        webp(srgb(farbe), os.path.join(d, f'diff{aus}.webp'), q[0])
+        nn = nor / np.maximum(1e-4, np.sqrt((nor ** 2).sum(-1, keepdims=True)))
+        webp(nn * 0.5 + 0.5, os.path.join(d, f'nor{aus}.webp'), q[1])
+        if not aus:
+            print('kiste: Mittel (linear)', np.round(farbe.mean((0, 1)), 3), flush=True)
+        farbe, nor = halb(farbe), halb(nor)
+    webp(np.full((8, 8, 3), 1.0), os.path.join(d, 'arm.webp'), 60)
 
 
 # ---------- Blatt der Bauteile ----------
