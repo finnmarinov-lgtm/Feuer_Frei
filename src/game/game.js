@@ -97,6 +97,14 @@ export class Game {
     this.assets = assets;
     this.input = input;
     this.audio = audio;
+    // Schritte: Der Boden jeder Karte zählt für die Physik als 'sand'. Wie er klingt, hängt davon ab, was dort liegt:
+    // Schnee im Winter (unter Dächern nicht, dort bleibt es trocken), Beton in Halle und Hafen, auf der Insel je nach Stelle Gras oder Kies (Wege, Plätze, Strand)
+    audio.floor = (p) => {
+      if (this.winter?.on && !(p && this.physics.raycast({ x: p.x, y: p.y + 1, z: p.z }, { x: 0, y: 1, z: 0 }, 15))) return 'schnee';
+      if (MAP.ground === 'concrete') return 'stone';
+      if (MAP.ground !== 'gras') return 'kies';
+      return p && MAP.groundColor?.(p.x, p.z)[3] > 0.5 ? 'kies' : 'gras';
+    };
     this.settings = settings;
     this.state = 'menu';
     this.acc = 0;

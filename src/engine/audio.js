@@ -1,7 +1,18 @@
-// Fast alle Geräusche werden per WebAudio erzeugt. Vier Aufnahmen kommen als Datei dazu (public/assets/sounds,
-// Herkunft in public/lizenzen/klaenge.txt): Sirene und Grollen für den Alarm der Atombombe, ihre Explosion und das
-// Nachladen. Bis sie geladen sind (oder wenn das Laden scheitert), klingt es wie vorher.
-const SAMPLES = ['atom-sirene', 'atom-grollen', 'atom-knall', 'nachladen'];
+// Die meisten Geräusche werden per WebAudio erzeugt. Als Datei kommen dazu (public/assets/sounds, Herkunft in
+// public/lizenzen/klaenge.txt): Sirene und Grollen für den Alarm der Atombombe, ihre Explosion, das Nachladen und seit
+// 25.12.2026 Schüsse, Explosionen, Schritte und das Nachladen der Pistolen (SETS). Bis sie geladen sind (oder wenn das
+// Laden scheitert), klingt es wie vorher.
+// Mehrere Fassungen je Geräusch (Name-1 bis Name-n), damit es sich nicht wiederholt: siehe _pick()
+const SETS = {
+  'schuss-gewehr': 4, 'schuss-pistole': 3,
+  'explosion-nah': 3, 'explosion-fern': 3,
+  'schritt-beton': 6, 'schritt-holz': 6, 'schritt-kies': 4, 'schritt-gras': 3, 'schritt-schnee': 3,
+};
+const SAMPLES = [
+  'atom-sirene', 'atom-grollen', 'atom-knall', 'nachladen',
+  'pistole-magazin-raus', 'pistole-magazin-rein', 'pistole-verschluss',
+  ...Object.entries(SETS).flatMap(([set, n]) => Array.from({ length: n }, (_, i) => `${set}-${i + 1}`)),
+];
 // Alarm der Atombombe aus zwei Spuren (Sekunden in der jeweiligen Datei): atom-sirene.mp3 dreht bis etwa 2,9 s hoch
 // und heult dann gleichmäßig um 510 Hz, atom-grollen.mp3 ist das tiefe Grollen und Knistern darunter, ab 1,2 s
 // gleichmäßig laut. Beide sind so laut gespeichert, wie sie zusammengehören (Sirene +10,6 dB, wie in der alten
@@ -58,6 +69,36 @@ const GUN = {
   chopper: { crack: 1700, crackDecay: 0.08, body: 520, bodyDecay: 0.2, thump: 70, thumpDecay: 0.14, gain: 0.95, tail: 0.75 },
 };
 
+// Schuss aus einer Aufnahme: rate = Abspieltempo (unter 1 tiefer und schwerer, über 1 heller und kürzer), len = so
+// lange klingt er (Sekunden; bei Dauerfeuer kurz, sonst liegen zu viele übereinander), gain = Lautstärke (mal GUN.gain;
+// so gemessen, dass jeder Schuss gut 4 dB über dem früheren erzeugten liegt und die Reihenfolge der Waffen gleich
+// bleibt), boom = Anteil des erzeugten tiefen Schlags aus GUN. Ohne Eintrag (Raketenwerfer) bleibt der erzeugte Klang.
+const SHOT = {
+  pistol: { set: 'schuss-pistole', rate: 1, len: 0.6, gain: 0.4 },
+  heavy: { set: 'schuss-pistole', rate: 0.78, len: 0.85, gain: 0.5, boom: 0.6 },
+  hornet: { set: 'schuss-pistole', rate: 1.32, len: 0.26, gain: 0.33 },
+  smg: { set: 'schuss-pistole', rate: 1.14, len: 0.36, gain: 0.36 },
+  rifle: { set: 'schuss-gewehr', rate: 1, len: 1.1, gain: 0.67 },
+  rifle2: { set: 'schuss-gewehr', rate: 1.13, len: 0.9, gain: 0.65 },
+  sniper: { set: 'schuss-gewehr', rate: 0.8, len: 2.3, gain: 0.95, boom: 0.7 },
+  shotgun: { set: 'schuss-gewehr', rate: 0.68, len: 1.7, gain: 0.9, boom: 0.9 },
+  chopper: { set: 'schuss-gewehr', rate: 0.76, len: 0.8, gain: 0.67, boom: 0.4 },
+};
+
+// Schritte aus Aufnahmen je Untergrund (Metall bleibt erzeugt). 'sand' ist der Boden der Karte: Kies, Gras, Beton oder
+// Schnee, das sagt Audio.floor (siehe game.js)
+const STEP = { stone: 'schritt-beton', bell: 'schritt-beton', wood: 'schritt-holz', kies: 'schritt-kies', gras: 'schritt-gras', schnee: 'schritt-schnee' };
+// Lautstärke je Untergrund, gemessen: überall ähnlich laut und nur wenig lauter als die früheren erzeugten Schritte,
+// denn wie weit man Schritte hört, gehört zum Spiel
+const STEP_GAIN = { 'schritt-beton': 0.17, 'schritt-holz': 0.26, 'schritt-kies': 0.17, 'schritt-gras': 0.42, 'schritt-schnee': 0.11 };
+
+// ab hier (Meter) klingt eine Explosion fern: nur noch das Grollen statt des harten Knalls, dazwischen beides
+const FAR = [25, 70];
+// Lautstärke der Aufnahmen in einer Explosion (Knall, Grollen; big: Bombe und Flugzeug)
+const BOOM = { near: 1.6, far: 0.75, bigNear: 1, bigFar: 1 };
+// Nachladen der Pistolen
+const PISTOL_GAIN = { raus: 0.8, rein: 1.5, verschluss: 0.7 };
+
 export class Audio {
   constructor() {
     this.ctx = null;
@@ -65,6 +106,8 @@ export class Audio {
     this.muted = false;
     // räumlicher Klang mit Ohrform-Filter (rechnet auf schwachen Prozessoren spürbar mit)
     this.hrtf = true;
+    // Boden der Karte an einer Stelle: 'kies', 'gras', 'schnee' oder 'stone' (setzt game.js)
+    this.floor = () => 'kies';
   }
 
   init() {
@@ -102,7 +145,7 @@ export class Audio {
     this._loadSamples();
   }
 
-  // Aufnahmen einmal laden (klein: zusammen etwa 480 KB)
+  // Aufnahmen einmal laden (klein: zusammen etwa 820 KB)
   _loadSamples() {
     this.samples ||= {};
     for (const name of SAMPLES) {
@@ -118,6 +161,79 @@ export class Audio {
   /** ist die Aufnahme da? */
   hasSample(name) {
     return !!this.samples?.[name];
+  }
+
+  /**
+   * eine Fassung aus SETS, nie zweimal dieselbe hintereinander; null, solange noch keine geladen ist. key: wer sie
+   * abspielt, damit sich zwei Waffen mit denselben Aufnahmen nicht in die Quere kommen
+   */
+  _pick(set, key = set) {
+    const last = (this._last ||= {});
+    const free = [];
+    for (let i = 1; i <= SETS[set]; i++) if (this.hasSample(`${set}-${i}`)) free.push(`${set}-${i}`);
+    if (!free.length) return null;
+    const other = free.length > 1 ? free.filter((n) => n !== last[key]) : free;
+    return (last[key] = other[Math.floor(Math.random() * other.length)]);
+  }
+
+  // Manche Browser lassen am Anfang einer MP3 die Stille des Kodierers stehen (bis 50 ms): Schüsse und Schritte kämen
+  // zu spät. Deshalb einmal messen, wo der Klang wirklich anfängt.
+  _onset(buf) {
+    this._onsets ||= new WeakMap();
+    let at = this._onsets.get(buf);
+    if (at == null) {
+      const x = buf.getChannelData(0);
+      let peak = 0;
+      for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
+      const end = Math.min(x.length, Math.round(buf.sampleRate * 0.06));
+      let i = 0;
+      while (i < end && Math.abs(x[i]) < peak * 0.01) i++;
+      at = i < end ? Math.max(0, i / buf.sampleRate - 0.001) : 0;
+      this._onsets.set(buf, at);
+    }
+    return at;
+  }
+
+  // ganze Aufnahme aus SETS ab ihrem Anfang: rate = Abspieltempo, len = höchstens so lange (Sekunden, wie gehört), am
+  // Ende über release ausgeblendet
+  _hit(dest, t, name, { rate = 1, len = Infinity, gain = 1, release = 0.05 } = {}) {
+    const buf = this.samples?.[name];
+    if (!buf) return false;
+    const ctx = this.ctx;
+    const offset = this._onset(buf);
+    const dur = Math.min(len, (buf.duration - offset) / rate);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gain, t);
+    g.gain.setValueAtTime(gain, t + Math.max(0, dur - release));
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    src.connect(g).connect(dest);
+    src.start(t, offset);
+    src.stop(t + dur);
+    return true;
+  }
+
+  // Abstand vom Ohr (ohne Ort: 0, also bei einem selbst)
+  _dist(p) {
+    return p && this.lx != null ? Math.hypot(p.x - this.lx, p.y - this.ly, p.z - this.lz) : 0;
+  }
+
+  // Explosion aus Aufnahmen: nah der harte Knall mit Grollen darunter, weit weg nur noch das Grollen. big: Bombe,
+  // Flugzeug (tiefer und länger)
+  _boom(o, t, pos, big) {
+    const near = this._pick('explosion-nah');
+    const far = big ? (this.hasSample('explosion-fern-1') ? 'explosion-fern-1' : null) : this._pick('explosion-fern');
+    if (!near || !far) return false;
+    const k = Math.min(1, Math.max(0, (this._dist(pos) - FAR[0]) / (FAR[1] - FAR[0])));
+    const pitch = 0.94 + Math.random() * 0.12;
+    if (k < 1) this._hit(o, t, near, { rate: (big ? 0.62 : 0.88) * pitch, gain: (1 - k) * (big ? BOOM.bigNear : BOOM.near), release: 0.3 });
+    this._hit(o, t, far, { rate: (big ? 0.85 : 1) * pitch, len: big ? 6 : 2.6, gain: big ? BOOM.bigFar : BOOM.far * (1 + k), release: big ? 1.5 : 0.8 });
+    // tiefer Druck, den kleine Lautsprecher kaum zeigen, Kopfhörer schon
+    if (big) this._tone(o, t, { freq: 55, freqEnd: 18, gain: 1.2, attack: 0.01, decay: 1.8 });
+    else this._tone(o, t, { freq: 70, freqEnd: 28, gain: 0.9, decay: 0.6 });
+    return true;
   }
 
   // Ausschnitt einer Aufnahme ab Zeit t: offset/duration in Sekunden der Datei, kurze Blenden gegen Knacken
@@ -704,6 +820,13 @@ export class Audio {
     // fremde Schüsse: wenig Hall (vorher 1,3), denn der Hall kommt von überall und hat die Richtung zugedeckt
     // (Finn, 14.12.2026: „hören, aus welcher Richtung die Schüsse kommen“), dafür etwas lauter und mit Luftdämpfung
     const out = position ? this._out(position, p.gain * 1.3, 0.55, 14, true) : this._out(null, p.gain, 0.9);
+    const s = SHOT[profile];
+    const name = s && this._pick(s.set, profile);
+    if (name) {
+      this._hit(out, t, name, { rate: s.rate * (0.97 + Math.random() * 0.06), len: s.len, gain: s.gain, release: s.len * 0.45 });
+      if (s.boom) this._tone(out, t, { type: 'sine', freq: p.thump * 2.2 * pitch, freqEnd: p.thump * 0.6, gain: s.boom, decay: p.thumpDecay });
+      return;
+    }
     this._noise(out, t, { type: 'bandpass', freq: p.crack * pitch, q: 0.7, gain: 1.0, decay: p.crackDecay });
     this._noise(out, t, { type: 'lowpass', freq: p.body * 2.2 * pitch, freqEnd: p.body * 0.5, q: 0.8, gain: 1.1, decay: p.bodyDecay });
     this._tone(out, t, { type: 'sine', freq: p.thump * 2.2 * pitch, freqEnd: p.thump * 0.6, gain: 1.0, decay: p.thumpDecay });
@@ -722,10 +845,11 @@ export class Audio {
         this._noise(o, t, { type: 'bandpass', freq: 3200, q: 4, gain: 1, decay: 0.03 });
         break;
       }
-      // Nachladen: Finns Aufnahme nur bei Gewehren (opt.rifle), Pistolen klingen wie früher
+      // Nachladen: Finns Aufnahme nur bei Gewehren (opt.rifle), Pistolen haben seit 25.12.2026 eine eigene (earshot)
       case 'magOut': {
         if (opt.rifle && this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 0.2, duration: 0.4 })) break;
         const o = this._out(pos, 0.45 * vol, 0.15);
+        if (!opt.rifle && this._hit(o, t, 'pistole-magazin-raus', { gain: PISTOL_GAIN.raus })) break;
         this._noise(o, t, { type: 'bandpass', freq: 2600, q: 3, gain: 1, decay: 0.03 });
         this._noise(o, t + 0.03, { type: 'bandpass', freq: 1500, q: 2, gain: 0.6, decay: 0.12 });
         break;
@@ -742,6 +866,7 @@ export class Audio {
       case 'magIn': {
         if (opt.rifle && this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 0.86, duration: 0.17 })) break;
         const o = this._out(pos, 0.55 * vol, 0.15);
+        if (!opt.rifle && this._hit(o, t, 'pistole-magazin-rein', { gain: PISTOL_GAIN.rein })) break;
         this._noise(o, t, { type: 'bandpass', freq: 1800, q: 2, gain: 1, decay: 0.05 });
         this._noise(o, t, { type: 'lowpass', freq: 400, q: 1, gain: 0.8, decay: 0.06 });
         this._tone(o, t, { freq: 2200, gain: 0.08, decay: 0.08 });
@@ -750,6 +875,7 @@ export class Audio {
       case 'rack': {
         if (opt.mag && opt.rifle && this._sample(this._out(pos, 0.5 * vol, 0.12), t, 'nachladen', { offset: 1.02, duration: 0.49 })) break;
         const o = this._out(pos, 0.5 * vol, 0.15);
+        if (opt.mag && !opt.rifle && this._hit(o, t, 'pistole-verschluss', { gain: PISTOL_GAIN.verschluss })) break;
         this._noise(o, t, { type: 'bandpass', freq: 2200, q: 3, gain: 0.8, decay: 0.04 });
         this._noise(o, t + 0.11, { type: 'bandpass', freq: 2800, q: 3, gain: 1, decay: 0.05 });
         this._tone(o, t + 0.11, { freq: 1900, gain: 0.08, decay: 0.12 });
@@ -792,6 +918,12 @@ export class Audio {
       case 'step': {
         const s = opt.surface || 'sand';
         const o = this._out(pos, 0.34 * vol, 0.12);
+        const set = STEP[s === 'sand' ? this.floor(pos) : s];
+        const name = set && this._pick(set);
+        if (name) {
+          this._hit(o, t, name, { rate: 0.93 + Math.random() * 0.14, gain: STEP_GAIN[set] * (0.85 + Math.random() * 0.3) });
+          break;
+        }
         if (s === 'metal' || s === 'tank') {
           this._noise(o, t, { type: 'bandpass', freq: 1100, q: 7, gain: 0.8, decay: 0.16 });
           this._noise(o, t, { type: 'bandpass', freq: 2900, q: 9, gain: 0.4, decay: 0.12 });
@@ -913,6 +1045,7 @@ export class Audio {
       }
       case 'explosion': {
         const o = this._out(pos, 1.6 * vol, 1.2);
+        if (this._boom(o, t, pos, false)) break;
         this._noise(o, t, { type: 'lowpass', freq: 1400, freqEnd: 120, q: 0.7, gain: 1.4, decay: 1.4 });
         this._noise(o, t, { type: 'bandpass', freq: 1600, q: 0.6, gain: 1, decay: 0.12 });
         this._tone(o, t, { freq: 70, freqEnd: 28, gain: 1.4, decay: 0.8 });
@@ -1249,6 +1382,7 @@ export class Audio {
       }
       case 'bombExplode': {
         const o = this._out(pos, 2.4 * vol, 1.6, 30);
+        if (this._boom(o, t, pos, true)) break;
         this._noise(o, t, { type: 'lowpass', freq: 1100, freqEnd: 50, q: 0.7, gain: 1.6, attack: 0.005, decay: 3.2 });
         this._noise(o, t, { type: 'bandpass', freq: 1400, q: 0.5, gain: 1.2, decay: 0.2 });
         this._tone(o, t, { freq: 55, freqEnd: 18, gain: 1.8, attack: 0.01, decay: 2.2 });
