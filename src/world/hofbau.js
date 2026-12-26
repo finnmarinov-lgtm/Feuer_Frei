@@ -115,12 +115,27 @@ function hausfront(K, T, Z, F, u0, u1, o, nr) {
   // Ecksteine an der Fuge zum Nachbarn oder ein Fallrohr
   if (o.nackt || nr % 2) bahn(T, 'ecke', HOCH - 0.3, (q, v) => F.p(u0 + v * 0.46, 0.02 + q, 0.016), STEIN, { hoch: true });
   else balken(T, 'rinne', F.p(u0 + 0.12, 0.05, 0.045), F.p(u0 + 0.12, 6.75, 0.045), 0.075, 0.075, [0.72, 0.6, 0.5], { enden: false });
-  if (o.ranke) for (const [du, y, g] of [[0, 2.95, 1.1], [0.55, 3.55, 1.2], [-0.3, 3.95, 1.1], [1.2, 3.8, 1.0], [0.4, 4.6, 1.2], [-0.5, 4.9, 0.9]]) {
-    const u = o.ranke + du, w = 0.05 + r() * 0.03;
-    tafel(T, 'ranke', [F.p(u - g / 2, y - g / 2, w), F.p(u + g / 2, y - g / 2, w), F.p(u + g / 2, y + g / 2, w + 0.04), F.p(u - g / 2, y + g / 2, w + 0.04)], [0.9, 0.95, 0.85], { spiegel: r() < 0.5 });
-  }
+  if (o.ranke) ranke(T, F, o.ranke, r);
   // Génoise: Hohlziegel unter der Traufe
   bahn(T, 'genoise', u1 - u0, (q, v) => F.p(u0 + q, HOCH - 0.27 + v * 0.28, 0.012 + v * 0.14), mal(misch(ton, WEISS, 0.5), 1.1), { ab: r() });
+}
+
+/**
+ * Bougainvillea an der Hauswand: Stamm vom Boden, der sich über Kopfhöhe teilt, daran Büschel aus gedrehten, nach vorn
+ * geneigten Blättertafeln (bis 45 cm vor der Wand, alles Laub über 2,3 m)
+ */
+function ranke(T, F, u, r) {
+  const holz = [0.42, 0.36, 0.3], ast = (p, q, d) => balken(T, 'bohle', F.p(...p), F.p(...q), d, d, holz, { enden: false, ab: p[0], skala: 0.5 });
+  const S = [[0.12, 0, 0.05], [0.05, 0.8, 0.04], [0.14, 1.6, 0.05], [0.04, 2.5, 0.06], [0.1, 3.3, 0.08]].map(([a, y, w]) => [u + a, y, w]);
+  for (let i = 0; i < 4; i++) ast(S[i], S[i + 1], 0.07 - i * 0.009);
+  ast(S[3], [u - 0.7, 3.7, 0.07], 0.035);
+  ast(S[4], [u + 1.0, 3.9, 0.08], 0.035);
+  ast(S[4], [u - 0.1, 4.7, 0.08], 0.03);
+  for (const [du, y, g, w] of [[0.05, 2.95, 1.0, 0.1], [-0.55, 3.45, 0.95, 0.09], [0.6, 3.5, 1.1, 0.12], [1.15, 3.85, 0.95, 0.08], [0.1, 3.75, 1.2, 0.2], [-0.6, 4.1, 0.95, 0.12], [0.55, 4.3, 1.1, 0.14], [-0.15, 4.75, 1.0, 0.1], [0.35, 3.3, 0.8, 0.27], [-0.25, 4.25, 0.8, 0.26]]) {
+    const a = (r() - 0.5) * 2.4, c = Math.cos(a) * g / 2, s = Math.sin(a) * g / 2, hell = 0.78 + 0.6 * w + r() * 0.1;
+    const P = (x, z) => F.p(u + du + x * c - z * s, y + x * s + z * c, w + 0.14 - 0.12 * ((x * s + z * c) / g) + x * 0.05);
+    tafel(T, 'ranke', [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], mal([0.95, 1, 0.9], hell), { spiegel: r() < 0.5 });
+  }
 }
 
 /** Süd- und Westseite des Hofs (Nord und Ost sind ihre Gegenstücke) */
@@ -199,11 +214,6 @@ function mauern(K, D, T, Z) {
         rahmen(T, F, a, b, 0.3, 2.7, true);
         lampe(Z, F, b + 0.75, 2.75);
         for (const u of [0, F.len - 0.46]) bahn(T, 'ecke', 3.7, (q, v) => F.p(u + (u ? 1 - v : v) * 0.46 + (u ? 0.016 : -0.016), 0.3 + q, 0.016), STEIN, { hoch: true, kehr: u > 0 });
-        // Kabel in die Laterne, eine Ranke über Kopfhöhe
-        if (s === (nr === 1 ? 's' : 'n')) for (const [du, y, g] of [[0, 2.85, 1.05], [0.75, 3.25, 1.0], [-0.7, 3.3, 1.0], [1.5, 3.4, 0.9], [-1.5, 3.45, 0.8]]) {
-          const u = F.len * 0.72 + du;
-          tafel(T, 'ranke', [F.p(u - g / 2, y - g / 2, 0.05), F.p(u + g / 2, y - g / 2, 0.06), F.p(u + g / 2, y + g / 2, 0.09), F.p(u - g / 2, y + g / 2, 0.08)], [0.9, 0.95, 0.85], { spiegel: du > 0 });
-        }
       }
     }
     // Laibung des Durchgangs, oben Balken
@@ -286,16 +296,14 @@ function mitte(K, D, T, Z) {
       tafel(T, 'sturz', [F.p(3.2, 2.99, 0.04), F.p(6.8, 2.99, 0.04), F.p(6.8, 3.62, 0.04), F.p(3.2, 3.62, 0.04)], STEIN);
       lampe(Z, F, 2.6, 2.9);
       lampe(Z, F, 7.4, 2.9);
-      tafel(T, 'uhr', [F.p(4.99, 4, 0.03), F.p(5.0, 4, 0.03), F.p(5.0, 4.01, 0.03), F.p(4.99, 4.01, 0.03)], STEIN);
       for (const u of [1.7, 8.3]) fenster(T, F, u, 3.1, 0.9, 1.15, { stein: true, laden: 'laden_l', col: BLAU, r });
     } else for (const x of [-2.2, 2.2]) fenster(T, F, F.u(x, 0), 3.1, 1.15, 1.2, { stein: true, laden: 'laden_l', col: BLAU, r });
   }
   // Durchgang: gekalkt, unten dunkler Anstrich, Balkendecke
-  for (const [z, s] of [[-1.4, 's'], [1.4, 'n']]) {
+  for (const s of ['s', 'n']) {
     const F = seite({ x0: -4, x1: 4, z0: s === 's' ? -5 : 1.4, z1: s === 's' ? -1.4 : 5 }, s);
     flaeche(K, F, 0, 8, 0, 1.2, [], { farbe: () => misch(ton, BLAU, 0.35), schaden: (u, y) => [y < 0.1 ? 0.35 : 0, y < 0.1 ? 0.7 : 0.2], sy: [0.3] });
     flaeche(K, F, 0, 8, 1.2, 3, [], { farbe: () => [0.9, 0.87, 0.79], schaden: () => [0, 0.12] });
-    void z;
   }
   vier(K, [[-4, 3, -1.4], [4, 3, -1.4], [4, 3, 1.4], [-4, 3, 1.4]], [[0, 0], [2.7, 0], [2.7, 0.93], [0, 0.93]], [0.7, 0.66, 0.58]);
   for (let x = -3.6; x < 3.7; x += 0.9) balken(T, 'bohle', [x, 2.92, -1.4], [x, 2.92, 1.4], 0.15, 0.17, [0.62, 0.57, 0.52], { enden: false, ab: x + 5, seiten: [1, 1, 0, 1] });

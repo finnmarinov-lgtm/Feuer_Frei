@@ -12,7 +12,7 @@ import { MATS, makeMaterial } from './stoffe.js';
 import { bodenAn, bodenStufe, inselNetz } from './boden.js';
 import { LEVEL } from '../settings.js';
 import { balken } from './hausbau.js';
-import { staender, stahlkasten, warenform } from './stahlbau.js';
+import { rueckwand, staender, stahlFertig, stahlkasten, warenform } from './stahlbau.js';
 import { halleBauen } from './hallenbau.js';
 import { kisteAnders, kisteBauen } from './kiste.js';
 import { LEER } from './haeuser.js';
@@ -217,7 +217,7 @@ function halleLayout({ B, mirror, cap }) {
     const H = 4.2;
     mirror(x0, x1, 0, H, z0, z1, null, { surface: 'metal' });
     const zm = (z0 + z1) / 2;
-    mirror(x0 + 0.05, x1 - 0.05, 0.1, H - 0.14, zm - 0.02, zm + 0.02, 'paint', { tint: [0.3, 0.32, 0.34], collider: 'none' });
+    mirror(x0 + 0.05, x1 - 0.05, 0.1, H - 0.14, zm - 0.02, zm + 0.02, 'kasten', { tint: [0.4, 0.42, 0.44], collider: 'none', form: rueckwand });
     // Stützen: etwas hinter den Querträgern, an den Enden 1 cm vorstehend, oben in der Abdeckung
     const n = Math.max(1, Math.round((x1 - x0) / 2.3));
     for (let i = 0; i <= n; i++) {
@@ -321,6 +321,7 @@ const HALLE = {
   layout: halleLayout,
   stahl: true,
   extras: halleBauen,
+  fertig: stahlFertig,
   props: [
     // Kisten in den Regalen (Westhälfte, gespiegelt in die Osthälfte)
     ['Crate_S', -11, -6, 0, 0], ['Crate_S', -13.2, -6, 0.05, 3.14], ['Crate_L', -7.5, -6, 0, 0],
@@ -390,8 +391,12 @@ function defineLayout(map) {
   };
   const cap = (x0, x1, z0, z1, y, add = B) => add(x0 - 0.08, x1 + 0.08, y, y + 0.15, z0 - 0.08, z1 + 0.08, 'concrete');
   map.layout({ B, mirror, wall, cap });
-  // Halle und Hafen: gestrichener Stahl mit abgegriffenem Lack statt glatter Farbe (stahlbau.js), Klang bleibt Metall
-  if (map.stahl) for (const b of list) if (b.mat === 'paint' && !b.form) Object.assign(b, { mat: 'bau', form: stahlkasten });
+  // Halle und Hafen: gestrichener Stahl mit abgegriffenem Lack statt glatter Farbe (stahlbau.js), Klang bleibt Metall;
+  // Mauern, Sockel und Abdeckungen aus Betonfertigteilen
+  if (map.stahl) for (const b of list) {
+    if (b.mat === 'paint' && !b.form) Object.assign(b, { mat: 'bau', form: stahlkasten });
+    if (b.mat === 'concrete') b.mat = 'beton';
+  }
   return list;
 }
 
@@ -399,6 +404,9 @@ const PROP_SURFACE = {
   Crate_L: 'wood', Crate_S: 'wood', wooden_crate_02: 'wood', old_military_crate: 'wood',
   Barrel_01: 'metal', barrel_03: 'metal', metal_jerrycan: 'metal', concrete_road_barrier: 'stone',
 };
+
+// Die Bilder dieser Requisiten sind sehr dunkel und braun, vor den hellen Wänden der Arenen standen sie wie Löcher
+const HELL = { concrete_road_barrier: [1.8, 1.95, 2.2], wooden_crate_02: [1.25, 1.6, 1.95], old_military_crate: [1.3, 1.35, 1.35] };
 
 // Box mit Welt-UVs, damit die Texturen über alle Bauteile gleich groß und nahtlos laufen
 const FACES = [
@@ -799,7 +807,7 @@ export class Arena {
     const p = new THREE.Vector3();
     const farbe = new THREE.Color();
     for (const [name, list] of Object.entries(placements)) {
-      const kiste = name.startsWith('Crate_');
+      const kiste = name.startsWith('Crate_'), hell = !this.map.bodenkarte && HELL[name];
       const { src, box } = this._template(name);
       const parts = [];
       const meshes = [];
@@ -811,6 +819,7 @@ export class Arena {
         list.forEach(([x, z, yaw, y], i) => {
           q.setFromAxisAngle(up, yaw);
           if (kiste) inst.setColorAt(i, kisteAnders(i, x, z, q, farbe) && farbe);
+          else if (hell) inst.setColorAt(i, farbe.setRGB(...hell));
           m.compose(p.set(x, y, z), q, one).multiply(part.matrixWorld);
           inst.setMatrixAt(i, m);
         });

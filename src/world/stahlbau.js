@@ -10,6 +10,17 @@ const minus = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const kreuz = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const eins = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+/** nach dem Zusammensetzen (map.js, fertig): Fallrohre, Verbände, Antennen und hohe Geländer erst ab Niedrig */
+export function stahlFertig(arena) {
+  const fein = arena.group.children.find((o) => o.name === 'Arena_bau_fein');
+  if (!fein) return;
+  arena.onDetail((level) => {
+    fein.visible = level > 0;
+    // dünne Stangen werfen auf gröberen Schattenkarten nur gezackte Striche
+    fein.castShadow = level >= 3;
+  });
+}
+
 export const GUMMI = [1, 1, 1], WEISS = [0.86, 0.86, 0.84], DUNKEL = [0.1, 0.103, 0.11], STAHL = [0.36, 0.375, 0.39], ZINK = [0.6, 0.62, 0.63], WARNGELB = [0.86, 0.6, 0.05];
 
 /** alles, was fn baut, ein zweites Mal um die Mitte der Karte gedreht (die Arenen sind punktsymmetrisch) */
@@ -111,6 +122,16 @@ export function stahlkasten(T, b, col) {
   // balken: breit ist quer (waagerecht), hoch die andere Richtung
   const [q, h] = l === 1 ? [d[2], d[0]] : [d[l === 0 ? 2 : 0], d[1]];
   balken(T, 'lackb', a, e, q, h, col, { ab: m[0] * 1.7 + m[2] * 2.3, skala: Math.max(2, Math.min(5, Math.max(q, h) / 0.3)) });
+}
+
+/** Rückwand im Regal: dünnes Blech mit Sicken, von beiden Seiten zu sehen */
+export function rueckwand(K, b, col) {
+  K.aux ||= [];
+  const R = { x0: b.min[0], x1: b.max[0], z0: b.min[2], z1: b.max[2] }, y0 = b.min[1], y1 = b.max[1];
+  for (const s of ['n', 's']) {
+    const F = seite(R, s), P = F.p, L = F.len;
+    sickenblech(K, [P(0, y0, 0), P(L, y0, 0), P(L, y1, 0), P(0, y1, 0)], L, y1 - y0, col, [0.3, SAUBER[0], 0.3 + L / 24, SAUBER[1]], [b.min[0] * 0.37, 0]);
+  }
 }
 
 /** Regalständer: gelochtes Profil, senkrecht */
