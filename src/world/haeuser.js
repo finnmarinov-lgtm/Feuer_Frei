@@ -271,6 +271,8 @@ function ecksteine(t, F, y0, y1, s) {
 
 /** was an einer Hauswand hängt: Lampe, Hausnummer, Schild, Markise, Ranken, Fallrohr, Klimagerät */
 function seitenZier(t, k, F, loecher, h, r, s, z, oben) {
+  // Regenrinnen gibt es nur an der Traufe, nicht am Giebel
+  const traufe = h.kind !== 'gable' || (h.achse === 'x') === (s === 'n' || s === 's');
   const P = F.p;
   const tuer = loecher.find((l) => l[2] < 0.1);
   if (tuer) {
@@ -292,7 +294,7 @@ function seitenZier(t, k, F, loecher, h, r, s, z, oben) {
     tafel(t, 'gitter', [P(F.len - 1.66, 2.45, 0.345), P(F.len - 1.1, 2.45, 0.345), P(F.len - 1.1, 2.93, 0.345), P(F.len - 1.66, 2.93, 0.345)], [1, 1, 1]);
   }
   // Fallrohr an einer Ecke
-  if (r() < 0.55) {
+  if (r() < 0.55 && traufe) {
     const u = 0.62, y1 = oben ? h.h - 0.2 : h.h + 0.1;
     balken(t, 'rinne', P(u, 0.05, 0.075), P(u, y1, 0.075), 0.08, 0.08, [0.72, 0.6, 0.5], { enden: false });
     if (oben) balken(t, 'rinne', P(u, y1, 0.075), P(u, y1 + 0.12, 0.42), 0.08, 0.08, [0.72, 0.6, 0.5], { enden: false });
@@ -479,12 +481,12 @@ function dach(arena, acc, r, nr) {
       const P3 = (s, v) => { const [y, q] = S(vor ? s : slope - s); return [ua - dir * 0.012, y - 0.02 + v * (th + 0.03), q]; };
       if (metal) {
         Q(roof, [P2(0, 0), P2(slope, 0), P2(slope, 1), P2(0, 1)], [[0, 0], [sl, 0], [sl, 0.1], [0, 0.1]], under);
-        B('lack', slope, (s, v) => P3(slope - s, v), mal(ton, 0.78), { skala: 6 });
+        B('lack', slope, (s, v) => P3(s, v), mal(ton, 0.78), { skala: 6 });
       } else {
         B('sparren', slope, P2, under);
-        B('bohle', slope, (s, v) => P3(slope - s, v), mal(HOLZ, 0.7), { t1: 0.85 });
-        if (dir * sg > 0) first([ua + dir * 0.09, ye, va], [ua + dir * 0.09, top, vm], [1, 0], 0.13, 0.08);
-        else first([ua + dir * 0.09, top, vm], [ua + dir * 0.09, ye, va], [1, 0], 0.13, 0.08);
+        B('bohle', slope, (s, v) => P3(s, v), mal(HOLZ, 0.7), { t1: 0.85 });
+        if (dir * sg > 0) first([ua + dir * 0.09, ye + 0.02, va], [ua + dir * 0.09, top + 0.02, vm], [1, 0], 0.13, 0.08);
+        else first([ua + dir * 0.09, top + 0.02, vm], [ua + dir * 0.09, ye + 0.02, va], [1, 0], 0.13, 0.08);
       }
     }
   }
@@ -550,7 +552,7 @@ function kabel(acc) {
   const k = acc('klein_dorf'), t = acc('teile_dorf');
   for (const [a, b, d] of [
     [[-14, 3.7, -15.2], [-5, 6.2, -22], 0.5], [[14, 4.0, -15.4], [5, 6.4, -23], 0.6], [[14, 3.6, -7.4], [14, 3.7, -1.6], 0.25], [[-14, 3.5, -6.6], [-14, 3.4, -0.6], 0.3],
-    [[-14, 3.5, 7.6], [-11.6, 3.5, 12], 0.2], [[12, 3.4, 12.6], [14, 3.6, 7.6], 0.15], [[-3.2, 3.5, 13], [4.2, 3.4, 13], 0.35], [[23.8, 3.9, -8], [28, 3.6, -8.6], 0.25],
+    [[-14, 3.5, 7.6], [-11.6, 3.5, 12], 0.2], [[12, 3.4, 12.6], [14, 3.6, 7.6], 0.15], [[-3.2, 3.5, 13], [4.2, 3.4, 13], 0.35], [[23, 3.85, -8.2], [28, 3.5, -8.6], 0.25],
     [[24, 3.8, 7], [26.2, 3.6, 10.4], 0.2], [[-24, 3.6, -9], [-28, 3.6, -8], 0.25],
   ]) seil(k, a, b, d);
   // Wäscheleine zwischen zwei Häusern, hoch über der Gasse

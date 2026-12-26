@@ -126,6 +126,7 @@ const STOFFE = {
     const t = assets.textures[MATS.teile.tex];
     const m = new THREE.MeshStandardMaterial({
       name: 'teile', map: t.diff, normalMap: t.nor, roughness: 0.82, metalness: 0, vertexColors: true, alphaTest: 0.5,
+      normalScale: new THREE.Vector2(0.8, 0.8),
     });
     // für map.js: Schattierung wie Wände, nicht wie Laub
     m.userData.wand = true;

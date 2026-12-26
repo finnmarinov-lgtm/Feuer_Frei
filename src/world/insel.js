@@ -25,12 +25,12 @@ const R_NAV = 104.5;
 // Farben (linear, wie T in parts.js)
 const C = {
   white: [0.9, 0.88, 0.84], cream: [0.88, 0.8, 0.64], ochre: [0.86, 0.66, 0.42], rose: [0.86, 0.68, 0.6],
-  halle: [0.5, 0.62, 0.66], fliesen: [1.15, 1.08, 1.0], bruch: [1.12, 1.08, 1.02],
+  halle: [0.4, 0.47, 0.49], fliesen: [1.15, 1.08, 1.0], bruch: [1.12, 1.08, 1.02],
   sky: [0.72, 0.84, 0.92], sill: [0.86, 0.85, 0.82], floor: [1.9, 1.7, 1.45], roof: [0.8, 0.78, 0.74], pave: [1.75, 1.62, 1.4],
   quay: [1.5, 1.48, 1.42], slab: [1.6, 1.6, 1.55],
   blue: [0.1, 0.3, 0.55], green: [0.15, 0.35, 0.22], teal: [0.1, 0.42, 0.45], ox: [0.45, 0.14, 0.08],
   olive: [0.36, 0.4, 0.27], khaki: [0.55, 0.49, 0.34], straw: [0.8, 0.66, 0.34], wood: [0.36, 0.25, 0.15], base: [0.74, 0.73, 0.7],
-  tile: [0.62, 0.27, 0.15], tileDark: [0.48, 0.2, 0.12], slate: [0.3, 0.32, 0.35], barn: [1.35, 0.72, 0.55],
+  tile: [0.62, 0.27, 0.15], tileDark: [0.48, 0.2, 0.12], slate: [0.3, 0.32, 0.35], barn: [1.02, 0.56, 0.44],
   grey: [0.6, 0.6, 0.58], stone: [1.0, 0.97, 0.9], red: [0.72, 0.12, 0.08],
 };
 
@@ -89,7 +89,7 @@ function house(B, x0, x1, z0, z1, h, holes, o = {}) {
   const kind = o.gable ? 'gable' : o.hip ? 'hip' : o.sheet ? 'sheet' : null;
   const innen = [];
   HAEUSER.push({
-    x0, x1, z0, z1, h, mat, kind, tint: o.tint || C.white, shutter: o.shutter || null, o, innen,
+    x0, x1, z0, z1, h, mat, kind, achse: o.ridge || (x1 - x0 >= z1 - z0 ? 'x' : 'z'), tint: o.tint || C.white, shutter: o.shutter || null, o, innen,
     loecher: {
       n: wallRun(B, 'x', x0, x1, z0, z0 + t, h, holes.n || [], mat), s: wallRun(B, 'x', x0, x1, z1 - t, z1, h, holes.s || [], mat),
       w: wallRun(B, 'z', z0 + t, z1 - t, x0, x0 + t, h, holes.w || [], mat),
@@ -299,9 +299,10 @@ function inselLayout({ B }) {
   B(1.8, 2.2, 0, 0.62, -6.8, -3.2, 'quader', FW);
   B(-1.8, 1.8, 0, 0.3, -6.8, -3.2, 'kalk', { tint: [0.5, 0.55, 0.56] });
   B(-1.8, 1.8, 0.3, 0.46, -6.8, -3.2, 'water', { collider: 'none' });
-  B(-0.3, 0.3, 0.3, 1.55, -5.3, -4.7, 'quader', FW);
-  B(-0.75, 0.75, 1.55, 1.72, -5.75, -4.25, 'quader', FW);
-  B(-0.12, 0.12, 1.72, 2.15, -5.12, -4.88, 'quader', FW);
+  // Säule mit Schale: zu sehen ist sie aus orte.js
+  B(-0.3, 0.3, 0.3, 1.55, -5.3, -4.7, 'quader', { form: LEER });
+  B(-0.75, 0.75, 1.55, 1.72, -5.75, -4.25, 'quader', { form: LEER });
+  B(-0.12, 0.12, 1.72, 2.15, -5.12, -4.88, 'quader', { form: LEER });
   // Kirche: Schiff mit Satteldach, Glockenturm an der Nordostecke
   house(B, -5, 5, -33, -17, 7.4, {
     s: [[5, 2.2, 'door']], w: [[4, 1.0, 'high'], [8, 1.0, 'high'], [12, 1.0, 'high']], e: [[4, 1.0, 'high'], [8, 1.0, 'high']],

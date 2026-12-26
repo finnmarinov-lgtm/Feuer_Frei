@@ -41,10 +41,11 @@ export const FORM = {
   },
   stroh(acc, b) {
     const h = (Math.min(b.max[0] - b.min[0], b.max[2] - b.min[2])) / 2, [y0, y1] = [b.min[1], b.max[1]];
-    zug(acc, 'stroh', b, [[-h, y0], [-h, y1 - 0.05], [-h + 0.05, y1], [h - 0.05, y1], [h, y1 - 0.05], [h, y0]], [1.05, 1, 0.95], 0.8);
+    zug(acc, 'stroh', b, [[-h, y0], [-h, y1 - 0.05], [-h + 0.05, y1], [h - 0.05, y1], [h, y1 - 0.05], [h, y0]], [0.86, 0.8, 0.72], 0.8);
   },
   /** Trockenmauer: Bruchstein (aux 1), obenauf eine Lage hochkant gestellter Steine */
   stein(acc, b) {
+    acc.aux ||= [];
     auxNach(acc);
     const X = b.max[0] - b.min[0] >= b.max[2] - b.min[2];
     const R = { x0: b.min[0], x1: b.max[0], z0: b.min[2], z1: b.max[2] }, h = b.max[1];
@@ -227,8 +228,29 @@ export function scheunenSeite(acc, t, k, F, I, loecher, h, r, s) {
 
 // ---------- Kirche ----------
 
+/** Brunnen auf dem Dorfplatz: Abdeckung des Beckens, Säule mit Schale (Kollision bleibt der alte Kasten) */
+function brunnen(t) {
+  const stein = [1.02, 0.98, 0.92];
+  for (const [R, tief] of [[{ x0: -2.2, x1: 2.2, z0: -7.2, z1: -2.8 }, 0.4]]) {
+    for (const s of ['n', 's', 'w', 'e']) {
+      const F = seite(R, s);
+      bahn(t, 'gesims', F.len + 0.1, (q, v) => F.p(q - 0.05, 0.54 + v * 0.1, 0.05), stein);
+      bahn(t, 'gesims', F.len + 0.1, (q, v) => F.p(q - 0.05, 0.64, 0.05 - v * (tief + 0.08)), stein, { ab: 0.7 });
+    }
+  }
+  const m = [0, 0.3, -5];
+  drehkoerper(t, m, [[0.42, 0], [0.42, 0.22], [0.3, 0.32], [0.25, 0.6], [0.24, 0.95], [0.32, 1.12], [0.62, 1.24], [0.78, 1.38], [0.8, 1.44], [0.7, 1.44], [0.55, 1.36], [0.12, 1.34]], stein, 16, 'gesims');
+  drehkoerper(t, m, [[0.13, 1.34], [0.1, 1.55], [0.17, 1.62], [0.15, 1.74], [0.06, 1.84], [0.01, 1.87]], stein, 12, 'gesims');
+  // vier Wasserstrahlen aus der Schale
+  for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const P = (f) => [x * (0.78 + 0.3 * f), 1.72 - 1.26 * f * f, -5 + z * (0.78 + 0.3 * f)];
+    for (let i = 0; i < 4; i++) balken(t, 'lack', P(i / 4), P((i + 1) / 4), 0.025, 0.025, [0.85, 0.95, 1.0], { enden: false });
+  }
+}
+
 export function kirche(acc) {
   const t = acc('teile_dorf'), W = [0.95, 0.9, 0.8];
+  brunnen(t);
   const S = { x0: -5, x1: 5, z0: -33, z1: -17 };
   const F = seite(S, 's'), P = F.p, m = 5;
   // Lisenen an den Ecken und Längsseiten, darüber ein Gesims

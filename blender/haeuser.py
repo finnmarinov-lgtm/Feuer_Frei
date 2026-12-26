@@ -1086,7 +1086,7 @@ def t_kiste(t):
     """Beschriftung für Container (erfundene Reedereien), weiß zum Einfärben, vom Wetter angegriffen: 4 Zeilen"""
     h = t.h // 4
     a = np.zeros((t.h, t.w), F)
-    for i, (text, gr) in enumerate((('TERRAMARE', 0.80), ('ISOLINEA', 0.86), ('TMRU 230714 5   22G1', 0.50), ('MAX GROSS 30 480 KG', 0.50))):
+    for i, (text, gr) in enumerate((('SOLE E MARE', 0.80), ('VENTO SUD', 0.86), ('TMRU 230714 5   22G1', 0.50), ('MAX GROSS 30 480 KG', 0.50))):
         a[i * h:i * h + h] = schrift(text, t.w, h, int(h * gr), 'arialbd.ttf')
     ab = rausch(t.h, t.w, 26, 0.7, 611) + 0.7 * rausch(t.h, t.w, 160, 0.4, 612, tief=20)
     a *= ab < 1.75
