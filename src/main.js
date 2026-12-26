@@ -672,11 +672,11 @@ function setupMenus(game, input, audio) {
     const back = ESC_BACK[SCREENS.find((s) => !$(s).hidden)];
     if (back) $(back).click();
   };
-  input.canvas.addEventListener('click', () => {
-    if (game.state === 'playing' && !input.locked && !game.buyMenu.open) {
-      enterFullscreen();
-      lockOrAsk();
-    }
+  // läuft das Spiel, ohne dass die Maus gefangen ist, holt sie der nächste Klick zurück, egal worauf er trifft
+  document.addEventListener('mousedown', (e) => {
+    if (game.state !== 'playing' || input.locked || input.touch || game.buyMenu.open || e.target.closest('.screen, button, input, textarea, select, a')) return;
+    enterFullscreen();
+    lockOrAsk();
   });
   // Knopf in der Pause: zurück ins Vollbild (auch wenn es beim Start ausgeschaltet ist)
   $('btn-fullscreen').addEventListener('click', () => {
