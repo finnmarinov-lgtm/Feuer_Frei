@@ -48,7 +48,8 @@ export async function atlasStufe(level) {
 /** Glut (0 bis 1) als Farbe: dunkelrot, orange, gelbweiß; dieselbe Kurve wie in blender/effekte.py */
 export const GLUT_GLSL = /* glsl */ `
 vec3 glutFarbe(float h) {
-  return vec3(2.5, 1.85, 0.5) * pow(vec3(max(h, 1e-4)), vec3(1.25, 2.1, 4.5));
+  float q = h * h;
+  return vec3(2.5 * h * (0.55 + 0.45 * h), 1.8 * q, 0.5 * q * q);
 }`;
 
 /**
@@ -59,12 +60,44 @@ export const RAUCHLICHT_GLSL = /* glsl */ `
 uniform vec3 uSunDir;
 uniform vec3 uSunColor;
 uniform vec3 uAmb0;
-uniform vec3 uAmbY;
+#ifdef FEIN
+varying vec3 vWege;
+varying vec3 vSonne;
+varying vec3 vHimmel;
+#else
+varying vec4 vWege;
+#endif
 vec3 rauchLicht(vec3 s) {
   float vorn = abs(s.z) * (s.z > 0.0 ? 0.34 : 0.24);
   float unten = max(-s.y, 0.0) * 0.35;
   return vec3(max(s.x, 0.0), max(-s.x, 0.0), max(s.y, 0.0)) * 0.95 + vec3(vorn + unten, vorn + unten, vorn * 0.5);
+}
+// Licht an den Bildpunkt weitergeben; sonne: wie viel davon hier ankommt. Zurück kommt der Farbton des Rauchs. Ab Mittel
+// sind Sonne und Himmel getrennt (warme Licht-, kühle Schattenseite), darunter steckt alles in vier Zahlen
+vec3 lichtWeiter(vec3 s, vec3 sonne) {
+  vec3 w = rauchLicht(s);
+  #ifdef FEIN
+  vWege = w;
+  vSonne = sonne;
+  vHimmel = uAmb0;
+  return vec3(1.0);
+  #else
+  float hell = dot(sonne, vec3(0.333)), himmel = dot(uAmb0, vec3(0.333));
+  vWege = vec4(w * hell + vec3(0.0, 0.0, 0.62 * himmel), 0.42 * himmel);
+  return (sonne * 0.6 + uAmb0) / (hell * 0.6 + himmel);
+  #endif
 }`;
+/** Gegenstück im Bildpunkt: b = die drei Lichtbilder */
+export const RAUCHLICHT_FRAG = /* glsl */ `
+#ifdef FEIN
+varying vec3 vWege;
+varying vec3 vSonne;
+varying vec3 vHimmel;
+vec3 imRauch(vec3 b) { return vSonne * dot(b, vWege) + vHimmel * (0.42 + 0.62 * b.z); }
+#else
+varying vec4 vWege;
+float imRauch(vec3 b) { return dot(b, vWege.xyz) + vWege.w; }
+#endif`;
 
 const VERT = /* glsl */ `
 attribute vec4 iOrt;
@@ -77,9 +110,6 @@ varying vec2 vOrt;
 varying vec4 vUv;
 varying vec4 vFarbe;
 varying vec4 vArt;
-varying vec3 vWege;
-varying vec3 vSonne;
-varying vec3 vHimmel;
 ${RAUCHLICHT_GLSL}
 vec2 zelle(float n, vec2 p) { return (vec2(mod(n, 8.0), floor(n / 8.0)) + p) / 8.0; }
 void main() {
@@ -121,9 +151,8 @@ void main() {
   vec3 welt = (vec4(mv.xyz - viewMatrix[3].xyz, 0.0) * viewMatrix).xyz;
   vArt.w = iRest.z > 0.0 ? (welt.y - iRest.x) / iRest.z : 1.0;
   vec3 l = (viewMatrix * vec4(uSunDir, 0.0)).xyz;
-  vWege = rauchLicht(vec3((l.x * c + l.y * s) * seite, l.y * c - l.x * s, l.z));
-  vSonne = uSunColor * iRest.y;
-  vHimmel = uAmb0;
+  vec3 ton = lichtWeiter(vec3((l.x * c + l.y * s) * seite, l.y * c - l.x * s, l.z), uSunColor * iRest.y);
+  if (art < 0.5) vFarbe.rgb *= ton;
 }`;
 
 const FRAG = /* glsl */ `
@@ -132,9 +161,7 @@ varying vec2 vOrt;
 varying vec4 vUv;
 varying vec4 vFarbe;
 varying vec4 vArt;
-varying vec3 vWege;
-varying vec3 vSonne;
-varying vec3 vHimmel;
+${RAUCHLICHT_FRAG}
 ${GLUT_GLSL}
 void main() {
   vec4 t = texture2D(map, vUv.xy);
@@ -144,17 +171,17 @@ void main() {
   vec3 col;
   float a = vFarbe.a, deckt = 1.0;
   if (vArt.x < 1.5) {
-    bool heiss = vArt.x > 0.5;
-    vec3 wege = heiss ? vec3(t.g, max(0.0, 0.9 - t.g), t.b) : t.rgb;
-    col = vSonne * dot(wege, vWege) + vHimmel * (0.42 + 0.62 * t.b);
-    // Feuerball: vFarbe gibt an, wie hell er glüht, der Qualm darin ist rußig
-    col = heiss ? col * 0.14 + glutFarbe(t.r) * vFarbe.rgb : col * vFarbe.rgb;
     a *= t.a * clamp(vArt.w, 0.0, 1.0);
+    // die leeren Ecken der Bilder kosten so weder Farbrechnung noch Mischen
+    if (a < 0.006) discard;
+    // Feuerball: vFarbe gibt an, wie hell er glüht, der Qualm darin ist rußig
+    if (vArt.x > 0.5) col = 0.14 * imRauch(vec3(t.g, max(0.0, 0.9 - t.g), t.b)) + glutFarbe(t.r) * vFarbe.rgb;
+    else col = vFarbe.rgb * imRauch(t.rgb);
   } else if (vArt.x > 2.5 && vArt.x < 3.5) {
     // Splitter: kantige Brocken, oben hell, unten dunkel
     float d = max(max(abs(vOrt.x) * 1.15, abs(vOrt.y) * 1.45), abs(vOrt.x * 0.8 + vOrt.y) * 0.95);
     a *= smoothstep(0.95, 0.75, d);
-    col = vFarbe.rgb * (vSonne * (0.55 + 0.35 * vOrt.y) + vHimmel);
+    col = vFarbe.rgb * imRauch(vec3(0.3, 0.3, 0.6 + 0.3 * vOrt.y));
   } else {
     // Funke: glühender Punkt, mit Schweif nach hinten dünner und dunkler
     float r = length(vOrt);
@@ -208,7 +235,7 @@ export class Sprites {
     g.instanceCount = 0;
     this.material = new THREE.ShaderMaterial({
       name: 'Teilchen',
-      uniforms: { map: { value: atlasTexture() }, uGroesst: { value: 1.5 }, uSunDir: LIGHT.uSunDir, uSunColor: LIGHT.uSunColor, uAmb0: LIGHT.uAmb0, uAmbY: LIGHT.uAmbY },
+      uniforms: { map: { value: atlasTexture() }, uGroesst: { value: 1.5 }, uSunDir: LIGHT.uSunDir, uSunColor: LIGHT.uSunColor, uAmb0: LIGHT.uAmb0 },
       vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, premultipliedAlpha: true,
     });
     this.mesh = new THREE.Mesh(g, this.material);

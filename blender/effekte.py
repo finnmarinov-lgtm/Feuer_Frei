@@ -404,7 +404,7 @@ def muendung(setze, r):
 
 def glutfarbe(h):
     """wie im Shader (src/effects/sprites.js): dunkelrot, orange, gelbweiß"""
-    return np.stack([2.5 * h ** 1.25, 1.85 * h ** 2.1, 0.5 * h ** 4.5], -1)
+    return np.stack([2.5 * h * (0.55 + 0.45 * h), 1.8 * h ** 2, 0.5 * h ** 4], -1)
 
 
 def vorschau(a):

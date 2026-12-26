@@ -3,7 +3,7 @@ import { GRENADES, WEAPONS } from '../config.js';
 import { GROUP, groups } from '../engine/physics.js';
 import { mergeByMaterial, worldMaterial } from '../engine/merge.js';
 import { sparkTexture } from '../effects/textures.js';
-import { GLUT_GLSL, RAUCHLICHT_GLSL, achteck, atlasTexture } from '../effects/sprites.js';
+import { GLUT_GLSL, RAUCHLICHT_FRAG, RAUCHLICHT_GLSL, achteck, atlasTexture } from '../effects/sprites.js';
 import { LIGHT } from '../world/simple.js';
 import { MAP } from '../world/map.js';
 
@@ -39,10 +39,7 @@ attribute vec3 iBild;
 uniform float uBoden;
 uniform float uSonne;
 varying vec4 vUv;
-varying vec3 vWege;
-varying vec3 vSonne;
-varying vec3 vHimmel;
-varying vec2 vRest;
+varying vec3 vRest;
 ${RAUCHLICHT_GLSL}
 #include <fog_pars_vertex>
 vec2 zelle(float n, vec2 p) { return (vec2(mod(n, 8.0), floor(n / 8.0)) + p) / 8.0; }
@@ -57,30 +54,27 @@ void main() {
   vUv = vec4(zelle(iBild.x + floor(f), q), zelle(iBild.x + min(floor(f) + 1.0, 7.0), q));
   vec3 welt = (vec4(mvPosition.xyz - viewMatrix[3].xyz, 0.0) * viewMatrix).xyz;
   // unmittelbar über dem Boden weich auslaufen, sonst schneidet er die Schwaden mit einer harten Linie ab
-  vRest = vec2(fract(f), (welt.y - uBoden) / 0.14);
+  vRest = vec3(fract(f), (welt.y - uBoden) / 0.14, iShade);
   vec3 l = (viewMatrix * vec4(uSunDir, 0.0)).xyz;
-  vWege = rauchLicht(vec3((l.x * c + l.y * s) * iBild.z, l.y * c - l.x * s, l.z));
-  vSonne = uSunColor * uSonne * iShade;
-  vHimmel = uAmb0 * (0.4 + 0.6 * iShade);
+  lichtWeiter(vec3((l.x * c + l.y * s) * iBild.z, l.y * c - l.x * s, l.z), uSunColor * uSonne);
   #include <fog_vertex>
 }`;
 const SMOKE_FRAG = /* glsl */ `
 uniform sampler2D map;
 uniform float opacity;
 varying vec4 vUv;
-varying vec3 vWege;
-varying vec3 vSonne;
-varying vec3 vHimmel;
-varying vec2 vRest;
+varying vec3 vRest;
+${RAUCHLICHT_FRAG}
 #include <fog_pars_fragment>
 void main() {
   vec4 t = texture2D(map, vUv.xy);
   #ifdef FEIN
   t = mix(t, texture2D(map, vUv.zw), vRest.x);
   #endif
-  vec3 col = (vSonne * dot(t.rgb, vWege) + vHimmel * (0.42 + 0.62 * t.b)) * RAUCHWEISS;
   // DICHTE gleicht die Ballen an die frühere Wolke an (gemessen: gleich viel Durchblick)
-  gl_FragColor = vec4(col, min(1.0, t.a * DICHTE) * clamp(vRest.y, 0.0, 1.0) * opacity);
+  float a = min(1.0, t.a * DICHTE) * clamp(vRest.y, 0.0, 1.0) * opacity;
+  if (a < 0.006) discard;
+  gl_FragColor = vec4(imRauch(t.rgb) * vRest.z * RAUCHWEISS, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -207,7 +201,7 @@ export class Grenades {
   _smokeMaterial() {
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { opacity: { value: 0 }, uBoden: { value: -1e3 }, uSonne: { value: 1 } }]);
     uniforms.map = { value: atlasTexture() };
-    for (const k of ['uSunDir', 'uSunColor', 'uAmb0', 'uAmbY']) uniforms[k] = LIGHT[k];
+    for (const k of ['uSunDir', 'uSunColor', 'uAmb0']) uniforms[k] = LIGHT[k];
     const defines = { DICHTE: '1.2', RAUCHWEISS: 'vec3(0.6, 0.605, 0.61)' };
     if (this.fein) defines.FEIN = 1;
     return new THREE.ShaderMaterial({

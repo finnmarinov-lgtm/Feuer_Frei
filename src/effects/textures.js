@@ -59,9 +59,9 @@ export function muzzleTexture() {
     for (let i = 0; i < d.data.length; i += 4) {
       // Rot ist die Glut (0 bis 1), dieselbe Farbkurve wie im Shader
       const h = d.data[i] / 255;
-      d.data[i] = 255 * h ** 1.25;
-      d.data[i + 1] = 255 * 0.74 * h ** 2.1;
-      d.data[i + 2] = 255 * 0.2 * h ** 4.5;
+      d.data[i] = 255 * h * (0.55 + 0.45 * h);
+      d.data[i + 1] = 255 * 0.72 * h * h;
+      d.data[i + 2] = 255 * 0.2 * h ** 4;
       d.data[i + 3] = 255;
     }
     g.putImageData(d, 0, 0);
