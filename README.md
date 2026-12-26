@@ -313,8 +313,14 @@ Die KI spielt nach denselben Regeln wie ein Freund im 1 gegen 1 (sie ist dabei d
 |---|---|---|---|
 | Anfänger | 1,15 s | sehr groß | schießt zögerlich, kauft keine Gewehre, keine Luftschläge, läuft etwas langsamer |
 | Leicht | 0,75 s | groß | läuft beim Schießen herum, selten Kopfschüsse |
-| Mittel | 0,4 s | mittel | bleibt zum Schießen stehen, hört Schritte weiter |
-| Schwer | 0,25 s | klein | dreht sich schnell, oft Kopfschüsse, duckt sich bei langen Salven |
+| Mittel | 0,4 s | mittel | geht zwischen den Feuerstößen zur Seite, lädt oft in Deckung nach, hört Schritte weiter |
+| Schwer | 0,25 s | klein | bewegt sich wie ein geübter Spieler, dreht sich schnell, öfter Kopfschüsse, duckt sich bei langen Salven |
+
+**Zielen und Bewegen wie ein Mensch** (seit 26.12.2026, Finns Wunsch: Die KI habe nur sehr gutes Aim und bewege sich dafür schlecht; sie soll nicht besser werden, sondern realistischer):
+
+- **Zielen** (`_aimError`, `_track` in `src/ai/bot.js`): Nach dem ersten Blick zielt sie unruhig und wird erst nach und nach ruhig (`settle`). Läuft man gleichmäßig, hält sie mit; wechselt man die Richtung, merkt sie es erst nach `lag` Sekunden und zielt so lange daneben. Jeder Schuss wirft sie ein Stück aus dem Ziel (`kick`), die letzten Grad schwenkt sie ein, statt sofort draufzuspringen (`ease`).
+- **Bewegen** (`_fightMove`, ab Mittel, Stärke `move`): Früher blieb sie beim Schießen einfach stehen und lud mitten im Freien nach. Jetzt geht sie nach dem Feuerstoß einen Schritt zur Seite und stoppt mit der Gegentaste, schießt unter 9 m im Laufen, sucht zum Nachladen und mit wenig Leben eine Stelle, die der Gegner nicht sieht (`_coverSpot`), und lauert danach manchmal oder kommt von der Seite (`_afterContact`). Dabei hat sie das Visier dort, wo der Gegner zuletzt war.
+- **Gleich stark geblieben:** Alte und neue KI traten auf Schwer in Hof, Halle und Hafen Hunderte Runden mit gleichen Waffen gegeneinander an, die neue gewann 42 bis 52 %; auf Mittel im Hof waren es 47 %, auf Leicht und Anfänger (Hof und Hafen) 51 bis 56 %. Im Kampf bewegt sie sich mit 2,6 statt 1,9 m/s. Bis sie ein Ziel trifft, das wie ein Mensch hin und her ausweicht, braucht sie rund ein Viertel länger.
 
 Auf dem Handy spielt die KI in jeder Stufe schwächer, weil Zielen mit dem Finger schwerer ist: 0,3 s längere Reaktion, anderthalbfacher Zielfehler, langsameres Drehen und Schießen, halb so oft Luftschläge. Ohne gespeicherte Wahl beginnt man dort bei den Anfängern, am PC auf **Leicht** (auch die KI-Spieler in der Lobby).
 
@@ -441,6 +447,8 @@ Technik:
 Die Tabelle zeigt die Standardbelegung. **Eigene Tastenbelegung:** In den Einstellungen im Reiter *Steuerung* (Zahnrad oben rechts im Hauptmenü; in der Pause führt **Steuerung** direkt dorthin) auf eine Taste klicken und die neue drücken. Das geht auch mit den Maustasten 3 bis 5 (Mitte und Seitentasten). Jede Aktion kann zwei Tasten haben (mit **+** kommt die zweite dazu). `Entf` löscht eine Belegung, `Esc` bricht ab. Ist eine Taste schon woanders belegt, wird sie dort frei (mit Hinweis). **Standard wiederherstellen** setzt alles zurück. Fest sind nur Schießen (Linksklick), Zielen (Rechtsklick), Waffenwechsel (Mausrad) und Pause (`Esc`). Die Belegung wird im Browser gespeichert, und alle Hinweise im Spiel (Kaufmenü, Bombe, Luftschlag, Schnellnachrichten) zeigen die eigenen Tasten.
 
 **Mausempfindlichkeit** (unter *Einstellungen › Allgemein*): zählt wie in CS (0,022° pro Mausschritt mal Wert) und reicht von 0,2 bis 20. Der Regler ist logarithmisch: In der Mitte steht 2, nach rechts wird jeder Schritt größer. So lässt sich der übliche Bereich fein einstellen, und für Touchpads oder Mäuse mit wenig DPI reicht es trotzdem. Das Spiel liest die Maus ohne die Beschleunigung von Windows (Pointer Lock mit `unadjustedMovement`).
+
+**Mauszeiger mitten im Spiel sichtbar** (gemeldet 26.12.2026): Kleine Fenster, die immer obenauf liegen (Sprech-App, Overlays), können dem Browser den versteckten Zeiger wegnehmen, wenn er im Hintergrund darüber gerät. Das Spiel fängt die Maus dann ohne Pause neu (`recatch` in `src/engine/input.js`), blendet den Zeiger beim Spielen überall aus, und ein Klick irgendwohin holt eine verlorene Maus zurück. Klicks, die auf so einem Fenster landen, kann eine Webseite nicht verhindern: Am sichersten liegt es auf einem anderen Bildschirm.
 
 | Taste | Aktion |
 |---|---|

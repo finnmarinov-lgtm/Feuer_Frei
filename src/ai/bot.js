@@ -29,8 +29,8 @@ import { STATIC } from '../engine/physics.js';
 // move: wie gut sie sich im Kampf bewegt (0 bis 1): zwischen den Feuerstößen zur Seite, zum Nachladen und bei wenig Leben
 // in Deckung, lauern oder um die Ecke kommen statt immer geradeaus hinterher
 export const LEVELS = {
-  anfaenger: { name: 'Anfänger', reaction: 1.15, aim: 6.3, turn: 130, head: 0.03, stop: false, fov: 85, hear: 8, tap: [0.45, 0.9], burst: [1, 3], rest: [0.6, 1.2], air: 0, pistol: false, hunt: 14, sky: 0, notice: [4, 6], weak: true, settle: 0.7, lag: 0.22, kick: 0.28, ease: 9, move: 0 },
-  leicht: { name: 'Leicht', reaction: 0.75, aim: 3.5, turn: 200, head: 0.08, stop: false, fov: 95, hear: 12, tap: [0.2, 0.45], burst: [2, 4], rest: [0.4, 0.8], air: 0.35, pistol: false, hunt: 11, sky: 0.4, notice: [2.4, 4.5], settle: 0.6, lag: 0.18, kick: 0.26, ease: 12, move: 0.3 },
+  anfaenger: { name: 'Anfänger', reaction: 1.15, aim: 6.3, turn: 130, head: 0.03, stop: false, fov: 85, hear: 8, tap: [0.45, 0.9], burst: [1, 3], rest: [0.6, 1.2], air: 0, pistol: false, hunt: 14, sky: 0, notice: [4, 6], weak: true, settle: 0.3, lag: 0.08, kick: 0.12, ease: 20, move: 0 },
+  leicht: { name: 'Leicht', reaction: 0.75, aim: 3.5, turn: 200, head: 0.08, stop: false, fov: 95, hear: 12, tap: [0.2, 0.45], burst: [2, 4], rest: [0.4, 0.8], air: 0.35, pistol: false, hunt: 11, sky: 0.4, notice: [2.4, 4.5], settle: 0.3, lag: 0.08, kick: 0.12, ease: 20, move: 0.3 },
   mittel: { name: 'Mittel', reaction: 0.42, aim: 2.0, turn: 330, head: 0.19, stop: true, fov: 110, hear: 18, tap: [0.1, 0.26], burst: [3, 7], rest: [0.24, 0.48], air: 0.65, pistol: true, hunt: 8, sky: 0.55, notice: [1.6, 3.2], settle: 0.45, lag: 0.13, kick: 0.24, ease: 15, move: 0.65 },
   schwer: { name: 'Schwer', reaction: 0.25, aim: 1.15, turn: 500, head: 0.32, stop: true, fov: 120, hear: 24, tap: [0.06, 0.17], burst: [5, 9], rest: [0.16, 0.36], air: 0.9, pistol: true, hunt: 5, sky: 0.75, notice: [1, 2.2], settle: 0.3, lag: 0.08, kick: 0.2, ease: 20, move: 1 },
 };
