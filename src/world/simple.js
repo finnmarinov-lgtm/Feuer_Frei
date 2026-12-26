@@ -86,6 +86,7 @@ void main() {
   // Laub: die Sonne scheint durch die Blätter
   toSun = max(toSun, SIMPLE_LAUB * clamp(0.45 - 0.55 * dot(n, uSunDir), 0.0, 1.0));
   #endif
+  // ZUSATZ_LICHT
   vSun = uSunColor * toSun;
   vBase = vec4(base, uSnow * smoothstep(0.2, 0.65, n.y));
   #ifdef SIMPLE_SHADE
@@ -166,11 +167,11 @@ void main() {
 
 /**
  * Eigene Farbrechnung eines Materials (material.userData.simple.zusatz): vertPars, vert, fragPars, farbe (setzt albedo aus tex,
- * vUvS und vBase), uniforms. So sehen z. B. abgeplatzter Putz und Rost auch auf "Sehr niedrig" richtig aus (stoffe.js).
+ * vUvS und vBase), licht (ändert vAmb), uniforms. So sehen z. B. abgeplatzter Putz und Rost auch auf "Sehr niedrig" richtig aus (stoffe.js).
  */
 function mitZusatz(code, z) {
   if (!z) return code;
-  return code.replace('// ZUSATZ_VERT_PARS', () => z.vertPars || '').replace('// ZUSATZ_VERT', () => z.vert || '')
+  return code.replace('// ZUSATZ_VERT_PARS', () => z.vertPars || '').replace('// ZUSATZ_VERT', () => z.vert || '').replace('// ZUSATZ_LICHT', () => z.licht || '')
     .replace('// ZUSATZ_FRAG_PARS', () => z.fragPars || '').replace('// ZUSATZ_FARBE', () => z.farbe || '');
 }
 

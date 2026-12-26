@@ -3,7 +3,8 @@ import { GROUP } from '../engine/physics.js';
 import { BOX, T, container, spawns } from './parts.js';
 import { buildFlora, seeded } from './flora.js';
 import { bodenKarte } from './bodenkarte.js';
-import { tafel, vier } from './hausbau.js';
+import { TEIL, gegend, tafel, vier } from './hausbau.js';
+import { FORM } from './orte.js';
 import { LEER, haeuserBauen, haeuserFertig } from './haeuser.js';
 
 // "Insel" (seit 11.12.2026): große Karte für das Battle Royale (Finn: „eine große vierte Map als Battle
@@ -24,12 +25,12 @@ const R_NAV = 104.5;
 // Farben (linear, wie T in parts.js)
 const C = {
   white: [0.9, 0.88, 0.84], cream: [0.88, 0.8, 0.64], ochre: [0.86, 0.66, 0.42], rose: [0.86, 0.68, 0.6],
-  fliesen: [1.15, 1.08, 1.0], bruch: [1.12, 1.08, 1.02],
+  halle: [0.5, 0.62, 0.66], fliesen: [1.15, 1.08, 1.0], bruch: [1.12, 1.08, 1.02],
   sky: [0.72, 0.84, 0.92], sill: [0.86, 0.85, 0.82], floor: [1.9, 1.7, 1.45], roof: [0.8, 0.78, 0.74], pave: [1.75, 1.62, 1.4],
   quay: [1.5, 1.48, 1.42], slab: [1.6, 1.6, 1.55],
   blue: [0.1, 0.3, 0.55], green: [0.15, 0.35, 0.22], teal: [0.1, 0.42, 0.45], ox: [0.45, 0.14, 0.08],
   olive: [0.36, 0.4, 0.27], khaki: [0.55, 0.49, 0.34], straw: [0.8, 0.66, 0.34], wood: [0.36, 0.25, 0.15], base: [0.74, 0.73, 0.7],
-  tile: [0.62, 0.27, 0.15], tileDark: [0.48, 0.2, 0.12], slate: [0.3, 0.32, 0.35], barn: [0.42, 0.13, 0.08],
+  tile: [0.62, 0.27, 0.15], tileDark: [0.48, 0.2, 0.12], slate: [0.3, 0.32, 0.35], barn: [1.35, 0.72, 0.55],
   grey: [0.6, 0.6, 0.58], stone: [1.0, 0.97, 0.9], red: [0.72, 0.12, 0.08],
 };
 
@@ -41,6 +42,8 @@ const HOLE = { door: [0, 2.25], win: [1.0, 2.1], gate: [0, 4.3], high: [3.6, 5.8
 let ROOFS = [];
 // Häuser für haeuser.js: Maße, Öffnungen, Farben (dort entsteht, was man von den Wänden sieht)
 let HAEUSER = [];
+// Container, von außen gebaut in orte.js: [x, z, Länge, längs zu x, Unterkante, Farbe, Türseite, Aufschrift]
+let KISTEN = [];
 let SPIRES = [];
 // Sonnenkollektoren auf Flachdächern: { x, z, y }
 let HEATERS = [];
@@ -110,7 +113,7 @@ function house(B, x0, x1, z0, z1, h, holes, o = {}) {
       wall: o.zier?.haut === 'bruch' ? C.bruch : o.tint || C.white, wallMat: mat, nackt: o.zier?.haut === 'bruch', kamin: o.kamin, dunkel: o.dunkel,
     });
   } else {
-    B(x0 - 0.12, x1 + 0.12, h, h + 0.22, z0 - 0.12, z1 + 0.12, mat === 'sandstone' ? 'sandstone' : 'kalk', { tint: o.roof || C.roof });
+    B(x0 - 0.12, x1 + 0.12, h, h + 0.22, z0 - 0.12, z1 + 0.12, mat === 'quader' ? 'quader' : 'kalk', { tint: o.roof || C.roof });
     const y = h + 0.22;
     if (o.crenel) crenel(B, x0, x1, z0, z1, y, mat, o.tint || C.stone);
     else if (o.parapet !== false) parapet(B, x0, x1, z0, z1, y, o.tint || C.white, o.walk);
@@ -220,11 +223,11 @@ function pieces(kind, x0, x1, z0, z1, step, put) {
 /** Sandsäcke: zwei Lagen, die obere etwas schmaler */
 function sandbags(B, x0, x1, z0, z1, h = 1.05) {
   const alongX = x1 - x0 > z1 - z0;
-  const top = [C.khaki[0] * 0.92, C.khaki[1] * 0.92, C.khaki[2] * 0.9];
   pieces('sand', x0, x1, z0, z1, 1.5, (a0, a1, b0, b1, o) => {
-    B(a0, a1, 0, h * 0.55, b0, b1, 'paint', { ...o, tint: C.khaki });
-    if (alongX) B(a0 + (a0 === x0 ? 0.05 : 0), a1 - (a1 === x1 ? 0.05 : 0), h * 0.55, h, b0 + 0.06, b1 - 0.06, 'paint', { ...o, tint: top });
-    else B(a0 + 0.06, a1 - 0.06, h * 0.55, h, b0 + (b0 === z0 ? 0.05 : 0), b1 - (b1 === z1 ? 0.05 : 0), 'paint', { ...o, tint: top });
+    const m = `teile_${gegend(a0, b0)}`, p = { ...o, tint: C.khaki, form: FORM.sack, surface: 'sand' };
+    B(a0, a1, 0, h * 0.55, b0, b1, m, p);
+    if (alongX) B(a0 + (a0 === x0 ? 0.05 : 0), a1 - (a1 === x1 ? 0.05 : 0), h * 0.55, h, b0 + 0.06, b1 - 0.06, m, p);
+    else B(a0 + 0.06, a1 - 0.06, h * 0.55, h, b0 + (b0 === z0 ? 0.05 : 0), b1 - (b1 === z1 ? 0.05 : 0), m, p);
   });
 }
 
@@ -238,14 +241,14 @@ function fence(B, x0, z0, x1, z1) {
     const f = k / n, e = (k + 1) / n;
     const x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f;
     if (k < n) GROUPS++;
-    const g = { brk: 'fence', grp: GROUPS };
-    B(x - 0.06, x + 0.06, 0, 1.15, z - 0.06, z + 0.06, 'paint', { ...g, collider: 'none', tint: C.wood });
+    const g = { brk: 'fence', grp: GROUPS, form: FORM.holz }, m = `teile_${gegend(x0, z0)}`;
+    B(x - 0.06, x + 0.06, 0, 1.15, z - 0.06, z + 0.06, m, { ...g, collider: 'none' });
     if (k === n) break;
     const xe = x0 + (x1 - x0) * e, ze = z0 + (z1 - z0) * e;
-    const lo = { ...g, collider: 'none', tint: [C.wood[0] * 1.15, C.wood[1] * 1.15, C.wood[2] * 1.1] };
+    const lo = { ...g, collider: 'none' };
     for (const y of [0.45, 0.9]) {
-      if (alongX) B(Math.min(x, xe), Math.max(x, xe), y, y + 0.1, z0 - 0.03, z0 + 0.03, 'paint', lo);
-      else B(x0 - 0.03, x0 + 0.03, y, y + 0.1, Math.min(z, ze), Math.max(z, ze), 'paint', lo);
+      if (alongX) B(Math.min(x, xe), Math.max(x, xe), y, y + 0.1, z0 - 0.03, z0 + 0.03, m, lo);
+      else B(x0 - 0.03, x0 + 0.03, y, y + 0.1, Math.min(z, ze), Math.max(z, ze), m, lo);
     }
     if (alongX) B(Math.min(x, xe), Math.max(x, xe), 0, 1.2, z0 - 0.08, z0 + 0.08, null, { ...g, collider: 'clip' });
     else B(x0 - 0.08, x0 + 0.08, 0, 1.2, Math.min(z, ze), Math.max(z, ze), null, { ...g, collider: 'clip' });
@@ -254,7 +257,7 @@ function fence(B, x0, z0, x1, z1) {
 
 /** Trockenmauer aus Naturstein, kniehoch bis hüfthoch */
 function drywall(B, x0, x1, z0, z1, h = 1.0) {
-  pieces('wall', x0, x1, z0, z1, 1.6, (a0, a1, b0, b1, o) => B(a0, a1, 0, h, b0, b1, 'sandstone', { ...o, tint: C.stone }));
+  pieces('wall', x0, x1, z0, z1, 1.6, (a0, a1, b0, b1, o) => B(a0, a1, 0, h, b0, b1, 'kalk', { ...o, form: FORM.stein }));
 }
 
 /** zerfallene Mauer: Stücke mit verschiedener Höhe entlang x oder z (heights je 2 m) */
@@ -264,8 +267,8 @@ function ruinWall(B, axis, a0, c0, c1, heights) {
     const u0 = a0 + i * 2, u1 = u0 + 2;
     // niedrige Reste fallen unter dem Panzer, die hohen Burgmauern halten
     const o = h < 3 ? { brk: 'wall', grp: ++GROUPS, tint: C.stone } : { tint: C.stone };
-    if (axis === 'x') B(u0, u1, 0, h, c0, c1, 'sandstone', o);
-    else B(c0, c1, 0, h, u0, u1, 'sandstone', o);
+    if (axis === 'x') B(u0, u1, 0, h, c0, c1, 'quader', o);
+    else B(c0, c1, 0, h, u0, u1, 'quader', o);
   });
 }
 
@@ -274,6 +277,7 @@ function ruinWall(B, axis, a0, c0, c1, heights) {
 function inselLayout({ B }) {
   ROOFS = [];
   HAEUSER = [];
+  KISTEN = [];
   SPIRES = [];
   HEATERS = [];
   RAMPS.length = 0;
@@ -288,22 +292,22 @@ function inselLayout({ B }) {
   B(-10, 10, 0, 0.02, -15, 5, 'pflaster', { collider: 'none', even: true });
   // bis vor die Kirchentür
   B(-2.4, 2.4, 0, 0.018, -17.4, -15, 'pflaster', { collider: 'none', even: true });
-  const FW = { tint: [0.95, 0.9, 0.8] };
-  B(-2.2, 2.2, 0, 0.62, -7.2, -6.8, 'kalk', FW);
-  B(-2.2, 2.2, 0, 0.62, -3.2, -2.8, 'kalk', FW);
-  B(-2.2, -1.8, 0, 0.62, -6.8, -3.2, 'kalk', FW);
-  B(1.8, 2.2, 0, 0.62, -6.8, -3.2, 'kalk', FW);
+  const FW = { tint: [1.25, 1.2, 1.1] };
+  B(-2.2, 2.2, 0, 0.62, -7.2, -6.8, 'quader', FW);
+  B(-2.2, 2.2, 0, 0.62, -3.2, -2.8, 'quader', FW);
+  B(-2.2, -1.8, 0, 0.62, -6.8, -3.2, 'quader', FW);
+  B(1.8, 2.2, 0, 0.62, -6.8, -3.2, 'quader', FW);
   B(-1.8, 1.8, 0, 0.3, -6.8, -3.2, 'kalk', { tint: [0.5, 0.55, 0.56] });
   B(-1.8, 1.8, 0.3, 0.46, -6.8, -3.2, 'water', { collider: 'none' });
-  B(-0.3, 0.3, 0.3, 1.55, -5.3, -4.7, 'kalk', FW);
-  B(-0.75, 0.75, 1.55, 1.72, -5.75, -4.25, 'kalk', FW);
-  B(-0.12, 0.12, 1.72, 2.15, -5.12, -4.88, 'kalk', FW);
+  B(-0.3, 0.3, 0.3, 1.55, -5.3, -4.7, 'quader', FW);
+  B(-0.75, 0.75, 1.55, 1.72, -5.75, -4.25, 'quader', FW);
+  B(-0.12, 0.12, 1.72, 2.15, -5.12, -4.88, 'quader', FW);
   // Kirche: Schiff mit Satteldach, Glockenturm an der Nordostecke
   house(B, -5, 5, -33, -17, 7.4, {
     s: [[5, 2.2, 'door']], w: [[4, 1.0, 'high'], [8, 1.0, 'high'], [12, 1.0, 'high']], e: [[4, 1.0, 'high'], [8, 1.0, 'high']],
     n: [[5, 1.2, 'high']],
   }, { tint: C.white, gable: 3.6, ridge: 'z', dunkel: true, kamin: false });
-  B(-1.6, 1.6, 0, 0.6, -24.6, -22.6, 'sandstone', { tint: C.stone });
+  B(-1.6, 1.6, 0, 0.6, -24.6, -22.6, 'quader', { tint: C.stone });
   // Turm: hohl, oben die Glockenstube mit vier Bögen, darüber ein spitzes Dach
   house(B, 3, 7, -37, -33, 15, {
     n: [[2, 1.6, 'belfry']], s: [[2, 1.6, 'belfry']], w: [[1.7, 1.3, 'belfry']], e: [[1.7, 1.3, 'belfry']],
@@ -345,7 +349,10 @@ function inselLayout({ B }) {
   const BW = { tint: C.base };
   for (const [x0, x1, z0, z1] of [[32, 72, -70, -69.6], [32, 49, -30.4, -30], [55, 72, -30.4, -30],
     [32, 32.4, -69.6, -52], [32, 32.4, -46, -30.4], [71.6, 72, -69.6, -30.4]]) {
-    pieces('wall', x0, x1, z0, z1, 2, (a0, a1, b0, b1, o) => B(a0, a1, 0, 2.6, b0, b1, 'kalk', { ...o, tint: C.base }));
+    pieces('wall', x0, x1, z0, z1, 2, (a0, a1, b0, b1, o) => {
+      B(a0, a1, 0, 2.6, b0, b1, 'kalk', { ...o, tint: C.base });
+      B(a0, a1, 2.6, 3.0, b0, b1, 'teile_ost', { ...o, form: FORM.draht, collider: 'none' });
+    });
   }
   // Torpfosten
   for (const [x, z] of [[48.6, -30.2], [55.4, -30.2], [32.2, -52.4], [32.2, -45.6]]) B(x - 0.4, x + 0.4, 0, 3.1, z - 0.4, z + 0.4, 'kalk', BW);
@@ -394,35 +401,38 @@ function inselLayout({ B }) {
   sandbags(B, 90, 94, 8, 8.6);
 
   // ===== Leuchtturm (Südosten) mit Wärterhaus =====
-  B(63.5, 68.5, 0, 8, 67.5, 72.5, 'kalk', { tint: C.white });
-  B(64, 68, 8, 12, 68, 72, 'kalk', { tint: C.white });
-  B(64, 68, 12, 14, 68, 72, 'paint', { tint: C.red });
-  B(64, 68, 14, 17, 68, 72, 'kalk', { tint: C.white });
-  B(64.5, 67.5, 17, 19.6, 68.5, 71.5, 'kalk', { tint: C.white });
+  // Schaft nur als Kollision, zu sehen ist er aus orte.js
+  B(63.5, 68.5, 0, 8, 67.5, 72.5, 'kalk', { form: LEER });
+  B(64, 68, 8, 17, 68, 72, 'kalk', { form: LEER });
+  B(64.5, 67.5, 17, 19.6, 68.5, 71.5, 'kalk', { form: LEER });
   B(63.8, 68.2, 19.6, 19.85, 67.8, 72.2, 'concrete', { tint: C.grey });
   B(64.9, 67.1, 19.85, 22, 68.9, 71.1, 'glass');
   B(65.4, 66.6, 20.3, 21.4, 69.4, 70.6, 'lamp', { collider: 'none' });
   B(64.7, 67.3, 22, 22.3, 68.7, 71.3, 'paint', { tint: C.red });
-  SPIRES.push({ x0: 64.9, x1: 67.1, z0: 68.9, z1: 71.1, y: 22.3, rise: 1.2, color: C.red });
-  B(63.48, 63.52, 0.9, 2.1, 69.5, 70.5, 'paint', { collider: 'none', tint: C.blue });
+  SPIRES.push({ x0: 64.9, x1: 67.1, z0: 68.9, z1: 71.1, y: 22.3, rise: 1.2, color: C.red, glatt: true });
   house(B, 54, 61, 72, 79, 3.2, { n: [[3.5, 1.1, 'door']], w: [[3.5, 1.2]], e: [[3.5, 1.2]] }, { tint: C.white, shutter: C.blue, gable: 1.6 });
 
   // ===== Hafen (Süden): Kai, Lagerhalle, Container, Büro mit Dachterrasse, Steg ins Meer =====
   B(-28, 28, 0, 0.02, 72, 98, 'concrete', { collider: 'none', tint: C.quay });
   house(B, -24, -6, 76, 88, 6.5, {
     n: [[9, 4, 'gate']], s: [[9, 4, 'gate']], e: [[6, 1.2, 'door']], w: [[3, 1.6, 'high'], [9, 1.6, 'high']],
-  }, { mat: 'sheet', tint: T.cladDark, roof: T.roof, sheet: 1.2, ridge: 'x' });
+  }, { mat: 'sheet', tint: C.halle, roof: C.halle, sheet: 1.2, ridge: 'x' });
   house(B, 14, 22, 76, 83, 3.2, { w: [[3.5, 1.1, 'door']], s: [[4, 1.2]], e: [[3.5, 1.2]] },
     { tint: C.white, shutter: C.teal, walk: { side: 'n', gap: [19.8, 21.6] } });
   stairsX(B, 15, 21.2, 3.42, 74.75, 75.7, C.white);
-  container(B, 0, 86, BOX.long, true, 0, T.blue, 1);
-  container(B, 0, 86, BOX.long, true, BOX.level, T.orange, 1);
-  container(B, 3, 91, BOX.short, true, 0, T.red, -1);
-  container(B, 23, 86.5, BOX.short, false, 0, T.blue, 1);
+  // Körper des Containers nur als Kollision, die Sicken baut orte.js
+  const kiste = (...k) => {
+    KISTEN.push(k);
+    container((x0, x1, y0, y1, z0, z1, m, o) => B(x0, x1, y0, y1, z0, z1, m, m === 'sheet' ? { ...o, form: LEER } : o), ...k.slice(0, 7));
+  };
+  kiste(0, 86, BOX.long, true, 0, T.blue, 1, 0);
+  kiste(0, 86, BOX.long, true, BOX.level, T.orange, 1, 1);
+  kiste(3, 91, BOX.short, true, 0, T.red, -1, 1);
+  kiste(23, 86.5, BOX.short, false, 0, T.blue, 1, 0);
   // Poller an der Kaikante
   for (let x = -24; x <= 24; x += 8) B(x - 0.2, x + 0.2, 0, 0.55, 96.6, 97, 'paint', { tint: T.dark });
   // Steg (nur zum Ansehen: hinter der Grenze)
-  B(-1.6, 1.6, 0.15, 0.4, 98, 136, 'paint', { collider: 'none', tint: C.wood });
+  B(-1.6, 1.6, 0.15, 0.4, 98, 136, 'bretter', { collider: 'none' });
   for (let z = 100; z <= 134; z += 4) {
     for (const x of [-1.4, 1.4]) B(x - 0.12, x + 0.12, -3, 0.15, z - 0.12, z + 0.12, 'paint', { collider: 'none', tint: T.dark });
   }
@@ -445,11 +455,11 @@ function inselLayout({ B }) {
     { tint: C.cream, shutter: C.green, gable: 1.8, inner: [['x', 1, 7]] });
   house(B, -70, -54, 12, 26, 6.0, {
     w: [[7, 4, 'gate']], e: [[7, 4, 'gate']], n: [[4, 1.4, 'high'], [12, 1.4, 'high']], s: [[8, 1.2, 'door']],
-  }, { mat: 'sheet', tint: C.barn, gable: 2.6, ridge: 'x', roofColor: C.slate });
+  }, { mat: 'bretter', tint: C.barn, gable: 2.6, ridge: 'x', dunkel: true, kamin: false });
   // Heu: in der Scheune gestapelt und draußen
   for (const [x, z, y] of [[-68, 14.5, 0], [-66.6, 14.5, 0], [-68, 14.5, 0.8], [-58, 23.2, 0], [-56.6, 23.2, 0], [-57.3, 23.2, 0.8],
     [-74, 30, 0], [-72.6, 30, 0], [-50, 8, 0], [-50, 9.4, 0], [-50, 8.7, 0.8]]) {
-    B(x - 0.65, x + 0.65, y, y + 0.8, z - 0.4, z + 0.4, 'paint', { tint: C.straw, brk: 'straw', grp: ++GROUPS });
+    B(x - 0.65, x + 0.65, y, y + 0.8, z - 0.4, z + 0.4, 'teile_west', { form: FORM.stroh, surface: 'sand', brk: 'straw', grp: ++GROUPS });
   }
   fence(B, -76, 13, -76, 43);
   fence(B, -96, 43, -76, 43);
@@ -462,9 +472,9 @@ function inselLayout({ B }) {
   ruinWall(B, 'z', -85, -43, -42, [4.5, 5.2, 2.6, 0, 0.9, 3.4, 4.8]);
   ruinWall(B, 'z', -85, -28, -27, [5, 4.2, 0, 0, 1.8, 3.6, 4]);
   house(B, -40, -35, -84, -79, 7.5, { s: [[2.5, 1.1, 'door']], n: [[2.5, 0.6, 'slit']], w: [[2.5, 0.6, 'slit']], e: [[2.5, 0.6, 'slit']] },
-    { mat: 'sandstone', tint: C.stone, roof: C.stone, crenel: true });
+    { mat: 'quader', tint: C.stone, roof: C.stone, crenel: true });
   for (const [x, z, w, h] of [[-33, -77, 1.4, 0.7], [-31.5, -74, 1.0, 0.5], [-38, -73, 1.6, 0.9], [-29.5, -81, 1.2, 1.0], [-44.5, -78, 1.3, 0.6]]) {
-    B(x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2, 'sandstone', { tint: C.stone });
+    B(x - w / 2, x + w / 2, 0, h, z - w / 2, z + w / 2, 'quader', { tint: C.stone });
   }
   LOOT.push([-31, -80, 0], [-40, -75, 0]);
 
@@ -492,6 +502,9 @@ function inselLayout({ B }) {
 
 // ---------- Teile, die keine Kästen sind ----------
 
+// eine Stelle im weißen Lack auf dem Blatt der Bauteile
+const LACK = [(TEIL.lack[0] + TEIL.lack[2]) / 2, (TEIL.lack[1] + TEIL.lack[3]) / 2];
+
 /** Turmhelme aus Ziegeln und Sonnenkollektoren; Wände und Dächer der Häuser baut haeuser.js */
 function buildSpires(arena) {
   const acc = (key) => (arena.byMat[key] ||= { pos: [], nrm: [], uv: [], col: [], idx: [] });
@@ -502,7 +515,7 @@ function buildSpires(arena) {
     const { x0, x1, z0, z1, y, rise, color } = s;
     const apex = [(x0 + x1) / 2, y + rise, (z0 + z1) / 2];
     const c = [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]];
-    for (let k = 0; k < 4; k++) tri(tile, c[(k + 1) % 4], c[k], apex, color, [[0, 0], [1.4, 0], [0.7, 1.8]].map((v) => v.map((w) => (w * (x1 - x0)) / 3.4)));
+    for (let k = 0; k < 4; k++) tri(s.glatt ? acc('teile_sued') : tile, c[(k + 1) % 4], c[k], apex, color, [[0, 0], [1.4, 0], [0.7, 1.8]].map((v) => (s.glatt ? LACK : v.map((w) => (w * (x1 - x0)) / 3.4))));
     arena._collider(arena.physics.addHull([...c.flat(), ...apex], 'stone'));
   }
 
@@ -741,7 +754,7 @@ function plantSpec(arena) {
 }
 
 function inselExtras(arena) {
-  haeuserBauen(arena, { haeuser: HAEUSER, daecher: ROOFS });
+  haeuserBauen(arena, { haeuser: HAEUSER, daecher: ROOFS, kisten: KISTEN });
   buildSpires(arena);
   buildBorder(arena);
   const spec = plantSpec(arena);

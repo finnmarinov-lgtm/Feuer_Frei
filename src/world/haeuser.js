@@ -1,4 +1,5 @@
 import { seeded } from './zufall.js';
+import { blechSeite, hallenDach, kirche, kisteAussen, kraut, leuchtturm, scheunenSeite } from './orte.js';
 import { auxNach, bahn, balken, flaeche, gegend, kasten, mal, misch, plus, seite, tafel, vier } from './hausbau.js';
 
 // Häuser der Insel nach Vorbildern aus Korsika, Sardinien und Kreta (seit 26.12.2026; vorher glatte Kästen): Kalkputz, der
@@ -18,7 +19,7 @@ export const STEIN = [1.12, 1.08, 1.02], HOLZ = [1, 0.95, 0.9], EISEN = [0.55, 0
 const WEISS = [0.93, 0.92, 0.88];
 const DACH = [[1.1, 1.02, 0.96], [1.0, 0.9, 0.84], [1.16, 1.08, 1.0], [0.96, 0.92, 0.9]];
 
-export function haeuserBauen(arena, { haeuser, daecher }) {
+export function haeuserBauen(arena, { haeuser, daecher, kisten }) {
   const M = arena.byMat;
   const neu = () => ({ pos: [], nrm: [], uv: [], col: [], idx: [] });
   const acc = (key) => (M[key] ||= neu());
@@ -26,6 +27,9 @@ export function haeuserBauen(arena, { haeuser, daecher }) {
   auxNach(M.kalk);
   haeuser.forEach((h, i) => haus(acc, h, i));
   daecher.forEach((r, i) => dach(arena, acc, r, i));
+  for (const k of kisten) kisteAussen(acc, k);
+  kirche(acc);
+  leuchtturm(acc);
   kabel(acc);
 }
 
@@ -58,7 +62,7 @@ function haus(acc, h, nr) {
   const R = { x0: h.x0, x1: h.x1, z0: h.z0, z1: h.z1 };
   const G = gegend((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2);
   const t = acc(`teile_${G}`), k = acc(`klein_${G}`);
-  const stein = h.mat === 'quader', putz = h.mat === 'kalk';
+  const putz = h.mat === 'kalk';
   const wand = acc(h.mat);
   const nackt = z.haut === 'bruch';
   const ton = nackt ? STEIN : h.tint;
@@ -142,6 +146,9 @@ function haus(acc, h, nr) {
       if (stil.ecken) ecksteine(t, F, 0.02, oben ? h.h - 0.27 : h.h, s);
     }
     if (wohn) seitenZier(t, k, F, loecher, h, r, s, z, oben);
+    if (h.mat === 'sheet') blechSeite(acc, t, k, F, I, loecher, h, r, s);
+    if (h.mat === 'bretter') scheunenSeite(acc, t, k, F, I, loecher, h, r, s);
+    kraut(k, F, loecher, r, h.mat === 'bretter' ? 0.075 : 0.055);
   }
   // Zwischenwände
   for (const [axis, at, a0, a1, l] of h.innen || []) {
@@ -172,7 +179,15 @@ function haus(acc, h, nr) {
       balken(k, 'bohle', p((lang ? h.z0 : h.x0) + T), p((lang ? h.z1 : h.x1) - T), 0.13, 0.15, mal(HOLZ, 0.75), { enden: false, ab: i * 0.7, seiten: [1, 1, 0, 1] });
     }
   }
-  if (!putz && !stein) return;
+  // begehbares Flachdach: Tonfliesen, am Rand dunkel
+  if (putz && !h.kind && !z.ohne) {
+    const y = h.h + 0.232, f = acc('fliesen'), i = 0.2, x = [h.x0 + i, h.x0 + 1, h.x1 - 1, h.x1 - i], zz = [h.z0 + i, h.z0 + 1, h.z1 - 1, h.z1 - i];
+    const c = (a, b) => mal([1.12, 1.04, 0.95], a % 3 && b % 3 ? 1 : 0.68);
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
+      vier(f, [[x[a], y, zz[b + 1]], [x[a + 1], y, zz[b + 1]], [x[a + 1], y, zz[b]], [x[a], y, zz[b]]], [[a, b + 1], [a + 1, b + 1], [a + 1, b], [a, b]].map(([p, q]) => [x[p] / 2.4, -zz[q] / 2.4]), [c(a, b + 1), c(a + 1, b + 1), c(a + 1, b), c(a, b)]);
+    }
+  }
+  if (h.mat === 'sheet' && h.h > 5) hallenDach(t, h, h.h + 0.16, o.sheet);
 }
 
 /** Fenster oder Tür: Gewände, Sturz, Bank, Läden, Türblätter */
@@ -389,6 +404,9 @@ function dach(arena, acc, r, nr) {
     if (metal) {
       const c = mal(ton, 0.78);
       B('lack', len, (s, v) => P(s, ye - 0.14 + v * 0.16, 0.015), c, { skala: 6 });
+      // Dachrinne
+      const e = P(0, ye - 0.1, 0.08), f = P(len, ye - 0.1, 0.08);
+      balken(t, 'rinne', W(...(X ? e : f)), W(...(X ? f : e)), 0.13, 0.11, [0.85, 0.85, 0.85]);
       return;
     }
     // Stirnbrett, davor die Enden der Ziegel

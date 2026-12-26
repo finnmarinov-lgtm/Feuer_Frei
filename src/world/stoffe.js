@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { T } from './parts.js';
+import { LIGHT } from './simple.js';
 import { WAND_FARBE, WAND_FRAG_PARS, WAND_NORMAL } from './haeuserglsl.js';
 import { KACHEL, grasBoden, pflasterBoden } from './boden.js';
 
@@ -33,10 +34,30 @@ export const MATS = {
   lamp: { surface: 'metal' },
 };
 
+/**
+ * Licht, das der sonnige Boden an die Wände zurückwirft (warm, rund ein Achtel der Sonne): Ohne es stünden weiße Häuser im
+ * Schatten grau da. Gilt für alles, was zu einem Haus gehört.
+ */
+const BODENLICHT = 'uSunColor * vec3(0.15, 0.128, 0.098)';
+function mitBodenlicht(m) {
+  const vorher = m.onBeforeCompile, key = `${m.customProgramCacheKey()}/bodenlicht`;
+  m.onBeforeCompile = (sh, r) => {
+    vorher.call(m, sh, r);
+    sh.uniforms.uSunColor = LIGHT.uSunColor;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSunColor;')
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse += diffuseColor.rgb * ${BODENLICHT};`);
+  };
+  m.customProgramCacheKey = () => key;
+  const s = (m.userData.simple ||= {});
+  (s.zusatz ||= {}).licht = `vAmb += ${BODENLICHT};`;
+  return m;
+}
+
 /** Farbe und Relief, sonst nichts (Verschattung steckt schon im Farbbild) */
 function schlicht(assets, key, roughness) {
   const t = assets.textures[MATS[key].tex];
-  return new THREE.MeshStandardMaterial({ name: key, map: t.diff, normalMap: t.nor, roughness, metalness: 0, vertexColors: true });
+  return mitBodenlicht(new THREE.MeshStandardMaterial({ name: key, map: t.diff, normalMap: t.nor, roughness, metalness: 0, vertexColors: true }));
 }
 
 // Materialien mit eigener Machart; alles andere bekommt unten die üblichen drei Texturen
@@ -76,13 +97,13 @@ const STOFFE = {
     m.userData.simple = {
       zusatz: { vertPars: 'attribute vec2 aux;\nvarying vec2 vAux;', vert: 'vAux = aux;', fragPars: WAND_FRAG_PARS, farbe: WAND_FARBE, uniforms },
     };
-    return m;
+    return mitBodenlicht(m);
   },
   sheet(assets) {
     const t = assets.textures[MATS.sheet.tex];
     const m = new THREE.MeshStandardMaterial({ name: 'blech', map: t.diff, normalMap: t.nor, roughness: 0.55, metalness: 0.15, vertexColors: true });
     // Rost (Alpha der Textur) behält seine Farbe, der Lack bekommt die aus tint
-    const rost = (tex, ton) => `mix(${tex}.rgb * 1.6, ${tex}.rgb * 1.3 * ${ton}, clamp(${tex}.a * 1.25 - 0.25, 0.0, 1.0))`;
+    const rost = (tex, ton) => `mix(vec3(0.3, 0.135, 0.06) * (0.35 + 1.5 * ${tex}.g), ${tex}.rgb * 1.3 * ${ton}, smoothstep(0.3, 0.8, ${tex}.a))`;
     m.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <map_fragment>', `  vec4 lack = texture2D(map, vMapUv);\n  diffuseColor.rgb = ${rost('lack', 'vColor.rgb')};`)
@@ -99,7 +120,7 @@ const STOFFE = {
   albedo = ${rost('tex', 'vBase.rgb')} * (1.0 + 0.2 * welle * sin(vUvS.x * 201.06));`,
       },
     };
-    return m;
+    return mitBodenlicht(m);
   },
   teile(assets) {
     const t = assets.textures[MATS.teile.tex];
@@ -108,7 +129,7 @@ const STOFFE = {
     });
     // für map.js: Schattierung wie Wände, nicht wie Laub
     m.userData.wand = true;
-    return m;
+    return mitBodenlicht(m);
   },
   ziegel: (assets) => schlicht(assets, 'ziegel', 0.88),
   bretter: (assets) => schlicht(assets, 'bretter', 0.9),

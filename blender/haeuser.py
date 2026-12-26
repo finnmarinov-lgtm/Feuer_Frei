@@ -1082,16 +1082,61 @@ def t_draht(t):
             t.strich(px - math.cos(q) * 0.018, py - math.sin(q) * 0.018, px + math.cos(q) * 0.018, py + math.sin(q) * 0.018, 0.0045, 0.012, (0.30, 0.295, 0.28))
 
 
+def t_kiste(t):
+    """Beschriftung für Container (erfundene Reedereien), weiß zum Einfärben, vom Wetter angegriffen: 4 Zeilen"""
+    h = t.h // 4
+    a = np.zeros((t.h, t.w), F)
+    for i, (text, gr) in enumerate((('TERRAMARE', 0.80), ('ISOLINEA', 0.86), ('TMRU 230714 5   22G1', 0.50), ('MAX GROSS 30 480 KG', 0.50))):
+        a[i * h:i * h + h] = schrift(text, t.w, h, int(h * gr), 'arialbd.ttf')
+    ab = rausch(t.h, t.w, 26, 0.7, 611) + 0.7 * rausch(t.h, t.w, 160, 0.4, 612, tief=20)
+    a *= ab < 1.75
+    n = rausch(t.h, t.w, 40, 0.6, 613)
+    t.z[:] = 0
+    t.f[:] = np.asarray((0.74, 0.74, 0.72), F) * (1 + 0.06 * n)[..., None]
+    t.a = a.astype(F)
+
+
+def t_rost(t):
+    """Rost, der an einer Unterkante hochkriecht: unten geschlossen, nach oben ausgefranst"""
+    n0, n1, n2 = rausch(t.h, t.w, 9, 0.7, 621), rausch(t.h, t.w, 46, 0.6, 622), rausch(t.h, t.w, 190, 0.4, 623, tief=20)
+    rand = 0.24 + 0.12 * n0 + 0.10 * n1 + 0.05 * n2
+    f = misch(np.full((t.h, t.w, 3), (0.215, 0.090, 0.038), F), (0.10, 0.052, 0.032), glatt(n1 + 0.5 * n2, -0.2, 1.6))
+    f = misch(f, (0.33, 0.155, 0.06), 0.7 * glatt(n2 - 0.4 * n1, 0.8, 2.0))
+    t.z[:] = 0.0012 * n1 + 0.0006 * n2
+    t.f[:] = f
+    t.a = (t.Y / t.hh < np.clip(rand * 1.4, 0.05, 0.97)).astype(F)
+
+
+def t_kraut(t):
+    """Gras und Kraut am Mauerfuß: verdeckt die harte Kante zwischen Wand und Boden"""
+    r = np.random.default_rng(631)
+    dicht = lambda x: 0.35 + 0.65 * (0.5 + 0.5 * math.sin(x * 5.236 + 0.6)) * (0.6 + 0.4 * math.sin(x * 13.09 + 2.0))
+    farben = [(0.16, 0.20, 0.055), (0.22, 0.24, 0.08), (0.11, 0.16, 0.045), (0.34, 0.30, 0.13), (0.28, 0.26, 0.11)]
+    for k in range(560):
+        x = r.uniform(0.02, t.b - 0.02)
+        d = dicht(x)
+        if r.random() > d:
+            continue
+        l = r.uniform(0.07, 0.27) * (0.55 + 0.45 * d)
+        neig, c = r.normal(0, 0.35), np.asarray(farben[r.integers(5)]) * r.uniform(0.75, 1.25)
+        x1, y1 = x + neig * l * 0.4, l * 0.6
+        x2, y2 = x + neig * l * 1.1, l * r.uniform(0.86, 1.0)
+        t.strich(x, -0.01, x1, y1, 0.0042, r.uniform(0, 0.05), c * 0.8, 0.5)
+        t.strich(x1, y1, x2, y2, 0.0030, r.uniform(0, 0.05), c, 0.5)
+    _blaetter(t, 420, r, lambda k: ((lambda x: (x, abs(r.normal(0, 0.06)) * dicht(x) + 0.008, r.uniform(0.01, 0.06)))(r.uniform(0.02, t.b - 0.02))), (0.012, 0.026), GRUEN)
+
+
 # Name: Breite, Höhe (m), Bildpunkte je Meter im großen Blatt, Funktion, durchscheinend (Alpha)
 TEILE = {
-    'stirn': (2.4, 0.155, 426, t_stirn, 1), 'first': (2.4, 0.32, 426, t_first, 0), 'sparren': (2.4, 0.46, 426, t_sparren, 0), 'genoise': (2.4, 0.29, 426, t_genoise, 0),
-    'band': (2.4, 0.28, 426, t_band, 0), 'gesims': (2.4, 0.20, 426, t_gesims, 0), 'bohle': (2.4, 0.20, 426, t_bohle, 0), 'draht': (2.4, 0.42, 300, t_draht, 1),
+    'stirn': (2.4, 0.155, 426, t_stirn, 1), 'first': (2.4, 0.32, 426, t_first, 0), 'sparren': (2.4, 0.46, 380, t_sparren, 0), 'genoise': (2.4, 0.29, 426, t_genoise, 0),
+    'band': (2.4, 0.28, 426, t_band, 0), 'gesims': (2.4, 0.20, 426, t_gesims, 0), 'bohle': (2.4, 0.20, 426, t_bohle, 0), 'draht': (2.4, 0.42, 260, t_draht, 1),
     'laden_l': (0.55, 1.10, 380, t_laden_l, 0), 'laden_b': (0.55, 1.10, 380, t_laden_b, 0), 'tuer': (0.55, 2.20, 380, t_tuer, 0), 'tuer2': (0.55, 2.20, 380, t_tuer2, 0),
     'gewaende': (0.20, 2.40, 426, t_gewaende, 0), 'ecke': (0.46, 1.68, 426, t_ecke, 1), 'sturz': (1.60, 0.36, 426, t_sturz, 1), 'tympanon': (2.90, 1.48, 200, t_tympanon, 1),
-    'uhr': (1.30, 1.30, 260, t_uhr, 1), 'rose': (2.00, 2.00, 230, t_rose, 1), 'sack': (1.50, 1.05, 320, t_sack, 0), 'stroh': (1.30, 0.80, 320, t_stroh, 0),
-    'geranie': (0.80, 0.50, 400, t_geranie, 1), 'ranke': (1.10, 1.10, 320, t_ranke, 1), 'markise': (1.00, 0.70, 256, t_markise, 1), 'tuch': (0.80, 0.80, 200, t_tuch, 0),
-    'netz': (1.00, 1.00, 256, t_netz, 1), 'nummern': (1.00, 0.30, 480, t_nummern, 0), 'schilder': (1.60, 1.20, 200, t_schilder, 0), 'fenster': (1.10, 1.10, 260, t_fenster, 0),
-    'lack': (0.40, 0.40, 300, t_lack, 0), 'glas': (0.40, 0.40, 300, t_glas, 0), 'ton': (0.40, 0.40, 300, t_ton, 0), 'eisen': (0.60, 0.16, 400, t_eisen, 0),
+    'uhr': (1.30, 1.30, 230, t_uhr, 1), 'rose': (2.00, 2.00, 210, t_rose, 1), 'sack': (1.50, 1.05, 250, t_sack, 0), 'stroh': (1.30, 0.80, 250, t_stroh, 0),
+    'geranie': (0.80, 0.50, 400, t_geranie, 1), 'ranke': (1.10, 1.10, 260, t_ranke, 1), 'markise': (1.00, 0.70, 200, t_markise, 1), 'tuch': (0.80, 0.80, 140, t_tuch, 0),
+    'netz': (1.00, 1.00, 190, t_netz, 1), 'nummern': (1.00, 0.30, 480, t_nummern, 0), 'schilder': (1.60, 1.20, 200, t_schilder, 0), 'fenster': (1.10, 1.10, 220, t_fenster, 0),
+    'lack': (0.40, 0.40, 240, t_lack, 0), 'glas': (0.40, 0.40, 200, t_glas, 0), 'ton': (0.40, 0.40, 220, t_ton, 0), 'eisen': (0.60, 0.16, 400, t_eisen, 0),
+    'kiste': (2.00, 0.80, 230, t_kiste, 1), 'rost': (2.40, 0.20, 290, t_rost, 1), 'kraut': (2.40, 0.30, 300, t_kraut, 1),
     'rinne': (1.20, 0.14, 400, t_rinne, 0), 'seil': (1.00, 0.06, 420, t_seil, 0), 'gitter': (0.60, 0.42, 300, t_gitter, 0),
 }
 BLATT = 2048
