@@ -91,8 +91,10 @@ export function himmelMesh({ sonne, boden, nebelTon, panoMax }) {
       // Dunst am Horizont und darunter (nur von weit oben zu sehen): Farbe und Stärke
       uHaze: HAZE,
       uHazeAmount: { value: 0 },
-      // Sicht am Boden: Aufnahme der Landschaft (panorama.js), wo die Kamera zu ihrer Mitte steht, ihr Radius
+      // Sicht am Boden: Rundbild der Landschaft (panorama.js), wo die Kamera zu seiner Mitte steht, sein Radius,
+      // unterster Winkel, 1 durch den ganzen Winkel, wie weit es schon eingeblendet ist
       uPano: { value: null },
+      uPanoLage: { value: new THREE.Vector3(0, 1, 0) },
       uPanoAt: { value: new THREE.Vector3() },
       uPanoReach: { value: 500 },
       uFloor: { value: new THREE.Color(boden) },
@@ -109,7 +111,8 @@ export function himmelMesh({ sonne, boden, nebelTon, panoMax }) {
       uniform float uIntensity;
       uniform vec3 uHaze;
       uniform float uHazeAmount;
-      uniform samplerCube uPano;
+      uniform sampler2D uPano;
+      uniform vec3 uPanoLage;
       uniform vec3 uPanoAt;
       uniform float uPanoReach;
       uniform vec3 uFloor;
@@ -137,10 +140,17 @@ export function himmelMesh({ sonne, boden, nebelTon, panoMax }) {
         // trifft eine Kugel um die Mitte der Karte, so verschiebt sich der Hintergrund beim Laufen
         float ground = 1.0 - uHazeAmount;
         c = mix(c, mix(uHaze, uFloor, 0.5) * nebelTon(s), ground * smoothstep(-0.012, -0.06, d.y));
-        vec3 o = uPanoAt / uPanoReach;
-        float b = dot(o, d);
-        vec4 p = textureCube(uPano, o + d * (sqrt(max(0.0, b * b - dot(o, o) + 1.0)) - b));
-        c = mix(c, p.rgb * p.rgb * ${panoMax.toFixed(1)} * uIntensity, p.a * ground);
+        if (uPanoLage.z * ground > 0.0 && d.y < 0.42) {
+          vec3 o = uPanoAt / uPanoReach;
+          float b = dot(o, d);
+          vec3 q = o + d * (sqrt(max(0.0, b * b - dot(o, o) + 1.0)) - b);
+          float hoch = (asin(clamp(q.y, -1.0, 1.0)) - uPanoLage.x) * uPanoLage.y;
+          if (hoch < 1.0) {
+            // ohne Zwischengrößen: Das Bild wird nie nennenswert verkleinert, und an der Naht (Westen) gäbe es sonst einen Strich
+            vec4 p = textureLod(uPano, vec2(atan(q.z, q.x) * 0.15915494 + 0.75, max(hoch, 0.004)), 0.0);
+            c = mix(c, p.rgb * p.rgb * ${panoMax.toFixed(1)} * uIntensity, p.a * ground * uPanoLage.z);
+          }
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

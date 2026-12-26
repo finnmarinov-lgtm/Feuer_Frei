@@ -61,7 +61,7 @@ const PING_EVERY = 0.5;
 const MARK_RANGE = 700;
 // Kamera und Nebel am Boden und in der Luftansicht (Bomber, Atombombe von weitem): [nah, fern, Nebel ab, Nebel bis]
 // (am Boden reicht die Sicht weit in den Himmel: ein feindlicher Bomber kommt aus über einem Kilometer)
-const VIEW_GROUND = [0.03, 1600, 60, 220];
+const VIEW_GROUND = [0.03, 5200, 60, 220];
 const VIEW_AIR = [0.8, 5200, 620, 3300];
 const _eye = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
@@ -105,7 +105,7 @@ export class Game {
     this.onMatchOverCb = null;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(settings.fov, window.innerWidth / window.innerHeight, 0.03, 1600);
+    this.camera = new THREE.PerspectiveCamera(settings.fov, window.innerWidth / window.innerHeight, 0.03, VIEW_GROUND[1]);
     this.camera.rotation.order = 'YXZ';
     this.viewScene = new THREE.Scene();
     this.viewCamera = new THREE.PerspectiveCamera(settings.viewmodelFov, window.innerWidth / window.innerHeight, 0.005, 10);
@@ -254,7 +254,7 @@ export class Game {
     // die Umgebung für die Luftansicht: gleich mit bauen, sonst hinge das Spiel beim Einsteigen
     this.landscape.build();
     this.landscape.prepare(r);
-    this.panorama.build();
+    const rundblick = this.panorama.build(LEVEL[this._quality()]);
     for (const t of Object.values(this.grenades.templates)) moved.push([t, extra]);
     // die laufenden Ketten der Panzer (Kettenglieder und Räder als InstancedMesh, auch ausgebrannt)
     const tankProbe = this.tanks.probe;
@@ -271,7 +271,7 @@ export class Game {
     r.setRenderTarget(this.renderer.target);
     // compileAsync legt die Programme sofort an und wartet danach nur noch, bis sie fertig sind:
     // die Objekte können also gleich wieder an ihren alten Platz
-    const ready = Promise.all([r.compileAsync(this.scene, this.camera), r.compileAsync(this.viewScene, this.viewCamera)]);
+    const ready = Promise.all([r.compileAsync(this.scene, this.camera), r.compileAsync(this.viewScene, this.viewCamera), rundblick]);
     r.setRenderTarget(prev);
     this.banana.root.visible = bananaShown;
     this.scene.remove(extra);
@@ -292,7 +292,7 @@ export class Game {
     if (this.renderer.qualityKey !== this._quality() || this.renderer.extraMsaa !== this._extraMsaa()) this._changeQuality();
     else if (this.renderer.renderScale !== this._renderScale()) this.renderer.setScale(this._renderScale());
     // Schnee an- oder ausgeschaltet: die Berge ringsum gleich mit
-    if (this.winter.refresh(this.renderer.qualityKey) && this.panorama.key) this.panorama.build();
+    if (this.winter.refresh(this.renderer.qualityKey) && this.panorama.key) this.panorama.build(LEVEL[this._quality()]);
     this.onResize();
   }
 
