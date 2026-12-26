@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#0d0f12">
+  <meta name="theme-color" content="#191510">
   <link rel="icon" href="./favicon.ico" sizes="any">
   <link rel="icon" href="./favicon-96.png" type="image/png" sizes="96x96">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -238,17 +238,13 @@
       <!-- unter Konto und Zahnrad: Bewertung an Finn (bewertung.js) -->
       <button id="btn-bewerten" class="top-btn rate-chip" title="Spiel bewerten" aria-label="Spiel bewerten"><span class="rate-text">Spiel bewerten</span></button>
     </div>
-    <!-- Mitte: Titel, darunter die eigene Figur mit ihrem Skin (im Spiel-Bild gezeichnet, so groß wie
-         #menu-figur, siehe game.setShowcase), zu ihren Füßen die Spieler online -->
-    <div class="menu-head">
-      <div class="logo">FEUER <span>FREI</span></div>
-      <div class="tagline">Mit Freunden online (1 gegen 1 bis 4 gegen 4), gegen die KI, Battle Royale oder Training</div>
-    </div>
+    <!-- Mitte: die eigene Figur mit ihrem Skin (im Spiel-Bild gezeichnet, so groß wie #menu-figur, siehe
+         game.setShowcase), zu ihren Füßen die Spieler online -->
     <div class="menu-figur" id="menu-figur" title="Charakter"></div>
     <div class="menu-foot">
       <div class="online-pill" id="menu-online" data-roh hidden><i></i><span id="menu-online-text"></span></div>
     </div>
-    <!-- links: das Spielmenü -->
+    <!-- links: der Bogen mit dem Spielmenü -->
     <div class="menu-play">
       <div class="logo">FEUER <span>FREI</span></div>
       <div class="buttons">
@@ -263,13 +259,13 @@
         <small id="menu-map-info"></small></div>
     </div>
 
-    <!-- rechts: Beschreibung für Besucher und Suchmaschinen -->
+    <!-- rechts: Tagesaufgaben, darunter aufklappbar die Beschreibung für Besucher und Suchmaschinen -->
     <section class="about">
       <!-- Tagesaufgaben: jeden Tag drei neue (game/tagesaufgaben.js) -->
-      <div class="menu-blatt"><div class="tagesaufgaben" id="menu-tag">
+      <div class="tagesaufgaben" id="menu-tag">
         <div class="tag-kopf"><b>Tagesaufgaben</b><span id="menu-tag-info"></span></div>
         <ul id="menu-tag-list"></ul>
-      </div></div>
+      </div>
       <details class="ueber"><summary><h1>Feuer Frei – 3D-Shooter im Browser</h1></summary>
       <p>Ein kostenloses Browserspiel: Der Shooter läuft ohne Installation und ohne Konto direkt im Browser, am PC mit Maus und Tastatur, am Handy und Tablet mit Touch-Steuerung.</p>
       <ul>
@@ -328,17 +324,17 @@
       <div class="status" id="lobby-status"></div>
       <div class="net" id="lobby-net"></div>
       <div class="opts" id="lobby-opts">
-        <div class="opt">Sichtbarkeit <div class="seg" data-opt="pub"><button data-v="0">Nur mit Code</button><button data-v="1">Öffentlich</button></div>
+        <div class="opt"><span class="lab">Sichtbarkeit</span> <div class="seg" data-opt="pub"><button data-v="0">Nur mit Code</button><button data-v="1">Öffentlich</button></div>
           <small id="lobby-pub-info"></small></div>
-        <div class="opt">Modus <div class="seg" data-opt="mode"><button data-v="kampf">Kampf</button><button data-v="bombe">Bombe</button></div>
+        <div class="opt"><span class="lab">Modus</span> <div class="seg" data-opt="mode"><button data-v="kampf">Kampf</button><button data-v="bombe">Bombe</button></div>
           <small id="lobby-mode-info"></small></div>
-        <div class="opt">Karte <div class="seg" data-opt="map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button></div>
+        <div class="opt"><span class="lab">Karte</span> <div class="seg" data-opt="map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button></div>
           <small id="lobby-map-info"></small></div>
-        <div class="opt">Waffen <div class="seg" data-opt="arms"><button data-v="alle">Alle</button><button data-v="pistolen">Nur Pistolen</button><button data-v="adler">Scharfschützen</button></div>
+        <div class="opt"><span class="lab">Waffen</span> <div class="seg" data-opt="arms"><button data-v="alle">Alle</button><button data-v="pistolen">Nur Pistolen</button><button data-v="adler">Scharfschützen</button></div>
           <small id="lobby-arms-info"></small></div>
-        <div class="opt">Leben pro Runde <div class="seg" data-opt="lives"><button data-v="1">1</button><button data-v="3">3</button></div></div>
-        <div class="opt">Gewonnen hat, wer zuerst <div class="seg" data-opt="wins"><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div> Runden gewinnt</div>
-        <div class="opt" id="lobby-level" hidden>KI-Stärke <div class="seg" data-opt="level"><button data-v="anfaenger">Anfänger</button><button data-v="leicht">Leicht</button><button data-v="mittel">Mittel</button><button data-v="schwer">Schwer</button></div></div>
+        <div class="opt"><span class="lab">Leben pro Runde</span> <div class="seg" data-opt="lives"><button data-v="1">1</button><button data-v="3">3</button></div></div>
+        <div class="opt"><span class="lab">Runden zum Sieg</span> <div class="seg" data-opt="wins"><button data-v="2">2</button><button data-v="3">3</button><button data-v="5">5</button></div></div>
+        <div class="opt" id="lobby-level" hidden><span class="lab">KI-Stärke</span> <div class="seg" data-opt="level"><button data-v="anfaenger">Anfänger</button><button data-v="leicht">Leicht</button><button data-v="mittel">Mittel</button><button data-v="schwer">Schwer</button></div></div>
       </div>
     </div>
     <div class="buttons"><button id="btn-lobby-back">Zurück</button></div>
@@ -603,9 +599,9 @@
       </div>
       <button class="kisten-konto" id="btn-kisten-konto" hidden><i class="coin"></i><b data-roh>+<span id="kisten-konto-n"></span></b><span>Münzen geschenkt, wenn du ein Konto erstellst</span></button>
       <div class="kisten-odds" id="kisten-odds"></div>
-      <p class="kisten-how">Münzen gibt es fürs Spielen: Abschuss 10, Kopfschuss +5, Bombe legen oder entschärfen 15, Spähdrohne abschießen 15, Atombombe 250, Sieg 100. Je stärker der Gegner, desto mehr: KI Anfänger die Hälfte, Mittel das 1,5-Fache, Schwer das 2,5-Fache, gegen Menschen das Doppelte. Die goldene Banane bringt 100.000. Doppelte Skins geben Münzen zurück. Fürs Konto gibt es 1.000 Münzen geschenkt. Kein echtes Geld.</p>
       <div class="kisten-sub"><b>Inhalt</b><em id="kisten-have" data-roh></em><span>Geöffnet:</span><em id="kisten-opened" data-roh></em></div>
       <div class="kisten-items" id="kisten-items"></div>
+      <p class="kisten-how">Münzen gibt es fürs Spielen: Abschuss 10, Kopfschuss +5, Bombe legen oder entschärfen 15, Spähdrohne abschießen 15, Atombombe 250, Sieg 100. Je stärker der Gegner, desto mehr: KI Anfänger die Hälfte, Mittel das 1,5-Fache, Schwer das 2,5-Fache, gegen Menschen das Doppelte. Die goldene Banane bringt 100.000. Doppelte Skins geben Münzen zurück. Fürs Konto gibt es 1.000 Münzen geschenkt. Kein echtes Geld.</p>
       <div class="buttons"><button id="btn-kisten-back">Zurück</button></div>
     </div>
     <div class="locker-label" id="kisten-label"></div>

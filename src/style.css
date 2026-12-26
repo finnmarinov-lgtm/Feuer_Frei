@@ -1,9 +1,3 @@
-/* Schrift Rajdhani liegt beim Spiel selbst (SIL Open Font License, siehe lizenzen/), nicht bei Google:
-   so geht beim Laden keine IP-Adresse an Google */
-@import '@fontsource/rajdhani/500.css';
-@import '@fontsource/rajdhani/600.css';
-@import '@fontsource/rajdhani/700.css';
-
 :root {
   --text: #f3f1ec;
   --muted: #a9adb2;
@@ -14,7 +8,7 @@
   --money: #8fe36b;
   --danger: #ff5a4a;
   --cross: #5cff7a;
-  --font: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
+  --font: 'Bahnschrift', 'DIN Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -449,243 +443,9 @@ body.royale #money, body.royale #buyhint { display: none !important; }
 .buy-item .why { font-size: 12px; color: var(--danger); display: block; }
 .buy-foot { margin-top: 10px; color: var(--muted); font-size: 14px; text-align: center; }
 
-/* ---------- Bildschirme ---------- */
-.screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(ellipse at center, rgba(10,12,15,0.35), rgba(10,12,15,0.8)); }
-.screen.dim { background: rgba(8, 10, 12, 0.78); }
-#loading { background: #0d0f12; }
-.logo { font-size: 84px; font-weight: 700; letter-spacing: 6px; line-height: 1; text-shadow: 0 4px 24px rgba(0,0,0,0.6); }
-.logo span { color: var(--accent); }
-.tagline { font-size: 22px; color: var(--muted); font-weight: 600; margin-top: -6px; }
-/* Spieler online: erscheint nur, wenn außer einem selbst noch jemand da ist */
-.online-pill { display: flex; align-items: center; gap: 8px; margin-top: -8px; padding: 4px 12px; border-radius: 999px; background: var(--panel); color: var(--text); font-size: 16px; font-weight: 600; }
-.online-pill i { width: 9px; height: 9px; border-radius: 50%; background: var(--money); box-shadow: 0 0 8px var(--money); animation: online-puls 2s ease-in-out infinite; }
-@keyframes online-puls { 50% { opacity: 0.45; } }
-@media (prefers-reduced-motion: reduce) { .online-pill i { animation: none; } }
-.footnote { color: var(--muted); font-size: 15px; }
-
-/* Beschreibung im Hauptmenue: fuer Besucher und fuer Suchmaschinen */
-.about { max-width: 640px; margin: 4px 16px 12px; color: var(--muted); font-size: 15px; line-height: 1.45; text-align: left; }
-/* .screen davor: sonst gewinnt die Überschrift der Bildschirme (44 px) */
-.screen .about h1 { font-size: 19px; margin: 0 0 6px; color: var(--text); text-align: center; }
-.about p { margin: 0 0 8px; }
-.about ul { margin: 0 0 8px; padding-left: 18px; }
-.about li { margin-bottom: 3px; }
-.about b { color: var(--text); font-weight: 600; }
-.about .tech { font-size: 13px; opacity: 0.75; }
-.legal a { color: var(--accent); }
-.about .legal { text-align: center; opacity: 1; }
-
-/* oben rechts im Hauptmenü wie in anderen Spielen: Konto und Einstellungen (Zahnrad) */
-.menu-top { position: absolute; top: 16px; right: 18px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.menu-top-row { display: flex; align-items: center; gap: 10px; }
-.top-btn.rate-chip { height: 38px; padding: 0 18px 0 14px; gap: 8px; font-size: 16px; }
-.rate-chip::before { content: '★'; color: #f2b636; font-size: 18px; margin-right: -2px; }
-.top-btn { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0; border-radius: 24px; border: 1px solid rgba(255,255,255,0.2); background: rgba(12,14,17,0.6); color: var(--text); font: 700 19px var(--font); letter-spacing: 0.5px; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
-.top-btn:hover { background: rgba(30,33,38,0.85); border-color: var(--accent); }
-.top-btn svg { display: block; fill: currentColor; }
-/* höchstens so breit, dass der Schriftzug FEUER FREI frei bleibt (längere Namen mit …) */
-.konto-chip { max-width: min(280px, calc(50vw - 320px)); padding: 0 20px 0 5px; }
-.konto-chip > span:not(.avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.konto-chip .avatar { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; background: rgba(255,255,255,0.14); }
-.konto-chip .avatar svg { width: 22px; height: 22px; }
-.konto-chip .avatar b { font-size: 21px; line-height: 1; }
-/* angemeldet: Anfangsbuchstabe im farbigen Kreis statt der Figur */
-.konto-chip.an .avatar { background: var(--accent); color: #1a1407; }
-.konto-chip.an .avatar svg, .konto-chip:not(.an) .avatar b { display: none; }
-.gear { justify-content: center; width: 48px; }
-.gear svg { width: 26px; height: 26px; transition: transform 0.45s; }
-.gear:hover svg { transform: rotate(90deg); }
-/* zu schmal für Name oder „Anmelden“: nur der Kreis (der Titel „Konto“ bleibt) */
-@media (max-width: 960px) and (min-height: 541px) {
-  /* nur der Kreis: feste Breite (die Höchstbreite oben wird bei schmalen Fenstern negativ, also 0,
-     dann lag der Kreis über dem Zahnrad) */
-  .konto-chip { padding: 0; width: 48px; max-width: none; justify-content: center; flex-shrink: 0; }
-  .konto-chip > span:not(.avatar) { display: none; }
-}
-
-/* Einstellungen: oben ausgerichtet, damit beim Wechsel der Reiter nichts springt */
-#settings { padding-top: max(24px, 5vh); }
-#settings::before { display: none; }
-.set-tabs button { font-size: 20px; padding: 7px 28px; }
-.set-steuerung { display: flex; flex-direction: column; align-items: center; gap: 18px; }
-.bar { width: 320px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
-.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
-.hint { color: var(--muted); font-size: 16px; }
-.screen h1 { margin: 0; font-size: 44px; }
-.buttons { display: flex; flex-direction: column; gap: 10px; width: 300px; }
-.buttons button { font: 700 21px var(--font); padding: 11px 16px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: var(--text); cursor: pointer; letter-spacing: 0.5px; }
-.buttons button:hover { background: rgba(255,255,255,0.13); }
-.buttons button.primary { background: var(--accent); color: #1a1407; border-color: var(--accent); }
-.buttons button.primary:hover { background: #ffc657; }
-.form { display: flex; flex-direction: column; gap: 14px; width: min(520px, 92vw); background: rgba(255,255,255,0.04); padding: 18px 20px; border-radius: 8px; }
-.form label { display: grid; grid-template-columns: 1fr 180px 54px; align-items: center; gap: 12px; font-size: 18px; font-weight: 600; }
-.form label small { display: block; color: var(--muted); font-weight: 500; font-size: 14px; line-height: 1.2; }
-.form label.check { display: flex; gap: 10px; }
-.form select { grid-column: span 2; font: 600 17px var(--font); background: #1d2126; color: var(--text); border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; padding: 4px 8px; }
-.form output { text-align: right; font-variant-numeric: tabular-nums; }
-.form input[type=range] { accent-color: var(--accent); }
-.keys { border-collapse: collapse; font-size: 18px; }
-.keys td { padding: 4px 14px; border-bottom: 1px solid rgba(255,255,255,0.07); }
-.keys td:first-child { text-align: right; white-space: nowrap; }
-.keys tr.fixed td { color: var(--muted); }
-/* Tasten zum Umbelegen */
-.keys button.bind { font: 600 16px var(--font); min-width: 2.6em; padding: 2px 9px; margin-left: 5px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.35); border-bottom-width: 2px; background: rgba(255, 255, 255, 0.08); color: var(--text); cursor: pointer; }
-.keys button.bind:hover { background: rgba(242, 179, 61, 0.18); border-color: var(--accent); }
-.keys button.bind.empty { opacity: 0.45; }
-.keys button.bind.waiting { background: var(--accent); color: #1a1407; border-color: var(--accent); opacity: 1; }
-.keys-help { max-width: 620px; text-align: center; }
-.keys-note { min-height: 1.3em; color: var(--accent); font-size: 16px; font-weight: 600; text-align: center; }
-.tip { max-width: 560px; text-align: center; color: var(--muted); font-size: 16px; margin: 0; }
-.res-grid { display: grid; grid-template-columns: repeat(4, 150px); gap: 10px; }
-.res-grid div { background: rgba(255,255,255,0.05); border-radius: 8px; padding: 10px 12px; text-align: center; }
-.res-grid b { display: block; font-size: 30px; }
-.res-grid span { color: var(--muted); font-size: 15px; font-weight: 600; }
-.res-rounds { border-collapse: collapse; font-size: 17px; min-width: 620px; }
-.res-rounds th { text-align: left; color: var(--muted); font-weight: 600; padding: 4px 12px; }
-.res-rounds td { padding: 5px 12px; border-top: 1px solid rgba(255,255,255,0.07); }
-.res-rounds .win { color: var(--money); }
-.res-rounds .loss { color: var(--danger); }
-.res-board { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-.res-board .board { width: auto; min-width: 300px; background: rgba(255,255,255,0.04); border-radius: 8px; }
-#click-resume { cursor: pointer; }
 /* Maus gefangen: Zeiger nirgends zeigen, auch wenn ein Fenster von außen ihn wieder eingeblendet hat (input.js) */
 .maus-weg, .maus-weg * { cursor: none !important; }
-.res-score { font-size: 56px; font-weight: 700; letter-spacing: 2px; margin-top: -8px; font-variant-numeric: tabular-nums; }
-#res-status { min-height: 1.2em; font-size: 18px; font-weight: 600; color: var(--accent); }
-/* Geschenk (Sieg gegen die KI auf "Schwer"): Kasten mit Regenbogen-Rand */
-#res-gift { display: flex; align-items: center; gap: 16px; max-width: 640px; padding: 12px 20px; border-radius: 10px; border: 3px solid transparent;
-  background: linear-gradient(var(--panel-strong), var(--panel-strong)) padding-box,
-    linear-gradient(90deg, #ff4d4d, #ffb84d, #fff04d, #5dff7a, #4dc3ff, #9b6bff, #ff5cf1) border-box;
-  animation: giftIn 0.6s cubic-bezier(0.2, 1.4, 0.4, 1); }
-#res-gift svg { width: 54px; height: 54px; flex-shrink: 0; fill: #ff5cf1; animation: giftHop 1.4s ease-in-out infinite; }
-#res-gift b { display: block; font-size: 24px; background: linear-gradient(90deg, #ff6b6b, #ffc15e, #f5f05a, #6bff8a, #5ecbff, #a07bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-#res-gift span { font-size: 16px; color: var(--text); font-weight: 600; }
 @keyframes giftIn { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes giftHop { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-5px) rotate(4deg); } }
-
-/* ---------- Lobby ---------- */
-.lobby-name { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 600; }
-#lobby input { font: 600 19px var(--font); background: #1d2126; color: var(--text); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; padding: 6px 10px; user-select: text; }
-#lobby input:focus { outline: none; border-color: var(--accent); }
-#lobby-name { width: 220px; }
-.lobby-choice { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; max-width: 640px; }
-.lobby-choice .card { width: 300px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
-.lobby-choice h3 { margin: 0; font-size: 24px; }
-.lobby-choice p { margin: 0; color: var(--muted); font-size: 16px; min-height: 2.6em; }
-.lobby-choice input { text-transform: uppercase; letter-spacing: 2px; }
-.lobby-choice button, .link-row button, .seg button { font: 700 18px var(--font); padding: 9px 14px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: var(--text); cursor: pointer; }
-.lobby-choice button:hover, .link-row button:hover, .seg button:hover { background: rgba(255,255,255,0.15); }
-.lobby-choice button.primary { background: var(--accent); color: #1a1407; border-color: var(--accent); }
-.lobby-choice button.primary:hover { background: #ffc657; }
-.lobby-choice .check { display: flex; align-items: flex-start; gap: 9px; font-size: 17px; font-weight: 700; cursor: pointer; }
-.lobby-choice .check input { width: 20px; height: 20px; margin: 1px 0 0; padding: 0; flex-shrink: 0; accent-color: var(--accent); cursor: pointer; }
-.lobby-choice .check small { display: block; font-size: 14px; font-weight: 600; color: var(--muted); }
-.name-note { font-size: 15px; font-weight: 600; color: var(--danger); text-align: center; margin-top: -10px; }
-.lobby-note { font-size: 19px; font-weight: 700; color: var(--accent); text-align: center; }
-/* offene Lobbys: so breit wie die beiden Karten darüber */
-.lobby-choice .open-card { width: 618px; max-width: 94vw; }
-.open-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
-.open-list li { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.06); border-radius: 7px; padding: 6px 8px 6px 12px; }
-.open-list .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.open-list .who b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.open-list .who small { font-size: 14px; color: var(--muted); font-weight: 600; }
-.open-list .count { font-size: 17px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.open-list button { padding: 6px 14px; font-size: 16px; }
-.open-list button:disabled { opacity: 0.45; cursor: default; }
-.open-list li.live .who small { color: #ffb23d; }
-.lobby-choice .open-empty { min-height: 0; }
-.lobby-room { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(640px, 94vw); }
-.code-box { font-size: 18px; color: var(--muted); font-weight: 600; display: flex; align-items: baseline; gap: 14px; }
-.code-box b { font-size: 54px; color: var(--text); letter-spacing: 8px; user-select: text; }
-.link-row { display: flex; gap: 8px; width: 100%; }
-.link-row input { flex: 1; min-width: 0; font-size: 16px !important; color: var(--muted) !important; }
-.opts { display: flex; flex-direction: column; gap: 8px; font-size: 18px; font-weight: 600; background: rgba(255,255,255,0.04); padding: 10px 16px; border-radius: 8px; }
-.opt { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.opt small { flex-basis: 100%; color: var(--muted); font-size: 15px; font-weight: 600; margin-top: -2px; }
-.seg { display: inline-flex; gap: 4px; }
-/* Gegen KI und Battle Royale: Beschriftung links in einer Spalte, die Knöpfe untereinander bündig */
-#bot-opts, #royale-opts { width: min(680px, calc(100vw - 32px)); box-sizing: border-box; padding: 14px 20px; gap: 12px; }
-#bot-opts .opt, #royale-opts .opt { display: grid; grid-template-columns: 172px minmax(0, 1fr); gap: 4px 14px; }
-#bot-opts .seg, #royale-opts .seg { flex-wrap: wrap; }
-#bot-opts .opt small, #royale-opts .opt small { grid-column: 2; margin: 0; }
-.screen > .hint { max-width: min(720px, calc(100vw - 48px)); text-align: center; line-height: 1.4; }
-@media (max-width: 520px) {
-  #bot-opts .opt, #royale-opts .opt { grid-template-columns: minmax(0, 1fr); }
-  #bot-opts .opt small, #royale-opts .opt small { grid-column: 1; }
-}
-.seg button { padding: 4px 14px; font-size: 17px; }
-.seg button.on { background: var(--accent); color: #1a1407; border-color: var(--accent); }
-.bew-form { max-width: 460px; width: 100%; display: flex; flex-direction: column; gap: 12px; }
-.bew-frage, .bew-gross { margin: 0; font-size: 20px; font-weight: 700; text-align: center; }
-.bew-gross { font-size: 26px; color: #f2b636; }
-.bew-sterne { display: flex; justify-content: center; gap: 6px; }
-.bew-sterne button { width: auto; background: none; border: none; font-size: 44px; line-height: 1; padding: 2px 4px; color: rgba(255,255,255,0.22); cursor: pointer; transition: transform .1s; }
-.bew-sterne button.on { color: #f2b636; text-shadow: 0 0 12px rgba(242,182,54,.5); }
-.bew-sterne button:hover { transform: scale(1.12); }
-.bew-form .bew-feld { display: flex; flex-direction: column; grid-template-columns: none; gap: 6px; font-size: 15px; color: var(--muted); }
-.bew-feld textarea, .bew-feld input { width: 100%; box-sizing: border-box; font: 600 17px var(--font); background: #1d2126; color: var(--text); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; padding: 8px 10px; user-select: text; resize: vertical; }
-.bew-feld textarea:focus, .bew-feld input:focus { outline: none; border-color: var(--accent); }
-.bew-hinweis { margin: 0; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.45; }
-.bew-form .buttons { width: auto; }
-.open-list li.fixed { border-left: 3px solid #f2b636; }
-.menu-map { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 17px; font-weight: 700; color: var(--muted); }
-.menu-map small { font-size: 15px; font-weight: 600; max-width: 420px; text-align: center; }
-.seg.locked button { cursor: default; opacity: 0.6; }
-.seg.locked button.on { opacity: 1; }
-.lobby-room .status { font-size: 22px; font-weight: 700; color: var(--accent); text-align: center; min-height: 1.3em; }
-/* Mehrspieler-Lobby: zwei Teams nebeneinander */
-.teams { display: flex; align-items: flex-start; gap: 12px; width: 100%; }
-.teams .vs { align-self: center; color: var(--muted); font-size: 16px; font-weight: 700; }
-.team { flex: 1; min-width: 0; background: rgba(255,255,255,0.05); border-radius: 9px; padding: 8px 10px 10px; border-top: 3px solid; }
-.team.t-rot { border-color: #d0513a; }
-.team.t-blau { border-color: #4a7fd6; }
-.team h3 { margin: 0 0 6px; font-size: 20px; display: flex; justify-content: space-between; align-items: baseline; }
-.team.t-rot h3 { color: #ff8a6b; }
-.team.t-blau h3 { color: #8fb8ff; }
-.team h3 small { font-size: 14px; color: var(--muted); }
-.team ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.team li { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.06); border-radius: 6px; padding: 4px 8px; font-size: 18px; font-weight: 700; min-height: 32px; }
-.team li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team li small { margin-left: auto; font-size: 13px; color: var(--muted); font-weight: 600; white-space: nowrap; }
-.team li.me { box-shadow: inset 0 0 0 1px rgba(255,255,255,0.35); }
-.team li.bot span { color: #c8d0d9; }
-.team li.away { opacity: 0.55; }
-.team li.free { color: var(--muted); font-weight: 600; font-size: 15px; background: transparent; border: 1px dashed rgba(255,255,255,0.15); justify-content: center; }
-.team li .x { border: none; background: rgba(255,255,255,0.1); color: var(--text); border-radius: 5px; font-size: 13px; cursor: pointer; padding: 2px 7px; }
-.team li .x:hover { background: rgba(255,90,70,0.55); }
-.team-btns { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
-.team-btns:empty { display: none; }
-.team-btns button { font: 700 15px var(--font); padding: 5px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: var(--text); cursor: pointer; }
-.team-btns button:hover { background: rgba(255,255,255,0.16); }
-.lobby-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-.lobby-actions button { font: 700 19px var(--font); padding: 9px 18px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: var(--text); cursor: pointer; }
-.lobby-actions button:hover:not(:disabled) { background: rgba(255,255,255,0.15); }
-.lobby-actions button.primary { background: var(--accent); color: #1a1407; border-color: var(--accent); }
-.lobby-actions button.primary:hover:not(:disabled) { background: #ffc657; }
-.lobby-actions button:disabled { opacity: 0.45; cursor: default; }
-.lobby-room .net { font-size: 15px; color: var(--muted); text-align: center; min-height: 1.2em; max-width: 560px; }
-.form label.key { grid-template-columns: 1fr 180px; }
-.form label.key button { font: 700 18px var(--font); padding: 6px 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.08); color: var(--text); cursor: pointer; }
-.form label.key button.waiting { background: var(--accent); color: #1a1407; }
-.form .hint { min-height: 1em; margin-top: -8px; color: var(--danger); font-size: 15px; }
-
-/* ---------- Konto ---------- */
-.konto-form label { grid-template-columns: 1fr 240px; }
-.konto-form input { font: 600 18px var(--font); background: #1d2126; color: var(--text); border: 1px solid rgba(255,255,255,0.22); border-radius: 6px; padding: 6px 10px; user-select: text; }
-.konto-form input:focus { outline: none; border-color: var(--accent); }
-.konto-form .seg { align-self: flex-start; }
-.konto-form .buttons { width: auto; }
-.konto-form .konto-row { flex-direction: row; }
-.konto-form .konto-row button { flex: 1; }
-.konto-form .hint { margin-top: 0; }
-.konto-info { margin: 0; font-size: 16px; color: var(--muted); line-height: 1.35; }
-.konto-info.small { font-size: 14px; }
-.konto-wer { margin: 0; font-size: 20px; }
-.konto-form details { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
-.konto-form details[open] { display: flex; }
-.konto-form summary { cursor: pointer; font-weight: 700; color: var(--muted); }
-.konto-form details > * + * { margin-top: 10px; }
-
 /* ---------- Touch-Steuerung (Handy) ---------- */
 body.touch { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
 #touch { position: fixed; inset: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
@@ -786,37 +546,7 @@ body.touch #protect { bottom: 152px; }
 body.touch #spectate { bottom: 12vh; transform: translateX(-50%) scale(0.72); transform-origin: bottom center; }
 body.touch #buymenu { max-height: 94vh; padding: 10px 12px; }
 body.touch .buy-foot { display: none; }
-
-/* kleine Bildschirme (Handy quer): Menüs kompakter und scrollbar */
-.screen { overflow-y: auto; justify-content: flex-start; }
-.screen::before, .screen::after { content: ''; margin: auto; }
-@media (max-height: 540px) {
-  .screen { gap: 10px; padding: 12px 0; }
-  .logo { font-size: 50px; letter-spacing: 4px; }
-  .tagline { font-size: 17px; }
-  .screen h1 { font-size: 30px; }
-  .buttons { gap: 7px; }
-  .buttons button { font-size: 18px; padding: 7px 14px; }
-  .lobby-room { gap: 8px; }
-  .code-box b { font-size: 38px; }
-  .team li { font-size: 16px; min-height: 28px; }
-  .res-score { font-size: 40px; }
-  .res-grid b { font-size: 22px; }
-  .keys { font-size: 15px; }
-  .buy-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .menu-top { top: 10px; right: 12px; gap: 6px; }
-  .menu-top-row { gap: 8px; }
-  .top-btn { height: 40px; font-size: 17px; }
-  .konto-chip { padding-right: 16px; max-width: min(280px, calc(50vw - 215px)); }
-  .konto-chip .avatar { width: 32px; height: 32px; }
-  .gear { width: 40px; }
-  .gear svg { width: 22px; height: 22px; }
-  .set-steuerung { gap: 10px; }
-}
-@media (max-height: 540px) and (max-width: 720px) {
-  .konto-chip { padding: 0 3px; }
-  .konto-chip > span:not(.avatar) { display: none; }
-}
+@media (max-height: 540px) { .buy-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; } }
 
 /* ---------- Notizblock ---------- */
 #notes { position: fixed; inset: 0; z-index: 100; background: #eef0f3; display: flex; justify-content: center; overflow: auto; user-select: text; }
@@ -825,75 +555,8 @@ body.touch .buy-foot { display: none; }
 #notes-date { color: #6b7280; font-size: 14px; margin-bottom: 22px; }
 #notes-text { flex: 1; min-height: 60vh; border: none; outline: none; resize: none; font: inherit; color: inherit; background: transparent; padding: 0; user-select: text; }
 
-/* ---------- Skins und Aufgaben (Waffenkammer) ---------- */
-#locker { align-items: flex-start; justify-content: flex-start; padding: 26px 0 16px 40px;
-  background: linear-gradient(90deg, rgba(8, 10, 12, 0.92) 0, rgba(8, 10, 12, 0.85) 620px, rgba(8, 10, 12, 0.15) 760px, rgba(8, 10, 12, 0) 100%); }
-#locker::before, #locker::after { display: none; }
-.locker-panel { width: 640px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 42px); }
-.locker-panel h1 { font-size: 38px; }
-.locker-panel .buttons { width: 220px; }
-.locker-body { display: flex; gap: 12px; min-height: 0; flex: 1; }
-.locker-cats { display: flex; flex-direction: column; gap: 5px; width: 150px; flex-shrink: 0; overflow-y: auto; }
-.locker-cats button { font: 700 17px var(--font); text-align: left; padding: 6px 12px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: var(--text); cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; }
-.locker-cats button small { font-size: 13px; color: var(--muted); }
-.locker-cats button.on { background: var(--accent); color: #1a1407; border-color: var(--accent); }
-.locker-cats button.on small { color: #3a2a08; }
-.locker-skins { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; overflow-y: auto; padding-right: 4px; }
-.skin { font: 600 14px var(--font); text-align: left; padding: 9px 11px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: var(--text); cursor: pointer;
-  display: grid; grid-template-columns: 38px 1fr auto; column-gap: 10px; row-gap: 3px; align-items: center; }
-.skin:hover { background: rgba(255,255,255,0.1); }
-.skin .swatch { grid-row: span 3; width: 38px; height: 38px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); align-self: start; }
-.skin b { font-size: 17px; grid-column: 2 / 4; }
-.skin .state { grid-column: 2 / 4; font-size: 13px; color: var(--money); }
-.skin .task { grid-column: 2 / 4; font-size: 13px; color: var(--muted); line-height: 1.25; }
-.skin.locked b { color: var(--muted); }
-.skin.worn { border-color: var(--money); box-shadow: inset 0 0 0 1px var(--money); }
-.skin.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
 .prog { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
 .prog i { display: block; height: 100%; background: linear-gradient(90deg, #d0602a, #ffb23d); }
-.skin .prog { grid-column: 2; }
-.skin em, .trow em { font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.locker-tasks { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; padding-right: 4px; }
-.trow { font: 600 15px var(--font); text-align: left; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: var(--text); cursor: pointer;
-  display: grid; grid-template-columns: 1fr 190px; column-gap: 12px; row-gap: 4px; align-items: center; }
-.trow:hover { background: rgba(255,255,255,0.09); }
-.trow .rew { font-size: 13px; color: var(--accent); grid-row: 2; }
-.trow .prog { grid-column: 2; grid-row: 1; }
-.trow em { grid-column: 2; grid-row: 2; text-align: right; }
-.trow .ok { grid-column: 2; grid-row: 1 / 3; color: var(--money); text-align: right; }
-.trow.done { opacity: 0.6; }
-/* Charakter, Reiter Ausrüstung: Karten für Pistolen, Serie und Aussehen, darunter kleine Skin-Kacheln */
-.loadout { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; min-height: 0; flex: 1; padding-right: 4px; }
-.loadout h3 { margin: 6px 0 0; font-size: 18px; color: var(--text); display: flex; flex-direction: column; }
-.loadout h3 small { font-size: 13px; font-weight: 600; color: var(--muted); }
-.lo-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.lo-row.two { grid-template-columns: repeat(2, 1fr); }
-.lo-card { position: relative; font: 600 14px var(--font); text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: var(--text); cursor: pointer;
-  display: grid; grid-template-columns: 40px 1fr; column-gap: 9px; row-gap: 2px; align-items: center; }
-.lo-card:hover { background: rgba(255,255,255,0.1); }
-.lo-card .swatch { grid-row: span 2; width: 40px; height: 40px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); display: grid; place-items: center; }
-.lo-card .swatch .wicon { width: 86%; fill: #f4f1ea; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.8)); }
-.lo-card b { font-size: 17px; }
-/* gewählt: Platz für den Haken (lange Namen wie Kampfhubschrauber werden getrennt) */
-.lo-card.on b { padding-right: 12px; hyphens: auto; }
-.lo-card small { font-size: 12px; color: var(--muted); line-height: 1.2; }
-.lo-card.on { border-color: var(--money); box-shadow: inset 0 0 0 1px var(--money); }
-.lo-card.focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.lo-card.locked b { color: var(--muted); }
-.lo-card .tick { position: absolute; right: 8px; top: 6px; color: var(--money); font-weight: 700; }
-.lo-skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
-.mini { font: 600 13px var(--font); padding: 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: var(--text); cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.mini:hover { background: rgba(255,255,255,0.1); }
-.mini .swatch { width: 44px; height: 44px; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.18); }
-.mini b { font-size: 13px; text-align: center; line-height: 1.1; }
-.mini.locked { opacity: 0.5; }
-.mini.worn { border-color: var(--money); box-shadow: inset 0 0 0 1px var(--money); }
-.mini.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
-.lo-info { margin: 0; font-size: 15px; color: var(--muted); }
-.locker-label { position: fixed; left: 71%; bottom: 13%; transform: translateX(-50%); text-align: center; font-size: 20px; font-weight: 600; color: var(--muted); text-shadow: 0 2px 8px rgba(0,0,0,0.8); pointer-events: none; }
-.locker-label b { display: block; font-size: 32px; color: var(--text); }
-.locker-label small { display: block; font-size: 15px; color: var(--accent); }
 /* Farbmuster der Skins */
 .sw-standard { background: linear-gradient(135deg, #4a4f57, #24272c); }
 .sw-wueste { background: radial-gradient(circle at 30% 30%, #6f5536 18%, transparent 19%), radial-gradient(circle at 70% 65%, #9d7b4b 22%, transparent 23%), radial-gradient(circle at 70% 20%, #e3d1aa 14%, transparent 15%), #cdb07c; }
@@ -909,14 +572,6 @@ body.touch .buy-foot { display: none; }
 .sw-lava { background: radial-gradient(circle at 35% 40%, #ffb13a 8%, #e0461a 18%, transparent 32%), radial-gradient(circle at 70% 70%, #ff7a1a 6%, transparent 22%), #151011; }
 .sw-neon { background: repeating-linear-gradient(135deg, #07080a 0 6px, #1ee3f0 6px 8px, #07080a 8px 14px, #f03ce0 14px 16px); }
 .sw-galaxie { background: radial-gradient(circle at 25% 30%, #fff 1px, transparent 2px), radial-gradient(circle at 70% 60%, #fff 1px, transparent 2px), radial-gradient(circle at 55% 25%, #cfd8ff 1px, transparent 2px), radial-gradient(circle at 40% 60%, #5b1f7a, #140a2a 70%); }
-@media (max-width: 900px) {
-  #locker { padding: 12px 16px; background: rgba(8, 10, 12, 0.9); }
-  .locker-panel { width: 100%; }
-  .locker-skins { grid-template-columns: 1fr; }
-  .locker-label { display: none; }
-  .lo-row, .lo-row.two { grid-template-columns: 1fr 1fr; }
-}
-
 /* Aufgaben im Spiel: Live-Fortschritt links, Einblendung bei neuem Skin */
 #tasks-hud { position: absolute; left: 22px; top: 168px; display: flex; flex-direction: column; gap: 6px; width: 260px; }
 .trk { background: var(--panel); border-radius: 6px; padding: 6px 10px 7px; display: grid; grid-template-columns: 1fr auto; column-gap: 8px; row-gap: 3px; transition: background 0.3s, box-shadow 0.3s; }
@@ -958,7 +613,6 @@ body.touch #center-msg { top: 90px; transform: translateX(-50%) scale(0.62); }
 body.touch #round-end { top: 90px; transform: translateX(-50%) scale(0.62); }
 body.touch:has(#center-msg.show) #tasks-hud, body.touch:has(#round-end:not([hidden])) #tasks-hud { visibility: hidden; }
 /* größere Ziele für den Finger */
-body.touch .seg button { min-height: 40px; }
 body.touch .t-buy { height: 40px; }
 /* schmale Handys quer (z. B. Galaxy S7, 640 px): Radar, Geld, Leben und Tafel enger */
 @media (max-width: 700px) {
@@ -970,10 +624,6 @@ body.touch .t-buy { height: 40px; }
   body.touch #t-slots button { padding: 3px 5px 4px; }
 }
 
-/* Lobby am Handy: Rauswerfen (✕) und "+ KI" groß genug für den Finger */
-body.touch .team li { min-height: 38px; }
-body.touch .team li .x { min-width: 38px; min-height: 32px; font-size: 16px; }
-body.touch .team-btns button { min-height: 40px; padding: 6px 14px; }
 /* Killfeed am Handy: nur so viele Zeilen, wie über den Luftschlag- bzw. Bombe-Knopf passen
    (bei 640 x 320 lag er sonst darüber); neue Meldungen stehen oben, die ältesten fallen weg */
 @media (max-height: 430px) { body.touch #killfeed .kill:nth-child(n+5) { display: none; } }
@@ -981,63 +631,6 @@ body.touch .team-btns button { min-height: 40px; padding: 6px 14px; }
 @media (max-height: 379px) { body.touch #killfeed .kill:nth-child(n+3) { display: none; } }
 @media (max-height: 353px) { body.touch #killfeed .kill:nth-child(n+2) { display: none; } }
 @media (max-height: 340px) { body.touch #killfeed { top: 54px; transform: scale(0.65); } }
-/* Einstellungen am Handy: nur was dort wirkt (keine Maus, Tasten oder Notizblock-Taste; Zielen ist
-   am Handy immer zum Umschalten). Umgekehrt am PC keine Touch-Empfindlichkeit */
-body.touch #set-allgemein label:has(#set-sens),
-body.touch #set-allgemein label:has(#set-bosskey),
-body.touch #bosskey-hint,
-body.touch #set-allgemein label:has(#set-adstoggle),
-body.touch #set-steuerung .keys-help,
-body.touch #keys-note,
-body.touch #keys-table,
-body.touch #set-steuerung .tip,
-body.touch #btn-keys-reset { display: none !important; }
-body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
-
-/* Auswertung und Einstellungen: Knöpfe bleiben unten sichtbar, auch wenn der Inhalt höher als der
-   Bildschirm ist (bei 1366x768 und 1280x720 lag "Hauptmenü" halb unter dem Rand, "Zurück" in der
-   Tastenbelegung erst nach langem Scrollen) */
-#results .buttons, #settings .buttons { position: sticky; bottom: 0; z-index: 2; padding: 10px 14px; margin-bottom: -4px; border-radius: 10px 10px 0 0; background: var(--panel-strong); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35); }
-#results .buttons, #settings .buttons { flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; max-width: calc(100vw - 24px); box-sizing: border-box; }
-@media (max-height: 620px) {
-  /* niedrige Bildschirme (Handy quer): „Los geht’s“ und „Zurück“ bleiben unten im Bild */
-  #bots .buttons, #royale .buttons { position: sticky; bottom: -12px; z-index: 2; flex-direction: row; justify-content: center; width: 100%; box-sizing: border-box; padding: 8px 14px; background: var(--panel-strong); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35); }
-  #bots .buttons button, #royale .buttons button { min-width: 150px; }
-  #bot-opts, #royale-opts { gap: 8px; padding: 10px 16px; }
-}
-/* Auswertung auf schmalen Bildschirmen (Handy hochkant): Kacheln umbrechen, Rundentabelle passt sich an */
-.res-grid { max-width: calc(100vw - 24px); }
-.res-rounds { min-width: min(620px, calc(100vw - 24px)); }
-@media (max-width: 660px) {
-  #results h1 { font-size: 30px; text-align: center; padding: 0 12px; }
-  .res-grid { grid-template-columns: repeat(2, minmax(0, 150px)); }
-  .res-rounds { font-size: 14px; }
-  .res-rounds th, .res-rounds td { padding: 4px 6px; }
-}
-
-/* Handy hochkant (Hauptmenü siehe ganz unten) */
-@media (max-width: 600px) {
-  /* Formulare (Einstellungen, Konto): Beschriftung über dem Regler bzw. Feld statt daneben */
-  .form { padding: 14px; box-sizing: border-box; }
-  .form label { grid-template-columns: minmax(0, 1fr) 48px; row-gap: 4px; }
-  .form label > span { grid-column: 1 / -1; }
-  .form label input[type=range] { width: 100%; min-width: 0; }
-  .form select { grid-column: 1 / -1; min-width: 0; }
-  .form label.key { grid-template-columns: minmax(0, 1fr) auto; }
-  .form label.key > span { grid-column: auto; }
-  .konto-form label { grid-template-columns: minmax(0, 1fr); }
-  .konto-form input { width: 100%; box-sizing: border-box; min-width: 0; }
-}
-
-/* Bewerten oben rechts: auf schmalen oder niedrigen Bildschirmen nur der Stern als runder Knopf links neben
-   Konto und Zahnrad (sonst liegt er auf dem Schriftzug FEUER FREI) */
-@media (max-width: 940px), (max-height: 540px) {
-  .menu-top { flex-direction: row-reverse; align-items: center; }
-  .top-btn.rate-chip { height: 40px; width: 40px; padding: 0; justify-content: center; }
-  .rate-chip::before { font-size: 20px; margin: 0; }
-  .rate-text { display: none; }
-}
-
 /* ---------- Kisten: Skins für Münzen (ui/kisten.js) ---------- */
 /* Seltenheitsstufen: --tier ist die Farbe der Stufe */
 .tier-selten { --tier: #4f8fff; }
@@ -1047,127 +640,7 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 .tier-jackpot { --tier: #ffcf3d; }
 .coin { display: inline-block; width: 1em; height: 1em; border-radius: 50%; flex-shrink: 0; vertical-align: -0.14em;
   background: radial-gradient(circle at 35% 30%, #fff3b0, #f2b33d 45%, #a86e0c); box-shadow: inset 0 0 0 0.09em #8a5a08; }
-/* Knopf im Hauptmenü mit Münzstand; leuchtet, wenn es für eine Kiste reicht */
-.buttons button.kisten-btn { display: flex; justify-content: space-between; align-items: center; }
-/* Battle Royale im Hauptmenü: goldener Rand wie eine Beutekiste */
-.buttons button.royale-btn { border-color: rgba(255, 212, 81, 0.55); }
-.kisten-btn em { font-style: normal; font-size: 0.85em; display: flex; align-items: center; gap: 6px; color: var(--accent); font-variant-numeric: tabular-nums; }
-.buttons button.kisten-btn.ready { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent), 0 0 18px rgba(242, 179, 61, 0.22); }
-/* Auswertung: Münzen aus der Partie */
-/* Tagesaufgaben: oben in der rechten Spalte des Hauptmenüs, im Spiel links oben (.trk.tag), nach der Partie #res-tag */
-.tagesaufgaben { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
-.tag-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-.about .tag-kopf b { font-size: 18px; font-weight: 700; color: var(--accent); }
-.tag-kopf span { font-size: 13px; text-align: right; }
-.about .tagesaufgaben ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.about .tagesaufgaben li { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; column-gap: 6px; row-gap: 4px; margin: 0; color: var(--text); font-weight: 600; }
-.tagesaufgaben em { font-style: normal; font-size: 13px; color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
-.about .tagesaufgaben li b { color: var(--accent); font-weight: 700; min-width: 26px; text-align: right; }
-.tagesaufgaben .prog { grid-column: 1 / -1; }
-.tagesaufgaben li.done span { opacity: 0.6; }
-.tagesaufgaben li.done em { color: var(--money); }
 .trk.tag b { color: #8fd0ff; }
-#res-tag { display: flex; flex-direction: column; gap: 4px; font-size: 18px; font-weight: 600; }
-#res-tag div { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
-#res-tag b, #res-tag em { color: var(--accent); font-style: normal; }
-#res-coins { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 600; }
-#res-coins b { font-size: 24px; color: var(--accent); }
-#res-coins small { font-size: 16px; color: var(--money); margin-left: 6px; }
-
-#kisten { align-items: flex-start; justify-content: flex-start; padding: 26px 0 16px 40px;
-  background: linear-gradient(90deg, rgba(8, 10, 12, 0.92) 0, rgba(8, 10, 12, 0.85) 620px, rgba(8, 10, 12, 0.15) 760px, rgba(8, 10, 12, 0) 100%); }
-#kisten::before, #kisten::after { display: none; }
-.kisten-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.coins-chip { display: flex; align-items: center; gap: 9px; padding: 5px 16px 5px 12px; border-radius: 22px; border: 1px solid rgba(242, 179, 61, 0.5); background: rgba(242, 179, 61, 0.1); font-size: 17px; font-weight: 600; color: var(--muted); }
-.coins-chip .coin { font-size: 24px; }
-.coins-chip b { font-size: 28px; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
-.kiste-card { display: flex; gap: 18px; align-items: center; padding: 14px 16px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); }
-/* die Kiste: Munitionskiste mit Deckel, Beschlägen und goldenem Verschluss */
-.kiste-box { position: relative; width: 124px; height: 98px; flex-shrink: 0; border-radius: 7px;
-  background: linear-gradient(#5d6848 0 33%, #1c2016 33% 37%, #4b553a 37%);
-  box-shadow: inset 0 0 0 2px #1d2118, inset 0 -16px 22px rgba(0, 0, 0, 0.4), 0 0 28px rgba(242, 179, 61, 0.28); }
-.kiste-box::before, .kiste-box::after { content: ''; position: absolute; top: 0; bottom: 0; width: 12px; background: linear-gradient(90deg, #2a2d28, #5b5f58 45%, #2a2d28); box-shadow: 0 0 0 1px #14160f; }
-.kiste-box::before { left: 16px; }
-.kiste-box::after { right: 16px; }
-.kiste-box i { position: absolute; left: 50%; top: 35%; width: 24px; height: 26px; transform: translate(-50%, -50%); border-radius: 4px; background: linear-gradient(135deg, #fbe29a, #d9a33a 45%, #8d6317); box-shadow: 0 0 0 1px #5b3f0d, 0 0 14px rgba(255, 207, 61, 0.7); }
-.kiste-info { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
-.kiste-info > b { font-size: 26px; line-height: 1; }
-.kiste-info > span { font-size: 14px; color: var(--muted); line-height: 1.3; }
-.kiste-info > small { font-size: 13px; color: var(--muted); min-height: 1.2em; }
-.kiste-info button, #btn-roll-again { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.kiste-info button { font: 700 21px var(--font); padding: 9px 16px; border-radius: 7px; border: 1px solid var(--accent); background: var(--accent); color: #1a1407; cursor: pointer; letter-spacing: 0.5px; }
-.kiste-info button:hover { background: #ffc657; }
-.kiste-info button span, #btn-roll-again span { white-space: nowrap; }
-.kiste-info button em, #btn-roll-again em { font-style: normal; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
-#kisten button:disabled { opacity: 0.45; cursor: default; }
-.kisten-odds { display: flex; gap: 8px; }
-.odd { flex: 1; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 5px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); border-left: 4px solid var(--tier); font-size: 15px; }
-.odd b { color: var(--tier); }
-.odd em { font-style: normal; color: var(--muted); font-size: 14px; white-space: nowrap; }
-.kisten-how { margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); }
-.kisten-sub { display: flex; align-items: baseline; gap: 8px; font-size: 15px; color: var(--muted); }
-.kisten-sub b { font-size: 19px; color: var(--text); }
-.kisten-sub em { font-style: normal; font-variant-numeric: tabular-nums; }
-.kisten-sub span { margin-left: auto; }
-.kisten-items { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; align-content: start; overflow-y: auto; min-height: 96px; flex: 1; padding-right: 4px; }
-/* Karte eines Skins: Muster, Waffe, Name; unten die Farbe der Seltenheit */
-.kcard { position: relative; display: grid; grid-template-columns: 30px 1fr; column-gap: 8px; align-items: center; padding: 6px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.05); border-bottom: 3px solid var(--tier); cursor: pointer; min-width: 0; }
-.kcard .swatch { grid-row: span 2; width: 30px; height: 30px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
-.kcard span { font-size: 12px; color: var(--muted); line-height: 1.1; }
-.kcard b { font-size: 15px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kisten-items .kcard:not(.own) { opacity: 0.55; }
-.kisten-items .kcard:hover { opacity: 1; background: rgba(255, 255, 255, 0.1); }
-.kisten-items .kcard.own::after { content: '✓'; position: absolute; right: 6px; top: 3px; font-size: 12px; color: var(--money); }
-.kisten-items .kcard.picked { outline: 2px solid var(--accent); outline-offset: 1px; opacity: 1; }
-#kisten-label small { color: var(--tier); text-transform: uppercase; letter-spacing: 2px; font-weight: 700; }
-#kisten-label small.info { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 600; display: block; max-width: 420px; }
-/* Waffenkammer: Skins aus Kisten */
-.skin .tier { grid-column: 2 / 4; font-size: 12px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--tier); }
-.skin[class*="tier-"] .swatch { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 0 2px var(--tier); }
-
-/* Öffnen: die Rolle */
-#kiste-roll { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; }
-#kiste-roll.rolling { align-items: center; justify-content: center; background: rgba(6, 8, 10, 0.93); }
-.roll-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; cursor: pointer; }
-.roll-stage small { font-size: 14px; color: var(--muted); }
-.roll-window { position: relative; width: min(960px, 96vw); height: 176px; overflow: hidden; border-radius: 10px; background: rgba(255, 255, 255, 0.04); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); }
-.roll-strip { position: absolute; left: 50%; top: 13px; display: flex; gap: 8px; will-change: transform; }
-.roll-strip .kcard { width: 132px; height: 150px; flex-shrink: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; text-align: center; padding: 10px 8px; cursor: default;
-  border-bottom-width: 5px; background: linear-gradient(rgba(255, 255, 255, 0.05) 40%, color-mix(in srgb, var(--tier) 26%, transparent)); }
-.roll-strip .kcard .swatch { width: 66px; height: 66px; border-radius: 10px; }
-.roll-strip .kcard span { font-size: 14px; }
-.roll-strip .kcard b { font-size: 18px; max-width: 100%; }
-.roll-strip .kcard.win { z-index: 1; box-shadow: 0 0 0 2px var(--tier), 0 0 30px var(--tier); animation: rollWin 0.5s ease-out; transform: scale(1.06); }
-@keyframes rollWin { from { transform: scale(1); } 45% { transform: scale(1.14); } to { transform: scale(1.06); } }
-.roll-mark { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; transform: translateX(-50%); background: var(--accent); box-shadow: 0 0 10px rgba(242, 179, 61, 0.9); pointer-events: none; }
-.roll-mark::before, .roll-mark::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); border: 9px solid transparent; }
-.roll-mark::before { top: 0; border-top-color: var(--accent); }
-.roll-mark::after { bottom: 0; border-bottom-color: var(--accent); }
-/* das Ergebnis: links der Gewinn, rechts dreht sich der Skin */
-#kiste-roll.done { align-items: flex-start; justify-content: center; padding-left: 40px; box-sizing: border-box;
-  background: linear-gradient(90deg, rgba(8, 10, 12, 0.97) 0, rgba(8, 10, 12, 0.92) 620px, rgba(8, 10, 12, 0.15) 760px, rgba(8, 10, 12, 0) 100%); }
-.roll-result { width: 640px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 24px; border-radius: 14px; border: 2px solid var(--tier);
-  background: linear-gradient(color-mix(in srgb, var(--tier) 20%, rgba(12, 14, 17, 0.9)), rgba(12, 14, 17, 0.9) 60%); box-shadow: 0 0 44px color-mix(in srgb, var(--tier) 40%, transparent); animation: giftIn 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
-.roll-tier { font-size: 22px; font-weight: 700; letter-spacing: 5px; text-transform: uppercase; color: var(--tier); }
-.jackpot .roll-tier { font-size: 46px; letter-spacing: 6px; text-shadow: 0 0 22px rgba(255, 207, 61, 0.8); animation: jackpotPulse 0.8s ease-in-out infinite alternate; }
-@keyframes jackpotPulse { from { transform: scale(1); } to { transform: scale(1.08); } }
-.roll-result > .swatch { width: 104px; height: 104px; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2), 0 0 0 3px var(--tier); margin: 6px 0; }
-.roll-target { font-size: 20px; font-weight: 600; color: var(--muted); }
-.roll-name { font-size: 44px; line-height: 1; }
-.roll-note { font-size: 19px; font-weight: 600; color: var(--money); min-height: 1.3em; }
-.roll-note .plus { color: var(--accent); margin-left: 8px; }
-.roll-note .plus + span { color: var(--accent); }
-.roll-result .buttons { flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; margin-top: 10px; }
-/* Jackpot: goldener Blitz und Münzregen */
-#kiste-roll.jackpot::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 45%, rgba(255, 220, 110, 0.9), rgba(255, 190, 50, 0) 65%); animation: jackpotFlash 1.3s ease-out forwards; }
-@keyframes jackpotFlash { from { opacity: 1; } to { opacity: 0; } }
-.roll-coins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.roll-coins i { position: absolute; top: -40px; width: 26px; height: 26px; border-radius: 50%; transform: scale(var(--s, 1));
-  background: radial-gradient(circle at 35% 30%, #fff3b0, #f2b33d 45%, #a86e0c); box-shadow: inset 0 0 0 2px #8a5a08; animation: coinFall linear 2 both; }
-@keyframes coinFall { from { translate: 0 0; rotate: 0deg; } to { translate: 0 calc(100vh + 80px); rotate: 540deg; } }
-@media (prefers-reduced-motion: reduce) { .roll-coins, #kiste-roll.jackpot::before { display: none; } .jackpot .roll-tier { animation: none; } }
-
 /* Farbmuster der Kisten-Skins */
 .sw-mint { background: linear-gradient(135deg, #8df0cf, #35cf9d 50%, #14795a); }
 .sw-violett { background: linear-gradient(135deg, #a877ff, #6427cc 55%, #33106e); }
@@ -1194,116 +667,6 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 .swatch.sw-serie-atombombe svg { fill: #e4ff5a; }
 .swatch.sw-waffe-hornisse svg { fill: #ffd98a; }
 .sw-diamant { background: conic-gradient(from 20deg at 50% 45%, #fff, #a8dcff, #e9d5ff, #fff, #9fe8ff, #ffe9f6, #cfeaff, #fff); }
-
-@media (max-width: 900px) {
-  #kisten { padding: 12px 16px; background: rgba(8, 10, 12, 0.92); }
-  .kisten-items { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  #kiste-roll.done { align-items: center; padding: 12px 16px; background: rgba(8, 10, 12, 0.95); }
-  .roll-name { font-size: 34px; }
-}
-/* schmal (Handy hochkant): Chancen in zwei Reihen, kleinere Kiste */
-@media (max-width: 600px) {
-  .kisten-odds { flex-wrap: wrap; }
-  .odd { flex: 1 1 40%; }
-  .kiste-card { gap: 12px; padding: 10px 12px; }
-  .kiste-box { width: 84px; height: 68px; }
-  .kiste-box::before { left: 10px; }
-  .kiste-box::after { right: 10px; }
-}
-/* niedrige Bildschirme (Handy quer): alles untereinander, die ganze Spalte scrollt */
-@media (max-height: 640px) {
-  .kisten-panel { overflow-y: auto; padding-right: 4px; }
-  .kisten-panel > * { flex-shrink: 0; }
-  .kisten-items { overflow: visible; flex: none; }
-  /* "Zurück" bleibt unten stehen, während der Inhalt scrollt */
-  .kisten-panel .buttons { position: sticky; bottom: 0; z-index: 1; width: auto; padding: 8px 0 2px; background: rgba(8, 10, 12, 0.95); }
-  .kisten-panel .buttons button { width: 220px; }
-  .kiste-box { width: 92px; height: 74px; }
-  #kiste-roll.done { overflow-y: auto; justify-content: flex-start; padding-top: 10px; padding-bottom: 10px; }
-  .roll-result { padding: 12px 16px; gap: 4px; margin: auto 0; }
-  .roll-result > .swatch { width: 60px; height: 60px; margin: 2px 0; }
-  .roll-name { font-size: 30px; }
-  .jackpot .roll-tier { font-size: 32px; }
-  .roll-window { height: 150px; }
-  .roll-strip { top: 10px; }
-  .roll-strip .kcard { height: 130px; }
-  .roll-strip .kcard .swatch { width: 52px; height: 52px; }
-}
-
-/* Geschenk fürs Konto: Hinweis im Kisten-Bildschirm und im Konto */
-.kisten-konto { display: flex; align-items: center; gap: 9px; padding: 8px 14px; border-radius: 8px; border: 1px dashed rgba(242, 179, 61, 0.7); background: rgba(242, 179, 61, 0.1); color: var(--text); font: 600 16px var(--font); text-align: left; cursor: pointer; }
-.kisten-konto:hover { background: rgba(242, 179, 61, 0.2); }
-.kisten-konto .coin { font-size: 22px; }
-.kisten-konto b { font-size: 20px; color: var(--accent); white-space: nowrap; }
-.konto-bonus { display: flex; align-items: center; gap: 8px; color: var(--accent); font-weight: 600; }
-.konto-bonus .coin { font-size: 20px; }
-
-/* Gegen KI: Münzen je Stärke */
-.bot-coins { display: flex; align-items: center; gap: 6px; color: var(--muted); }
-.bot-coins b { color: var(--accent); margin-right: 6px; }
-
-/* ---------- Hauptmenü mit der eigenen Figur in der Mitte (Wunsch von Finn, 04.12.2026) ----------
-   Mitte: Titel, darunter die Figur mit ihrem Skin, zu ihren Füßen die Spieler online. Links das Spielmenü,
-   rechts die Beschreibung; dahinter kreist die Kamera über der Karte. Die Figur zeichnet das Spiel selbst
-   (game.setShowcase mit stage): genau so groß und dorthin, wie #menu-figur hier liegt. */
-#menu { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 1.25fr) minmax(300px, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'play head about' 'play figur about' 'play foot about'; gap: 8px 36px; padding: 22px 44px 18px; align-items: center;
-  background: linear-gradient(90deg, rgba(8, 10, 12, 0.72), rgba(8, 10, 12, 0.2) 30%, rgba(8, 10, 12, 0) 42% 58%, rgba(8, 10, 12, 0.2) 70%, rgba(8, 10, 12, 0.72)); }
-#menu::before, #menu::after { display: none; }
-.menu-head { grid-area: head; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-#menu .logo { font-size: clamp(46px, 4.4vw, 84px); }
-#menu .tagline { margin: 0; max-width: 32em; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 1px 8px rgba(0, 0, 0, 0.9); }
-.menu-figur { grid-area: figur; align-self: stretch; justify-self: stretch; min-height: 0; cursor: pointer; }
-.menu-foot { grid-area: foot; display: flex; justify-content: center; min-height: 32px; }
-#menu .online-pill { margin: 0; }
-.menu-play { grid-area: play; justify-self: start; display: flex; flex-direction: column; align-items: center; gap: 18px; }
-.menu-map { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
-/* oben rechts stehen Konto, Zahnrad und „Spiel bewerten“: die Beschreibung bleibt darunter */
-#menu .about { grid-area: about; justify-self: end; align-self: center; margin: 96px 0 0; max-width: 430px; max-height: calc(100% - 96px); overflow-y: auto;
-  padding: 14px 18px 8px; border-radius: 10px; background: rgba(12, 14, 17, 0.62); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
-/* große Bildschirme (1440p, 4K): das Menü wächst mit, sonst stünden winzige Knöpfe neben der großen Figur */
-@media (min-width: 2200px) and (min-height: 1250px) { #menu { zoom: 1.3; } }
-@media (min-width: 3000px) and (min-height: 1700px) { #menu { zoom: 1.8; } }
-/* schmaler (Tablet, kleines Fenster): oben der Titel, darunter links das Spielmenü und rechts die Figur,
-   die Beschreibung zum Scrollen darunter */
-@media (max-width: 1099px) and (min-height: 541px) {
-  #menu { grid-template-columns: minmax(260px, 1fr) minmax(0, 1.3fr); grid-template-rows: auto clamp(340px, calc(100vh - 210px), 760px) auto auto;
-    grid-template-areas: 'head head' 'play figur' 'play foot' 'about about'; padding: 24px 28px; gap: 8px 24px; }
-  #menu .logo { font-size: clamp(46px, 7vw, 72px); }
-  #menu .about { justify-self: center; align-self: start; margin: 18px 0 0; max-width: 640px; max-height: none; overflow: visible; }
-}
-/* niedrig (Handy quer): alles kleiner, die Beschreibung scrollt in ihrer Spalte */
-@media (max-height: 540px) {
-  #menu { grid-template-columns: minmax(220px, 1fr) minmax(0, 1.2fr) minmax(190px, 1fr); gap: 4px 16px; padding: 10px 16px 8px; }
-  #menu .logo { font-size: clamp(30px, 4.6vw, 46px); letter-spacing: 3px; }
-  #menu .tagline { font-size: 14px; }
-  .menu-play { gap: 8px; }
-  .menu-play .buttons { width: 220px; }
-  .menu-foot { min-height: 26px; }
-  #menu .about { margin-top: 50px; max-height: calc(100% - 50px); font-size: 13px; padding: 10px 12px 4px; }
-  #menu .about h1 { font-size: 15px; }
-}
-/* sehr niedrig (ältere Handys quer, etwa 640 × 360): flachere Knöpfe, ohne Kartenbeschreibung, sonst ragt
-   das Spielmenü oben und unten aus dem Bild */
-@media (max-height: 400px) {
-  #menu .buttons { gap: 6px; }
-  #menu .buttons button { font-size: 17px; padding: 5px 12px; }
-  .menu-map small { display: none; }
-}
-/* Handy hochkant: alles untereinander (Titel, Figur, Spieler online, Spielmenü, Beschreibung), die Seite scrollt */
-@media (max-width: 600px) {
-  #menu { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto clamp(230px, 40vh, 520px) auto auto auto;
-    grid-template-areas: 'head' 'figur' 'foot' 'play' 'about'; padding: 62px 14px 18px; gap: 8px;
-    background: linear-gradient(rgba(8, 10, 12, 0.35), rgba(8, 10, 12, 0.1) 40%, rgba(8, 10, 12, 0.75) 62%); }
-  #menu .logo { font-size: clamp(34px, 11vw, 84px); letter-spacing: 3px; white-space: nowrap; }
-  #menu .tagline { font-size: 16px; padding: 0 8px; }
-  .menu-play { justify-self: center; }
-  /* Knöpfe zu zweit nebeneinander, Mehrspieler über die ganze Breite: so passt alles auf den ersten Blick */
-  .menu-play .buttons { display: grid; grid-template-columns: 1fr 1fr; width: min(380px, calc(100vw - 28px)); }
-  .menu-play .buttons .primary { grid-column: 1 / -1; }
-  #menu .about { justify-self: center; align-self: start; margin: 12px 0 0; max-width: none; max-height: none; overflow: visible; }
-}
-
 /* Eigener Abschuss: Name und Medaillen unter dem Fadenkreuz (hud.killNote, game/medaillen.js) */
 #kill-note { position: absolute; left: 50%; top: calc(50% + 132px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; opacity: 0; transition: opacity 0.35s; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); pointer-events: none; }
 #kill-note.show { opacity: 1; transition: none; }
@@ -1329,13 +692,6 @@ body:not(.touch) #set-allgemein label:has(#set-touchsens) { display: none; }
 .dmg.vest { color: #8fc4ff; }
 .vital.broke { animation: vestBroke 0.9s ease-out; }
 @keyframes vestBroke { 0%, 40% { background: rgba(90, 160, 255, 0.85); } 20%, 60% { background: rgba(10, 20, 40, 0.7); } }
-#res-medals { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; max-width: 760px; }
-#res-medals div { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; }
-#res-medals .medal { width: 32px; height: 32px; }
-#res-medals .medal svg { width: 18px; height: 18px; }
-#res-medals .medal:has(em) svg { width: 15px; height: 15px; margin-top: -8px; }
-#res-medals .medal em { font-size: 9px; bottom: 4px; }
-#res-medals b { color: var(--accent); }
 body.touch #kill-note { top: calc(50% + 28px); transform: translateX(-50%) scale(0.72); transform-origin: top center; gap: 3px; }
 body.touch #kill-note .row span { display: none; }
 body.flying #kill-note, body.flying #vest-crack, body.aerial #vest-crack, #hud.spectating #vest-crack { display: none; }
