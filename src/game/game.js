@@ -1427,7 +1427,10 @@ export class Game {
       const figur = new Figur(this.assets.models.soldier, { schau: true });
       const soldier = figur.root;
       // Helm in der Farbe der Ausrüstung (im Spiel zeigt er die Teamfarbe)
-      figur.stoffe.Helmet.color.set('#8d8569');
+      figur.stoffe.Helmet.color.set('#a79f82');
+      // im Menü steht sie vor heller Kulisse: etwas kräftigeres Licht auf Stoff und Ausrüstung
+      figur.stoffe.Uniform.color.multiplyScalar(1.3);
+      figur.stoffe.Ausruestung.color.multiplyScalar(1.2);
       for (const mesh of figur.meshes) mesh.frustumCulled = false;
       const gun = this.assets.models.wolf.clone();
       const left = gun.getObjectByName('HandL')?.getWorldPosition(new THREE.Vector3());

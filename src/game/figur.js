@@ -23,14 +23,15 @@ const FEIN_BIS = 15;
 // Abstand Handgelenk zu Griff: entlang der Hand und zur Handfläche hin (wie in soldat.py)
 const HAND_WEIT = 0.068;
 const HAND_TIEF = 0.036;
-// linke Hand am Pistolengriff (um die rechte gelegt) und frei vor der Brust (Messer, Granate): Richtung
+// linke Hand unter dem Handschutz, am Pistolengriff (um die rechte gelegt) und frei vor der Brust (Messer, Granate): Richtung
 // Handgelenk -> Knöchel und Richtung der Handfläche, im Raum der Waffe bzw. des Oberkörpers (vorne = -z)
 const HALTUNG = {
+  lang: { a: [0.90, 0.16, -0.40], n: [-0.20, 0.97, -0.03] },
   pistole: { a: [0.42, -0.10, -0.90], n: [0.90, 0.10, 0.42] },
   frei: { a: [0.62, 0.30, -0.72], n: [0.70, 0.05, 0.62], punkt: [-0.05, 1.235, -0.30] },
 };
 // weiteste Stelle der linken Hand an langen Waffen (Meter vor dem Griff, vorne = -z)
-const VORN = -0.255;
+const VORN = -0.235;
 // Magazintasche vor dem Bauch: Da holt die linke Hand beim Nachladen das neue Magazin
 const TASCHE = [-0.03, 1.19, -0.23];
 
@@ -146,8 +147,7 @@ export class Figur {
     this.griffR = this.armR.hand.clone().sub(this.ankerRuhe);
     // Achsen der linken Hand in Ruhelage (am Handschutz)
     const { a, n } = node('FaustL').userData;
-    this.handL = { a: new THREE.Vector3(...a), n: new THREE.Vector3(...n) };
-    this.ruheL = achsen(this.handL.a, this.handL.n, new THREE.Quaternion()).invert();
+    this.ruheL = achsen(new THREE.Vector3(...a), new THREE.Vector3(...n), new THREE.Quaternion()).invert();
     this.griff('frei');
 
     // Netze: jede Figur hat eigene Materialien (Teamfarbe, Skin, Schimmern beim Spawn-Schutz), alle teilen
@@ -237,9 +237,9 @@ export class Figur {
    */
   griff(art, punkt = null) {
     const h = HALTUNG[art];
-    const a = h ? new THREE.Vector3(...h.a).normalize() : this.handL.a;
-    const n = h ? new THREE.Vector3(...h.n) : this.handL.n;
-    if (h) n.addScaledVector(a, -n.dot(a)).normalize();
+    const a = new THREE.Vector3(...h.a).normalize();
+    const n = new THREE.Vector3(...h.n);
+    n.addScaledVector(a, -n.dot(a)).normalize();
     const hand = new THREE.Vector3().fromArray(punkt || h.punkt);
     // nicht weiter vorn als VORN: Die Trefferzone der Arme endet dort, und wer die Hand sieht, soll sie auch treffen
     if (art === 'lang') hand.z = Math.max(hand.z, VORN);
