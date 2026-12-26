@@ -30,6 +30,8 @@ const _fwd = new THREE.Vector3();
 // Rauchschwaden als Instanzen einer Fläche, im Shader zur Kamera gedreht: eine Wolke ist ein Zeichenaufruf statt 38
 // einzelner Sprites. Die Ballen kommen aus der Gas-Simulation (effects/sprites.js) und werden von der Sonne der Karte
 // beleuchtet. Größe, Dichte und Dauer sind auf jeder Grafikstufe gleich: Die Wolke verdeckt überall dasselbe.
+// die gerechneten Ballen haben einen festeren Rand als die frühere weiche Scheibe und sind dafür etwas kleiner
+const BALLEN = 0.93;
 const SMOKE_VERT = /* glsl */ `
 attribute vec3 iPos;
 attribute float iSize;
@@ -71,7 +73,7 @@ void main() {
   #ifdef FEIN
   t = mix(t, texture2D(map, vUv.zw), vRest.x);
   #endif
-  // DICHTE gleicht die Ballen an die frühere Wolke an (gemessen: gleich viel Durchblick)
+  // DICHTE und BALLEN gleichen die Ballen an die frühere Wolke an (über 24 Wolken gemessen: gleich viel Durchblick)
   float a = min(1.0, t.a * DICHTE) * clamp(vRest.y, 0.0, 1.0) * opacity;
   if (a < 0.006) discard;
   gl_FragColor = vec4(imRauch(t.rgb) * vRest.z * RAUCHWEISS, a);
@@ -202,7 +204,7 @@ export class Grenades {
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { opacity: { value: 0 }, uBoden: { value: -1e3 }, uSonne: { value: 1 } }]);
     uniforms.map = { value: atlasTexture() };
     for (const k of ['uSunDir', 'uSunColor', 'uAmb0']) uniforms[k] = LIGHT[k];
-    const defines = { DICHTE: '0.72', RAUCHWEISS: 'vec3(0.6, 0.605, 0.61)' };
+    const defines = { DICHTE: '0.74', RAUCHWEISS: 'vec3(0.6, 0.605, 0.61)' };
     if (this.fein) defines.FEIN = 1;
     return new THREE.ShaderMaterial({
       name: 'Rauchwolke', defines, uniforms, vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG,
@@ -357,7 +359,7 @@ export class Grenades {
         pos[i * 3] = p.pos.x - c.center.x;
         pos[i * 3 + 1] = p.pos.y - c.center.y;
         pos[i * 3 + 2] = p.pos.z - c.center.z;
-        size[i] = p.size * (0.4 + 0.6 * grow);
+        size[i] = p.size * BALLEN * (0.4 + 0.6 * grow);
         rot[i] = p.rot + c.t * p.spin;
         // die Wolke als Ganzes: zur Sonne hin heller, auf der anderen Seite und unten im eigenen Schatten
         const zur = ((p.pos.x - c.center.x) * sun.x + (p.pos.y - c.center.y) * sun.y * 1.6 + (p.pos.z - c.center.z) * sun.z) / GRENADES.smoke.radius;

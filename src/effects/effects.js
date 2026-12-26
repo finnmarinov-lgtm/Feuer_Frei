@@ -431,7 +431,7 @@ export class Effects {
 
   update(dt, camera) {
     this.sprites.update(dt, camera);
-    this.auge = camera?.position ?? null;
+    if (camera) this.auge = camera.position;
     for (const tr of this.tracers) {
       if (!tr.active) continue;
       tr.t += dt;
