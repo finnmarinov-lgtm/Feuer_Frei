@@ -156,7 +156,7 @@ class Kissen:
 class Riemen:
     """Gurt entlang eines Pfads, liegt flach auf: Querschnitt (Rand unten, Rand oben, ... ) mit Normalen je Punkt."""
 
-    def __init__(self, pfad, normalen, breite, dicke, zu=False):
+    def __init__(self, pfad, normalen, breite, dicke, zu=False, ende=0.0):
         c = np.array(pfad, float)
         n = norm(np.array(normalen, float))
         if zu:
@@ -168,7 +168,11 @@ class Riemen:
             k = (c[1] - c[-2]) / (s[1] + 1 - s[-2])
             m[0] = m[-1] = k
         self.k = (s, c, m, n)
-        self.b, self.d = breite, dicke
+        self.b, self.d, self.ende = breite, dicke, ende
+
+    def linien(self, n):
+        e = self.ende / self.lang
+        return np.concatenate([[0, e], np.linspace(e, 1 - e, n + 1)[1:-1], [1 - e, 1]]) if self.ende else np.linspace(0, 1, n + 1)
 
     def __call__(self, U, V):
         s, c, m, n = self.k
@@ -181,6 +185,9 @@ class Riemen:
         nn = norm(misch(n[i], n[i + 1], q))
         seite = norm(np.cross(t, nn))
         a, d, _ = profil(U, self.b, self.d, self.d * 0.6)
+        if self.ende:
+            # Enden geschlossen: läuft auf dem letzten Stück auf die Grundfläche zu
+            d = d * np.clip(np.minimum(V, 1 - V) * self.lang / self.ende, 0, 1)
         return p + seite * a[..., None] + nn * (d * self.d)[..., None]
 
 
@@ -295,8 +302,11 @@ def normalen(P, zu, sinn):
 
 def stoff(teile, koerper, bilder=30, wachs=0.08, biegung=1.2, zug=12.0, masse=0.25, guete=6, faeden=4):
     """Kleidung fallen lassen: teile = [(P, Halt 0..1, Maske oder None)] mit gemeinsamen Punkten am Saum, koerper =
-    Flächen darunter. Der Stoff ist um wachs länger als seine Form, liegt auf dem Körper auf und wirft Falten."""
+    Flächen darunter. Der Stoff ist um wachs länger als seine Form, liegt auf dem Körper auf und wirft Falten.
+    Mit einem vierten Eintrag (Zielform) wird er am festgehaltenen Rand dorthin geschoben: so staucht sich die Hose."""
     import bpy
+    ziel = [t[3] if len(t) > 3 else t[0] for t in teile]
+    teile = [t[:3] for t in teile]
     pts = np.concatenate([p.reshape(-1, 3) for p, _, _ in teile])
     pin = np.concatenate([h.reshape(-1) for _, h, _ in teile])
     key = np.round(pts / 2e-5).astype(np.int64)
@@ -317,6 +327,12 @@ def stoff(teile, koerper, bilder=30, wachs=0.08, biegung=1.2, zug=12.0, masse=0.
     me.from_pydata(pts[erst].tolist(), [], faces)
     o = bpy.data.objects.new('Stoff', me)
     bpy.context.scene.collection.objects.link(o)
+    o.shape_key_add(name='Basis')
+    sk = o.shape_key_add(name='Ziel')
+    sk.data.foreach_set('co', np.concatenate([z.reshape(-1, 3) for z in ziel])[erst].astype(np.float32).ravel())
+    for f, w in ((1, 0.0), (int(bilder * 0.6), 1.0)):
+        sk.value = w
+        sk.keyframe_insert('value', frame=f)
     vg = o.vertex_groups.new(name='halt')
     for i, w in enumerate(pin[erst]):
         if w > 0:
@@ -325,6 +341,10 @@ def stoff(teile, koerper, bilder=30, wachs=0.08, biegung=1.2, zug=12.0, masse=0.
         nv, nu = p.shape[:2]
         i = np.arange(nv * nu).reshape(nv, nu)
         q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+        # Vorderseiten nach außen, sonst zieht der Körper den Stoff nach innen
+        nn = np.cross(p[1:, 1:] - p[:-1, :-1], p[1:, :-1] - p[:-1, 1:])
+        if np.sum(nn * (p[:-1, :-1] - p.mean(axis=1, keepdims=True)[:-1])) < 0:
+            q = q[:, ::-1]
         m = bpy.data.meshes.new(f'Koerper{k}')
         m.from_pydata(p.reshape(-1, 3).tolist(), [], q.tolist())
         b = bpy.data.objects.new(f'Koerper{k}', m)
@@ -410,9 +430,9 @@ def packen(groessen, breite):
 
 # ---------- GLB ----------
 
-def glb(pfad, knoten, netze, stoffe, bilder):
+def glb(pfad, knoten, netze, stoffe, bilder, extra=None):
     """knoten: [(Name, Vater, Lage in Blender-Koordinaten)], netze: [(Name, Material, V, N, UV, Knochen, Gewichte, Index)],
-    stoffe: [glTF-Material], bilder: [Datei]. Lage als 16-Bit-Zahlen (KHR_mesh_quantization): halb so groß."""
+    stoffe: [glTF-Material], bilder: [Datei], extra: {Knoten: {Name: Richtung}} (kommt im Spiel in userData an). Lage als 16-Bit-Zahlen (KHR_mesh_quantization): halb so groß."""
     um = lambda a: np.stack([a[..., 0], a[..., 2], -a[..., 1]], -1)
     puffer, views, acc = bytearray(), [], []
 
@@ -440,6 +460,8 @@ def glb(pfad, knoten, netze, stoffe, bilder):
         d = um(np.array(p, float) - (ort[vater] if vater else 0))
         wo[n] = len(nodes)
         nodes.append({'name': n, 'translation': [round(float(x), 6) for x in d]})
+        if extra and n in extra:
+            nodes[-1]['extras'] = {k: [round(float(x), 5) for x in um(np.asarray(v, float))] for k, v in extra[n].items()}
         if vater:
             nodes[wo[vater]].setdefault('children', []).append(wo[n])
     meshes = []

@@ -26,7 +26,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 ORDNER = os.path.join(HIER, 'soldat')
 ZIEL = os.path.join(HIER, '..', 'public', 'assets', 'models', 'soldier.glb')
 BLATT = 1024          # Kantenlänge des Bildblatts
-SS = 2                # so viel feiner wird gerechnet und danach verkleinert
+SS = 1 if 'probe' in sys.argv else 2   # so viel feiner wird gerechnet und danach verkleinert (probe: schnell)
 RAND = 3              # Rand um jedes Rechteck in Bildpunkten
 
 V3 = lambda *a: np.array(a, float)
@@ -53,7 +53,7 @@ def hand(griff, a, n, weit, tief):
     return griff - a * weit - n * tief, a, n
 
 
-SCHULTER_R, SCHULTER_L = V3(0.186, 0.0, 1.412), V3(-0.184, 0.022, 1.412)
+SCHULTER_R, SCHULTER_L = V3(0.180, 0.0, 1.410), V3(-0.178, 0.022, 1.410)
 GRIFF_R = V3(0.1, 0.293, 1.303)
 HG_R, AR, NR = hand(GRIFF_R, V3(-0.24, 0.95, -0.12), V3(-0.95, -0.24, 0.0), 0.068, 0.034)
 ELL_R = ellbogen(SCHULTER_R, HG_R, OBER_R, UNTER_R, V3(0.35, -0.25, -1))
@@ -158,8 +158,8 @@ def arm_ringe(s, e, w, k=1.0):
     q = lambda t: e + d2 * l2 * t
     a, b = p(0.80), q(0.20)
     bz = lambda t: (1 - t) ** 2 * a + 2 * t * (1 - t) * e + t * t * b
-    r = [(s - d1 * 0.050, 0.0, 0.0), (s - d1 * 0.046, 0.024, 0.025), (s - d1 * 0.034, 0.046, 0.047), (s - d1 * 0.012, 0.062, 0.064), (p(0.12), 0.069, 0.070),
-         (p(0.35), 0.066, 0.068), (p(0.6), 0.060, 0.063), (a, 0.057, 0.059), (bz(0.33), 0.056, 0.058), (bz(0.66), 0.056, 0.057), (b, 0.056, 0.056),
+    r = [(s - d1 * 0.050, 0.0, 0.0), (s - d1 * 0.046, 0.024, 0.025), (s - d1 * 0.034, 0.044, 0.045), (s - d1 * 0.012, 0.058, 0.060), (p(0.12), 0.064, 0.066),
+         (p(0.35), 0.062, 0.065), (p(0.6), 0.058, 0.061), (a, 0.057, 0.059), (bz(0.33), 0.056, 0.058), (bz(0.66), 0.056, 0.057), (b, 0.056, 0.056),
          (q(0.45), 0.055, 0.055), (q(0.7), 0.050, 0.050), (q(0.88), 0.044, 0.044), (q(0.99), 0.038, 0.038)]
     return [(c, x * k, y * k) for c, x, y in r]
 
@@ -200,7 +200,9 @@ def falten(neu=False):
     eng = np.interp(kz, [0.19, 0.24, 0.34, 0.5, 0.7, 0.9, 1.05], [0.006, 0.012, 0.026, 0.017, 0.012, 0.007, 0.004])
     KR = bein(ku, kz, eng)
     out = {}
-    a = S.stoff([(R2, halt, wand(R)), (L2, halt, wand(L))], [KR, spiegel(KR)], bilder=34, wachs=0.075, biegung=0.9, zug=10)
+    # Die Hose ist länger als das Bein und wird über dem Stiefel zusammengeschoben
+    lang = lambda P: np.concatenate([P[..., :2], np.where(P[..., 2:] < 0.985, 0.985 + (P[..., 2:] - 0.985) * 1.062, P[..., 2:])], -1)
+    a = S.stoff([(lang(R2), halt, wand(R), R2), (lang(L2), halt, wand(L), L2)], [KR, spiegel(KR)], bilder=40, wachs=0.05, biegung=0.9, zug=10)
     for P, alt in zip(a, (R, L)):
         # Innenwand über dem Schritt (dort gibt es keinen Stoff): gerade zwischen vorn und hinten
         for j in range(NV_B):
@@ -218,7 +220,7 @@ def falten(neu=False):
         K = Rohr(arm_ringe(s, e, w, 0.76))(*np.meshgrid(np.linspace(0, 1, 25), np.linspace(0.02, 1, 50)))
         halt = np.maximum(1 - stufe(v, 0.10, 0.17), stufe(v, 0.955, 0.985))
         Q = np.where(halt[..., None] >= 1, P, unruhe(P, 21 if t == 'R' else 31))
-        out['arm' + t] = S.stoff([(Q, halt, None)], [K], bilder=30, wachs=0.085, biegung=0.7, zug=10)[0]
+        out['arm' + t] = S.stoff([(Q, halt, None)], [K], bilder=30, wachs=0.07, biegung=0.9, zug=10)[0]
     os.makedirs(ORDNER, exist_ok=True)
     np.savez_compressed(pfad, **{k: np.round(a / 2 * 32767).astype(np.int16) for k, a in out.items()})
     return falten()
@@ -307,7 +309,7 @@ def auf(P, u0, v0, lang_u, lang_v, zu=True, sinn=1, glatt=8, dreh=0.0):
 
 # ---------- Malen ----------
 F = {k: hexfarbe(v) for k, v in dict(weste='#6f6a55', tasche='#676149', gurt='#575242', polster='#3d3c36', handschuh='#3f3d38', handleder='#6a5d47', stiefel='#7d6c53',
-                                     sohle='#2b2825', schal='#4d4c42', haut='#b98a6c', schwarz='#232427', metall='#5b5b58', klett='#45433a', reiss='#33322c').items()}
+                                     sohle='#2b2825', schal='#4d4c42', haut='#a88067', schwarz='#232427', metall='#5b5b58', klett='#45433a', reiss='#33322c').items()}
 
 
 class Blick:
@@ -315,7 +317,8 @@ class Blick:
 
     def __init__(s, st, P, N, U, V):
         s.P, s.N, s.U, s.V, s.breit, s.hoch = P, N, U, V, st.breit, st.hoch
-        s.a, s.b = (U - 0.5) * st.breit, (0.5 - V) * st.hoch
+        # Kissen zählen v von unten nach oben, Schläuche von oben nach unten
+        s.a, s.b = (U - 0.5) * st.breit, (0.5 - V) * st.hoch * (-1 if isinstance(st.flaeche, Kissen) else 1)
         f = U.shape
         s.farbe, s.h, s.rau, s.met = np.ones(f + (3,), np.float32), np.zeros(f, np.float32), np.full(f, 0.9, np.float32), np.zeros(f, np.float32)
         s.eigen = np.ones(f, np.float32)
@@ -429,6 +432,8 @@ def m_hose(k):
 
 def m_hemd(k):
     tarnung(k)
+    n = rausch(k.P * V3(1, 1, 2.6), 9, 81, 2)
+    k.h += 0.0060 * (1 - np.abs(np.sin(n * 13 + k.P[..., 2] * 34))) ** 2 * stufe(k.P[..., 2], 1.03, 1.06)
     k.naht((np.mod(k.U + 0.25, 0.5) - 0.25) * 1.0, k.V * k.hoch)
 
 
@@ -696,7 +701,7 @@ def m_schal_kopf(k):
     haut = stufe(z - e, -0.0006, 0.0006) * vorn * (1 - stufe(np.abs(x), 0.071, 0.074)) * (z < 1.70)
     k.grund(F['schal'], 0.95, 0.14, 0.18)
     # Maschen des Schals und Naht am Rand
-    k.h += 0.0003 * np.sin(z * TAU / 0.004) * (1 - haut)
+    k.h += 0.00006 * np.sin(z * TAU / 0.004) * (1 - haut)
     k.rille(np.where(vorn, z - e + 0.006, 1), 0.0006, 0.0013, 0.75)
     f = F['haut'] * (1 + 0.16 * (rausch(P, 60, 4, 3) - 0.5) + 0.05 * (rausch(P, 600, 4) - 0.5))[..., None]
     rot = np.exp(-(((np.abs(x) - 0.040) / 0.02) ** 2 + ((z - 1.628) / 0.012) ** 2)) + 0.7 * np.exp(-((x / 0.012) ** 2 + ((z - 1.628) / 0.012) ** 2))
@@ -711,14 +716,14 @@ def m_schal_kopf(k):
 
 def auge(k, x, z):
     """Augenpartie hinter dem Glas: Lid, Augapfel, Iris, Brauenschatten"""
-    f = np.ones(x.shape + (3,)) * F['haut'] * 0.9
+    f = np.ones(x.shape + (3,)) * F['haut'] * 0.8
     ax = np.abs(x) - 0.0315
-    oben = 0.0056 - 9.5 * ax ** 2
-    unten = -0.0050 + 7.5 * ax ** 2
+    oben = 0.0038 - 7.5 * ax ** 2
+    unten = -0.0036 + 6.0 * ax ** 2
     h = z - 1.6445
     f = f * (1 - 0.45 * np.exp(-((h - 0.0095) / 0.0050) ** 2) * np.exp(-(ax / 0.02) ** 4))[..., None]
     offen = stufe(oben - h, 0, 0.0007) * stufe(h - unten, 0, 0.0007) * (np.abs(ax) < 0.0155)
-    f = misch(f, V3(0.60, 0.56, 0.52), offen[..., None])
+    f = misch(f, V3(0.40, 0.37, 0.34), offen[..., None])
     r = np.hypot(ax * 1.0, h - 0.0006)
     f = misch(f, hexfarbe('#5b4630'), (offen * (1 - stufe(r, 0.0052, 0.0060)))[..., None])
     f = misch(f, V3(0.01, 0.01, 0.01), (offen * (1 - stufe(r, 0.0024, 0.0030)))[..., None])
@@ -739,7 +744,7 @@ def m_glas(k):
     bild = auge(k, x, z)
     # leicht getöntes Glas: von oben dunkler, am Rand grünlich
     t = stufe(z, 1.628, 1.668)
-    k.farbe[:] = bild * misch(V3(0.52, 0.53, 0.50), V3(0.20, 0.21, 0.21), t[..., None])
+    k.farbe[:] = bild * misch(V3(0.26, 0.265, 0.245), V3(0.085, 0.09, 0.09), t[..., None])
     k.rau[:] = 0.07
     k.met[:] = 0.0
     rahmen = 1 - stufe(d, 0.0022, 0.0032)
@@ -1018,10 +1023,17 @@ def sohle(U, V):
 
 
 # ---------- Zusammenbau ----------
+GURT_KNIE, GURT_BEIN, BINDE = (0.565, 0.418), (0.795, 0.705), 0.385
 
 def bauen(falt):
     STUECKE.clear()
     ph = lambda A, n, m: S.groesser(A, n, m, True)
+    hv = lambda z: (1.045 - z) / 0.833
+    falt = dict(falt)
+    for t in 'RL':
+        gurte = [(hv(z), 0.024) for z in GURT_KNIE] + ([(hv(z), 0.028) for z in GURT_BEIN] if t == 'R' else [])
+        falt['hose' + t] = schnueren(falt['hose' + t], gurte, 0.84)
+        falt['arm' + t] = schnueren(falt['arm' + t], [(BINDE, 0.046)], 0.60)
 
     # Uniform
     for t in 'RL':
@@ -1046,7 +1058,7 @@ def bauen(falt):
            (np.linspace(0, 1, 19), np.concatenate([[0, 0.05], np.linspace(0.09, 1, 6)])), 1.0, zu=True, glatt=0)
     for t in 'RL':
         A = ph(falt['arm' + t], 420, 200)
-        stueck(f'Binde{t}', 'Helmet', umring(A, 0.385, 0.046, 0.0028, 0.60), g_arm(t), m_binde, 0.40, 0.052, (np.linspace(0, 1, 19), [0, 0.07, 0.36, 0.64, 0.93, 1]),
+        stueck(f'Binde{t}', 'Helmet', umring(A, BINDE, 0.046, 0.0028, 0.60), g_arm(t), m_binde, 0.40, 0.052, (np.linspace(0, 1, 19), [0, 0.07, 0.36, 0.64, 0.93, 1]),
                (np.linspace(0, 1, 11), [0, 0.09, 0.91, 1]), 0.9, zu=True, schatten='arm', glatt=0)
 
     # Kopf
@@ -1089,10 +1101,10 @@ def bauen(falt):
            kopien=[um_setzen(tv(0.0, -0.108), tv(0.0865, -0.108)), um_setzen(tv(0.0, -0.108), tv(-0.0865, -0.108))])
     kissen('Verwaltung', A, tv(0.0, 0.012), 0.150, 0.082, 0.020, fest('Spine'), m_admin, (3, 2), (2, 1), 1.0, r=0.008, ecke=0.008)
     kissen('Sprechtaste', A, tv(0.082, 0.095), 0.030, 0.046, 0.016, fest('Spine'), m_schnalle, (1, 1), None, 0.9, r=0.005, ecke=0.006)
-    sr = [(0.098, 0.140, 1.375), (0.103, 0.120, 1.425), (0.108, 0.070, 1.470), (0.112, 0.0, 1.487), (0.110, -0.065, 1.470), (0.104, -0.120, 1.425), (0.098, -0.142, 1.375)]
-    sn = [(0.05, 1, 0.45), (0.1, 0.9, 0.8), (0.18, 0.45, 1), (0.22, 0, 1), (0.18, -0.45, 1), (0.1, -0.9, 0.8), (0.05, -1, 0.45)]
-    r = Riemen(sr, sn, 0.066, 0.017)
-    stueck('Schultergurt', A, r, fest('Spine'), m_schulter, 0.088, r.lang, ([0, 0.18, 0.3, 0.7, 0.82, 1], np.linspace(0, 1, 13)), ([0, 0.25, 0.75, 1], np.linspace(0, 1, 7)), 0.8, kopien=m2, glatt=0)
+    sr = [(0.092, 0.137, 1.345), (0.097, 0.133, 1.392), (0.103, 0.112, 1.436), (0.108, 0.062, 1.470), (0.110, 0.0, 1.483), (0.108, -0.062, 1.468), (0.103, -0.112, 1.432), (0.097, -0.134, 1.385), (0.092, -0.138, 1.340)]
+    sn = [(0.35, 1, 0.05), (0.35, 0.95, 0.3), (0.25, 0.8, 0.75), (0.2, 0.4, 1), (0.22, 0, 1), (0.2, -0.4, 1), (0.25, -0.8, 0.75), (0.3, -0.95, 0.3), (0.3, -1, 0.05)]
+    r = Riemen(sr, sn, 0.064, 0.016, ende=0.010)
+    stueck('Schultergurt', A, r, fest('Spine'), m_schulter, 0.088, r.lang, ([0, 0.18, 0.3, 0.7, 0.82, 1], r.linien(13)), ([0, 0.25, 0.75, 1], r.linien(7)), 0.8, kopien=m2, glatt=0)
     kissen('Rucksack', A, tasche_hinten(hint, 0, -0.012), 0.228, 0.290, 0.050, fest('Spine'), m_ruecken, (5, 5), (3, 3), 0.9, r=0.022, ecke=0.03)
     seit = um_leib(lambda z: np.interp(z, [1.09, 1.23, 1.4], [0.185, 0.196, 0.2]), lambda z: 0.129 + 0 * z, 0.002, 183, 1.205)
     kissen('Funktasche', A, seit, 0.066, 0.115, 0.034, fest('Spine'), m_ifak, (2, 2), (1, 1), 0.8, r=0.008, ecke=0.008)
@@ -1114,24 +1126,24 @@ def bauen(falt):
            kopien=[um_setzen(um_leib(lx, ly, -0.002, 128, 0.995), um_leib(lx, ly, -0.002, 142, 0.995))])
     kissen('Abwurftasche', A, um_leib(lambda z: PX(z) + 0.004, lambda z: PH(z) + 0.004, 0, 188, 0.935, p=2.5), 0.110, 0.150, 0.030, g_haenge, m_stoff('tasche', saum=0.008), (2, 3), (1, 1), 0.7, r=0.014, ecke=0.03)
     AR_ = ph(falt['hoseR'], 420, 300)
-    ho = eben((0.193, 0.004, 0.765), (0, 1, 0), (-0.045, 0, 1), 0.10)
+    ho = eben((0.184, 0.004, 0.765), (0, 1, 0), (-0.045, 0, 1), 0.10)
     hw = g_bein
     kissen('Holsterplatte', A, ho, 0.098, 0.165, 0.010, hw, m_stoff('polster', 0.6, 0.006), (3, 2), (1, 1), 0.7, r=0.005, ecke=0.02)
-    ho2 = eben((0.2015, 0.006, 0.757), (0, 1, 0.06), (-0.03, 0, 1))
+    ho2 = eben((0.1925, 0.006, 0.757), (0, 1, 0.06), (-0.03, 0, 1))
     kissen('Holster', A, ho2, 0.060, 0.150, 0.030, hw, m_holster, (2, 2), (1, 1), 0.9, r=0.009, ecke=0.014)
-    kissen('Pistolengriff', A, eben((0.209, -0.018, 0.853), (0, 1, 0.25), (-0.02, -0.25, 1)), 0.036, 0.070, 0.020, hw, m_hart('schwarz', 0.5), (1, 1), (1, 1), 0.8, r=0.007, ecke=0.008)
-    r = Riemen([(0.176, 0.004, 1.000), (0.190, 0.004, 0.95), (0.198, 0.004, 0.90), (0.200, 0.004, 0.84)], [(1, 0, 0.1), (1, 0, 0.1), (1, 0, 0), (1, 0, 0)], 0.036, 0.004)
+    kissen('Pistolengriff', A, eben((0.199, -0.018, 0.853), (0, 1, 0.25), (-0.02, -0.25, 1)), 0.036, 0.070, 0.020, hw, m_hart('schwarz', 0.5), (1, 1), (1, 1), 0.8, r=0.007, ecke=0.008)
+    r = Riemen([(0.176, 0.004, 1.000), (0.186, 0.004, 0.95), (0.191, 0.004, 0.90), (0.191, 0.004, 0.84)], [(1, 0, 0.1), (1, 0, 0.1), (1, 0, 0), (1, 0, 0)], 0.036, 0.004)
     stueck('Haengegurt', A, r, hw, m_gurt, 0.044, r.lang, ([0, 0.14, 0.86, 1], np.linspace(0, 1, 7)), ([0, 0.14, 0.86, 1], np.linspace(0, 1, 4)), 0.6, glatt=0)
-    for i, z in enumerate((0.795, 0.705)):
+    for i, z in enumerate(GURT_BEIN):
         stueck(f'Beingurt{i}', A, umring(AR_, (1.045 - z) / 0.833, 0.028, 0.0035, 0.84), hw, m_gurt_quer, 0.60, 0.034, (np.linspace(0, 1, 25), [0, 0.09, 0.91, 1]), (np.linspace(0, 1, 13), [0, 0.09, 0.91, 1]), 0.5, zu=True, glatt=0)
 
     # Knieschützer mit Gurten
     for t, s in (('R', 1), ('L', -1)):
         B = ph(falt['hose' + t], 420, 300)
         if t == 'R':
-            knie = eben((s * 0.111, 0.094, 0.492), (-1, 0, 0), (0, 0.03, 1), 0.083)
+            knie = eben((s * 0.111, 0.096, 0.492), (-1, 0, 0), (0, 0.03, 1), 0.086)
             kissen('Knieschuetzer', A, knie, 0.140, 0.178, 0.016, g_knie, m_knie, (6, 6), (4, 3), 1.0, r=0.009, ecke=0.045, kopien=m2, umriss=lambda b: 1 - 0.18 * stufe(-b, 0.2, 1))
-        for i, z in enumerate((0.555, 0.435)):
+        for i, z in enumerate(GURT_KNIE):
             stueck(f'Kniegurt{t}{i}', A, umring(B, (1.045 - z) / 0.833, 0.024, 0.0035, 0.84), g_bein, m_gurt_quer, 0.54, 0.030, (np.linspace(0, 1, 21), [0, 0.09, 0.91, 1]), (np.linspace(0, 1, 11), [0, 0.09, 0.91, 1]), 0.45,
                    zu=True, glatt=0)
 
@@ -1237,9 +1249,21 @@ def sinn_von(P):
     return 1 if np.sum(n * (P - m)) > 0 else -1
 
 
+def schnueren(A, stellen, lang):
+    """Stoff unter Gurten glatt und eingedrückt, darüber und darunter bauscht er sich; stellen = [(v, Breite)]"""
+    v = np.linspace(0, 1, A.shape[0])[:, None, None]
+    Q = weich(weich(A, 6, True, (0,)), 2.2, True, (1,))
+    N = weich(S.normalen(Q, True, sinn_von(A)), 4, True)
+    for v0, b in stellen:
+        d = np.abs(v - v0) * lang
+        t = 1 - stufe(d, b * 0.5, b * 0.5 + 0.016)
+        A = misch(A, Q - N * 0.0025, t * 0.85) + N * 0.0025 * np.exp(-((d - b * 0.5 - 0.022) / 0.012) ** 2)
+    return A.astype(np.float32)
+
+
 def umring(A, v0, breite, dicke, lang):
     """Gurt rund um ein Hosenbein oder einen Ärmel: folgt dem geglätteten Stoff"""
-    Q = weich(A, 9, True)
+    Q = weich(weich(A, 3, True, (0,)), 2.2, True, (1,))
     N = S.normalen(Q, True, sinn_von(A))
     N = weich(N, 5, True)
     # ringsum fast ein Oval: Falten unter dem Gurt sind gedrückt
@@ -1301,7 +1325,11 @@ def rechnen():
         s.k = k
         # Kanten (Kissen) nicht über den Rand hinaus versetzen
         s.P1 = P + N * k.h[..., None]
-        s.N1 = S.normalen(s.P1, s.zu, s.sinn)
+        s.N1 = S.normalen(s.P1, s.zu, s.sinn).astype(np.float32)
+        s.P1 = s.P1.astype(np.float32)
+        # Speicher freigeben: gebraucht werden nur noch Bilder und feine Form
+        for x in ('P', 'N', 'U', 'V', 'a', 'b', 'eigen'):
+            delattr(k, x)
     # Netze
     for s in st:
         s.netz = {}
@@ -1433,8 +1461,7 @@ def ausgeben(st):
     halb = lambda a: a.reshape(BLATT, SS, BLATT, SS, 3).mean((1, 3))
     farbe, orm = halb(farbe), halb(orm)
     nor = norm(halb(nor) * 2 - 1) * 0.5 + 0.5
-    os.makedirs(ORDNER, exist_ok=True)
-    pf = [os.path.join(ORDNER, n) for n in ('farbe.webp', 'relief.webp', 'orm.webp')]
+    pf = [os.path.join(HIER, 'preview', f'soldat_{n}.webp') for n in ('farbe', 'relief', 'orm')]
     S.webp(S.srgb(farbe), pf[0], 82)
     S.webp(nor, pf[1], 84)
     S.webp(orm, pf[2], 74)
@@ -1486,7 +1513,7 @@ def ausgeben(st):
     tex = {'normalTexture': {'index': 1}, 'occlusionTexture': {'index': 2}}
     farb = {'Uniform': [0.33, 0.29, 0.205, 1], 'Helmet': [0.36, 0.33, 0.25, 1], 'Ausruestung': [1, 1, 1, 1]}
     mats = [{'name': n, **tex, 'pbrMetallicRoughness': {'baseColorFactor': farb[n], 'baseColorTexture': {'index': 0}, 'metallicRoughnessTexture': {'index': 2}, 'metallicFactor': 1, 'roughnessFactor': 1}} for n in stoffe]
-    gr = S.glb(ZIEL, KNOTEN, netze, mats, pf)
+    gr = S.glb(ZIEL, KNOTEN, netze, mats, pf, {'FaustL': {'a': AL, 'n': NL}, 'FaustR': {'a': AR, 'n': NR}})
     for a in ('fein', 'grob'):
         print(a, 'Dreiecke', sum(v[0] for k, v in zahl.items() if k.endswith(a)), 'Ecken', sum(v[1] for k, v in zahl.items() if k.endswith(a)), {k: v for k, v in zahl.items() if k.endswith(a)})
     print(f'soldier.glb {gr / 1024:.0f} KB', flush=True)

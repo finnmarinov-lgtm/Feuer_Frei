@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { KNIFE_SKINS, MOVE, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
 import { GROUP, groups } from '../engine/physics.js';
-import { flattenParts, skinParts, worldMaterial } from '../engine/merge.js';
+import { flattenParts, worldMaterial } from '../engine/merge.js';
 import { muendungsfeuer } from '../effects/muendung.js';
 import { applyFinish } from '../weapons/finishes.js';
 import { PAINT, emptyLooks, skinOf } from './cosmetics.js';
+import { Figur, HUEFTE, schritt } from './figur.js';
 import { mixHeli, mixPlane, unpackHeli, unpackPlane } from './plane.js';
 
 // Farben der beiden Seiten (sRGB). Im 1 gegen 1 heißen sie nach den Rollen (Host = Rot), im
@@ -21,8 +22,6 @@ export const FLAG = { ALIVE: 1, GROUND: 2, RELOAD: 4, ADS: 8, WALK: 16, PROTECT:
 const CHUTE_Y = 1.42;
 
 const DOWN = { x: 0, y: -1, z: 0 };
-const THIGH = 0.43;
-const SHIN = 0.5;
 const HIP_CROUCH = 0.55;
 // Lage der Waffe in der Faust, wo der Ursprung nicht oben am Griff sitzt
 // (Karambit: Ursprung in der Mitte des Fingerrings über der Faust)
@@ -39,21 +38,15 @@ const HITBOXES = [
   ['ShinR', 'legs', [0.1, 0.28, -0.03], [0.2, 0.56, 0.3]],
 ];
 const HITBOX_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
-// weiche Gelenke der Figur (siehe skinParts): Knie, Taille und Hals biegen sich fließend.
-// normal: Richtung vom übergeordneten Gelenk zu diesem (im Modell, y oben), width: halbe Breite des Übergangs
-const SOFT_JOINTS = [
-  { bone: 'ShinL', normal: [0, -1, 0], width: 0.05 },
-  { bone: 'ShinR', normal: [0, -1, 0], width: 0.05 },
-  { bone: 'Spine', normal: [0, 1, 0], width: 0.06 },
-  { bone: 'Head', normal: [0, 1, 0], width: 0.035 },
-];
-
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // so lange bleiben die Zustände des Gegners gespeichert (für die Kill-Cam)
 const HISTORY_MS = 6000;
 
 const _v = new THREE.Vector3();
 const _prev = new THREE.Vector3();
+// Beine: Seite, Versatz im Schrittzyklus, Richtung nach außen
+const BEINE = [['L', 0, -1], ['R', 0.5, 1]];
+const _fuss = [0, 0, 0];
 
 /**
  * Zustand zur Zeit rt (in der Uhr des Absenders) aus einer Liste von Zuständen, Ergebnis in s.
@@ -126,33 +119,15 @@ export class RemotePlayer {
     this.root.name = ghost ? 'Eigene Figur (Kill-Cam)' : 'Gegner';
     this.fall = new THREE.Group();
     this.root.add(this.fall);
-    const model = game.assets.models.soldier.clone();
-    this.fall.add(model);
-    const node = (n) => model.getObjectByName(n);
-    this.n = {
-      hips: node('Hips'), spine: node('Spine'), head: node('Head'), anchor: node('WeaponAnchor'),
-      thighL: node('ThighL'), thighR: node('ThighR'), shinL: node('ShinL'), shinR: node('ShinR'),
-      armLong: node('ArmLLong'), armShort: node('ArmLShort'),
-    };
+    const figur = (this.figur = new Figur(game.assets.models.soldier));
+    this.fall.add(figur.root);
+    this.n = figur.n;
     this.hipsRestY = this.n.hips.position.y;
     this.anchorRestZ = this.n.anchor.position.z;
-    this.uniform = null;
-    this.helmet = null;
-    // jede Figur bekommt eigene Materialien: Teamfarbe, Skin und das Schimmern beim Spawn-Schutz
-    // gelten nur für sie (mit geteilten Materialien schimmerten sonst alle Figuren mit)
-    const own = new Map();
-    model.traverse((o) => {
-      if (!o.isMesh) return;
-      o.castShadow = o.receiveShadow = true;
-      if (!own.has(o.material)) own.set(o.material, o.material.clone());
-      o.material = own.get(o.material);
-      if (o.material.name === 'Uniform') this.uniform = o.material;
-      else if (o.material.name === 'Helmet') this.helmet = o.material;
-    });
-    // Körper als biegsame Modelle mit den Gelenken als Knochen: Uniform und Helm (Teamfarbe, Skins)
-    // für sich, alle anderen Teile zusammen, also 3 Zeichenaufrufe statt gut 60. Die Meshes und ihre
-    // Materialien braucht auch der Schimmer während des Spawn-Schutzes.
-    this.bodyMeshes = skinParts(model, ['Uniform', 'Helmet'], SOFT_JOINTS);
+    this.uniform = figur.stoffe.Uniform;
+    this.helmet = figur.stoffe.Helmet;
+    // Netze der Figur; ihre Materialien braucht auch der Schimmer während des Spawn-Schutzes
+    this.bodyMeshes = figur.meshes;
     this.bodyMaterials = new Set();
     this._collectBody();
     this.glow = 0;
@@ -182,7 +157,7 @@ export class RemotePlayer {
       box.userData.zone = zone;
       this.root.add(box);
       box.updateMatrixWorld(true);
-      node(name).attach(box);
+      figur.root.getObjectByName(name).attach(box);
       this.hitboxes.push(box);
     }
     this.raycaster = new THREE.Raycaster();
@@ -230,11 +205,15 @@ export class RemotePlayer {
     this.shown = false;
     this.weaponId = null;
     this.speed = 0;
+    // Laufrichtung gegen die Blickrichtung (vorne, rechts), geglättet
+    this.dirF = 1;
+    this.dirR = 0;
     this.phase = 0;
     this.air = 0;
     this.airT = 0;
     this.stepDist = 0;
     this.reload = 0;
+    this.reloadT = 0;
     this.kick = 0;
     this.jab = -1;
     this.flashT = 0;
@@ -264,6 +243,9 @@ export class RemotePlayer {
 
   _weaponModel(def, name, holdKey) {
     const w = this.g.assets.models[name].clone();
+    // wo die linke Hand an dieser Waffe anfasst (die Arme der Ego-Ansicht sitzen genau dort)
+    w.updateMatrixWorld(true);
+    const left = w.getObjectByName('HandL')?.getWorldPosition(new THREE.Vector3());
     const remove = [];
     w.traverse((o) => {
       if (/^(Hand|Wrist|Sleeve)/.test(o.name)) remove.push(o);
@@ -278,7 +260,8 @@ export class RemotePlayer {
     flattenParts(w, PAINT[def.slot === 'knife' ? holdKey : def.id] || [], ['Muzzle']);
     const off = HOLD_OFFSET[holdKey];
     if (off) w.position.set(...off);
-    return { model: w, muzzle: w.getObjectByName('Muzzle'), def };
+    const griff = { pistol: 'pistole', knife: 'frei', grenade: 'frei' }[def.anim] || 'lang';
+    return { model: w, muzzle: w.getObjectByName('Muzzle'), def, griff, left: left ? left.toArray() : [-0.02, -0.02, -0.27] };
   }
 
   /** Gegner ist mit neuer Seite zurück: seine Uhr fängt neu an, alte Zustände passen nicht mehr */
@@ -323,6 +306,7 @@ export class RemotePlayer {
     this.helmet?.color.set(player === 'standard' ? t.helmet : t.mark);
     for (const m of this.bodyMaterials) m.emissive.setRGB(0, 0, 0);
     applyFinish(this.fall, ['Uniform'], player, 8);
+    this.figur.auffrischen();
     this._collectBody();
   }
 
@@ -432,10 +416,7 @@ export class RemotePlayer {
     const w = id && this.weapons[id];
     if (!w) return;
     this.n.anchor.add(w.model);
-    // die Arme gehören zum biegsamen Körper: der unpassende wird auf Größe 0 gesetzt
-    const long = !['pistol', 'knife', 'grenade'].includes(w.def.anim);
-    this.n.armLong.scale.setScalar(long ? 1 : 0);
-    this.n.armShort.scale.setScalar(long ? 0 : 1);
+    this.figur.griff(w.griff, w.griff === 'frei' ? null : w.left);
     if (w.muzzle) w.muzzle.add(this.flash);
     else this.flash.removeFromParent();
   }
@@ -498,6 +479,14 @@ export class RemotePlayer {
     const moved = Math.hypot(s.pos.x - _prev.x, s.pos.z - _prev.z);
     const spd = dt > 0 && moved < 1 ? moved / dt : 0;
     this.speed += (spd - this.speed) * Math.min(1, dt * 10);
+    if (moved > 0.002 && moved < 1) {
+      // Weg in vorne und rechts zerlegen: Die Beine laufen dahin, wohin er sich bewegt
+      const dx = (s.pos.x - _prev.x) / moved, dz = (s.pos.z - _prev.z) / moved;
+      const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
+      const k = Math.min(1, dt * 12);
+      this.dirF += (-dx * sn - dz * cs - this.dirF) * k;
+      this.dirR += (dx * cs - dz * sn - this.dirR) * k;
+    }
     this._setWeapon(s.w >= 0 ? WEAPON_IDS[s.w] : null);
 
     const n = this.n;
@@ -528,6 +517,10 @@ export class RemotePlayer {
     // beim Legen oder Entschärfen hängt die Waffe nach unten
     n.anchor.rotation.x = this.kick * 0.12 - this.reload * 0.55 - this.sprint * 0.7 - this.busy * 1.1;
     n.anchor.position.z = this.anchorRestZ - jab * 0.18;
+    this.reloadT = reloading ? this.reloadT + dt : 0;
+    if (this.reload < 0.02) this.reload = reloading ? this.reload : 0;
+    this.figur.arme(this.weaponId && !this.dead ? this.reload : 0, this.reloadT);
+    this.figur.abstand(this.g.camera, this.root.position);
     this.flashT -= dt;
     this.flash.visible = this.flashT > 0;
     this._protectGlow(dt);
@@ -546,23 +539,43 @@ export class RemotePlayer {
 
   _animateBody(dt, s, moved) {
     const n = this.n;
-    // Beine: Schrittzyklus nach zurückgelegter Strecke, beim Ducken per IK gebeugt
-    this.phase += moved * ((Math.PI * 2) / 1.7);
-    const amp = Math.min(1, this.speed / 4.5) * (1 - this.air);
-    const swing = Math.sin(this.phase) * 0.55 * amp;
-    const h = 0.93 + (HIP_CROUCH - 0.93) * s.duck;
-    const a = Math.acos(Math.min(1, (THIGH * THIGH + h * h - SHIN * SHIN) / (2 * THIGH * h)));
-    const b = Math.acos(Math.min(1, (SHIN * SHIN + h * h - THIGH * THIGH) / (2 * SHIN * h)));
+    const f = this.figur;
+    const duck = s.duck;
+    // Schrittzyklus nach zurückgelegter Strecke: schneller = längere Schritte
+    const v = Math.min(7, this.speed);
+    const amp = Math.min(1, v / 1.4) * (1 - this.air);
+    const laenge = 0.95 + 0.16 * v;
+    this.phase += moved * ((Math.PI * 2) / laenge);
+    const p = this.phase / (Math.PI * 2);
+    // Rutschen (geduckt und schnell): ein Bein nach vorn gestreckt, das andere darunter
+    const slide = Math.min(1, Math.max(0, (duck - 0.4) / 0.4)) * Math.min(1, Math.max(0, (v - 2.6) / 1));
+    const go = amp * (1 - slide);
+    const h = HUEFTE + (HIP_CROUCH - HUEFTE) * duck - (1 - duck) * (0.008 + 0.014 * amp);
     const tuck = this.air;
-    n.hips.position.y = this.hipsRestY - (0.93 - h) + tuck * 0.1;
-    n.thighL.rotation.x = a + swing + tuck * 0.6;
-    n.thighR.rotation.x = a - swing + tuck * 0.35;
-    n.shinL.rotation.x = -(a + b) - Math.max(0, Math.cos(this.phase)) * 0.9 * amp - tuck * 0.9;
-    n.shinR.rotation.x = -(a + b) - Math.max(0, -Math.cos(this.phase)) * 0.9 * amp - tuck * 0.6;
+    n.hips.position.y = this.hipsRestY - (HUEFTE - h) + tuck * 0.1;
+    n.hips.position.x = 0;
+    n.hips.rotation.set(0, 0, 0);
+    const weit = Math.min(0.40, laenge * 0.27) * (1 - 0.35 * duck);
+    const hub = 0.05 + 0.032 * v;
+    for (const [side, versatz, sx] of BEINE) {
+      schritt(p + versatz, weit, hub, 0.56, _fuss);
+      // Stand: links etwas vor, rechts etwas zurück und nach außen; geduckt weiter, hinten auf dem Ballen
+      const vorn = side === 'L' ? 1 : -1;
+      const vorStand = vorn * (0.065 + 0.125 * duck) + (vorn > 0 ? 0.40 : 0.16) * slide;
+      const ballen = vorn < 0 ? duck : 0;
+      const halt = 1 - go;
+      f.bein(side, h, _fuss[0] * this.dirF * go + vorStand * halt,
+        _fuss[0] * this.dirR * go + sx * 0.022 * halt,
+        _fuss[1] * go + (0.055 * ballen + (vorn < 0 ? 0.03 : 0) * slide) * halt,
+        _fuss[2] * go * this.dirF + (-0.45 * ballen + (vorn > 0 ? 0.35 : -0.35) * slide) * halt);
+      n[`thigh${side}`].rotation.y = -sx * 0.10 * halt;
+      if (tuck > 0.001) f.haengen(side, vorn > 0 ? 0.62 : 0.36, vorn > 0 ? -0.95 : -0.62, -0.35, tuck);
+    }
     // Oberkörper folgt dem Blick nach oben und unten, beim Ducken leicht vorgebeugt
-    n.spine.rotation.x = s.pitch * 0.55 - 0.18 * s.duck - 0.2 * this.sprint - 0.55 * this.busy;
-    n.spine.rotation.y = Math.sin(this.phase) * 0.06 * amp;
-    n.head.rotation.x = s.pitch * 0.45 + 0.18 * s.duck;
+    n.spine.rotation.x = s.pitch * 0.55 - 0.18 * duck - 0.2 * this.sprint - 0.55 * this.busy;
+    n.spine.rotation.y = -Math.cos(this.phase) * 0.05 * go;
+    n.spine.rotation.z = 0;
+    n.head.rotation.x = s.pitch * 0.45 + 0.18 * duck;
     this.fall.rotation.set(0, 0, 0);
     this.fall.position.set(0, 0, 0);
   }
@@ -575,10 +588,11 @@ export class RemotePlayer {
     n.hips.position.y = this.hipsRestY;
     n.spine.rotation.set(sky ? 0.35 : 0.05, 0, 0);
     n.head.rotation.x = sky ? 0.55 : 0.1;
-    n.thighL.rotation.x = sky ? -0.2 : 0.25;
-    n.thighR.rotation.x = sky ? -0.2 : 0.15;
-    n.shinL.rotation.x = sky ? -1.25 : -0.35;
-    n.shinR.rotation.x = sky ? -1.25 : -0.25;
+    n.hips.rotation.set(0, 0, 0);
+    n.hips.position.x = 0;
+    n.thighL.rotation.y = n.thighR.rotation.y = 0;
+    this.figur.haengen('L', sky ? -0.2 : 0.25, sky ? -1.25 : -0.35, sky ? -0.75 : -0.45);
+    this.figur.haengen('R', sky ? -0.2 : 0.15, sky ? -1.25 : -0.25, sky ? -0.75 : -0.45);
     if (sky) {
       this.fall.rotation.set(-1.45, 0, 0);
       this.fall.position.set(0, 0.835, 0.94);
@@ -624,8 +638,15 @@ export class RemotePlayer {
     const k = this.deathT * this.deathT;
     this.fall.rotation.x = k * 1.45;
     this.fall.rotation.z = k * this.deathSide;
-    this.fall.position.y = k * 0.12;
+    // so hoch liegt der Rücken mit Rucksack über dem Boden
+    this.fall.position.y = k * 0.16;
     this.n.anchor.rotation.z = k * 0.8;
+    // der Körper gibt nach: ein Knie bleibt angewinkelt, Kopf und Schultern sinken zurück
+    const f = this.figur;
+    f.haengen('L', 0.62, -1.05, -0.35, k * 0.5);
+    f.haengen('R', 0.10, -0.16, -0.5, k * 0.5);
+    this.n.spine.rotation.x += (-0.08 - this.n.spine.rotation.x) * k * 0.3;
+    this.n.head.rotation.x += (0.25 - this.n.head.rotation.x) * k * 0.3;
   }
 
   _sounds(dt, s, ground, moved) {
