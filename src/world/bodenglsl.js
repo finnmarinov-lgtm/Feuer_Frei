@@ -39,7 +39,7 @@ vec3 bodenNah(vec2 p) {
   float kc = smoothstep(0.36, 0.64, A.a + (0.5 - d.b) * 0.95 * (1.0 - abs(2.0 * A.a - 1.0)));
   float g = d.r * 2.0;
   // ohne die vielen trockenen Spitzen der Halme wäre die Wiese hier satter als auf den hohen Stufen: etwas Stroh dazu
-  vec3 gras = g * mix(vec3(1.0, 0.97, 0.98), vec3(1.17, 1.0, 1.2), clamp(g * 0.8 - 0.25, 0.0, 1.0));
+  vec3 gras = g * mix(vec3(0.96, 0.98, 0.93), vec3(1.13, 1.0, 1.12), clamp(g * 0.8 - 0.25, 0.0, 1.0));
   return bFarbe(A, kc, ${v3(FARBE.mittel)}, ${v3(FARBE.erde.map((v, i) => (v + FARBE.weg[i]) / 2))}) * mix(gras, vec3(d.g * 2.0), kc);
 }`;
 

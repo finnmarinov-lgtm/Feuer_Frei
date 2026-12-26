@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { FARBE, lies, rauschen, weich } from './bodenkarte.js';
+import { FARBE, SRGB, laenge, lies, rauschen, weich } from './bodenkarte.js';
 import { seeded } from './zufall.js';
 
 // Belag des Hafens (26.12.2026): gegossene Betonfelder mit Teerfugen, vorn eine Zufahrt aus altem Asphalt, an der Kante
@@ -15,6 +15,10 @@ export const KORN = 2.2;
 // Zufahrt aus Asphalt [x0, x1, z0, z1]
 const ASPHALT = [-5.2, 12.4, 72, 83.6];
 const N = [1024, 476];
+// geflickte Stellen im Asphalt [x0, x1, z0, z1]
+const FLICKEN = [[5.2, 7.9, 75.2, 77.3], [-3.6, -2.5, 72, 80.4], [8.8, 11.6, 80.2, 82]];
+// Farben (linear)
+const OEL = [0.045, 0.042, 0.038], ROST = [0.22, 0.105, 0.045], TEER = [0.064, 0.062, 0.059], SALZ = [0.42, 0.40, 0.36], MOOS = [0.13, 0.14, 0.07];
 
 const f = (v) => v.toFixed(6);
 export const KAI_GLSL = /* glsl */ `
@@ -64,23 +68,42 @@ export function kaiKarte() {
     [[0, 72], [-1, 78], [-4.2, 82], [-9, 89], [-12.6, 91.4], [-13, 88]], [[2, 72], [5, 78], [10.5, 84], [13, 90], [12, 95], [4, 95.4], [-12, 94.4], [-26, 93.6]],
     [[-13, 76], [-12.6, 73.6], [-8, 73.2], [0, 74.6], [8, 73.8]], [[12, 95], [18, 93.4], [20, 88]],
   ];
-  const zuSpur = (x, z) => {
-    let best = 9;
-    for (const pts of spuren) {
-      for (let s = 0; s < pts.length - 1; s++) {
-        const [ax, az] = pts[s], dx = pts[s + 1][0] - ax, dz = pts[s + 1][1] - az;
-        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-        const d = Math.abs(Math.hypot(ax + dx * t - x, az + dz * t - z) - 0.86);
-        if (d < best) best = d;
-      }
-    }
-    return best;
+  // fn(k, x, z) für alle Bildpunkte in einem Rechteck: Einzelnes wird vorab nur dort gezeichnet, wo es liegt
+  const feld = (ax, bx, az, bz, fn) => {
+    const i0 = Math.max(0, Math.floor((ax - x0) / px)), i1 = Math.min(w - 1, Math.floor((bx - x0) / px));
+    const j0 = Math.max(0, Math.floor((az - z0) / px)), j1 = Math.min(h - 1, Math.floor((bz - z0) / px));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * w + i, x0 + (i + 0.5) * px, z0 + (j + 0.5) * px);
   };
+  // Abstand zur Reifenspur, Stärke von Öl und Rost
+  const spur = new Float32Array(w * h).fill(9), schwarz = new Float32Array(w * h), rot = new Float32Array(w * h);
+  for (const pts of spuren) {
+    for (let s = 0; s < pts.length - 1; s++) {
+      const [ax, az] = pts[s], [bx, bz] = pts[s + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+      feld(Math.min(ax, bx) - 1.3, Math.max(ax, bx) + 1.3, Math.min(az, bz) - 1.3, Math.max(az, bz) + 1.3, (k, x, z) => {
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+        const d = Math.abs(laenge(ax + dx * t - x, az + dz * t - z) - 0.86);
+        if (d < spur[k]) spur[k] = d;
+      });
+    }
+  }
+  const rand = (x, z) => 0.6 * lies(F, z, x, 4.1) + 0.5 * lies(H, x, z, 13);
+  for (const [ox, oz, rad, stark] of oel) {
+    feld(ox - rad * 1.6, ox + rad * 1.6, oz - rad * 1.6, oz + rad * 1.6, (k, x, z) => {
+      const v = stark * weich(rad * 1.15, rad * 0.45, laenge(x - ox, z - oz) + rad * 0.34 * rand(x, z));
+      schwarz[k] += (1 - schwarz[k]) * v;
+    });
+  }
+  for (const [ox, oz] of rost) {
+    feld(ox - 1.1, ox + 1.1, oz - 1.3, oz + 1.3, (k, x, z) => {
+      rot[k] = Math.max(rot[k], 0.6 * weich(0.95, 0.1, laenge(x - ox, (z - oz) * 0.8) + 0.3 * rand(x, z)));
+    });
+  }
 
   const out = new Uint8Array(w * h * 4), c = [0, 0, 0];
   const zu = (q, t) => { for (let i = 0; i < 3; i++) c[i] += (q[i] - c[i]) * t; };
   const mal = (t) => { c[0] *= t; c[1] *= t; c[2] *= t; };
-  for (let j = 0; j < h; j++) {
+  // eine Zeile je Aufruf, das ist deutlich schneller als eine große Schleife (bodenkarte.js)
+  const zeile = (j) => {
     const z = z0 + (j + 0.5) * px;
     for (let i = 0; i < w; i++) {
       const x = x0 + (i + 0.5) * px, k = j * w + i;
@@ -107,20 +130,20 @@ export function kaiKarte() {
         mal(1 + 0.09 * n1 + 0.10 * n2 + 0.07 * n3 + 0.05 * f1);
       }
       // Salz und Möwen an der Wasserseite, Feuchte und Moos an der Landseite
-      zu([0.42, 0.40, 0.36], 0.30 * weich(93.5, 97.5, z + 0.8 * n3) * weich(-0.4, 1.4, n2 + 0.5 * f1));
-      zu([0.13, 0.14, 0.07], 0.35 * weich(75, 72.4, z + 0.5 * n3) * weich(0.1, 1.3, n3 + 0.6 * f1));
+      zu(SALZ, 0.30 * weich(93.5, 97.5, z + 0.8 * n3) * weich(-0.4, 1.4, n2 + 0.5 * f1));
+      zu(MOOS, 0.35 * weich(75, 72.4, z + 0.5 * n3) * weich(0.1, 1.3, n3 + 0.6 * f1));
 
       // Zufahrt aus Asphalt, mit der Säge gerade geschnitten, an den Rändern ausgebrochen
-      const rand = Math.min(x - ASPHALT[0], ASPHALT[1] - x, ASPHALT[3] - z) + 0.05 * n3 + 0.045 * f1;
-      if (rand > -0.05) {
-        const m = weich(-0.05, 0.03, rand), hell = weich(-0.8, 1.6, n2 + 0.6 * n1);
+      const saum = Math.min(x - ASPHALT[0], ASPHALT[1] - x, ASPHALT[3] - z) + 0.05 * n3 + 0.045 * f1;
+      if (saum > -0.05) {
+        const m = weich(-0.05, 0.03, saum), hell = weich(-0.8, 1.6, n2 + 0.6 * n1);
         zu([0.105 + 0.075 * hell, 0.10 + 0.068 * hell, 0.094 + 0.058 * hell], m);
-        if (rand < 0.5) mal(1 - 0.16 * m * weich(0.5, 0, rand));
+        if (saum < 0.5) mal(1 - 0.16 * m * weich(0.5, 0, saum));
         mal(1 + m * (0.05 * n3 + 0.09 * f1));
         // geflickte Stellen: frischer, dunkler
-        for (const [a0, a1, b0, b1] of [[5.2, 7.9, 75.2, 77.3], [-3.6, -2.5, 72, 80.4], [8.8, 11.6, 80.2, 82]]) {
-          const q = Math.min(x - a0, a1 - x, z - b0, b1 - z) + 0.03 * f1;
-          if (q > 0) zu([0.062, 0.06, 0.058], 0.85 * weich(0, 0.06, q));
+        for (let u = 0; u < FLICKEN.length; u++) {
+          const a = FLICKEN[u], q = Math.min(x - a[0], a[1] - x, z - a[2], a[3] - z) + 0.03 * f1;
+          if (q > 0) zu(TEER, 0.85 * weich(0, 0.06, q));
           else if (q > -0.06) mal(0.7);
         }
         fugen *= 1 - m;
@@ -128,30 +151,25 @@ export function kaiKarte() {
       // zugeteerter Leitungsgraben vom Büro zur Kaikante
       const graben = Math.min(x - 11.6, 12.3 - x, z - 83.6, 97 - z) + 0.03 * f1 + 0.02 * n3;
       if (graben > 0) {
-        zu([0.085, 0.082, 0.078], 0.9 * weich(0, 0.05, graben));
+        zu(TEER, 0.8 * weich(0, 0.05, graben));
         mal(1 + 0.08 * f1);
         fugen = 0;
       }
 
       // Reifen: dunkler Abrieb, unterbrochen
-      const sp = zuSpur(x + 0.08 * n2, z + 0.08 * n3);
+      const sp = spur[k] + 0.03 * n3;
       if (sp < 0.3) mal(1 - 0.30 * weich(0.24, 0.05, sp) * weich(-1.2, 0.8, n2 + 0.4 * f1));
       // gelbe Linie vor der Kante, abgelaufen
       const gelb = weich(0.075, 0.055, Math.abs(z - 96.2)) * weich(-0.5, 0.35, 0.8 * n3 + 0.8 * f1 + 0.4);
       if (gelb > 0) zu([0.50, 0.32, 0.045], 0.75 * gelb);
-      for (const [ox, oz, rad, stark] of oel) {
-        const d = Math.hypot(x - ox, z - oz);
-        if (d < rad * 1.6) zu([0.045, 0.042, 0.038], stark * weich(rad * 1.15, rad * 0.45, d + rad * 0.22 * n3 + rad * 0.16 * f1));
-      }
-      for (const [ox, oz] of rost) {
-        const d = Math.hypot(x - ox, (z - oz) * 0.8);
-        if (d < 1.1) zu([0.22, 0.105, 0.045], 0.6 * weich(0.95, 0.1, d + 0.2 * n3 + 0.12 * f1));
-      }
+      if (schwarz[k]) zu(OEL, schwarz[k]);
+      if (rot[k]) zu(ROST, rot[k]);
       if (riss[k]) mal(1 - riss[k]);
       // Erde vom Weg, hereingetragen und angeweht: So endet der Belag nicht wie abgeschnitten
       const innen = Math.min(x - x0, x1 - x, z - z0), staub = weich(1.5, 0, innen + 0.45 * n3 + 0.3 * n2 + 0.2 * f1);
       if (staub > 0) {
-        zu(FARBE.weg.map((v) => v * (0.92 + 0.06 * n3 + 0.05 * f1)), staub);
+        mal(1 + staub * (0.06 * n3 + 0.05 * f1));
+        zu(FARBE.weg, 0.94 * staub);
         fugen *= 1 - staub;
       }
       // auf der Zufahrt läuft die Fahrspur des Weges aus
@@ -160,12 +178,12 @@ export function kaiKarte() {
 
       const o = k * 4;
       for (let q = 0; q < 3; q++) {
-        const v = Math.max(0.01, Math.min(1, c[q]));
-        out[o + q] = 255 * (1.055 * v ** (1 / 2.4) - 0.055);
+        out[o + q] = SRGB[Math.max(0, Math.min(4095, (c[q] * 4095) | 0))];
       }
       out[o + 3] = 255 * fugen;
     }
-  }
+  };
+  for (let j = 0; j < h; j++) zeile(j);
   const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter;

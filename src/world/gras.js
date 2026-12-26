@@ -23,9 +23,9 @@ import { WIND, WIND_GLSL } from './wind.js';
 // kleinste Kachel, größte Kachel (m), halbe Breite eines Halms (m)]; kraut: Blumen, Ähren, Klee, Laub (Bilder aus dem
 // Atlas); steine
 export const GRASS = {
-  sehrniedrig: { halme: [[620, 5, 2, 8, 14, 0.0085], [900, 4, 1, 14, 30, 0.0095]] },
-  niedrig: { halme: [[1500, 6, 2, 8.5, 17, 0.0072], [2300, 5, 1, 17, 46, 0.0085]], kraut: 420, krautL: [10, 34] },
-  mittel: { halme: [[5200, 6, 2, 8.5, 20, 0.0056], [6800, 5, 1, 20, 62, 0.0066]], kraut: 1500, krautL: [10, 48], steine: 420 },
+  sehrniedrig: { halme: [[820, 5, 2, 8, 15, 0.0082], [1200, 4, 1, 15, 34, 0.0092]] },
+  niedrig: { halme: [[4200, 6, 2, 8.5, 19, 0.0062], [6600, 5, 1, 19, 58, 0.0074]], kraut: 1300, krautL: [10, 44], steine: 300 },
+  mittel: { halme: [[7400, 6, 2, 8.5, 20, 0.0053], [10800, 5, 1, 20, 68, 0.0062]], kraut: 2200, krautL: [10, 56], steine: 560 },
   hoch: { halme: [[19000, 7, 3, 8, 21, 0.0042], [30000, 6, 2, 21, 95, 0.0046]], kraut: 5200, krautL: [10, 80], steine: 1300 },
   ultra: { halme: [[46000, 7, 4, 8, 24, 0.0036], [66000, 7, 2, 24, 135, 0.004]], kraut: 11000, krautL: [10, 110], steine: 2600 },
 };

@@ -27,6 +27,12 @@ const WEG_MAX = 4;
 
 const R = 256;
 
+/** linear (0 bis 4095) nach sRGB (0 bis 255) */
+export const SRGB = new Uint8ClampedArray(4096).map((_, i) => {
+  const v = i / 4095;
+  return Math.round(255 * (v < 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
+});
+
 /** kachelbares Rauschen (Mittel 0, Streuung 1) aus mehreren Gittern mit immer mehr Zellen */
 export function rauschen(seed, gitter, abfall = 0.58) {
   const r = seeded(seed), out = new Float32Array(R * R);
@@ -60,6 +66,9 @@ export function lies(F, x, z, m) {
   return p + (q - p) * fx + (s - p) * fy + (p - q - s + F[b + i1]) * fx * fy;
 }
 
+/** wie Math.hypot, nur zehnmal so schnell (hier millionenfach gerufen) */
+export const laenge = (x, y) => Math.sqrt(x * x + y * y);
+
 /** weicher Übergang von 0 (bei a) nach 1 (bei b); a darf größer sein als b */
 export const weich = (a, b, v) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
@@ -91,7 +100,7 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
       feld(Math.min(ax, bx) - weit, Math.max(ax, bx) + weit, Math.min(az, bz) - weit, Math.max(az, bz) + weit, (k, x, z) => {
         const qx = x + 0.34 * lies(F, x, z, 41), qz = z + 0.34 * lies(G, x, z, 41);
         const t = Math.max(0, Math.min(1, ((qx - ax) * dx + (qz - az) * dz) / len2));
-        const d = Math.hypot(ax + dx * t - qx, az + dz * t - qz);
+        const d = laenge(ax + dx * t - qx, az + dz * t - qz);
         if (d < weit) fn(k, d);
       });
     }
@@ -115,7 +124,7 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
     // im Pflaster wächst Gras in den Fugen (gras.js)
     if (b.mat === 'ground' || b.mat === 'pflaster' || b.min[1] > 0.5 || b.max[1] < 0.01) continue;
     feld(b.min[0] - 1.6, b.max[0] + 1.6, b.min[2] - 1.6, b.max[2] + 1.6, (k, x, z) => {
-      const d = Math.hypot(Math.max(0, b.min[0] - x, x - b.max[0]), Math.max(0, b.min[2] - z, z - b.max[2]));
+      const d = laenge(Math.max(0, b.min[0] - x, x - b.max[0]), Math.max(0, b.min[2] - z, z - b.max[2]));
       if (d < wand[k]) wand[k] = d;
     });
   }
@@ -126,7 +135,7 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
   for (const [x0, z0, s = 1, kind] of spec.trees || []) {
     const rad = (kind === 'pinie' ? 3.5 : kind === 'zypresse' ? 1.6 : 2.6) * s;
     feld(x0 - rad, x0 + rad, z0 - rad, z0 + rad, (k, x, z) => {
-      const d = Math.hypot(x - x0, z - z0);
+      const d = laenge(x - x0, z - z0);
       const v = weich(rad, rad * 0.25, d + 0.4 * lies(F, x, z, 13)) * (kind === 'pinie' ? 1 : 0.7);
       if (kind === 'pinie') nadeln[k] = Math.max(nadeln[k], v);
       streu[k] = Math.max(streu[k], v);
@@ -136,15 +145,10 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
   for (const [x0, z0, s = 1] of spec.bushes || []) {
     const rad = 1.5 * s;
     feld(x0 - rad, x0 + rad, z0 - rad, z0 + rad, (k, x, z) => {
-      streu[k] = Math.max(streu[k], 0.55 * weich(rad, rad * 0.4, Math.hypot(x - x0, z - z0)));
+      streu[k] = Math.max(streu[k], 0.55 * weich(rad, rad * 0.4, laenge(x - x0, z - z0)));
     });
   }
 
-  // linear nach sRGB, als Tabelle
-  const SRGB = new Uint8ClampedArray(4096).map((_, i) => {
-    const v = i / 4095;
-    return Math.round(255 * (v < 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055));
-  });
   const A = new Uint8Array(N * N * 4), B = new Uint8Array(N * N * 4);
   const C = FARBE;
   // Wiese (w) und nackte Erde (e) werden getrennt gemalt und erst am Ende nach kahl gemischt: Der Boden rechnet aus
@@ -154,10 +158,15 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
   const mal = (c, t) => { c[0] *= t; c[1] *= t; c[2] *= t; };
   const eins = (v) => Math.max(0, Math.min(1, v));
 
-  for (let j = 0, k = 0; j < N; j++) {
+  // Eine Zeile je Aufruf: So übersetzt der Browser den großen Block früh, in einer einzigen Schleife dauerte es dreimal so
+  // lang. Aus demselben Grund laufen die Listen hier ohne "for of" (rechnet eine Million Mal).
+  let nah = 999;
+  for (let a = -3.15; a < 3.15; a += 0.05) nah = Math.min(nah, coast(a) - 16);
+  const zeile = (j) => {
     const z = wx(j);
+    let k = j * N;
     for (let i = 0; i < N; i++, k++) {
-      const x = wx(i), r = Math.hypot(x, z), o = k * 4;
+      const x = wx(i), r = laenge(x, z), o = k * 4;
       if (r > 134) {
         // Meeresgrund, liegt unter Wasser
         for (let q = 0; q < 3; q++) A[o + q] = SRGB[Math.round(C.sand[q] * 0.5 * 4095)];
@@ -170,7 +179,7 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
       const n1 = lies(F, x, z, 230), n2 = lies(G, 0.83 * x + 0.56 * z, 0.83 * z - 0.56 * x, 74), n3 = lies(F, 0.6 * x - 0.8 * z, 0.6 * z + 0.8 * x, 21), n4 = lies(G, z, x, 7.3);
       const m2 = lies(F, z + 31, x, 61), m3 = lies(G, x + 17, z, 17);
       const f1 = lies(H, x, z, 32), f2 = lies(H, z + 11, x - 7, 23);
-      const dorf = weich(40, 20, Math.hypot(x * 0.9, z + 6));
+      const dorf = weich(40, 20, laenge(x * 0.9, z + 6));
 
       let dry = 0.40 + 0.15 * n1 + 0.12 * n2 + 0.10 * n3 + 0.05 * n4 + 0.035 * f1 + 0.22 * weich(84, 104, r) + 0.10 * dorf;
       // nackte Erde: kleine Flecken, meist wo es trocken ist
@@ -178,9 +187,10 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
       // boden: 0 lockere Erde, 1 festgefahrener Weg
       let boden = 0;
       if (dorf > 0) kahl = Math.max(kahl, dorf * Math.max(0, Math.min(0.85, 0.30 + 0.22 * m3 + 0.16 * n4 + 0.12 * f1)));
-      for (const [x0, x1, z0, z1, rim, amt] of yards) {
-        const d = Math.max(x0 - x, x - x1, z0 - z, z - z1);
-        if (d >= rim) continue;
+      for (let q = 0; q < yards.length; q++) {
+        const h = yards[q], rim = h[4], amt = h[5];
+        if (x <= h[0] - rim || x >= h[1] + rim || z <= h[2] - rim || z >= h[3] + rim) continue;
+        const d = Math.max(h[0] - x, x - h[1], h[2] - z, z - h[3]);
         const v = weich(rim, 0, d + 0.8 * n3 + 0.3 * f1);
         kahl = Math.max(kahl, v * eins(amt + 0.2 * m3 + 0.1 * n4 + 0.12 * f1));
         boden = Math.max(boden, 0.75 * v);
@@ -247,7 +257,7 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
 
       // unter dem Pflaster Erde; am Rand fehlen Platten, dort wächst Gras herein
       let innen = -9;
-      for (const [x0, x1, z0, z1] of platz) innen = Math.max(innen, Math.min(x - x0, x1 - x, z - z0, z1 - z));
+      for (let q = 0; q < platz.length; q++) innen = Math.max(innen, Math.min(x - platz[q][0], platz[q][1] - x, z - platz[q][2], platz[q][3] - z));
       if (innen > -1.4) {
         kahl = Math.max(kahl, weich(-1.4, 0.3, innen + 0.25 * f1) * (innen > 1 ? 0.9 : eins(0.42 + 0.22 * f1)));
         halm = innen > 0 ? 0.8 : Math.max(halm, 0.78);
@@ -255,9 +265,10 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
       }
 
       // Felder: [Art] lavendel oder stoppeln, Reihen in x-Richtung
-      for (const [x0, x1, z0, z1, art, abstand] of fields) {
-        const d = Math.max(x0 - x, x - x1, z0 - z, z - z1);
-        if (d > 1) continue;
+      for (let u = 0; u < fields.length; u++) {
+        const h = fields[u];
+        if (x < h[0] - 1 || x > h[1] + 1 || z < h[2] - 1 || z > h[3] + 1) continue;
+        const [x0, x1, z0, z1, art, abstand] = h, d = Math.max(x0 - x, x - x1, z0 - z, z - z1);
         const lav = art === 'lavendel', f = weich(1, 0, d + 0.2 * n4 + 0.15 * f1);
         const reihe = Math.abs(((((z - z0) / abstand) % 1) + 1) % 1 - 0.5) * abstand;
         const mitte = weich(abstand * 0.36, abstand * 0.1, reihe + 0.04 * f1);
@@ -273,7 +284,7 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
       }
 
       // Strand: Übergang mit Büscheln, trockener Sand, Spülsäume aus Seegras, nasser Sand
-      const ck = coast(Math.atan2(z, x));
+      const ck = r > nah ? coast(Math.atan2(z, x)) : 999;
       const sand = weich(ck - 10, ck - 4, r + 1.1 * n3 + 0.5 * n4 + 0.45 * f1);
       let anteil = 0;
       if (sand > 0) {
@@ -303,7 +314,8 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
       B[o + 2] = eins(bloom) * 255;
       B[o + 3] = spur < WEG_MAX ? (spur / 5) * 255 : 204 + 51 * anteil;
     }
-  }
+  };
+  for (let j = 0; j < N; j++) zeile(j);
 
   const tex = (data, srgb) => {
     const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
