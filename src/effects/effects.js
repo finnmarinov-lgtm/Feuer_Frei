@@ -48,6 +48,8 @@ export class Effects {
     scene.add(muendungsfeuer());
     // scheint an dieser Stelle die Sonne? (game.js: ein Strahl zur Sonne) Rauch im Schatten bleibt dunkler
     this.imLicht = null;
+    // wo die Kamera steht (update)
+    this.auge = null;
 
     // Einschusslöcher als kleine Decals, die ältesten werden wiederverwendet. Ein Bild für alle Untergründe und den
     // Brandfleck (blender/effekte.py): Zellen zu einem Viertel, das Relief kommt als Normalenbild dazu (ab Mittel)
@@ -200,7 +202,11 @@ export class Effects {
     const [gross, dauer, dicht] = STOSS[surface] || (metal ? STOSS.metal : STOSS.stone);
     const sonne = this.sonne(point);
     _v.copy(_n).multiplyScalar(0.12);
-    this.sprites.spawn(ART.staub, point, _v, { color: dust, life: dauer * (0.85 + Math.random() * 0.3), size0: gross * (0.85 + Math.random() * 0.3), alpha: dicht, zug: 1, sonne, immer: true });
+    // Schaut man gerade auf die Fläche, kommt der Stoß auf einen zu: dann ein runder Ballen, die Folge ist von der Seite
+    // gerechnet und sähe aus wie ein kleiner Pilz an der Wand
+    if (this.auge && _p.copy(this.auge).sub(point).normalize().dot(_n) > 0.72) {
+      this.dust.spawn(point, _v.multiplyScalar(6), { color: dust, life: dauer * (0.7 + Math.random() * 0.3), size0: gross * 0.22, size1: gross * (0.95 + Math.random() * 0.35), alpha: dicht, drag: 4, sonne, immer: true });
+    } else this.sprites.spawn(ART.staub, point, _v, { color: dust, life: dauer * (0.85 + Math.random() * 0.3), size0: gross * (0.85 + Math.random() * 0.3), alpha: dicht, zug: 1, sonne, immer: true });
     for (let i = 0; i < (metal ? 1 : 2); i++) {
       randomDir(_v, _n, 0.9).multiplyScalar(0.8 + Math.random() * 1.6);
       this.dust.spawn(point, _v, { color: dust, life: 0.7 + Math.random() * 0.7, size0: 0.1, size1: 0.45 + Math.random() * 0.35, alpha: 0.6, gravity: -0.25, drag: 3.5, start: 3, sonne });
@@ -425,6 +431,7 @@ export class Effects {
 
   update(dt, camera) {
     this.sprites.update(dt, camera);
+    this.auge = camera?.position ?? null;
     for (const tr of this.tracers) {
       if (!tr.active) continue;
       tr.t += dt;
