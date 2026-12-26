@@ -352,7 +352,7 @@ function inselLayout({ B }) {
     [32, 32.4, -69.6, -52], [32, 32.4, -46, -30.4], [71.6, 72, -69.6, -30.4]]) {
     pieces('wall', x0, x1, z0, z1, 2, (a0, a1, b0, b1, o) => {
       B(a0, a1, 0, 2.6, b0, b1, 'kalk', { ...o, tint: C.base });
-      B(a0, a1, 2.6, 3.0, b0, b1, 'klein_ost', { ...o, form: FORM.draht, collider: 'none' });
+      B(a0, a1, 2.6, 3.0, b0, b1, 'klein_ost', { ...o, form: FORM.draht, collider: 'none', zier: true });
     });
   }
   // Torpfosten
@@ -437,10 +437,6 @@ function inselLayout({ B }) {
   for (let z = 100; z <= 134; z += 4) {
     for (const x of [-1.4, 1.4]) B(x - 0.12, x + 0.12, -3, 0.15, z - 0.12, z + 0.12, 'paint', { collider: 'none', tint: T.dark });
   }
-  // Fischerboot am Steg
-  B(3.2, 5.6, -1.3, -0.3, 112, 120, 'paint', { collider: 'none', tint: C.white });
-  B(3.4, 5.4, -0.3, 0.05, 112.4, 119.6, 'paint', { collider: 'none', tint: C.blue });
-  B(3.8, 5.0, 0.05, 1.3, 113, 115, 'paint', { collider: 'none', tint: C.white });
 
   // ===== Kontrollposten (Südwesten): Sandsäcke, Wachhaus, Schranke; hier steht der zweite Panzer =====
   sandbags(B, -56, -50, 60, 60.6);

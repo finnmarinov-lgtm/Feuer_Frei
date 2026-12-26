@@ -9,7 +9,8 @@ import { auxNach, bahn, balken, flaeche, gegend, kasten, mal, misch, plus, seite
 //
 // Alles wandert in wenige große Geometrien (map.js, byMat): kalk, sheet, bretter, ziegel, dazu je Gegend
 //   teile_*  Läden, Gewände, Ecksteine, Traufen: immer da
-//   klein_*  Kabel, Lampen, Blumen, Deckenbalken: ab "Mittel" bis 130 m, darunter nur in der Nähe
+//   klein_*  Kabel, Lampen, Kraut am Mauerfuß: ab "Mittel" bis 110 m, darunter nur in der Nähe
+//   innen_*  Deckenbalken, Stahlrahmen: ab "Niedrig", nur in der Nähe
 
 /** Kasten, der nur Kollision hat: Gezeichnet wird er hier (map.js, form) */
 export const LEER = () => {};
@@ -39,9 +40,12 @@ export function haeuserFertig(arena) {
   const klein = arena.group.children.filter((o) => o.name.startsWith('Arena_klein'));
   const teile = arena.group.children.filter((o) => o.name.startsWith('Arena_teile'));
   const ziegel = arena.group.children.find((o) => o.name === 'Arena_ziegel_traufe');
-  let weit = 0;
+  const innen = arena.group.children.filter((o) => o.name.startsWith('Arena_innen'));
+  for (const m of innen) m.castShadow = false;
+  let weit = 0, drin = 0;
   arena.onDetail((level) => {
     weit = level >= 3 ? 170 : level === 2 ? 110 : 34;
+    drin = level >= 3 ? 40 : level > 0 ? 10 : -1;
     // Kabel und Draht würfen nur gezackte Striche auf den Boden
     for (const m of klein) m.castShadow = false;
     // auf den unteren Stufen stehen die Schatten fest und kosten je Bild nichts, bei Mittel zählt jedes Dreieck
@@ -49,9 +53,9 @@ export function haeuserFertig(arena) {
     if (ziegel) ziegel.visible = level >= 2;
   });
   arena.onFrame((dt, camera) => {
-    for (const m of klein) {
+    for (const [liste, d] of [[klein, weit], [innen, drin]]) for (const m of liste) {
       const b = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
-      m.visible = b.distanceToPoint(camera.position) < weit;
+      m.visible = b.distanceToPoint(camera.position) < d;
     }
   });
 }
@@ -91,7 +95,7 @@ function haus(acc, h, nr) {
     const schaden = (u, y) => {
       let ab_ = nackt ? 1 : 0;
       if (!nackt && putz && !z.neu) {
-        ab_ = y < 0.01 ? fuss : y < 0.5 ? fuss * 0.45 : 0;
+        ab_ = y < 0.01 ? fuss : y < 0.31 ? fuss * 0.6 : 0;
         for (const [wu, wy, wr, wk] of wunden) ab_ = Math.max(ab_, wk * (1 - Math.hypot(u - wu, (y - wy) * 1.2) / wr));
       }
       let sm = y < 0.01 ? 0.85 : y < 0.31 ? 0.55 : y < 0.96 ? 0.16 : 0.05;
@@ -104,14 +108,15 @@ function haus(acc, h, nr) {
       }
       return [Math.min(1, Math.max(0, ab_)), sm];
     };
-    const su = [0.5, F.len - 0.5], sy = [0.3, 0.5, 0.95, h.h - 0.45];
+    // wenige Teilungen: Jede Linie geht durch die ganze Wand
+    const su = [], sy = [0.3, 0.95, h.h - 0.45];
     for (const [wu, wy, wr] of wunden) {
-      su.push(wu - wr, wu - wr / 2, wu, wu + wr / 2, wu + wr);
+      su.push(wu - wr, wu, wu + wr);
       sy.push(wy - wr * 0.8, wy, wy + wr * 0.8);
     }
     for (const [a, b, y0] of loecher) if (y0 > 0.3) {
-      su.push(a - 0.32, a - 0.06, a + 0.24, b - 0.24, b + 0.06, b + 0.32);
-      sy.push(y0 - 0.5, y0 - 0.92);
+      su.push(a - 0.32, a - 0.06, b + 0.06, b + 0.32);
+      sy.push(y0 - 0.92);
     }
     const phase = r() * 6;
     const farbe = (u, y) => mal(ton, 0.97 + 0.05 * Math.sin(u * 0.9 + phase) + 0.03 * Math.sin(y * 1.7 + u * 0.4 + phase * 2));
@@ -148,8 +153,8 @@ function haus(acc, h, nr) {
       if (stil.ecken) ecksteine(t, F, 0.02, oben ? h.h - 0.27 : h.h, s);
     }
     if (wohn) seitenZier(t, k, F, loecher, h, r, s, z, oben);
-    if (h.mat === 'sheet') blechSeite(acc, t, k, F, I, loecher, h, r, s);
-    if (h.mat === 'bretter') scheunenSeite(acc, t, k, F, I, loecher, h, r, s);
+    if (h.mat === 'sheet') blechSeite(acc, t, k, acc(`innen_${G}`), F, I, loecher, h, r, s);
+    if (h.mat === 'bretter') scheunenSeite(acc, t, k, acc(`innen_${G}`), F, I, loecher, h, r, s);
     kraut(k, F, loecher, r, h.mat === 'bretter' ? 0.075 : 0.055);
   }
   // Zwischenwände
@@ -178,7 +183,7 @@ function haus(acc, h, nr) {
     for (let i = 0; i < n; i++) {
       const u = a + ((i + 0.5) * (b - a)) / n;
       const p = (v) => (lang ? [u, h.h - 0.075, v] : [v, h.h - 0.075, u]);
-      balken(k, 'bohle', p((lang ? h.z0 : h.x0) + T), p((lang ? h.z1 : h.x1) - T), 0.13, 0.15, mal(HOLZ, 0.75), { enden: false, ab: i * 0.7, seiten: [1, 1, 0, 1] });
+      balken(acc(`innen_${G}`), 'bohle', p((lang ? h.z0 : h.x0) + T), p((lang ? h.z1 : h.x1) - T), 0.13, 0.15, mal(HOLZ, 0.75), { enden: false, ab: i * 0.7, seiten: [1, 1, 0, 1] });
     }
   }
   // begehbares Flachdach: Tonfliesen, am Rand dunkel

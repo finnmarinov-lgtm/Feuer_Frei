@@ -103,10 +103,11 @@ const STOFFE = {
     const t = assets.textures[MATS.sheet.tex];
     const m = new THREE.MeshStandardMaterial({ name: 'blech', map: t.diff, normalMap: t.nor, roughness: 0.55, metalness: 0.15, vertexColors: true });
     // Rost (Alpha der Textur) behält seine Farbe, der Lack bekommt die aus tint
-    const rost = (tex, ton) => `mix(vec3(0.3, 0.135, 0.06) * (0.35 + 1.5 * ${tex}.g), ${tex}.rgb * 1.3 * ${ton}, smoothstep(0.3, 0.8, ${tex}.a))`;
+    // und kommt nur stellenweise durch: Sonst sähe man an den Flecken, dass sich die Kachel wiederholt
+    const rost = (tex, ton, uv) => `mix(vec3(0.3, 0.135, 0.06) * (0.35 + 1.5 * ${tex}.g), mix(vec3(0.78), ${tex}.rgb, smoothstep(0.7, 1.0, ${tex}.a)) * 1.3 * ${ton}, max(smoothstep(0.3, 0.8, ${tex}.a), smoothstep(-0.35, 0.5, sin(${uv}.x * 2.3 + 1.7 * sin(${uv}.y * 1.9)) + sin(${uv}.x * 0.83 - ${uv}.y * 3.1))))`;
     m.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <map_fragment>', `  vec4 lack = texture2D(map, vMapUv);\n  diffuseColor.rgb = ${rost('lack', 'vColor.rgb')};`)
+        .replace('#include <map_fragment>', `  vec4 lack = texture2D(map, vMapUv);\n  diffuseColor.rgb = ${rost('lack', 'vColor.rgb', 'vMapUv')};`)
         .replace('#include <color_fragment>', '#undef USE_COLOR\n#include <color_fragment>')
         // Wellen (32 je Kachel) laufen aus, bevor sie schmaler als etwa zwei Bildpunkte werden: sonst flimmern sie als Streifen
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -117,7 +118,7 @@ const STOFFE = {
     m.userData.simple = {
       zusatz: {
         farbe: `  float welle = 1.0 - smoothstep(0.1, 0.36, fwidth(vUvS.x) * 32.0);
-  albedo = ${rost('tex', 'vBase.rgb')} * (1.0 + 0.2 * welle * sin(vUvS.x * 201.06));`,
+  albedo = ${rost('tex', 'vBase.rgb', 'vUvS')} * (1.0 + 0.2 * welle * sin(vUvS.x * 201.06));`,
       },
     };
     return mitBodenlicht(m);

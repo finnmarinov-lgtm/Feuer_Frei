@@ -534,11 +534,12 @@ export class Arena {
   _material(key) {
     // Bauteile der Häuser liegen in mehreren Haufen (teile_dorf, klein_dorf ...), alle mit demselben Material
     const kind = key.split('_')[0];
-    if (kind === 'teile' || kind === 'klein') {
+    const blatt = kind === 'teile' || kind === 'klein' || kind === 'innen';
+    if (blatt) {
       const old = this.materials.find((m) => m.name === 'teile');
       if (old) return old;
     }
-    const m = key === 'water' ? waterMaterial(this.map) : makeMaterial(this.assets, kind === 'klein' ? 'teile' : kind);
+    const m = key === 'water' ? waterMaterial(this.map) : makeMaterial(this.assets, blatt ? 'teile' : kind);
     this.materials.push(m);
     return m;
   }
@@ -558,7 +559,8 @@ export class Arena {
     const groupOf = (b) => {
       let g = groups.get(b.grp);
       if (!g) groups.set(b.grp, (g = { kind: b.brk, min: [...b.min], max: [...b.max], parts: [], colliders: [] }));
-      for (let i = 0; i < 3; i++) {
+      // Zierteil: fällt mit um, zählt aber nicht zur Größe
+      if (!b.zier) for (let i = 0; i < 3; i++) {
         g.min[i] = Math.min(g.min[i], b.min[i]);
         g.max[i] = Math.max(g.max[i], b.max[i]);
       }

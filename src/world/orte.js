@@ -108,7 +108,7 @@ export const FORM = {
 // ---------- Blechhallen ----------
 
 /** Seite eines Blechgebäudes: Betonsockel, Eckwinkel, Rahmen, Rost, Lüfter; groß: Lagerhalle am Hafen */
-export function blechSeite(acc, t, k, F, I, loecher, h, r, s) {
+export function blechSeite(acc, t, k, drin, F, I, loecher, h, r, s) {
   const P = F.p, gross = h.h > 5, sh = gross ? 0.72 : 0.3;
   flaeche(acc('kalk'), F, 0, F.len, 0, sh, loecher.filter((l) => l[2] < sh), { w: 0.035, farbe: () => BETON, schaden: (u, y) => [0, y < 0.1 ? 0.8 : 0.25], ab: [0.3, 0.1] });
   let u0 = 0;
@@ -155,12 +155,12 @@ export function blechSeite(acc, t, k, F, I, loecher, h, r, s) {
   for (let i = 0; i <= n; i++) {
     const u = 0.09 + ((I.len - 0.18) * i) / n;
     if (loecher.some(([a, b]) => { const x = F.len - 0.3 - u; return x > a - 0.12 && x < b + 0.12; })) continue;
-    kasten(k, 'lack', I, u - 0.07, u + 0.07, 0, h.h, 0, 0.08, [0.4, 0.42, 0.44], 'hou');
+    kasten(drin, 'lack', I, u - 0.07, u + 0.07, 0, h.h, 0, 0.08, [0.4, 0.42, 0.44], 'hou');
   }
   if (gross) for (const y of [2.4, 4.9]) {
     let c = 0;
     for (const [a, b] of [...loecher.map(([p, q, y0, y1]) => (y > y0 - 0.1 && y < y1 + 0.1 ? [I.len - q + 0.3, I.len - p + 0.3] : null)).filter(Boolean).sort((p, q) => p[0] - q[0]), [I.len, I.len]]) {
-      if (a - c > 0.2) balken(k, 'lack', I.p(c, y, 0.05), I.p(a, y, 0.05), 0.06, 0.1, [0.42, 0.44, 0.46], { enden: false });
+      if (a - c > 0.2) balken(drin, 'lack', I.p(c, y, 0.05), I.p(a, y, 0.05), 0.06, 0.1, [0.42, 0.44, 0.46], { enden: false });
       c = b;
     }
   }
@@ -194,7 +194,7 @@ export function drehkoerper(acc, m, profil, col, n = 14, name = 'lack') {
 // ---------- Scheune ----------
 
 /** Bretterscheune auf Steinsockel: Eckbalken, Tore als Schiebetore offen an der Wand, Heuluke im Giebel */
-export function scheunenSeite(acc, t, k, F, I, loecher, h, r, s) {
+export function scheunenSeite(acc, t, k, drin, F, I, loecher, h, r, s) {
   const P = F.p, H = mal(HOLZ, 0.8), S0 = 1.15;
   const unten = loecher.filter((l) => l[2] < S0);
   flaeche(acc('kalk'), F, 0, F.len, 0, S0, unten, { w: 0.045, farbe: (u, y) => mal(STEIN, y < 0.1 ? 0.75 : 1), schaden: (u, y) => [1, y < 0.1 ? 0.6 : 0.08], sy: [0.3] });
@@ -243,7 +243,7 @@ export function scheunenSeite(acc, t, k, F, I, loecher, h, r, s) {
   for (let i = 0; i <= n; i++) {
     const u = 0.1 + ((I.len - 0.2) * i) / n, x = F.len - 0.3 - u;
     if (loecher.some(([a, b]) => x > a - 0.25 && x < b + 0.25)) continue;
-    kasten(k, 'bohle', I, u - 0.1, u + 0.1, 0, h.h, 0, 0.09, H, 'hou');
+    kasten(drin, 'bohle', I, u - 0.1, u + 0.1, 0, h.h, 0, 0.09, H, 'hou');
   }
 }
 
@@ -431,8 +431,43 @@ export function kisteAussen(acc, [x, z, len, ax, y, c, door, logo]) {
   vier(acc('sheet'), [[R.x0, y + H, R.z1], [R.x1, y + H, R.z1], [R.x1, y + H, R.z0], [R.x0, y + H, R.z0]], [[0, 0], [(R.x1 - R.x0) / 2.4, 0], [(R.x1 - R.x0) / 2.4, (R.z1 - R.z0) / 2.4], [0, (R.z1 - R.z0) / 2.4]], mal(c, 0.9));
 }
 
+/** Fischerboot am Steg: Rumpf aus Spanten, Steuerhaus, Mast; Heck bei z = 123, Bug bei z = 131 */
+function boot(t, k) {
+  const M = 4.4, Z = 11, BLAU = [0.1, 0.3, 0.55], WEISS = [0.95, 0.94, 0.9];
+  // Spanten: z, halbe Breite oben, Höhe der Bordwand
+  const sp = [[112, 0.8, -0.12], [113.2, 1.05, -0.2], [115, 1.18, -0.24], [116.8, 1.12, -0.18], [118.2, 0.86, -0.04], [119.3, 0.46, 0.14], [120.1, 0.03, 0.34]].map(([z, w, y]) => [z + Z, w, y]);
+  const P = (i, seit, f, ein = 0) => {
+    const [z, w, y] = sp[i], b = Math.max(0.01, w * [0.35, 0.82, 0.95, 1][f] - ein);
+    return [M + seit * b, [-1.4, -0.95, y - 0.2, y][f], z - (f < 3 ? 0.12 * (3 - f) * (i / 6) : 0)];
+  };
+  for (let i = 0; i < 6; i++) for (const seit of [1, -1]) {
+    for (let f = 0; f < 3; f++) tafel(t, 'lack', [P(i, seit, f), P(i + 1, seit, f), P(i + 1, seit, f + 1), P(i, seit, f + 1)], f === 1 ? WEISS : BLAU, { kehr: seit > 0, aus: [i / 6, 0.1, (i + 1) / 6, 0.9] });
+    // Bordrand und Innenseite
+    const o = P(i, seit, 3), p = P(i + 1, seit, 3), a = P(i, seit, 3, 0.09), b = P(i + 1, seit, 3, 0.09);
+    tafel(t, 'bohle', [o, p, b, a], [0.8, 0.75, 0.7], { kehr: seit > 0, aus: [0, 0.2, 0.7, 0.8] });
+    tafel(t, 'lack', [a, b, [b[0], -0.55, b[2]], [a[0], -0.55, a[2]]], mal(WEISS, 0.75), { kehr: seit > 0 });
+    // Deck
+    tafel(t, 'bohle', [[M, -0.52, o[2]], [M, -0.52, p[2]], [b[0], -0.52, p[2]], [a[0], -0.52, o[2]]], [0.9, 0.86, 0.8], { kehr: seit < 0, aus: [0, 0, 1, 1] });
+  }
+  tafel(t, 'lack', [P(0, -1, 0), P(0, 1, 0), P(0, 1, 3), P(0, -1, 3)], BLAU, { kehr: true });
+  const R = { x0: 3.85, x1: 4.95, z0: 113.1 + Z, z1: 114.7 + Z };
+  for (const s of ['n', 's', 'w', 'e']) {
+    const F = seite(R, s);
+    tafel(t, 'lack', [F.p(0, -0.52), F.p(F.len, -0.52), F.p(F.len, 1.2), F.p(0, 1.2)], WEISS);
+    if (s === 'n') kasten(t, 'bohle', F, F.len / 2 - 0.3, F.len / 2 + 0.3, -0.5, 1.05, 0, 0.02, [0.7, 0.6, 0.5]);
+    else tafel(t, 'glas', [F.p(0.16, 0.5, 0.012), F.p(F.len - 0.16, 0.5, 0.012), F.p(F.len - 0.16, 1.0, 0.012), F.p(0.16, 1.0, 0.012)], [0.55, 0.6, 0.65]);
+  }
+  balken(t, 'lack', [M, 1.24, 112.95 + Z], [M, 1.24, 114.95 + Z], 1.36, 0.08, BLAU);
+  balken(t, 'bohle', [M, 1.25, 113.4 + Z], [M, 3.1, 113.4 + Z], 0.08, 0.08, [0.9, 0.8, 0.7]);
+  for (const z of [112.2 + Z, 119.9 + Z]) seil(k, [M, 3.05, 113.4 + Z], [M, 0.05, z], 0.05, [0.5, 0.5, 0.5], 0.015);
+  // Leinen zum Steg
+  seil(k, [M - 0.75, -0.1, 112.3 + Z], [1.45, 0.42, 111.6 + Z], 0.15, [1.1, 1, 0.8], 0.03);
+  seil(k, [M - 0.5, 0.1, 119.2 + Z], [1.45, 0.42, 120.3 + Z], 0.15, [1.1, 1, 0.8], 0.03);
+}
+
 /** Kaikante aus Stein, Netze, Taurollen und ein Rettungsring: flach oder an der Wand */
 export function hafenZeug(t, k) {
+  boot(t, k);
   const E = { p: (u, y, w = 0) => [u - 28, y, 98 + w] };
   bahn(t, 'band', 56, (q, v) => E.p(q, 0.035, -v * 0.62), STEIN, { skala: 1.4, kehr: false });
   bahn(t, 'band', 56, (q, v) => E.p(q, -0.3 + v * 0.335, 0.01), mal(STEIN, 0.8), { skala: 1.2 });
