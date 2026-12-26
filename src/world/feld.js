@@ -13,7 +13,7 @@ function stock(zelle) {
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI + 0.3, c = Math.cos(a), s = Math.sin(a), base = pos.length / 3;
     for (const [x, y] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) {
-      pos.push(c * x * 0.46, y * 0.37 - 0.012, s * x * 0.46);
+      pos.push(c * x * 0.6, y * 0.37 - 0.012, s * x * 0.6);
       const n = new THREE.Vector3(c * x * 1.2, 0.8, s * x * 1.2).normalize();
       nrm.push(n.x, n.y, n.z);
       uv.push((zelle[0] + 0.5 + x * 0.98) / 4, (zelle[1] + 0.99 - y * 0.98) / 4);
@@ -38,7 +38,7 @@ export function buildFields(arena, fields) {
   for (const [x0, x1, z0, z1, art, abstand] of fields) {
     if (art !== 'lavendel') continue;
     for (let z = z0 + abstand / 2; z < z1; z += abstand) {
-      for (let x = x0 + 0.4; x < x1 - 0.2; x += 0.42 + 0.1 * r()) {
+      for (let x = x0 + 0.4; x < x1 - 0.2; x += 0.33 + 0.08 * r()) {
         // hier und da fehlt ein Stock
         if (r() < 0.05) continue;
         list[r() < 0.5 ? 0 : 1].push([x, z + (r() - 0.5) * 0.14, 0.78 + 0.2 * r(), r() * Math.PI * 2, 0.85 + 0.3 * r()]);
