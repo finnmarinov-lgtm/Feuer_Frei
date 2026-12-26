@@ -56,7 +56,8 @@ console.log('Himmel (HDRI)');
 {
   const j = await info(HDRI.id);
   const f = j.hdri[HDRI.res].hdr;
-  log(`hdri/sky.hdr`, await download(f.url, join(ROOT, 'hdri', 'sky.hdr')));
+  // das große Original bleibt außerhalb des Spiels; scripts/himmel-klein.mjs macht daraus public/assets/hdri/sky.hdr
+  log(`assets-src/hdri/sky.hdr`, await download(f.url, join(ROOT, '..', '..', 'assets-src', 'hdri', 'sky.hdr')));
 }
 
 console.log('Texturen');

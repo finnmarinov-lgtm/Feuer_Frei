@@ -394,6 +394,11 @@ function defineLayout(map) {
   return list;
 }
 
+/** Langsame Rechnungen für Karten, die noch nicht gebaut sind, im Hintergrund anfangen (einmal nach dem Laden) */
+export function karteVorrechnen() {
+  for (const m of Object.values(MAPS)) if (m !== MAP) m.vorrechnen?.(defineLayout(m));
+}
+
 const PROP_SURFACE = {
   Crate_L: 'wood', Crate_S: 'wood', wooden_crate_02: 'wood', old_military_crate: 'wood',
   Barrel_01: 'metal', barrel_03: 'metal', metal_jerrycan: 'metal', concrete_road_barrier: 'stone',

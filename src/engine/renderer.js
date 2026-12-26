@@ -37,6 +37,9 @@ export class Renderer {
       powerPreference: 'high-performance', desynchronized: this.desync, preserveDrawingBuffer: this.desync,
     });
     this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: false, powerPreference: 'high-performance', stencil: false });
+    // Fehlerprotokolle der Shader nur beim Entwickeln lesen: Der Browser wartet dafür auf jeden einzelnen, beim Laden der
+    // Insel zusammen über eine Sekunde (gemessen 26.12.2026)
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     const r = this.renderer;
     // Neutral (Khronos PBR Neutral) hält die Farben satter als ACES, passend zum Wüstenlook
     // (mit etwas mehr Farbe und Nebel vor der Belichtung: world/look.js)

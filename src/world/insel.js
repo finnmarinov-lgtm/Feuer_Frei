@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GROUP } from '../engine/physics.js';
 import { BOX, T, container, spawns } from './parts.js';
 import { buildFlora, seeded } from './flora.js';
-import { bodenKarte } from './bodenkarte.js';
+import { bodenKarte, rundum, vorrechnen } from './bodenkarte.js';
 import { TEIL, gegend, tafel, vier } from './hausbau.js';
 import { FORM } from './orte.js';
 import { LEER, haeuserBauen, haeuserFertig } from './haeuser.js';
@@ -753,6 +753,14 @@ function plantSpec(arena) {
   return { bushes, trees, rocks };
 }
 
+/** alles, was die Bodenkarte wissen muss (nur Zahlen, damit es auch an einen Worker gehen kann) */
+function bodenPlan({ boxes, floraSpec }) {
+  return {
+    kueste: rundum(coast), boxes: boxes.map(({ mat, min, max }) => ({ mat, min, max })), spec: floraSpec,
+    roads: ROADS, paths: PATHS, fields: CROPS, yards: YARDS, platz: PLATZ,
+  };
+}
+
 function inselExtras(arena) {
   haeuserBauen(arena, { haeuser: HAEUSER, daecher: ROOFS, kisten: KISTEN });
   buildSpires(arena);
@@ -776,7 +784,9 @@ export const INSEL = {
   groundY,
   groundColor,
   coastAt: coast,
-  bodenkarte: (arena) => bodenKarte(arena, { coast, roads: ROADS, paths: PATHS, fields: CROPS, yards: YARDS, platz: PLATZ }),
+  bodenkarte: (arena) => bodenKarte(bodenPlan(arena)),
+  // beim Laden des Spiels, siehe karteVorrechnen in map.js
+  vorrechnen: (boxes) => vorrechnen(bodenPlan({ boxes, floraSpec: plantSpec({ boxes }) })),
   bounds: { x0: -R_NAV, x1: R_NAV, z0: -R_NAV, z1: R_NAV, inside: (x, z) => Math.hypot(x, z) < R_NAV - 0.6 },
   // Radar: Ausschnitt von 80 m Breite um den Spieler, die Insel rund mit Meer drumherum
   radarSpan: 80,

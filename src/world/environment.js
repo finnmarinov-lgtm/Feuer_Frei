@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { readSky } from '../engine/assets.js';
+import { HIMMELSLICHT } from './himmelslicht.js';
 import { LIGHT } from './simple.js';
 import { HAZE, himmelMesh, wolkenStufe, wolkenZug } from './himmel.js';
 import { MEER } from './water.js';
@@ -10,6 +10,7 @@ import { NEBEL_TON, setLookSun } from './look.js';
 const FAR_RADIUS = 110;
 
 // Dreht den Himmel so, dass die Sonne schräg über die Arena scheint und lange Schatten wirft.
+// Bei Änderung scripts/himmel-klein.mjs neu laufen lassen, dort ist die Lichtsonde schon mitgedreht.
 const SKY_ROTATION = 0.9;
 const FOG_COLOR = HAZE.value.getHex();
 // Himmelslicht in der Welt: weniger Blau, sonst sind Schatten auf Beton marineblau (22.12.2026)
@@ -71,7 +72,8 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
 
   // Sonne aus der hellsten Stelle des Himmels, passend zur Drehung; dazu grob, wie hell der Himmel aus
   // welcher Richtung ist (Umgebungslicht der sparsamen Grafikstufe)
-  const info = readSky(sky, SKY_ROTATION);
+  const vek = (a) => new THREE.Vector3(...a), H = HIMMELSLICHT;
+  const info = { sun: vek(H.sun), mean: vek(H.mean), glare: vek(H.glare), dir: H.dir.map(vek), sh: H.sh.map(vek) };
   // gleiche Entfärbung wie beim Umgebungslicht oben (dir: je Farbkanal eine Richtung)
   const LUM = [0.2126, 0.7152, 0.0722];
   const grey = (r, g, b) => LUM[0] * r + LUM[1] * g + LUM[2] * b;

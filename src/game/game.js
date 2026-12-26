@@ -5,7 +5,7 @@ import { setupEnvironment } from '../world/environment.js';
 import { Panorama } from '../world/panorama.js';
 import { WATER_TIME } from '../world/water.js';
 import { Landscape } from '../world/landscape.js';
-import { Arena, MAP, MAPS, SPAWN, setMap } from '../world/map.js';
+import { Arena, MAP, MAPS, SPAWN, setMap, karteVorrechnen } from '../world/map.js';
 import { setClockSource } from '../world/clocktower.js';
 import { BombSites } from '../world/bombsites.js';
 import { Effects } from '../effects/effects.js';
@@ -228,6 +228,7 @@ export class Game {
     // die eigene Figur fürs Hauptmenü gleich mit (sonst hinge das erste Bild des Menüs)
     this.setShowcase({ target: 'spieler', skin: skinOf(this.looks, 'spieler') });
     this.setShowcase(null);
+    karteVorrechnen();
     await this.precompile();
   }
 

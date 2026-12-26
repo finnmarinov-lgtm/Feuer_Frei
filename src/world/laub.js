@@ -259,49 +259,67 @@ export function laubTextur(bild, { schwelle = 0.5, aniso = 4, halb = false } = {
   const x = c.getContext('2d', { willReadFrequently: true });
   x.drawImage(src, 0, 0, size, high);
   const base = new Uint8Array(x.getImageData(0, 0, size, high).data.buffer);
-  // Farben über den Blattrand hinaus ziehen: von der gröbsten Stufe zurück nach oben
-  const chain = [{ d: Float32Array.from(base, (v, k) => (k % 4 === 3 ? v : v * (base[k - (k % 4) + 3] / 255))), w: size, h: high }];
+  // Farben über den Blattrand hinaus ziehen: von der gröbsten Stufe zurück nach oben. Farbe mal Alpha, Stufe für Stufe
+  // halbiert; schlichte Schleifen, denn hier laufen beim Laden viele Millionen Werte durch
+  const start = new Float32Array(base.length);
+  for (let k = 0; k < base.length; k += 4) {
+    const v = base[k + 3], f = v / 255;
+    start[k] = base[k] * f;
+    start[k + 1] = base[k + 1] * f;
+    start[k + 2] = base[k + 2] * f;
+    start[k + 3] = v;
+  }
+  const chain = [{ d: start, w: size, h: high }];
   while (chain.at(-1).w > 1 && chain.at(-1).h > 1) {
-    const p = chain.at(-1), w = p.w >> 1, h = p.h >> 1, d = new Float32Array(w * h * 4);
-    for (let j = 0; j < h; j++) {
-      for (let k = 0; k < w; k++) {
-        for (let ch = 0; ch < 4; ch++) {
-          const a = (2 * j * p.w + 2 * k) * 4 + ch, b = a + p.w * 4;
-          d[(j * w + k) * 4 + ch] = (p.d[a] + p.d[a + 4] + p.d[b] + p.d[b + 4]) / 4;
-        }
+    const p = chain.at(-1), q = p.d, w = p.w >> 1, h = p.h >> 1, d = new Float32Array(w * h * 4), line = p.w * 4;
+    for (let j = 0, o = 0; j < h; j++) {
+      for (let k = 0, a = 2 * j * line; k < w; k++, a += 8, o += 4) {
+        const b = a + line;
+        d[o] = (q[a] + q[a + 4] + q[b] + q[b + 4]) / 4;
+        d[o + 1] = (q[a + 1] + q[a + 5] + q[b + 1] + q[b + 5]) / 4;
+        d[o + 2] = (q[a + 2] + q[a + 6] + q[b + 2] + q[b + 6]) / 4;
+        d[o + 3] = (q[a + 3] + q[a + 7] + q[b + 3] + q[b + 7]) / 4;
       }
     }
     chain.push({ d, w, h });
   }
-  const share = (d, f) => {
-    let n = 0;
-    for (let k = 3; k < d.length; k += 4) if (d[k] * f >= schwelle * 255) n++;
-    return n / (d.length / 4);
+  // wie viele Bildpunkte mindestens so deckend sind: einmal zählen (Schritte von 1/16), dann nur noch nachschlagen
+  const zaehle = (d) => {
+    const n = new Uint32Array(4082);
+    for (let k = 3; k < d.length; k += 4) n[(d[k] * 16) | 0]++;
+    for (let i = 4079; i >= 0; i--) n[i] += n[i + 1];
+    return (f) => n[Math.min(4081, Math.ceil((schwelle * 4080) / f))] / (d.length / 4);
   };
-  const want = share(chain[0].d, 1);
+  const want = zaehle(start)(1);
   const mips = [];
-  let fill = [90, 110, 60];
+  const fill = [90, 110, 60];
   for (let m = chain.length - 1; m >= 0; m--) {
     const { d, w, h } = chain[m];
     let lo = 0.5, hi = 6;
-    for (let k = 0; m > 0 && k < 9; k++) {
-      const mid = (lo + hi) / 2;
-      if (share(d, mid) < want) lo = mid;
-      else hi = mid;
-    }
-    const f = m > 0 ? (lo + hi) / 2 : 1;
-    const out = new Uint8Array(d.length);
-    const up = mips[0];
-    for (let j = 0; j < h; j++) {
-      for (let k = 0; k < w; k++) {
-        const o = (j * w + k) * 4, a = d[o + 3] / 255;
-        // Farbe der gröberen Stufe für Stellen ohne Blatt
-        const q = up ? (Math.min(up.height - 1, j >> 1) * up.width + Math.min(up.width - 1, k >> 1)) * 4 : 0;
-        for (let ch = 0; ch < 3; ch++) out[o + ch] = Math.min(255, Math.round(d[o + ch] + (up ? up.data[q + ch] : fill[ch]) * (1 - a)));
-        out[o + 3] = Math.min(255, Math.round(d[o + 3] * f));
+    if (m > 0) {
+      const share = zaehle(d);
+      for (let k = 0; k < 9; k++) {
+        const mid = (lo + hi) / 2;
+        if (share(mid) < want) lo = mid;
+        else hi = mid;
       }
     }
-    mips.unshift({ data: out, width: w, height: h });
+    const f = m > 0 ? (lo + hi) / 2 : 1;
+    // Uint8ClampedArray rundet und begrenzt von selbst
+    const out = new Uint8ClampedArray(d.length);
+    const up = mips[0], ud = up?.data;
+    for (let j = 0, o = 0; j < h; j++) {
+      const zeile = up ? Math.min(up.height - 1, j >> 1) * up.width : 0;
+      for (let k = 0; k < w; k++, o += 4) {
+        // Farbe der gröberen Stufe für Stellen ohne Blatt
+        const rest = 1 - d[o + 3] / 255, q = up ? (zeile + Math.min(up.width - 1, k >> 1)) * 4 : 0;
+        out[o] = d[o] + (up ? ud[q] : fill[0]) * rest;
+        out[o + 1] = d[o + 1] + (up ? ud[q + 1] : fill[1]) * rest;
+        out[o + 2] = d[o + 2] + (up ? ud[q + 2] : fill[2]) * rest;
+        out[o + 3] = d[o + 3] * f;
+      }
+    }
+    mips.unshift({ data: new Uint8Array(out.buffer), width: w, height: h });
   }
   const t = new THREE.DataTexture(mips[0].data, size, high, THREE.RGBAFormat);
   t.mipmaps = mips;

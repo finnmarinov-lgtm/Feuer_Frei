@@ -2,7 +2,7 @@
 
     blender --background --factory-startup --python blender/himmel.py
 
-Liest public/assets/hdri/sky.hdr und trennt die Wolken vom blauen Himmel: Je Bildpunkt wird geschätzt, wie viel Wolke dort
+Liest assets-src/hdri/sky.hdr (das große Original, siehe scripts/himmel-klein.mjs) und trennt die Wolken vom blauen Himmel: Je Bildpunkt wird geschätzt, wie viel Wolke dort
 steht (Farbe zwischen klarem Himmel und Grau) und wie hell sie ist. Der blaue Himmel, die Sonne und ihr Lichthof kommen im
 Spiel aus einer Formel (src/world/himmel.js), deshalb können die Wolken ziehen, ohne dass die Sonne mitwandert.
 
@@ -183,7 +183,7 @@ def speichern(bild, name, q):
     print(f'BILD {name} {n}x{n} {os.path.getsize(pfad) / 1024:.0f} KB')
 
 
-a, b = trennen(lies(os.path.join(ROOT, 'public', 'assets', 'hdri', 'sky.hdr')))
+a, b = trennen(lies(os.path.join(ROOT, 'assets-src', 'hdri', 'sky.hdr')))
 gross = scheibe(a, b, 2048)
 speichern(gross, 'wolken_fein.jpg', 4)
 speichern((gross[::2, ::2] + gross[1::2, ::2] + gross[::2, 1::2] + gross[1::2, 1::2]) / 4, 'wolken.jpg', 3)
