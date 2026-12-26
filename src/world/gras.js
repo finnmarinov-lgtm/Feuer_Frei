@@ -190,6 +190,7 @@ void main() {
   float h1 = zufall(spot.w), h2 = zufall(spot.w * 3.7), h3 = zufall(spot.w * 9.1);
   float bunt = B.b * 2.0 - 1.0;
   float weit = distance(vec3(p.x, 0.0, p.y), cameraPosition);
+  if (B.r > 0.9 && B.g < 0.02) NICHTS
   float zelle = -1.0, liegt = 0.0;
   float fuge = step(0.0, platzInnen(p));
   if (fuge > 0.5 && platte(p) >= 0.0) NICHTS
@@ -207,7 +208,7 @@ void main() {
       zelle = art < 0.32 ? (h2 < 0.5 ? 0.0 : 1.0) : art < 0.56 ? 2.0 : art < 0.70 ? 3.0 : art < 0.88 ? 4.0 : 5.0;
       if (h3 > 0.72) zelle = h2 < 0.35 ? 2.0 : h2 < 0.6 ? 4.0 : h2 < 0.7 ? 0.0 : 15.0;
     } else if (sandig > 0.4) zelle = 8.0;
-    else if (h1 > 0.3) zelle = B.r > 0.5 ? (h2 < 0.42 ? 6.0 : h2 < 0.7 ? 7.0 : 15.0) : (h2 < 0.24 ? 5.0 : h2 < 0.36 ? 11.0 : h2 < 0.44 ? 4.0 : h2 < 0.56 ? 6.0 : 15.0);
+    else if (h1 > 0.3) zelle = B.r > 0.5 ? (h2 < 0.2 ? 6.0 : h2 < 0.32 ? 7.0 : h2 < 0.36 ? 2.0 : 15.0) : (h2 < 0.24 ? 5.0 : h2 < 0.36 ? 11.0 : h2 < 0.44 ? 4.0 : h2 < 0.47 ? 6.0 : 15.0);
   }
   if (zelle < 0.0) NICHTS
   float wuchs = da * mix(smoothstep(0.1, 0.35, B.g), 1.0, liegt);
@@ -234,6 +235,8 @@ void main() {
   float gegen = pow(max(0.0, dot(V, uSunDir)), 3.0) * (1.0 - liegt);
   float ao = mix(mix(0.5, 1.0, smoothstep(0.0, 0.45, ecke.y)), 1.0, liegt);
   vCol = (licht(n, ao, sh) + uSunColor * (sh * ecke.y * (0.12 + 0.9 * gegen))) * mix(1.0, 0.85, liegt);
+  // Ähren: im Bild hell wie Stroh in der Sonne, zwischen den Halmen fielen sie sonst als weiße Zacken auf
+  if (zelle > 5.5 && zelle < 7.5) vCol *= mix(vec3(0.40, 0.42, 0.34), vec3(0.72, 0.68, 0.60), fract(h3 * 5.3));
   // reine Grasbüschel in der Farbe der Wiese ringsum (die im Bild ist frisch grün)
   if (zelle > 14.5) vCol *= mix(wiesenFarbe(clamp(B.r + (h1 - 0.5) * 0.3, 0.0, 1.0)), A.rgb, 0.4 * (1.0 - A.a)) / vec3(0.150, 0.172, 0.062);
   ${ENDE}
@@ -275,7 +278,7 @@ void main() {
   // am Wegrand und auf nackter Erde, selten in der Wiese, nicht in der Fahrspur und kaum am Strand
   float hier = 0.12 + 0.75 * smoothstep(0.1, 0.5, A.a) + 0.5 * smoothstep(1.4, 2.0, d) * (1.0 - smoothstep(2.6, 3.6, d));
   hier *= smoothstep(0.1, 0.5, abs(d - 0.95)) * (1.0 - 0.8 * smoothstep(0.82, 0.95, B.a));
-  if (h1 > hier || (A.a < 0.05 && B.g < 0.05) || (platzInnen(p) > 0.0 && platte(p) >= 0.0)) NICHTS
+  if (h1 > hier || (B.r > 0.9 && B.g < 0.02) || (A.a < 0.05 && B.g < 0.05) || (platzInnen(p) > 0.0 && platte(p) >= 0.0)) NICHTS
   // viele kleine, wenige große (höchstens 12 cm breit)
   float r = mix(0.011, 0.058, h2 * h2 * h2) * da;
   float w = h3 * 6.2832;

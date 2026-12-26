@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { T } from './parts.js';
-import { KACHEL, PFLASTER, grasBoden, pflasterBoden } from './boden.js';
+import { KACHEL, PFLASTER, grasBoden, kaiBoden, pflasterBoden } from './boden.js';
+import { KORN } from './kai.js';
 
 // Stoffe der Arena: aus welcher Textur, wie groß gekachelt, welcher Klang bei Schritten und Treffern (MATS), und wie
 // das Material dazu aussieht. Kästen in den Karten nennen nur den Schlüssel (mat: 'plaster') und einen Farbton (tint).
@@ -11,6 +12,8 @@ export const MATS = {
   gras: { tex: 'gras', tile: KACHEL, surface: 'sand' },
   // Kalksteinplatten auf dem Dorfplatz (blender/wiese.py)
   pflaster: { tex: 'pflaster', tile: PFLASTER, surface: 'stone' },
+  // Beton und Asphalt des Hafens der Insel (kai.js)
+  kai: { tex: 'concrete_floor_worn_001', tile: KORN, surface: 'stone' },
   sandstone: { tex: 'sandstone_blocks_08', tile: 2.6, surface: 'stone' },
   plaster: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
   // Kalkputz (Insel): nur die Helligkeit des Putzes, die Farbe kommt aus tint (weiß, ocker, rosa ...)
@@ -29,6 +32,7 @@ export const MATS = {
 const STOFFE = {
   gras: grasBoden,
   pflaster: pflasterBoden,
+  kai: kaiBoden,
   glass(assets) {
     return new THREE.MeshStandardMaterial({ color: 0x151b20, roughness: 0.12, metalness: 0.2 });
   },

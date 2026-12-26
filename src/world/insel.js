@@ -426,7 +426,7 @@ function inselLayout({ B }) {
   house(B, 54, 61, 72, 79, 3.2, { n: [[3.5, 1.1, 'door']], w: [[3.5, 1.2]], e: [[3.5, 1.2]] }, { tint: C.white, shutter: C.blue, gable: 1.6 });
 
   // ===== Hafen (Süden): Kai, Lagerhalle, Container, Büro mit Dachterrasse, Steg ins Meer =====
-  B(-28, 28, 0, 0.02, 72, 98, 'concrete', { collider: 'none', tint: C.quay });
+  B(-28, 28, 0, 0.02, 72, 98, 'kai', { collider: 'none', even: true });
   house(B, -24, -6, 76, 88, 6.5, {
     n: [[9, 4, 'gate']], s: [[9, 4, 'gate']], e: [[6, 1.2, 'door']], w: [[3, 1.6, 'high'], [9, 1.6, 'high']],
   }, { mat: 'sheet', tint: T.cladDark, roof: T.roof, sheet: 1.2, ridge: 'x' });
@@ -948,7 +948,7 @@ function inselExtras(arena) {
   const spec = plantSpec(arena);
   buildFlora(arena, spec, 11);
   buildFields(arena, CROPS);
-  arena.onDetail((level) => pflasterStufe(arena._material('pflaster'), level));
+  arena.onDetail((level) => { for (const m of arena.materials) if (m.name === 'pflaster' || m.name === 'kai') pflasterStufe(m, level); });
   // fürs Radar (Büsche, Bäume, Felsen als Punkte)
   arena.floraSpec = spec;
   arena.floraStats = { bushes: spec.bushes.length, trees: spec.trees.length, rocks: spec.rocks.length };

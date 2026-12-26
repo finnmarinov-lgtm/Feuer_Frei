@@ -28,7 +28,7 @@ const WEG_MAX = 4;
 const R = 256;
 
 /** kachelbares Rauschen (Mittel 0, Streuung 1) aus mehreren Gittern mit immer mehr Zellen */
-function rauschen(seed, gitter, abfall = 0.58) {
+export function rauschen(seed, gitter, abfall = 0.58) {
   const r = seeded(seed), out = new Float32Array(R * R);
   let amp = 1;
   for (const f of gitter) {
@@ -52,7 +52,7 @@ function rauschen(seed, gitter, abfall = 0.58) {
 }
 
 /** Rauschen an der Stelle (x, z), wiederholt sich nach m Metern */
-function lies(F, x, z, m) {
+export function lies(F, x, z, m) {
   const u = (x / m + 64) * R, v = (z / m + 64) * R;
   const i = u | 0, j = v | 0, fx = u - i, fy = v - j;
   const a = (j & 255) * R, b = ((j + 1) & 255) * R, i0 = i & 255, i1 = (i + 1) & 255;
@@ -61,7 +61,7 @@ function lies(F, x, z, m) {
 }
 
 /** weicher Übergang von 0 (bei a) nach 1 (bei b); a darf größer sein als b */
-const weich = (a, b, v) => {
+export const weich = (a, b, v) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
@@ -296,6 +296,8 @@ export function bodenKarte(arena, { coast, roads, paths, fields, yards, platz = 
       for (let q = 0; q < 3; q++) A[o + q] = SRGB[Math.max(0, Math.min(4095, ((w[q] + (e[q] - w[q]) * kahl) * 4095) | 0))];
       A[o + 3] = kahl * 255;
       B[o] = dry * 255;
+      // Unter Kästen (Betonplatten, Häuser) heißt ganz trocken ohne Halme: hier liegt auch kein Stein (gras.js)
+      if (nahe === 0) B[o] = 255;
       // unter und dicht an Kästen wächst nichts
       B[o + 1] = nahe < 0.2 ? 0 : eins(halm) * 255;
       B[o + 2] = eins(bloom) * 255;

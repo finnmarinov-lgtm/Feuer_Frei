@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FARBE, KARTE } from './bodenkarte.js';
 import { BODEN_EINFACH, KACHEL, PFLASTER, PFLASTER_EINFACH, WIESE_GLSL, v3 } from './bodenglsl.js';
+import { KAI_GLSL, KORN, kaiKarte } from './kai.js';
 import { LIGHT } from './simple.js';
 
 export { KACHEL, PFLASTER };
@@ -301,6 +302,32 @@ export function pflasterBoden(assets) {
   };
   m.customProgramCacheKey = () => 'pflaster';
   m.userData.simple = { uv: `vec2(position.x, -position.z) * ${(1 / PFLASTER).toFixed(6)}`, pflaster: { uPlatten: u.uPlatten } };
+  return m;
+}
+
+/** Hafen: gemalter Beton und Asphalt (kai.js), aus der Nähe das Korn der Betontextur */
+export function kaiBoden(assets) {
+  const t = assets.textures.concrete_floor_worn_001, k = kehrwert(t.diff);
+  // Kehrwert der mittleren Helligkeit
+  const korn = (1 / (0.2126 / k.x + 0.7152 / k.y + 0.0722 / k.z)).toFixed(3);
+  const u = { uKai: { value: (assets.kai ||= kaiKarte()) }, uKaiN: { value: t.nor } };
+  const m = new THREE.MeshStandardMaterial({ name: 'kai', map: t.diff, roughness: 0.86, metalness: 0, vertexColors: true });
+  m.defines.MATT = '';
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vBoden;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBoden = position.xz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\nvarying vec2 vBoden;\nuniform sampler2D uKaiN;\n${KAI_GLSL}`)
+      .replace('#include <map_fragment>', `vec2 kUv = vec2(vBoden.x, -vBoden.y) * ${(1 / KORN).toFixed(6)};
+  diffuseColor.rgb *= kaiFarbe(vBoden, dot(texture2D(map, kUv).rgb, vec3(0.2126, 0.7152, 0.0722)) * ${korn});
+  vec2 kN = texture2D(uKaiN, kUv).rg * 2.0 - 1.0;`)
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(normal + mat3(viewMatrix) * vec3(kN.x, 0.0, -kN.y) * 0.8);');
+    mattesLicht(sh);
+  };
+  m.customProgramCacheKey = () => 'kai';
+  m.userData.simple = { korn, kai: { uKai: u.uKai } };
   return m;
 }
 

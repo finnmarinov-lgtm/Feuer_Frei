@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { SHADE, SHADE_FRAG_PARS, SHADE_VERT_PARS, SNOW_COLOR } from './shade.js';
 import { WIND, windVertex } from './wind.js';
 import { BODEN_EINFACH, KACHEL, PFLASTER, PFLASTER_EINFACH } from './bodenglsl.js';
+import { KAI_GLSL, KORN } from './kai.js';
 
 // Sparsame Oberfläche der Arena für die Grafikstufe "Sehr niedrig": Farbe aus der Textur, Sonne mit
 // Schatten und das Umgebungslicht als grobe Näherung. Sonne und Umgebungslicht rechnet schon der
@@ -104,6 +105,9 @@ ${BODEN_EINFACH}
 #ifdef SIMPLE_PFLASTER
 ${PFLASTER_EINFACH}
 #endif
+#ifdef SIMPLE_KAI
+${KAI_GLSL}
+#endif
 varying vec2 vUvS;
 varying vec3 vAmb;
 varying vec3 vSun;
@@ -125,6 +129,9 @@ void main() {
   // Dorfplatz: eigener Ton je Platte, am Rand fehlen welche (bodenglsl.js)
   float platteH;
   vec4 tex = vec4(pflasterNah(map, vec2(vUvS.x, -vUvS.y) * ${PFLASTER.toFixed(1)}, 1.0 / gl_FragCoord.w, platteH), 1.0);
+  #elif defined(SIMPLE_KAI)
+  // Hafen: gemalter Beton und Asphalt mit Fugen (kai.js)
+  vec4 tex = vec4(kaiFarbe(vec2(vUvS.x, -vUvS.y) * ${KORN.toFixed(2)}, dot(texture2D(map, vUvS).rgb, vec3(0.2126, 0.7152, 0.0722)) * SIMPLE_KAI), 1.0);
   #elif defined(SIMPLE_MAP)
   vec4 tex = texture2D(map, vUvS);
   #ifdef SIMPLE_ALPHA
@@ -175,7 +182,7 @@ export function simpleMaterial(full) {
   let m = cache.get(full);
   if (m) return m;
   const defines = {};
-  // Zusätze einzelner Materialien: boden, pflaster = Werte für Inselboden und Dorfplatz (boden.js), luma = Kalkputz
+  // Zusätze einzelner Materialien: boden, pflaster = Werte für Inselboden und Dorfplatz (boden.js), kai = Hafen, luma = Kalkputz
   const extra = full.userData.simple || {};
   if (full.map) defines.SIMPLE_MAP = '';
   // Arena: Schattierung aus der Karte von oben (shade.js)
@@ -185,6 +192,7 @@ export function simpleMaterial(full) {
   if (extra.uv) defines.SIMPLE_UV = extra.uv;
   if (full.map && extra.boden) defines.SIMPLE_BODEN = '';
   if (full.map && extra.pflaster) defines.SIMPLE_PFLASTER = '';
+  if (full.map && extra.kai) defines.SIMPLE_KAI = extra.korn;
   if (extra.laub) defines.SIMPLE_LAUB = extra.laub.toFixed(3);
   // Bäume: Attribut mit dem Anteil beim Wechsel der Feinheitsstufe
   if (extra.blende) defines.SIMPLE_BLENDE = extra.blende;
@@ -202,6 +210,7 @@ export function simpleMaterial(full) {
       map: { value: full.map },
       ...extra.boden,
       ...extra.pflaster,
+      ...extra.kai,
     },
     // Pflanzen bewegen sich im Wind wie im normalen Material (wind.js)
     vertexShader: full.userData.wind ? windVertex(VERT, full.userData.wind) : VERT,
