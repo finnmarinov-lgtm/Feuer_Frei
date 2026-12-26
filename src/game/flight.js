@@ -655,7 +655,7 @@ export class Flight {
     _v.set(-3.7, 0.4, 3.6).applyQuaternion(quat).add(pos);
     const k = 0.1 + Math.random() * 0.1;
     g.effects.dust.spawn(_v, _w.set(0, 1, 0), { color: [k, k, k], life: 2.6, size0: 1.6, size1: 6.5, alpha: 0.7 * (1.1 - health), drag: 0.3 });
-    if (health < 0.4) g.effects.sparks.spawn(_v, _w.set(0, 0.5, 0), { color: [4, 1.8, 0.5], life: 0.5, size0: 2.4, size1: 0.6, drag: 0.5 });
+    if (health < 0.4) g.effects.flames.spawn(_v, _w.set(0, 0.8, 0), { color: [1.3, 1.2, 1.1], life: 0.55, size0: 1.3, size1: 2.4, drag: 0.5 });
   }
 
   // Bomber der anderen: zeigen, solange ihr Zustand einen meldet

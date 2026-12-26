@@ -1007,7 +1007,7 @@ export class Tanks {
     fx.dust.spawn(_o, _v.set((Math.random() - 0.5) * 0.4, 1.6, (Math.random() - 0.5) * 0.4), {
       color: [k, k, k], life: t.wreck ? 3.2 : 2.2, size0: 0.9, size1: t.wreck ? 5 : 3.5, alpha: t.wreck ? 0.75 : 0.55 * (1.2 - health), drag: 0.35,
     });
-    if (t.wreck || health < 0.25) fx.sparks.spawn(_o, _v.set(0, 0.8, 0), { color: [4, 1.8, 0.5], life: 0.45, size0: 1.3, size1: 0.3, drag: 0.5 });
+    if (t.wreck || health < 0.25) fx.flames.spawn(_o, _v.set(0, 1.4, 0), { color: [1.3, 1.2, 1.1], life: 0.6, size0: 0.7, size1: 1.35, drag: 0.5 });
   }
 
   // ---------- Kamera ----------

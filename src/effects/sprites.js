@@ -10,7 +10,7 @@ import MASS from './atlas.json';
 const BASE = import.meta.env.BASE_URL + 'assets/textures/effekte/';
 
 /** Was ein Teilchen ist (bestimmt Bildfolge und Rechnung im Shader) */
-export const ART = { rauch: 0, feuerball: 1, funke: 2, splitter: 3, leuchten: 4, staub: 5 };
+export const ART = { rauch: 0, feuerball: 1, funke: 2, splitter: 3, leuchten: 4, staub: 5, flamme: 6 };
 
 // Atlas: 8 x 8 Zellen, Zeile von oben. Erste Zelle und Zahl der Bilder
 const FOLGE = { feuerball: [0, 24], ballenA: [24, 8], ballenB: [32, 8], staub: [48, 8] };
@@ -48,7 +48,7 @@ export async function atlasStufe(level) {
 /** Glut (0 bis 1) als Farbe: dunkelrot, orange, gelbweiß; dieselbe Kurve wie in blender/effekte.py */
 export const GLUT_GLSL = /* glsl */ `
 vec3 glutFarbe(float h) {
-  return vec3(2.6 * smoothstep(0.02, 0.55, h), 1.5 * smoothstep(0.16, 0.85, h), 0.9 * smoothstep(0.5, 1.05, h));
+  return vec3(2.5, 1.85, 0.5) * pow(vec3(max(h, 1e-4)), vec3(1.25, 2.1, 4.5));
 }`;
 
 /**
@@ -61,9 +61,9 @@ uniform vec3 uSunColor;
 uniform vec3 uAmb0;
 uniform vec3 uAmbY;
 vec3 rauchLicht(vec3 s) {
-  float vorn = abs(s.z) * (s.z > 0.0 ? 0.5 : 0.36);
-  float unten = max(-s.y, 0.0) * 0.5;
-  return vec3(max(s.x, 0.0), max(-s.x, 0.0), max(s.y, 0.0)) * 1.25 + vec3(vorn + unten, vorn + unten, vorn * 0.5);
+  float vorn = abs(s.z) * (s.z > 0.0 ? 0.34 : 0.24);
+  float unten = max(-s.y, 0.0) * 0.35;
+  return vec3(max(s.x, 0.0), max(-s.x, 0.0), max(s.y, 0.0)) * 0.95 + vec3(vorn + unten, vorn + unten, vorn * 0.5);
 }`;
 
 const VERT = /* glsl */ `
@@ -148,7 +148,7 @@ void main() {
     vec3 wege = heiss ? vec3(t.g, max(0.0, 0.9 - t.g), t.b) : t.rgb;
     col = vSonne * dot(wege, vWege) + vHimmel * (0.42 + 0.62 * t.b);
     // Feuerball: vFarbe gibt an, wie hell er glüht, der Qualm darin ist rußig
-    col = heiss ? col * 0.13 + glutFarbe(t.r) * vFarbe.rgb : col * vFarbe.rgb;
+    col = heiss ? col * 0.14 + glutFarbe(t.r) * vFarbe.rgb : col * vFarbe.rgb;
     a *= t.a * clamp(vArt.w, 0.0, 1.0);
   } else if (vArt.x > 2.5 && vArt.x < 3.5) {
     // Splitter: kantige Brocken, oben hell, unten dunkel
@@ -261,9 +261,10 @@ export class Sprites {
     this.alpha[i] = this.a0[i] * 0.3;
     this.hoch[i] = 0;
     this.seite[i] = Math.random() < 0.5 ? 1 : 0;
-    this.art[i] = art;
-    this.modus[i] = art === ART.feuerball ? 1 : art === ART.staub ? 2 : 0;
-    const f = art === ART.feuerball ? FOLGE.feuerball : art === ART.staub ? FOLGE.staub : Math.random() < 0.5 ? FOLGE.ballenA : FOLGE.ballenB;
+    // Flamme (brennende Wracks): kurzes Stück aus der Mitte des Feuerballs, Größe wie angegeben
+    this.art[i] = art === ART.flamme ? ART.feuerball : art;
+    this.modus[i] = art === ART.feuerball ? 1 : art === ART.staub ? 2 : art === ART.flamme ? 3 : 0;
+    const f = art === ART.feuerball || art === ART.flamme ? FOLGE.feuerball : art === ART.staub ? FOLGE.staub : Math.random() < 0.5 ? FOLGE.ballenA : FOLGE.ballenB;
     this.erste[i] = f[0];
     this.bilder[i] = f[1];
     this.bild[i] = o.start ?? 0;
@@ -303,13 +304,17 @@ export class Sprites {
         const G = MASS.feuerball.groesse, H = MASS.feuerball.mitte;
         size[i] = (G[a] + (G[b] - G[a]) * u) * this.s0[i];
         this.hoch[i] = (H[a] + (H[b] - H[a]) * u) * this.s1[i];
-        alpha[i] = this.a0[i] * Math.min(1, (1 - t) * 2.4);
+        alpha[i] = this.a0[i] * Math.min(1, (1 - t) * 2.1);
       } else if (this.modus[i] === 2) {
         // Staubstoß: Breite je Bild ebenfalls aus der Simulation, s0 ist der Maßstab
         const f = this.folge[i] = 7 * Math.sqrt(t);
         const a = Math.floor(f), B = MASS.staub;
         size[i] = (B[a] + (B[Math.min(a + 1, 7)] - B[a]) * (f - a)) * this.s0[i];
         alpha[i] = this.a0[i] * (1 - t);
+      } else if (this.modus[i] === 3) {
+        size[i] = this.s0[i] + (this.s1[i] - this.s0[i]) * t;
+        alpha[i] = this.a0[i] * (1 - t * t) * Math.min(1, t * 8 + 0.2);
+        this.folge[i] = 4 + 7.5 * t;
       } else {
         size[i] = this.s0[i] + (this.s1[i] - this.s0[i]) * Math.sqrt(t);
         alpha[i] = this.a0[i] * (1 - t) * Math.min(1, t * 12 + 0.3);

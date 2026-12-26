@@ -16,7 +16,7 @@ function randomDir(out, normal, spread) {
 // Zellen je Untergrund im Bild der Einschusslöcher (Spalte, Zeile von oben), dazu die Breite des Bildes in m
 const MARKEN = { stein: [[0, 0], [1, 0], [2, 0], [3, 0]], metall: [[0, 1], [1, 1]], holz: [[2, 1], [3, 1]], erde: [[2, 2], [3, 2], [2, 3], [3, 3]] };
 // Staubstoß je Untergrund: Maßstab, Dauer in s, Dichte
-const STOSS = { sand: [0.5, 1.05, 0.85], stone: [0.4, 0.95, 0.8], wood: [0.26, 0.7, 0.6], metal: [0.15, 0.35, 0.35] };
+const STOSS = { sand: [0.75, 1.1, 0.88], stone: [0.5, 1, 0.8], wood: [0.26, 0.7, 0.6], metal: [0.15, 0.35, 0.35] };
 const LOCH = { stone: ['stein', 0.15], metal: ['metall', 0.075], wood: ['holz', 0.13], sand: ['erde', 0.2] };
 
 const FIREWORK = [[3, 0.12, 0.06], [0.08, 0.5, 3.2], [3.4, 1.5, 0.05], [0.08, 1.9, 0.18], [2.4, 0.12, 1.7]];
@@ -33,12 +33,14 @@ export class Effects {
   constructor(scene, bilder = {}) {
     atlasTexture(bilder['effekte/atlas_klein.webp']);
     this.scene = scene;
-    // ein Topf für alle Teilchen (ein Zeichenaufruf); die vier Namen sagen nur, was entsteht
+    // ein Topf für alle Teilchen (ein Zeichenaufruf); die Namen sagen nur, was entsteht
     this.sprites = new Sprites(2200);
     const topf = (art) => ({ spawn: (p, v, o) => this.sprites.spawn(o.art ?? art, p, v, o) });
     this.sparks = topf(ART.funke);
     this.dust = topf(ART.rauch);
     this.chips = topf(ART.splitter);
+    // lodernde Flammen an Wracks und angeschossenen Fahrzeugen
+    this.flames = topf(ART.flamme);
     scene.add(this.sprites.mesh);
     // scheint an dieser Stelle die Sonne? (game.js: ein Strahl zur Sonne) Rauch im Schatten bleibt dunkler
     this.imLicht = null;
@@ -330,7 +332,7 @@ export class Effects {
     this.boomLight.color.set(0xff9a4a);
     this.boomTime = this.boomDur = 0.45 * Math.sqrt(scale);
     // größere Explosionen leuchten länger, aber kaum heller (sonst glühen die Wände orange)
-    this.boomPeak = 900 * Math.sqrt(Math.sqrt(scale));
+    this.boomPeak = 560 * Math.sqrt(Math.sqrt(scale));
     const more = Math.min(2, scale);
     // Blitz im ersten Augenblick
     _v.set(0, 0, 0);
@@ -348,16 +350,16 @@ export class Effects {
     _p.set(pos.x, unten, pos.z);
     _v.set(0, 0.12 * scale, 0);
     this.sprites.spawn(ART.feuerball, _p, _v, {
-      color: [2.7, 2.5, 2.3], life: 2.3 * dauer, size0: scale, size1: scale, dreh: (Math.random() - 0.5) * 0.3, spin: 0.16, sonne, boden, weich: 0.25 * scale,
+      color: [2.3, 2.2, 2.1], color2: [1.25, 1.2, 1.15], cool: 3.5, life: 2.6 * dauer, size0: 1.2 * scale, size1: 1.05 * scale, dreh: (Math.random() - 0.5) * 0.3, spin: 0.16, sonne, boden, weich: 0.25 * scale,
     });
     for (let i = 0; i < 4 * more; i++) {
       const w = ((i + Math.random() * 0.7) / (4 * more)) * Math.PI * 2;
       const q = (0.55 + Math.random() * 0.4) * scale;
-      const g = (0.5 + Math.random() * 0.22) * scale;
+      const g = (0.6 + Math.random() * 0.25) * scale;
       _p.set(pos.x + Math.cos(w) * q * 0.4, unten + (0.1 + Math.random() * 0.5) * scale, pos.z + Math.sin(w) * q * 0.4);
       _v.set(Math.cos(w) * q * 3.4, (0.4 + Math.random()) * scale, Math.sin(w) * q * 3.4);
       this.sprites.spawn(ART.feuerball, _p, _v, {
-        color: [2.6, 2.3, 2], life: (1.5 + Math.random() * 0.7) * dauer, size0: g, size1: g, start: Math.random() * 2, spin: 0.5, drag: 3.6, sonne, boden, weich: 0.25 * scale,
+        color: [2, 1.9, 1.8], color2: [1.2, 1.1, 1], cool: 3.5, life: (1.7 + Math.random() * 0.8) * dauer, size0: g, size1: g, start: Math.random() * 2, spin: 0.5, drag: 3.6, sonne, boden, weich: 0.25 * scale,
       });
     }
     for (let i = 0; i < 34 * more; i++) {
@@ -365,10 +367,10 @@ export class Effects {
       this.sparks.spawn(pos, _v, { color: [4, 2.5, 1.2], color2: [2.4, 0.5, 0.08], cool: 1.1, life: 0.4 + Math.random() * 0.6, size0: 0.055, size1: 0.02, gravity: 9.8, drag: 0.8, zug: 0.03 });
     }
     // Rauchsäule: steigt erst nach dem Feuer auf und wird oben heller
-    for (let i = 0; i < 8 * more; i++) {
+    for (let i = 0; i < 10 * more; i++) {
       _p.set(pos.x, unten + 0.5 * scale, pos.z);
       _v.set((Math.random() - 0.5) * 4.6, 0.8 + Math.random() * 4.2, (Math.random() - 0.5) * 4.6).multiplyScalar(scale);
-      const g = 0.1 + Math.random() * 0.12;
+      const g = 0.06 + Math.random() * 0.09;
       this.dust.spawn(_p, _v, {
         color: [g, g * 0.95, g * 0.9], color2: [g * 2.4, g * 2.3, g * 2.2], cool: 1, delay: 0.24 + Math.random() * 0.4,
         life: (2 + Math.random() * 1.4) * dauer, size0: 0.9 * scale, size1: (2.5 + Math.random() * 1.5) * scale, alpha: 0.92, gravity: -0.5, drag: 1.6, spin: 0.5, sonne, boden, weich: 0.3 * scale,

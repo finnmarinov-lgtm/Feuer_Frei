@@ -1,6 +1,6 @@
 """Bilder für Rauch, Feuer, Explosionen, Mündungsfeuer und Einschläge (Aufruf über Blender):
 
-    blender --background --factory-startup --python blender/effekte.py -- sim explosion qualm_a qualm_b flamme staub
+    blender --background --factory-startup --python blender/effekte.py -- sim explosion qualm flamme staub
     blender --background --factory-startup --python blender/effekte.py -- atlas
     blender --background --factory-startup --python blender/effekte.py -- marken
 
@@ -119,28 +119,31 @@ def sim_explosion():
     rechne('explosion', s, o, FEUERBALL)
 
 
-def sim_qualm(name, saat):
-    """dichter Rauchballen, der in sich rollt: Stöße aus der Mitte nach allen Seiten, kaum Auftrieb"""
-    s, o = szene(112, (3.0, 3.0), 44, 'q' + name, vorticity=0.3, alpha=0.0, beta=0.35, use_dissolve_smoke=False)
-    o.location.z -= 0.0
-    r = random.Random(saat)
-    for i in range(15):
-        z = 1 - 2 * (i + 0.5) / 15
+def sim_qualm():
+    """dichter, runder Rauchballen, der in sich rollt: eine Kugel voller Stöße, die durcheinander wirbeln, kaum Auftrieb"""
+    s, o = szene(80, (2.7, 2.7), 34, 'q1', vorticity=0.4, alpha=0.0, beta=0.25, use_dissolve_smoke=False)
+    r = random.Random(5)
+    for i in range(22):
+        z = 1 - 2 * (i + 0.5) / 22
         a = i * 2.39996 + r.random()
         q = (1 - z * z) ** 0.5
-        v = 2.2 + 2.6 * r.random()
-        quelle((0.22 * q * np.cos(a), 0.22 * q * np.sin(a), 1.4 + 0.22 * z), 0.13 + 0.09 * r.random(), 3 + i % 6, art='SMOKE', normal=1.4, zufall=1.2,
-               tempo=(v * q * np.cos(a), v * q * np.sin(a), v * z), dichte=1.0, hitze=0.4)
-    rechne(name, s, o, [14, 18, 22, 26, 30, 34, 38, 42])
+        weit = 0.56 * (0.35 + 0.65 * r.random() ** 0.5)
+        v = 2.6 * weit
+        w = [2.0 * (r.random() - 0.5) for _ in range(3)]
+        quelle((weit * q * np.cos(a), weit * q * np.sin(a), 1.3 + weit * z), 0.17 + 0.12 * r.random(), 2 + i % 4, art='SMOKE', normal=1.0, zufall=1.5,
+               tempo=(v * q * np.cos(a) + w[0], v * q * np.sin(a) + w[1], v * z + w[2]), dichte=1.0, hitze=0.4)
+    rechne('qualm', s, o, [6, 10, 14, 18, 22, 26, 30, 34])
 
 
 def sim_flamme():
-    s, o = szene(128, (0.8, 1.6), 76, 'f1', vorticity=0.25, alpha=0.3, beta=2.0, burning_rate=1.05, flame_smoke=0.25, flame_vorticity=0.55,
-                 flame_max_temp=2.4, flame_ignition=1.3)
+    """loderndes Feuer am Boden: kleine Quellen, Zungen, die sich nach oben verjüngen und abreißen"""
+    s, o = szene(96, (0.9, 1.6), 76, 'f1', vorticity=0.45, alpha=0.2, beta=1.5, burning_rate=2.3, flame_smoke=0.2, flame_vorticity=1.0,
+                 flame_max_temp=2.0, flame_ignition=1.2)
     r = random.Random(4)
     for i in range(6):
-        a = i * 1.047
-        quelle((0.13 * np.cos(a), 0.13 * np.sin(a), 0.03), 0.075 + 0.03 * r.random(), 0, normal=0.35, zufall=0.8, tempo=(0, 0, 0.7), dichte=0.1, glut=1.25, hitze=1.6)
+        a = i * 1.047 + 0.4 * r.random()
+        q = 0.17 if i % 2 else 0.1
+        quelle((q * np.cos(a), q * np.sin(a), 0.02), 0.06 + 0.035 * r.random(), 0, normal=0.25, zufall=1.0, tempo=(0, 0, 0.45), dichte=0.1, glut=1.0 + 0.5 * r.random(), hitze=1.4)
     rechne('flamme', s, o, list(range(36, 76)))
 
 
@@ -283,8 +286,10 @@ def atlas():
     a = np.zeros((2048, 2048, 4), np.float32)
     mass = {}
 
-    def setze(z, s, rgb, alpha, m=N):
-        a[z * N:(z + 1) * N, s:s + m] = np.concatenate([fuelle(np.stack(rgb, -1), alpha), alpha[..., None]], -1)
+    def setze(z, s, rgb, alpha, m=N, licht=True):
+        # Glut ohne Rauch wird addiert: dort muss die Farbe außen wirklich 0 sein
+        f = np.stack(rgb, -1)
+        a[z * N:(z + 1) * N, s:s + m] = np.concatenate([fuelle(f, alpha) if licht else f, alpha[..., None]], -1)
 
     # Feuerball: jede Zelle zeigt genau den Teil der Simulation, in dem etwas ist; Größe und Höhe je Bild kommen als
     # Zahlenreihe ins Spiel (so ist auch das kleine erste Bild scharf und es wird wenig Leeres gezeichnet)
@@ -309,9 +314,11 @@ def atlas():
     print('Feuerball', mass['feuerball'], flush=True)
 
     # zwei Rauchballen: alle Bilder im selben Maß, damit der Ballen nicht pumpt
-    box = (3.0, 3.0)
-    for k, name in enumerate(('qualm_a', 'qualm_b')):
-        for i, (d, _, _) in enumerate(lade(name)):
+    box = (2.7, 2.7)
+    for k in range(2):
+        for i, (d, _, _) in enumerate(lade('qualm')):
+            # der zweite Ballen ist derselbe, von der Seite gesehen
+            d = np.swapaxes(d, 1, 2)[:, :, ::-1] if k else d
             x0, x1, z0, z1 = umriss(d, box, 0.05)
             g = max(x1 - x0, z1 - z0) * 1.06
             dd = ausschnitt(d, (x0 + x1) / 2, (z0 + z1) / 2 - g / 2, g, g, (N, 128, N), box)
@@ -319,7 +326,7 @@ def atlas():
             setze(3 + k, i * N, (re, li, ob), np.clip(al * 1.05, 0, 1) * r)
 
     # Flamme: 16 Bilder, die ohne Sprung wieder von vorn anfangen (Ende und Anfang überblendet)
-    box = (0.8, 1.6)
+    box = (0.9, 1.6)
     daten = lade('flamme')
     r2 = rand(N, 128, 0.09)
     r2[-24:] = r2[N // 2]
@@ -333,7 +340,7 @@ def atlas():
         glut = np.clip(ff * 1.4, 0, 1.4) ** 1.5
         *_, gl, al = bild(ff, 9, glut, 13, detail=0.35, saat=61)
         gl = np.clip(1 - np.exp(-gl), 0, 1) * r2
-        setze(5, i * 128, (gl, gl, gl), np.clip(al * 1.1, 0, 1) * r2, 128)
+        setze(5, i * 128, (gl, gl, gl), np.clip(al * 1.1, 0, 1) * r2, 128, licht=False)
 
     # Staubstoß: der Fuß sitzt in der Mitte der unteren Kante
     box = (2.2, 2.6)
@@ -368,7 +375,7 @@ def muendung(setze, r):
     for v in range(4):
         rr = np.random.default_rng(100 + v)
         wx, wy, wz = (fbm(form, 5, 200 + v * 10 + i * 3) for i in range(3))
-        w = 0.16
+        w = 0.11
         q = (x + wx * w, y + wy * w, z + wz * w)
         # x ist die Schussrichtung, die Mündung liegt bei x = -0.7
         e = np.zeros(form, np.float32)
@@ -377,7 +384,7 @@ def muendung(setze, r):
         dreh = rr.random() * 6.28
         for i in range(n):
             a = dreh + i / n * 6.283 + rr.random() * 0.25
-            strahlen.append(((0.55 + 0.25 * rr.random(), np.cos(a), np.sin(a)), 0.62 + 0.3 * rr.random(), 0.13, 0.75))
+            strahlen.append(((0.3 + 0.3 * rr.random(), np.cos(a), np.sin(a)), 0.72 + 0.34 * rr.random(), 0.1, 1.0))
         for (rx, ry, rz), lang, dick, kraft in strahlen:
             l = (rx * rx + ry * ry + rz * rz) ** 0.5
             rx, ry, rz = rx / l, ry / l, rz / l
@@ -386,19 +393,18 @@ def muendung(setze, r):
             ab = np.sqrt(np.maximum(0, px * px + py * py + pz * pz - (t * lang) ** 2))
             breite = dick * (0.25 + 1.1 * np.clip(t, 0, 1) * (1.15 - np.clip(t, 0, 1)) * 2.2)
             e += kraft * np.clip(1 - ab / breite, 0, 1) ** 1.6 * np.clip(1 - t, 0, 1) ** 1.3 * (t > 0)
-        kern = np.clip(1 - np.sqrt((q[0] + 0.62) ** 2 + q[1] ** 2 + q[2] ** 2) / 0.26, 0, 1)
+        kern = np.clip(1 - np.sqrt((q[0] + 0.62) ** 2 + q[1] ** 2 + q[2] ** 2) / 0.17, 0, 1)
         e = e * np.clip(1 + 0.9 * fbm(form, 11, 300 + v * 5), 0.1, 2) + 2.2 * kern
         for s, sicht in ((v, e.sum(1)[::-1]), (4 + v, e.sum(2)[::-1])):
             b = zoom(zoom(sicht, 0, (np.arange(N) + 0.5) / 2 - 0.5), 1, (np.arange(N) + 0.5) / 2 - 0.5)
-            b = 1 - np.exp(-b * (0.085 if s < 4 else 0.05))
+            b = 1 - np.exp(-b * (0.12 if s < 4 else 0.085))
             b = b * r
-            setze(7, s * N, (b, b, b), np.clip(b * 1.6, 0, 1) * r)
+            setze(7, s * N, (b, b, b), np.clip(b * 1.6, 0, 1) * r, licht=False)
 
 
 def glutfarbe(h):
-    """wie im Shader (src/effects/effects.js): dunkelrot, orange, gelbweiß"""
-    s = lambda a, b: np.clip((h - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((h - a) / (b - a), 0, 1))
-    return np.stack([2.6 * s(0.02, 0.55), 1.5 * s(0.16, 0.85), 0.9 * s(0.5, 1.05)], -1)
+    """wie im Shader (src/effects/sprites.js): dunkelrot, orange, gelbweiß"""
+    return np.stack([2.5 * h ** 1.25, 1.85 * h ** 2.1, 0.5 * h ** 4.5], -1)
 
 
 def vorschau(a):
@@ -560,7 +566,7 @@ if __name__ == '__main__':
     arg = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['atlas']
     if arg[0] == 'sim':
         for n in arg[1:]:
-            {'explosion': sim_explosion, 'qualm_a': lambda: sim_qualm('qualm_a', 5), 'qualm_b': lambda: sim_qualm('qualm_b', 23), 'flamme': sim_flamme, 'staub': sim_staub}[n]()
+            {'explosion': sim_explosion, 'qualm': sim_qualm, 'flamme': sim_flamme, 'staub': sim_staub}[n]()
     elif arg[0] == 'atlas':
         atlas()
     elif arg[0] == 'marken':
