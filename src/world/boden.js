@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FARBE, KARTE } from './bodenkarte.js';
 import { BODEN_EINFACH, KACHEL, PFLASTER, PFLASTER_EINFACH, WIESE_GLSL, v3 } from './bodenglsl.js';
-import { KAI_GLSL, KORN, kaiKarte } from './kai.js';
+import { KAI, KAI_GLSL, KORN, kaiKarte, kaiWerte } from './kai.js';
 import { LIGHT } from './simple.js';
 
 export { KACHEL, PFLASTER };
@@ -305,12 +305,12 @@ export function pflasterBoden(assets) {
   return m;
 }
 
-/** Hafen: gemalter Beton und Asphalt (kai.js), aus der Nähe das Korn der Betontextur */
-export function kaiBoden(assets) {
+/** Hafen: gemalter Beton und Asphalt nach plan (kai.js: KAI, MOLE), aus der Nähe das Korn der Betontextur */
+export function kaiBoden(assets, plan = KAI) {
   const t = assets.textures.concrete_floor_worn_001, k = kehrwert(t.diff);
   // Kehrwert der mittleren Helligkeit
   const korn = (1 / (0.2126 / k.x + 0.7152 / k.y + 0.0722 / k.z)).toFixed(3);
-  const u = { uKai: { value: (assets.kai ||= kaiKarte()) }, uKaiN: { value: t.nor } };
+  const u = { uKai: { value: (plan.bild ||= kaiKarte(plan)) }, ...kaiWerte(plan), uKaiN: { value: t.nor } };
   const m = new THREE.MeshStandardMaterial({ name: 'kai', map: t.diff, roughness: 0.86, metalness: 0, vertexColors: true });
   m.defines.MATT = '';
   m.onBeforeCompile = (sh) => {
@@ -327,7 +327,7 @@ export function kaiBoden(assets) {
     mattesLicht(sh);
   };
   m.customProgramCacheKey = () => 'kai';
-  m.userData.simple = { korn, kai: { uKai: u.uKai } };
+  m.userData.simple = { korn, kai: { uKai: u.uKai, ...kaiWerte(plan) } };
   return m;
 }
 
