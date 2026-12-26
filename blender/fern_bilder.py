@@ -53,6 +53,9 @@ def dunst(A, weit, hoehe, wald=0.0, winter=False):
     t0 = np.exp(-np.maximum(weit[..., None] - 120, 0) / np.array(LUFT, np.float32))
     U = np.maximum(C - H * (1 - t0), 0.004) / t0
     berg = (weich(520, 700, weit) * a[..., 0])[..., None]
+    # am Berg ist nichts leuchtend blau: vereinzelte Rechenfehler an fernen Kanten (Schiffe und Kraene am Hafen bleiben)
+    if wald == 1:
+        U[..., 2] = np.where(berg[..., 0] > 0, np.minimum(U[..., 2], U[..., 1] * 1.3), U[..., 2])
     if wald:
         # Baeume einzeln auf hellem Fels lesen sich wie ein Tarnmuster: dichter Bestand wird geschlossen, einzelne treten zurueck
         L = hell(U)
@@ -76,6 +79,10 @@ def dunst(A, weit, hoehe, wald=0.0, winter=False):
     t = np.interp(weit, (150, 450, 750, 1050, 1500, 2100, 2800, 3800), (0.0, 0.05, 0.19, 0.27, 0.42, 0.56, 0.62, 0.66)).astype(np.float32)
     t = np.clip(t * (1.22 - 0.42 * np.clip(hoehe, 0, 1)), 0, 0.72)[..., None]
     C = U * (1 - t) + BLAU * t
+    # halb durchsichtige Raender: Farbe der Nachbarschaft, sonst blitzen dort einzelne Punkte
+    voll = weich(0.5, 0.95, a)
+    nah = wisch(C * voll, 2, 2) / np.maximum(wisch(voll, 2, 2), 1e-3)
+    C = np.where(wisch(voll, 2, 2) > 0.01, nah + (C - nah) * voll, np.minimum(C, BLAU))
     return np.concatenate([C * a, a], -1)
 
 
