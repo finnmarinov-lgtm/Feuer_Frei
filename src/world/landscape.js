@@ -15,7 +15,7 @@ import { baumTextur, baumVorlagen } from './baumvorlagen.js';
 // nichts. Gebäude sind in wenigen großen Zeichenaufrufen zusammengefasst, Bäume und Felsen sind Instanzen.
 // Die Druckwelle der Atombombe (blast) drückt Häuser und Bäume platt, wenn sie vorbeikommt.
 // Seit 22.12.2026 sieht man sie auch vom Boden aus: was näher als CLOSE steht, als echte Häuser und Bäume (near),
-// alles dahinter als Aufnahme im Himmel (world/panorama.js).
+// alles dahinter als fertiges Bild im Himmel (world/panorama.js, blender/fernsicht.py).
 // Seit 04.12.2026: Straßen, Wadis und Fluss laufen durch Täler (Vales), an den Bergen wird nichts gebaut oder
 // gemalt, und an steilen Hängen zeigt der Boden kein Luftbild (es wäre dort lang gezogen).
 
@@ -49,6 +49,7 @@ varying vec3 vBase;
 varying vec3 vLight;
 varying vec2 vXZ;
 varying float vSteep;
+varying float vY;
 void main() {
   #include <begin_vertex>
   #include <project_vertex>
@@ -59,6 +60,7 @@ void main() {
   vBase = color;
   vXZ = position.xz;
   vSteep = 1.0 - n.y;
+  vY = position.y;
 }`;
 // durchsichtig: kein Luftbild
 const CLEAR = new THREE.DataTexture(new Uint8Array(4), 1, 1);
@@ -74,12 +76,22 @@ varying vec3 vBase;
 varying vec3 vLight;
 varying vec2 vXZ;
 varying float vSteep;
+varying float vY;
 void main() {
-  float grain = texture2D(uGrain, vXZ / 34.0).r;
+  // zwei Größen, gegeneinander verdreht: sonst sieht man aus der Luft die Kacheln
+  float grain = texture2D(uGrain, vXZ / 34.0).r * (0.55 + 0.72 * texture2D(uGrain, vXZ.yx / 211.0 + 0.3).r);
   vec4 over = texture2D(uOver, (vXZ - uOverRect.xy) * uOverRect.zw);
   // an steilen Hängen wäre das Luftbild lang gezogen (Streifen): dort nur die Farbe des Geländes
   float paint = over.a * (1.0 - smoothstep(0.25, 0.45, vSteep));
-  vec3 albedo = mix(vBase, over.rgb * 1.6, paint) * grain;
+  // Felder und Wege etwas gedeckter als gemalt (sonst leuchten sie in der Sonne)
+  float grau = dot(over.rgb, vec3(0.25, 0.65, 0.1));
+  vec3 albedo = mix(vBase, mix(vec3(1.06, 1.0, 0.86) * grau, over.rgb, 0.7) * 1.55, paint) * grain;
+  if (vSteep > 0.12) {
+    // Fels: Klüfte auf der Wand abgebildet statt von oben (dort gezogen), dazu waagerechte Bänder
+    float kluft = texture2D(uGrain, vec2((vXZ.x + vXZ.y) / 190.0, vY / 120.0)).r;
+    float band = texture2D(uGrain, vec2((vXZ.x - vXZ.y) / 1900.0, vY / 74.0 + kluft * 0.09)).r;
+    albedo *= mix(1.0, (0.35 + 1.05 * kluft) * (0.42 + 0.95 * band), smoothstep(0.12, 0.34, vSteep));
+  }
   // Schnee: an steilen Felsen bleibt nichts liegen, dazwischen schaut der Boden durch, Felder und Wege bleiben aus der Luft erkennbar
   albedo = mix(albedo, ${SNOW_COLOR} * (0.7 + 0.4 * smoothstep(0.42, 0.78, grain)), uSnow * smoothstep(0.42, 0.2, vSteep + (0.6 - grain) * 0.35) * (0.96 - 0.42 * paint));
   gl_FragColor = vec4(albedo * vLight, 1.0);
@@ -137,41 +149,105 @@ function canvasTexture(w, h, draw) {
   return t;
 }
 
-/** Hauswand: ein Stockwerk mit zwei Fenstern, kachelbar */
-const facadeTexture = () => canvasTexture(128, 128, (g, w, h) => {
-  g.fillStyle = '#f2f0ec';
+/**
+ * Hauswand: 10 m breit und zwei Stockwerke hoch, kachelbar. Fenster mit Gewände, Sims und Läden, unten eine Tür;
+ * je Haus fängt das Bild woanders an, damit nicht jedes gleich aussieht.
+ */
+const facadeTexture = () => canvasTexture(1024, 512, (g, w, h) => {
+  let s = 7;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  g.fillStyle = '#efece6';
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = `rgba(60, 50, 40, ${Math.random() * 0.06})`;
-    g.fillRect(Math.random() * w, Math.random() * h, 3, 2);
+  // Putz: große helle und dunkle Wolken, Regenfahnen
+  for (let i = 0; i < 240; i++) {
+    const x = rand() * w, y = rand() * h, r = 20 + rand() * 70;
+    const f = g.createRadialGradient(x, y, 0, x, y, r);
+    const c = rand() < 0.55 ? '92, 74, 52' : '255, 250, 240';
+    f.addColorStop(0, `rgba(${c}, ${0.05 + rand() * 0.07})`);
+    f.addColorStop(1, `rgba(${c}, 0)`);
+    g.fillStyle = f;
+    for (const o of [0, -w, w]) g.fillRect(x - r + o, y - r, r * 2, r * 2);
   }
-  for (const x of [18, 78]) {
-    g.fillStyle = '#b9b3a8';
-    g.fillRect(x - 4, 34, 40, 62);
-    g.fillStyle = '#1c242c';
-    g.fillRect(x, 38, 32, 54);
-    g.fillStyle = 'rgba(150, 180, 205, 0.45)';
-    g.fillRect(x, 38, 32, 18);
-    g.fillStyle = '#8d877c';
-    g.fillRect(x + 15, 38, 2, 54);
-    g.fillRect(x - 6, 94, 44, 5);
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `rgba(70, 58, 44, ${rand() * 0.08})`;
+    g.fillRect(rand() * w, rand() * h, 2 + rand() * 3, 1 + rand() * 2);
   }
-  g.fillStyle = 'rgba(0, 0, 0, 0.14)';
-  g.fillRect(0, h - 5, w, 5);
+  const m = 102.4, H = h / 2;
+  const laden = (x, y, b, l) => {
+    g.fillStyle = '#5b6f62';
+    g.fillRect(x, y, b, l);
+    g.fillStyle = 'rgba(20, 24, 20, 0.42)';
+    for (let k = y + 6; k < y + l - 6; k += 7) g.fillRect(x + 4, k, b - 8, 2);
+    g.strokeStyle = 'rgba(20, 24, 20, 0.5)';
+    g.strokeRect(x + 1.5, y + 1.5, b - 3, l - 3);
+  };
+  for (let row = 0; row < 2; row++) {
+    const unten = row === 1, y0 = row * H;
+    for (let k = 0; k < 4; k++) {
+      const x = (k + 0.5) * (w / 4), b = 0.46 * m, tuer = unten && k === 2;
+      const top = y0 + (tuer ? 0.62 : 0.78) * m * 0.72, l = (tuer ? 2.35 : 1.4) * m * 0.72 + (tuer ? 28 : 0);
+      // Gewände aus hellem Stein, Schatten in der Laibung
+      g.fillStyle = '#d3cabb';
+      g.fillRect(x - b - 9, top - 11, b * 2 + 18, l + 18);
+      g.fillStyle = tuer ? '#5d4430' : '#1b2228';
+      g.fillRect(x - b, top, b * 2, l);
+      if (tuer) {
+        g.strokeStyle = 'rgba(20, 12, 6, 0.6)';
+        for (let i = 1; i < 6; i++) g.strokeRect(x - b + (i * b) / 3, top, 0.5, l);
+      } else {
+        const f = g.createLinearGradient(0, top, 0, top + l);
+        f.addColorStop(0, 'rgba(8, 10, 12, 0.7)');
+        f.addColorStop(0.3, 'rgba(120, 146, 168, 0.5)');
+        f.addColorStop(1, 'rgba(60, 76, 90, 0.2)');
+        g.fillStyle = f;
+        g.fillRect(x - b, top, b * 2, l);
+        g.fillStyle = '#cfc9bd';
+        g.fillRect(x - 2.5, top, 5, l);
+        g.fillRect(x - b, top + l * 0.36, b * 2, 4);
+        // Sims mit Schatten
+        g.fillRect(x - b - 13, top + l, b * 2 + 26, 9);
+        g.fillStyle = 'rgba(40, 32, 24, 0.3)';
+        g.fillRect(x - b - 13, top + l + 9, b * 2 + 26, 7);
+        if ((k + row) % 4 === 1) laden(x - b, top, b * 2, l);
+        else if ((k + row * 2) % 4 !== 3) {
+          laden(x - b * 2 - 6, top, b, l);
+          laden(x + b + 6, top, b, l);
+        }
+      }
+      g.fillStyle = 'rgba(12, 10, 8, 0.5)';
+      g.fillRect(x - b, top, b * 2, 7);
+    }
+    if (unten) {
+      // Sockel
+      g.fillStyle = 'rgba(96, 82, 66, 0.42)';
+      g.fillRect(0, h - 0.6 * m * 0.72, w, 0.6 * m * 0.72);
+      g.fillStyle = 'rgba(40, 32, 24, 0.35)';
+      g.fillRect(0, h - 0.6 * m * 0.72, w, 2);
+    }
+  }
 });
 
-/** Dachziegel: Reihen mit dunklen Fugen, leicht fleckig (eine Kachel = 2 m) */
-const roofTexture = () => canvasTexture(64, 64, (g, w, h) => {
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 260; i++) {
-    g.fillStyle = `rgba(0, 0, 0, ${Math.random() * 0.14})`;
-    g.fillRect(Math.random() * w, Math.random() * h, 4, 3);
+/** Dachziegel: Mönch und Nonne in Reihen, von Ziegel zu Ziegel andere Farbe (eine Kachel = 2 m) */
+const roofTexture = () => canvasTexture(256, 256, (g, w, h) => {
+  let s = 19;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const n = 8, z = 6, b = w / n, l = Math.ceil(h / z);
+  for (let j = 0; j < z; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = i * b, y = Math.round((j * h) / z), v = 205 + rand() * 50, t = rand() * 14;
+      const f = g.createLinearGradient(x, 0, x + b, 0);
+      const c = (k) => `rgb(${v * k}, ${(v - t) * k}, ${(v - t * 1.5) * k})`;
+      f.addColorStop(0, c(0.42));
+      f.addColorStop(0.3, c(0.95));
+      f.addColorStop(0.55, c(1));
+      f.addColorStop(0.85, c(0.7));
+      f.addColorStop(1, c(0.42));
+      g.fillStyle = f;
+      g.fillRect(x, y, b, l);
+      g.fillStyle = 'rgba(20, 8, 4, 0.5)';
+      g.fillRect(x, y + l - 5, b, 5);
+    }
   }
-  g.fillStyle = 'rgba(0, 0, 0, 0.32)';
-  for (let y = 13; y < h; y += 16) g.fillRect(0, y, w, 3);
-  g.fillStyle = 'rgba(0, 0, 0, 0.14)';
-  for (let y = 0; y < h; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < w; x += 16) g.fillRect(x, y, 2, 14);
 });
 
 /** Straße: Asphalt mit gestricheltem Mittelstreifen und dunklem Rand */
@@ -516,6 +592,7 @@ export class Landscape {
     this._freeze(this.group);
     const close = this._part((x, z) => Math.hypot(x, z) < CLOSE);
     this._nearGround();
+    this._paveRoads(K, plan.roads, this.near, CLOSE + 14);
     this._buildings(close, this.near);
     this._plants(close, this.near);
     this.setDetail();
@@ -552,17 +629,6 @@ export class Landscape {
       houses: p.houses.filter(at), specials: p.specials.filter(at), solids: p.solids.filter(at), trees: p.trees.filter(at),
       rocks: p.rocks.filter(at), piers: p.piers, ships: p.ships,
     };
-  }
-
-  /** alles ab CLOSE für die Aufnahme des Rundblicks (panorama.js entsorgt es danach) */
-  farGroup() {
-    const g = new THREE.Group();
-    const part = this._part((x, z) => Math.hypot(x, z) >= CLOSE);
-    this._buildings(part, g);
-    this._plants(part, g);
-    this._things(KIND[this.kind], part, g);
-    this._freeze(g);
-    return g;
   }
 
   // Boden rings um die Karte bis dorthin, wo die Aufnahme beginnt (unter der Karte liegt er tiefer als ihr Boden)
@@ -679,7 +745,7 @@ export class Landscape {
     return fx + fz <= 1 ? ha + (hb - ha) * fx + (hd - ha) * fz : he + (hd - he) * (1 - fx) + (hb - he) * (1 - fz);
   }
 
-  _paveRoads(K, roads) {
+  _paveRoads(K, roads, into = this.group, bis = Infinity) {
     const b = new Builder();
     const c = K.road;
     const water = (MAP.water ?? 0) - 0.3;
@@ -691,6 +757,7 @@ export class Landscape {
       const half = (pts.w ?? ROAD) / 2, lift = pts.near ? 0.37 : 0.35, edge = pts.near ? 0.3 : 12;
       for (let i = 0; i + 1 < pts.length; i++) {
         const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
+        if (Math.hypot(x0, z0) > bis) continue;
         const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1;
         len += l;
         const y0 = this.meshY(x0, z0), y1 = this.meshY(x1, z1);
@@ -725,7 +792,7 @@ export class Landscape {
     const m = new THREE.Mesh(b.geometry(), this.mats.road);
     m.name = 'Straßen';
     m.frustumCulled = false;
-    this.group.add(m);
+    into.add(m);
   }
 
   // Boden unter einem Haus: tiefste Ecke (damit nichts schwebt)
@@ -798,9 +865,13 @@ export class Landscape {
     const flat = h.roof === 'flat';
     const top = h.h + (flat ? h.par : 0);
     const wallB = h.plain ? B.solid : B.walls;
+    // Fenster nur bis zur Decke, die Brüstung des Flachdachs darüber ist glatt
+    const decke = flat ? h.h : top;
+    const los = (Math.abs(Math.round(x * 7.3 + z * 3.1)) % 4) / 4;
     const wall = (a, b, len) => {
-      const u = Math.max(1, Math.round(len / 5)), v = top / 3.4;
-      wallB.poly([T(a[0], 0, a[1]), T(b[0], 0, b[1]), T(b[0], top, b[1]), T(a[0], top, a[1])], h.wall, mid, [[0, 0], [u, 0], [u, v], [0, v]]);
+      const u = Math.max(1, Math.round(len / 5)) / 2, v = Math.max(1, Math.round(decke / 3.4)) / 2;
+      wallB.poly([T(a[0], 0, a[1]), T(b[0], 0, b[1]), T(b[0], decke, b[1]), T(a[0], decke, a[1])], h.wall, mid, [[los, 0], [los + u, 0], [los + u, v], [los, v]]);
+      if (flat) B.solid.poly([T(a[0], decke, a[1]), T(b[0], decke, b[1]), T(b[0], top, b[1]), T(a[0], top, a[1])], h.wall, mid);
     };
     wall([-W, D], [W, D], w);
     wall([W, -D], [-W, -D], w);
@@ -832,6 +903,14 @@ export class Landscape {
         R.poly([T(W + o, e, -D - o), T(-W - o, e, -D - o), T(-W - o, g, 0), T(W + o, g, 0)], h.top, mid, [[b, 0], [a, 0], [a, sl], [b, sl]]);
         B.solid.poly([T(W, Y, D), T(W, Y, -D), T(W, g, 0)], h.wall, mid);
         B.solid.poly([T(-W, Y, -D), T(-W, Y, D), T(-W, g, 0)], h.wall, mid);
+        // Traufe und Ortgang: Das Dach hat eine Kante
+        const holz = [0.24, 0.17, 0.11], k = 0.18;
+        for (const q of [1, -1]) {
+          const u = (W + o) * q, v = (D + o) * q;
+          B.solid.poly([T(-u, e - k, v), T(u, e - k, v), T(u, e, v), T(-u, e, v)], holz, mid);
+          B.solid.poly([T(u, e - k, v), T(u, g - k, 0), T(u, g, 0), T(u, e, v)], holz, mid);
+          B.solid.poly([T(u, g - k, 0), T(u, e - k, -v), T(u, e, -v), T(u, g, 0)], holz, mid);
+        }
       } else {
         const r = Math.max(0, W - D);
         const a = (-W - o) / 2, b = (W + o) / 2, q = (D + o) / 2;
@@ -840,6 +919,7 @@ export class Landscape {
         R.poly([T(W + o, e, D + o), T(W + o, e, -D - o), T(r, g, 0)], h.top, mid, [[q, 0], [-q, 0], [0, sl]]);
         R.poly([T(-W - o, e, -D - o), T(-W - o, e, D + o), T(-r, g, 0)], h.top, mid, [[q, 0], [-q, 0], [0, sl]]);
       }
+      if (!h.plain && los < 0.7) box(B.solid, T, W * (0.35 - los), D * 0.4, 0.35, 0.35, Y, g + 0.5, h.wall.map((v) => v * 0.8), mid);
       shadowH = Y + pitch * D * 0.6;
     }
     // ohne aufgemalten Schatten, wo er neben einer Kaiplatte über dem Wasser schweben würde
@@ -1059,7 +1139,6 @@ export class Landscape {
     this._empty();
     this.over?.dispose();
     this.over = null;
-    // sonst lägen Felder und Straßen der vorigen Karte auf den Inseln am Horizont (panorama.js)
     this.mats.land.uniforms.uOver.value = CLEAR;
     this.plan = null;
     this.vales = null;
