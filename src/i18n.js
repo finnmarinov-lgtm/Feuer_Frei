@@ -567,6 +567,7 @@ const EN = {
   'Extra-Slots voll': 'Extra slots full',
   'Schon im Besitz': 'Already owned',
   'Zu wenig Geld': 'Not enough money',
+  'gekauft': 'bought',
   'Haupt': 'Primary',
   'Extra': 'Extra',
 
@@ -1163,6 +1164,7 @@ const VORLAGEN = [
   // Anzeige im Spiel
   ['{n} Mitspieler ohne Verbindung', '{1} players disconnected'],
   ['Kaufzeit noch {n} s', 'Buy time: {1} s left'],
+  ['Dir fehlen {}', 'You need {1} more'],
   ['{} Schaden', '{1} damage'],
   ['{n} Schuss', '{1} rounds'],
   ['Knopf halten', 'Hold button'],

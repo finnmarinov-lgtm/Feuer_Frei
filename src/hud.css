@@ -1,0 +1,630 @@
+/* Anzeige im Spiel (Finns Wunsch vom 26.12.2026, zusammen mit menues.css): über der 3D-Welt gibt es keine Kästen,
+   sondern Schrift direkt im Bild. Weiß mit kräftigem dunklem Rand, Kartongelb für das Eigene und Gewählte, Rot nur
+   für Gefahr. Wichtiges groß (Munition, Leben), der Rest klein. Balken und Auswahl sind schlichte Striche.
+   Bögen aus Scheibenkarton gibt es nur dort, wo man anhält und liest: Kaufmenü und Statistik (Tab), am Handy auch
+   die Listen zum Antippen. Fadenkreuz, Trefferzeichen, Visiere und das rote Kästchen des Habicht sind davon ausgenommen. */
+:root {
+  --hud-schrift: 'Bahnschrift', 'DIN Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', sans-serif;
+  --tinte: #0b0908;
+  --hud-rot: #ff5a48;
+  --rand: 1px 1px 0 var(--tinte), -1px 1px 0 var(--tinte), 1px -1px 0 var(--tinte), -1px -1px 0 var(--tinte), 0 1px 4px rgba(11, 9, 8, 0.85);
+  --rand-gross: 2px 0 0 var(--tinte), -2px 0 0 var(--tinte), 0 2px 0 var(--tinte), 0 -2px 0 var(--tinte), 1.5px 1.5px 0 var(--tinte), -1.5px 1.5px 0 var(--tinte), 1.5px -1.5px 0 var(--tinte), -1.5px -1.5px 0 var(--tinte), 0 2px 7px rgba(11, 9, 8, 0.7);
+  /* Größe der Anzeige: wächst mit dem Bildschirm (das Radar liest sie in ui/radar.js mit) */
+  --g: 1;
+}
+@media (min-width: 1700px) and (min-height: 900px) { :root { --g: 1.25; } }
+@media (min-width: 2300px) and (min-height: 1250px) { :root { --g: 1.6; } }
+@media (min-width: 3400px) and (min-height: 1900px) { :root { --g: 2.4; } }
+body.touch { --g: 1; }
+
+#hud, #touch, #buymenu, #rotate-hint { --font: var(--hud-schrift); font-family: var(--hud-schrift); font-stretch: 75%; }
+#hud { position: fixed; inset: 0; pointer-events: none; color: #fff; text-shadow: var(--rand); }
+/* Tasten: kleines Etikett aus Karton, auf jedem Untergrund lesbar */
+#hud kbd { padding: 0 0.4em; border: 0; border-radius: 0; background: var(--karton-hell); color: var(--druck); font: 700 0.92em/1.3 var(--hud-schrift); font-stretch: 75%; text-shadow: none; box-shadow: 0 0 0 1.5px var(--tinte); margin-right: 0.35em; }
+/* Symbole bekommen denselben dunklen Rand wie die Schrift */
+.vital svg, .sk svg, .slot .wicon, .kill .wicon, .kill .hs, #streak-menu svg, #pings .plane-tag svg, #t-slots .wicon, .t-btn svg { overflow: visible; stroke: var(--tinte); stroke-width: 3; stroke-linejoin: round; paint-order: stroke; }
+
+/* ---------- Fadenkreuz, Treffer, Schaden, Visiere ---------- */
+#crosshair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; --gap: 5px; --len: 7px; --w: 2px; }
+#crosshair i { position: absolute; background: var(--cross); box-shadow: 0 0 0 1px rgba(0,0,0,0.55); }
+#crosshair .t, #crosshair .b { width: var(--w); height: var(--len); left: calc(var(--w) / -2); }
+#crosshair .l, #crosshair .r { height: var(--w); width: var(--len); top: calc(var(--w) / -2); }
+#crosshair .t { bottom: var(--gap); }
+#crosshair .b { top: var(--gap); }
+#crosshair .l { right: var(--gap); }
+#crosshair .r { left: var(--gap); }
+#crosshair .dot { width: 2px; height: 2px; left: -1px; top: -1px; }
+#crosshair.dot-only i:not(.dot) { display: none; }
+#crosshair.dot-only .dot { width: 6px; height: 6px; left: -3px; top: -3px; border-radius: 50%; }
+#hitmarker { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
+#hitmarker i { position: absolute; width: 2px; height: 9px; background: #fff; left: -1px; top: -4.5px; box-shadow: 0 0 2px rgba(0,0,0,0.8); }
+#hitmarker i:nth-child(1) { transform: rotate(45deg) translateY(-12px); }
+#hitmarker i:nth-child(2) { transform: rotate(135deg) translateY(-12px); }
+#hitmarker i:nth-child(3) { transform: rotate(225deg) translateY(-12px); }
+#hitmarker i:nth-child(4) { transform: rotate(315deg) translateY(-12px); }
+#hitmarker.head i { background: #ff6b4a; }
+#hitmarker.shield i { background: #7fb4ff; }
+#damage-layer { position: absolute; inset: 0; overflow: hidden; }
+.dmg { position: absolute; font-weight: 700; font-size: calc(24px * var(--g)); color: #fff; transform: translate(-50%, -50%); white-space: nowrap; }
+.dmg.head { color: var(--karton-hell); font-size: calc(30px * var(--g)); }
+.dmg.vest { color: #a9d0ff; }
+#vest-crack { position: absolute; left: calc(50% + 34px); top: calc(50% - 40px); width: 30px; height: 30px; opacity: 0; color: #a9d0ff; pointer-events: none; }
+#vest-crack svg { width: 100%; height: 100%; fill: currentColor; stroke: var(--tinte); stroke-width: 2.5; paint-order: stroke; overflow: visible; }
+#dmgdir { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; border-radius: 50%; opacity: 0; transform: translate(-50%, -50%);
+  background: conic-gradient(from -32deg, rgba(255, 50, 40, 0) 0deg, rgba(255, 50, 40, 0.9) 32deg, rgba(255, 50, 40, 0) 64deg, transparent 64deg);
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%, #000 71%, transparent 72%);
+  mask: radial-gradient(circle, transparent 62%, #000 63%, #000 71%, transparent 72%); }
+#scope { position: absolute; inset: 0; display: none; background: radial-gradient(circle at center, transparent 0, transparent calc(min(46vh, 46vw)), #000 calc(min(46vh, 46vw) + 2px)); }
+#scope.on { display: block; }
+#scope .scope-lines::before, #scope .scope-lines::after { content: ''; position: absolute; background: #000; }
+#scope .scope-lines::before { left: 0; right: 0; top: 50%; height: 1px; }
+#scope .scope-lines::after { top: 0; bottom: 0; left: 50%; width: 1px; }
+/* Optik der Raketenwerfer (ui/optik.js): der Suchkreis des Habichts gehört dann zum Fadenkreuz */
+#optic { position: absolute; inset: 0; display: none; }
+#optic.on { display: block; }
+#optic svg { position: absolute; left: 0; top: 0; }
+#hud.optic #pings .lock-ring { display: none; }
+#vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(190, 20, 10, 0.55) 100%); }
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+/* Battle Royale: außerhalb der Zone ein bläulicher Rand, der pulsiert */
+body.zone-out #hud::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, rgba(50, 100, 255, 0.5) 100%); animation: zonepulse 1.1s ease-in-out infinite alternate; }
+@keyframes zonepulse { from { opacity: 0.55; } to { opacity: 1; } }
+/* Geräusche um das Fadenkreuz (hud.sound): Bogen außen am Kreis, Zeichen innen, aufrecht */
+#sounds { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; --r: clamp(95px, 19vh, 175px); }
+#sounds .snd { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transform: rotate(var(--a, 0deg)); color: #fff; }
+#sounds .snd.shot { color: var(--karton-hell); }
+#sounds .snd.boom { color: var(--hud-rot); }
+#sounds .arc { position: absolute; left: 0; top: calc(-1 * var(--r)); width: 76px; height: 19px; transform: translate(-50%, -50%); overflow: visible; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
+#sounds .arc path { fill: none; stroke: currentColor; stroke-width: 4.4; stroke-linecap: butt; }
+#sounds .ico { position: absolute; left: 0; top: calc(-1 * var(--r) + 27px); width: 30px; height: 30px; padding: 4px; box-sizing: border-box; overflow: visible; transform: translate(-50%, -50%) rotate(calc(-1 * var(--a, 0deg))); }
+#sounds .ico path { fill: currentColor; stroke: var(--tinte); stroke-width: 3; paint-order: stroke; }
+
+/* ---------- oben: Zeit, Spielstand, Runde ---------- */
+#topbar { position: absolute; top: calc(8px * var(--g)); left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 1fr 1fr; gap: 0 calc(10px * var(--g)); align-items: baseline; }
+#topbar .timer { grid-column: 1 / -1; grid-row: 1; min-height: 1em; text-align: center; font-size: calc(48px * var(--g)); font-weight: 700; line-height: 0.96; font-variant-numeric: tabular-nums; text-shadow: var(--rand-gross); }
+#topbar .timer:empty { display: none; }
+#topbar .timer.low { color: var(--hud-rot); }
+#topbar .duel { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: calc(14px * var(--g)); }
+#topbar .duel b { font-size: calc(30px * var(--g)); font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+#topbar .duel .side { display: flex; align-items: baseline; gap: calc(9px * var(--g)); min-width: 0; font-size: calc(21px * var(--g)); font-weight: 600; white-space: nowrap; }
+#topbar .duel .side span { max-width: calc(170px * var(--g)); overflow: hidden; text-overflow: ellipsis; padding: 2px; margin: -2px; }
+#topbar .duel .me { justify-content: flex-end; color: var(--karton-hell); }
+#topbar .duel .side i { font-style: normal; font-size: calc(14px * var(--g)); letter-spacing: 1px; }
+#topbar .duel .side i:empty { display: none; }
+#topbar .duel .me i { order: -1; }
+#topbar .duel .side.t-rot { color: #ff9d8e; }
+#topbar .duel .side.t-blau { color: #a9c8ff; }
+#topbar .round, #topbar .phase { grid-row: 3; font-size: calc(16px * var(--g)); font-weight: 600; white-space: nowrap; }
+#topbar .round { justify-self: end; }
+#topbar .phase { justify-self: start; color: var(--karton-hell); }
+#topbar .targets { grid-column: 1 / -1; grid-row: 2; font-size: calc(21px * var(--g)); font-weight: 600; text-align: center; }
+
+/* ---------- links oben: Radar, Geld, Verbindung, Aufgaben ---------- */
+#radar { position: absolute; left: calc(22px * var(--g)); top: calc(18px * var(--g)); width: calc(216px * var(--g)); height: calc(150px * var(--g)); background: rgba(14, 16, 20, 0.8); outline: 2px solid var(--tinte); }
+/* beim Zielen für den Luftschlag groß (Größe setzt ui/radar.js), über allem anderen im HUD */
+#radar.big { z-index: 5; background: rgba(14, 16, 20, 0.95); outline: 4px solid var(--karton-hell); }
+#money, #buyhint, #net-status, #tasks-hud, #fps { position: absolute; left: calc(22px * var(--g)); }
+#money { top: calc(12px * var(--g)); font-size: calc(36px * var(--g)); font-weight: 700; line-height: 1; white-space: nowrap; text-shadow: var(--rand-gross); font-variant-numeric: tabular-nums; }
+#money-delta { font-size: calc(24px * var(--g)); margin-left: calc(6px * var(--g)); color: var(--karton-hell); opacity: 0; transition: opacity 0.3s; }
+#money-delta.show { opacity: 1; transition: none; }
+#money-delta.neg { color: #fff; }
+#buyhint { top: calc(54px * var(--g)); font-size: calc(18px * var(--g)); font-weight: 600; }
+#net-status { top: calc(82px * var(--g)); font-size: calc(15px * var(--g)); font-weight: 600; }
+#net-status.bad { color: var(--hud-rot); }
+#tasks-hud { top: calc(110px * var(--g)); width: calc(216px * var(--g)); display: flex; flex-direction: column; gap: calc(10px * var(--g)); }
+body.radar #money { top: calc(174px * var(--g)); }
+body.radar #buyhint { top: calc(217px * var(--g)); }
+body.radar #net-status { top: calc(245px * var(--g)); }
+body.radar #tasks-hud { top: calc(273px * var(--g)); }
+/* ohne Geld (Battle Royale, Hubschrauber, Panzer, Absprung) rücken Verbindung und Aufgaben auf */
+body.radar:is(.royale, .heli, .tank, .drop) #net-status { top: calc(174px * var(--g)); }
+body.radar.royale #tasks-hud { top: calc(202px * var(--g)); }
+.trk { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; }
+.trk b { grid-column: 1 / 3; font-size: calc(16px * var(--g)); font-weight: 700; color: var(--karton-hell); }
+.trk span { grid-column: 1 / 3; font-size: calc(15px * var(--g)); font-weight: 600; line-height: 1.15; }
+.trk em { font-style: normal; font-size: calc(14px * var(--g)); font-weight: 600; font-variant-numeric: tabular-nums; }
+#hud .trk .prog { height: calc(4px * var(--g)); border-radius: 0; background: rgba(255, 255, 255, 0.35); overflow: visible; box-shadow: 0 0 0 1.5px var(--tinte); }
+#hud .trk .prog i { background: #fff; }
+#hud .trk:is(.hot, .done) .prog i { background: var(--karton-hell); }
+.trk.hot span { color: var(--karton-hell); }
+#fps { top: 1px; font-size: 13px; }
+
+/* ---------- unten links: Leben, Weste, eigene Leben, Bombe ---------- */
+#vitals { position: absolute; left: calc(22px * var(--g)); bottom: calc(12px * var(--g)); display: flex; align-items: flex-end; gap: calc(22px * var(--g)); }
+.vital { display: flex; align-items: center; gap: calc(7px * var(--g)); font-size: calc(46px * var(--g)); font-weight: 700; line-height: 0.86; font-variant-numeric: tabular-nums; text-shadow: var(--rand-gross); white-space: nowrap; }
+.vital:first-child { font-size: calc(78px * var(--g)); }
+.vital svg { width: calc(22px * var(--g)); height: calc(22px * var(--g)); fill: #fff; flex-shrink: 0; }
+.vital:first-child svg { width: calc(28px * var(--g)); height: calc(28px * var(--g)); }
+.vital.hurt { color: var(--hud-rot); }
+.vital.hurt svg { fill: var(--hud-rot); }
+.vital.leer { opacity: 0.55; }
+#hud-helmet { font-size: calc(18px * var(--g)); font-weight: 600; text-shadow: var(--rand); }
+/* eigene Leben in dieser Runde: volle Punkte = übrig */
+.vital.lives { color: var(--karton-hell); }
+.vital.lives b { font-size: calc(26px * var(--g)); line-height: 1.3; letter-spacing: 2px; }
+.vital.lives svg, .vital.bomb svg { fill: var(--karton-hell); }
+.vital.bomb { font-size: calc(26px * var(--g)); line-height: 1.3; color: var(--karton-hell); }
+.vital.bomb svg { stroke: var(--karton-hell); stroke-width: 0; }
+.vital.broke { animation: vestBroke 0.9s ease-out; }
+@keyframes vestBroke { 0%, 40% { color: #7fb4ff; } 20%, 60% { color: var(--tinte); } }
+
+/* ---------- unten rechts: Munition, Waffenleiste, Abschussserien ---------- */
+#ammo { position: absolute; right: calc(22px * var(--g)); bottom: calc(12px * var(--g)); text-align: right; white-space: nowrap; }
+/* den Namen zeigt schon die Waffenleiste */
+#ammo .weapon-name { display: none; }
+#ammo .count { font-weight: 700; line-height: 0.86; font-variant-numeric: tabular-nums; text-shadow: var(--rand-gross); }
+#ammo .count b { font-size: calc(78px * var(--g)); font-weight: 700; }
+#ammo .count span { font-size: calc(34px * var(--g)); margin-left: calc(9px * var(--g)); font-weight: 600; }
+#ammo.empty .count b { color: var(--hud-rot); }
+#ammo.reloading .count b { opacity: 0.45; }
+/* Munitionskiste: "+N" über dem Munitionszähler */
+#ammo-gain { position: absolute; right: 0; top: calc(-30px * var(--g)); font-size: calc(28px * var(--g)); font-weight: 700; color: var(--karton-hell); opacity: 0; pointer-events: none; }
+#ammo-gain.gain { animation: ammo-gain 1.5s ease-out forwards; }
+@keyframes ammo-gain { 0% { opacity: 0; transform: translateY(8px); } 12% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
+
+/* Waffenleiste: Bildchen, Taste und Name; unter der gewählten Waffe ein dicker Strich. Leere Plätze: nur die Taste */
+#slots { position: absolute; right: calc(206px * var(--g)); bottom: calc(14px * var(--g)); display: flex; gap: calc(12px * var(--g)); align-items: flex-end; }
+.slot { position: relative; display: grid; grid-template-columns: auto auto; justify-content: center; align-items: baseline; gap: calc(3px * var(--g)) calc(5px * var(--g)); min-width: calc(54px * var(--g)); padding-bottom: calc(8px * var(--g)); font-size: calc(15px * var(--g)); font-weight: 600; line-height: 1; }
+.slot .wicon { grid-column: 1 / -1; grid-row: 1; justify-self: center; width: calc(54px * var(--g)); height: calc(23px * var(--g)); fill: #fff; }
+.slot .key { opacity: 0.8; }
+.slot .nm { white-space: nowrap; max-width: calc(80px * var(--g)); overflow: hidden; text-overflow: ellipsis; padding: 2px; margin: -2px; }
+.slot::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 0 1px var(--tinte); }
+.slot.active { color: var(--karton-hell); }
+.slot.active .wicon { fill: var(--karton-hell); }
+.slot.active .key { opacity: 1; }
+.slot.active::after { height: calc(5px * var(--g)); background: var(--karton-hell); box-shadow: 0 0 0 1.5px var(--tinte); }
+.slot.empty { min-width: calc(26px * var(--g)); opacity: 0.7; }
+/* Battle Royale: der Strich trägt die Farbe der Seltenheit, die Zahl oben rechts zählt die Granaten */
+.slot.rar::after { height: calc(3px * var(--g)); background: var(--rar); }
+.slot.rar.active::after { height: calc(7px * var(--g)); }
+.slot .cnt { position: absolute; right: calc(-3px * var(--g)); top: calc(-7px * var(--g)); font-size: calc(17px * var(--g)); font-weight: 700; }
+
+/* Abschussserien über der Munition: Symbol und darunter ein Strich, der sich mit den Abschüssen füllt */
+#special { position: absolute; right: calc(22px * var(--g)); bottom: calc(96px * var(--g)); display: flex; align-items: center; gap: calc(10px * var(--g)); font-size: calc(18px * var(--g)); font-weight: 700; }
+#special-list { display: flex; gap: calc(14px * var(--g)); }
+.sk { position: relative; display: grid; place-items: center; width: calc(30px * var(--g)); height: calc(38px * var(--g)); padding-bottom: calc(8px * var(--g)); }
+.sk svg { width: calc(26px * var(--g)); height: calc(26px * var(--g)); fill: #fff; }
+.sk::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(4px * var(--g)); background: linear-gradient(90deg, #fff var(--p, 0%), rgba(255, 255, 255, 0.3) 0); box-shadow: 0 0 0 1.5px var(--tinte); }
+.sk em { position: absolute; right: -4px; top: -6px; font-style: normal; font-size: calc(14px * var(--g)); }
+.sk em:empty { display: none; }
+.sk.ready svg { fill: var(--karton-hell); }
+.sk.ready::after { background: var(--karton-hell); }
+.sk.ready { animation: bereit 0.35s 5 alternate; }
+@keyframes bereit { to { opacity: 0.3; } }
+#special kbd { display: none; margin: 0; }
+#special.ready kbd { display: inline-block; }
+/* Liste, wenn mehrere Serien bereit sind, und die Schnellnachrichten: ohne Kasten, die Taste vorn */
+#streak-menu { position: absolute; right: calc(22px * var(--g)); bottom: calc(150px * var(--g)); width: calc(330px * var(--g)); }
+#streak-menu .head, #chat-menu .head { font-size: calc(17px * var(--g)); font-weight: 600; margin-bottom: calc(6px * var(--g)); }
+#streak-menu .row { display: grid; grid-template-columns: auto calc(26px * var(--g)) 1fr; align-items: center; gap: 0 calc(8px * var(--g)); padding: calc(6px * var(--g)) 0; font-size: calc(24px * var(--g)); line-height: 1.1; }
+#streak-menu kbd { font-size: calc(18px * var(--g)); margin: 0; }
+#streak-menu svg { width: calc(24px * var(--g)); height: calc(24px * var(--g)); fill: var(--karton-hell); }
+#streak-menu b { font-weight: 700; color: var(--karton-hell); }
+#streak-menu small { grid-column: 2 / -1; font-size: calc(15px * var(--g)); font-weight: 600; line-height: 1.2; }
+#chat-menu { position: absolute; left: calc(22px * var(--g)); bottom: calc(150px * var(--g)); display: flex; flex-direction: column; gap: calc(7px * var(--g)); font-size: calc(20px * var(--g)); font-weight: 600; }
+#chat-log { position: absolute; left: calc(22px * var(--g)); bottom: calc(100px * var(--g)); display: flex; flex-direction: column; gap: calc(3px * var(--g)); align-items: flex-start; }
+.chat { font-size: calc(18px * var(--g)); font-weight: 600; }
+.chat.mine b { color: var(--karton-hell); }
+.chat.note { font-size: calc(16px * var(--g)); }
+
+/* ---------- Abschussliste oben rechts ---------- */
+#killfeed { position: absolute; right: calc(22px * var(--g)); top: calc(14px * var(--g)); display: flex; flex-direction: column; gap: calc(7px * var(--g)); align-items: flex-end; }
+.kill { display: flex; align-items: center; gap: calc(9px * var(--g)); font-size: calc(19px * var(--g)); font-weight: 600; line-height: 1.15; animation: killIn 0.22s ease-out; }
+.kill b { font-weight: 700; white-space: nowrap; }
+.kill b.t-rot { color: #ff9d8e; }
+.kill b.t-blau { color: #a9c8ff; }
+.kill .wicon { width: calc(48px * var(--g)); height: calc(20px * var(--g)); fill: #fff; flex-shrink: 0; }
+.kill .hs { width: calc(18px * var(--g)); height: calc(18px * var(--g)); fill: #fff; flex-shrink: 0; margin-left: -3px; }
+/* eigener Abschuss oder eigener Tod: Strich am Rand */
+.kill:not(.other) { padding-right: calc(11px * var(--g)); position: relative; color: var(--karton-hell); }
+.kill:not(.other)::after { content: ''; position: absolute; right: 0; top: 0; bottom: 0; width: calc(4px * var(--g)); background: var(--karton-hell); box-shadow: 0 0 0 1.5px var(--tinte); }
+.kill:not(.other) .wicon, .kill:not(.other) .hs { fill: var(--karton-hell); }
+@keyframes killIn { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- Meldungen in der Mitte ---------- */
+#center-msg, #round-end { position: absolute; top: max(24%, calc(186px * var(--g))); left: 50%; transform: translateX(-50%); text-align: center; white-space: nowrap; }
+#center-msg { opacity: 0; transition: opacity 0.4s; }
+#center-msg.show { opacity: 1; transition: opacity 0.15s; }
+#center-msg .title { font-size: calc(56px * var(--g)); font-weight: 700; line-height: 1; text-shadow: var(--rand-gross); }
+#center-msg .sub { margin-top: calc(4px * var(--g)); font-size: calc(23px * var(--g)); font-weight: 600; }
+#round-end .title { font-size: calc(76px * var(--g)); font-weight: 700; line-height: 1; text-shadow: var(--rand-gross); }
+#round-end.win .title { color: var(--karton-hell); }
+/* gewonnen: ein Einschussloch vor dem Schriftzug wie in den Menüs */
+#round-end.win:not(.gross) .title::before { content: ''; display: inline-block; width: 0.8em; height: 0.8em; margin: 0 0.12em -0.06em -0.4em; background: var(--loch); }
+#round-end .sub { margin-top: calc(4px * var(--g)); font-size: calc(23px * var(--g)); font-weight: 600; }
+#round-end .bonus { margin-top: calc(2px * var(--g)); font-size: calc(28px * var(--g)); font-weight: 700; color: var(--karton-hell); }
+/* Sieg im Battle Royale: ganz groß, der Rest der Anzeige tritt zurück, damit man das Feuerwerk sieht */
+#round-end.gross { top: 30%; }
+#round-end.gross .title { font-size: min(150px, 17vw, 26vh); animation: siegRein 0.55s cubic-bezier(0.2, 1.5, 0.4, 1); }
+#round-end.gross .sub { margin-top: 12px; font-size: calc(28px * var(--g)); animation: siegSub 0.9s ease-out; }
+@keyframes siegRein { from { transform: scale(2.4); opacity: 0; } }
+@keyframes siegSub { 0%, 45% { opacity: 0; } }
+#hud:has(#round-end.gross:not([hidden])) > :is(#tasks-hud, #task-toast, #slots, #ammo, #vitals, #pings, #kill-note, #killfeed, #crosshair, #special) { opacity: 0; transition: opacity 0.4s; }
+/* neuer Skin, Tagesaufgabe geschafft */
+#task-toast { position: absolute; left: 50%; top: calc(118px * var(--g)); translate: -50% 0; text-align: center; white-space: nowrap; }
+#task-toast .title { font-size: calc(32px * var(--g)); font-weight: 700; line-height: 1; color: var(--karton-hell); text-shadow: var(--rand-gross); }
+#task-toast .title::before { content: ''; display: inline-block; width: 0.9em; height: 0.9em; margin: 0 0.15em -0.12em -0.4em; background: var(--loch); }
+#task-toast .sub { font-size: calc(18px * var(--g)); font-weight: 600; }
+#task-toast.show { animation: toastRein 0.3s ease-out; }
+@keyframes toastRein { from { transform: translateY(-14px); opacity: 0; } }
+/* Gefahr: Einschlag, Spähdrohne, außerhalb der Zone */
+#nuke-warn { position: absolute; left: 50%; top: 56vh; transform: translateX(-50%); display: flex; align-items: baseline; gap: calc(14px * var(--g)); font-size: calc(34px * var(--g)); font-weight: 700; white-space: nowrap; text-shadow: var(--rand-gross); }
+#nuke-warn b { min-width: 0.6em; font-size: calc(96px * var(--g)); line-height: 0.9; color: var(--hud-rot); font-variant-numeric: tabular-nums; }
+#scanned, #zone-warn { position: absolute; left: 50%; top: calc(122px * var(--g)); transform: translateX(-50%); font-size: calc(27px * var(--g)); font-weight: 700; line-height: 1.1; color: var(--hud-rot); white-space: nowrap; }
+#scanned { animation: blink 0.45s infinite alternate; }
+@keyframes blink { from { opacity: 1; } to { opacity: 0.3; } }
+/* eigener Abschuss: Name und Medaillen unter dem Fadenkreuz (hud.killNote, game/medaillen.js) */
+#kill-note { position: absolute; left: 50%; top: calc(50% + 126px * var(--g)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(9px * var(--g)); opacity: 0; transition: opacity 0.35s; pointer-events: none; }
+#kill-note.show { opacity: 1; transition: none; }
+#kill-note.show .who { animation: noteIn 0.18s ease-out; }
+#kill-note .who { font-size: calc(26px * var(--g)); font-weight: 600; line-height: 1.1; white-space: nowrap; }
+#kill-note .who b { color: var(--karton-hell); font-weight: 700; }
+#kill-note .row { display: flex; gap: calc(20px * var(--g)); }
+#kill-note .row div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: calc(16px * var(--g)); font-weight: 600; white-space: nowrap; }
+#kill-note.show .row div { animation: medalIn 0.25s ease-out backwards; }
+#kill-note.show .row div:nth-child(2) { animation-delay: 0.09s; }
+#kill-note.show .row div:nth-child(3) { animation-delay: 0.18s; }
+@keyframes noteIn { from { transform: scale(1.18); opacity: 0; } }
+@keyframes medalIn { from { transform: scale(1.7); opacity: 0; } }
+/* Medaillen sind kleine Scheiben: je schwerer, desto näher am schwarzen Spiegel */
+.medal { position: relative; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--druck); background: #cfc8bb; color: var(--druck); font-style: normal; text-shadow: none; }
+.medal svg { width: 25px; height: 25px; fill: currentColor; }
+.medal em { position: absolute; bottom: 4px; font-size: 13px; font-weight: 700; font-style: normal; line-height: 1; }
+.medal:has(em) svg { margin-top: -10px; width: 21px; height: 21px; }
+.medal.m1 { background: var(--karton); }
+.medal.m2 { background: var(--karton-hell); box-shadow: inset 0 0 0 2px var(--karton-hell), inset 0 0 0 3.5px var(--druck); }
+.medal.m3 { background: var(--druck); color: var(--karton-hell); border-color: var(--karton-hell); }
+
+/* ---------- Hinweise unten in der Mitte ---------- */
+#protect, #useprompt, #special-hint, #usebar { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 600; white-space: nowrap; text-align: center; }
+#protect { bottom: calc(112px * var(--g)); font-size: calc(20px * var(--g)); color: var(--karton-hell); }
+#useprompt, #usebar { bottom: calc(150px * var(--g)); font-size: calc(24px * var(--g)); }
+#useprompt.note { font-size: calc(20px * var(--g)); }
+#special-hint { z-index: 6; bottom: calc(150px * var(--g)); font-size: calc(20px * var(--g)); }
+#usebar { width: calc(320px * var(--g)); }
+#usebar .track { margin-top: calc(7px * var(--g)); height: calc(7px * var(--g)); background: rgba(255, 255, 255, 0.35); box-shadow: 0 0 0 2px var(--tinte); }
+#usebar .track i { display: block; height: 100%; width: 0; background: var(--karton-hell); }
+#pickup { position: absolute; left: 50%; top: calc(50% + 62px * var(--g)); transform: translateX(-50%); display: flex; align-items: baseline; gap: calc(7px * var(--g)); font-size: calc(20px * var(--g)); font-weight: 600; white-space: nowrap; pointer-events: none; }
+#pickup kbd { margin: 0; }
+#pickup.full, #pickup.wait, #pickup.item.no { opacity: 0.85; }
+#pickup .rar { font-weight: 700; }
+
+/* ---------- Zeichen an Stellen in der Welt ---------- */
+#waypoint { position: absolute; left: 0; top: 0; width: 200px; margin: -10px 0 0 -100px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: calc(17px * var(--g)); font-weight: 600; white-space: nowrap; }
+#waypoint i { width: calc(14px * var(--g)); height: calc(14px * var(--g)); transform: rotate(45deg); background: var(--karton-hell); box-shadow: 0 0 0 2px var(--tinte); }
+#waypoint.armed { color: var(--hud-rot); }
+#waypoint.armed i { background: var(--hud-rot); animation: blink 0.5s infinite alternate; }
+#name-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#name-tags .tag { position: absolute; left: 0; top: 0; font-size: calc(16px * var(--g)); font-weight: 600; white-space: nowrap; will-change: transform; }
+#name-tags .tag.t-rot { color: #ffb0a4; }
+#name-tags .tag.t-blau { color: #b5d0ff; }
+/* Markierungen der Mitspieler: Punkt mit Puls, darunter Name (oder "Gegner") und Entfernung */
+#pings { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#pings .ping { position: absolute; left: 0; top: 0; width: 200px; margin: -8px 0 0 -100px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: calc(16px * var(--g)); font-weight: 600; white-space: nowrap; --pc: 234, 211, 164; will-change: transform; }
+#pings .ping i { width: calc(14px * var(--g)); height: calc(14px * var(--g)); border-radius: 50%; background: rgb(var(--pc)); box-shadow: 0 0 0 2px var(--tinte); }
+#pings .ping.pulse i { animation: pingPulse 0.9s ease-out 3; }
+#pings .ping.foe { color: var(--hud-rot); --pc: 255, 90, 72; }
+#pings .ping.foe i { border-radius: 0; transform: rotate(45deg); }
+@keyframes pingPulse { from { box-shadow: 0 0 0 0 rgba(var(--pc), 0.85), 0 0 0 2px var(--tinte); } to { box-shadow: 0 0 0 16px rgba(var(--pc), 0), 0 0 0 2px var(--tinte); } }
+/* Bomber und Hubschrauber am Himmel: Zeichen mit Entfernung und Trefferpunkten */
+#pings .plane-tag { position: absolute; left: 0; top: 0; width: 90px; margin: 14px 0 0 -45px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: calc(17px * var(--g)); font-weight: 600; will-change: transform; }
+#pings .plane-tag.foe { color: var(--hud-rot); }
+#pings .plane-tag svg { width: calc(24px * var(--g)); height: calc(24px * var(--g)); fill: currentColor; }
+#pings .plane-tag div { width: 64px; height: 4px; background: rgba(255, 255, 255, 0.35); box-shadow: 0 0 0 1.5px var(--tinte); }
+#pings .plane-tag div i { display: block; height: 100%; width: 100%; background: currentColor; }
+/* von der eigenen Spähdrohne erfasst: rotes Zeichen über dem Gegner */
+#pings .spot { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; }
+#pings .spot i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border: 3px solid var(--hud-rot); transform: rotate(45deg); box-shadow: 0 0 0 1.5px var(--tinte), inset 0 0 0 1.5px var(--tinte); }
+/* Kästchen des Lenkraketenwerfers: zieht sich beim Aufschalten zusammen, bleibt am Ziel, solange die Rakete
+   folgt; über den Entfernungstafeln (die Schrift steht oben, die Tafel hängt unten), dunkler Saum, damit das Rot
+   auch vor hellem Himmel und Wolken steht. --u: Größe passend zum Bildschirm (hud.js) */
+#pings .lock-box { --u: 1; position: absolute; left: 0; top: 0; z-index: 3; box-sizing: border-box; width: 84px; height: 84px; translate: -50% -50%; border: calc(3px * var(--u)) solid #ff3b2e; border-radius: 2px; box-shadow: 0 0 0 calc(1.5px * var(--u)) rgba(20, 0, 0, 0.55), inset 0 0 0 calc(1.5px * var(--u)) rgba(20, 0, 0, 0.55); will-change: transform, width, height; }
+#pings .lock-box span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: calc(7px * var(--u)); font-size: calc(15px * var(--u)); font-weight: 700; color: #ffb4ab; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.8); }
+#pings .lock-box.locked { border-width: calc(4px * var(--u)); background: rgba(255, 59, 46, 0.12); }
+#pings .lock-box.locked span { color: #ff8478; }
+#pings .lock-box.chase { animation: lock-chase 0.6s ease-in-out infinite alternate; }
+@keyframes lock-chase { from { opacity: 1; } to { opacity: 0.55; } }
+#pings .lock-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 1.5px solid rgba(255, 215, 106, 0.55); border-radius: 50%; }
+
+/* ---------- Bomber, Kampfhubschrauber, Panzer, Absprung ----------
+   --fc färbt das Fadenkreuz (Visier, unverändert), --hs die Schrift: weiß, gelb zum Handeln, rot bei Gefahr */
+#flight-hud, #heli-hud, #tank-hud, #drop-hud { position: absolute; inset: 0; font-weight: 700; pointer-events: none; --fc: #8fe3a8; --hs: #fff; }
+#flight-hud.go { --fc: #58ff7a; --hs: var(--karton-hell); }
+#flight-hud.far { --fc: #ff7a5a; --hs: var(--hud-rot); }
+#flight-hud.low { --fc: #ff4a3a; --hs: var(--hud-rot); }
+#heli-hud.hot { --fc: #ff6a3a; --hs: var(--hud-rot); }
+#heli-hud.far, #heli-hud.fuel, #heli-hud.stop { --fc: #ffb13a; --hs: var(--karton-hell); }
+#tank-hud.load { --fc: #ffd27a; }
+#tank-hud.low { --fc: #ff6a3a; --hs: var(--hud-rot); }
+#drop-hud.red { --fc: #ff5a4a; }
+#drop-hud.green { --fc: #58ff7a; }
+#drop-hud.pull { --fc: #ffd27a; --hs: var(--karton-hell); }
+.fl-dot { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+#fl-aim::before { content: ''; position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 4px rgba(0, 0, 0, 0.7), inset 0 0 4px rgba(0, 0, 0, 0.5); }
+#fl-aim::after { content: ''; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+#fl-nose::before, #fl-nose::after { content: ''; position: absolute; background: var(--fc); box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); }
+#fl-nose::before { left: -11px; top: -1px; width: 22px; height: 2px; }
+#fl-nose::after { left: -1px; top: -11px; width: 2px; height: 22px; }
+.fl-sight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 34vh, rgba(0, 0, 0, 0.82) 34.3vh); }
+.fl-sight i { position: absolute; left: 50%; top: 50%; background: rgba(88, 255, 122, 0.85); }
+.fl-sight i:first-child { width: 60vh; height: 1px; margin-left: -30vh; }
+.fl-sight i:last-child { width: 1px; height: 60vh; margin-top: -30vh; }
+.hc-cross { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; --h: 0; }
+.hc-cross::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--fc) calc(var(--h) * 360deg), rgba(255, 255, 255, 0.3) 0); -webkit-mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 22px, transparent 22.5px); mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 22px, transparent 22.5px); filter: drop-shadow(0 0 1px #000); }
+.hc-cross::after { content: ''; position: absolute; left: -9px; top: -9px; right: -9px; bottom: -9px; background: linear-gradient(var(--fc), var(--fc)) 0 50% / 13px 2px no-repeat, linear-gradient(var(--fc), var(--fc)) 100% 50% / 13px 2px no-repeat, linear-gradient(var(--fc), var(--fc)) 50% 100% / 2px 13px no-repeat; }
+.hc-cross i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--fc); box-shadow: 0 0 2px #000; }
+#heli-hud.hot .hc-cross { animation: hc-hot 0.4s steps(2) infinite; }
+@keyframes hc-hot { 50% { opacity: 0.35; } }
+.hc-sight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 30vh, rgba(0, 0, 0, 0.8) 30.3vh); }
+.tk-gun { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid var(--fc); border-radius: 50%; box-shadow: 0 0 2px #000, inset 0 0 2px #000; }
+/* Ziel des Bombers: Raute mit Entfernung */
+.fl-goal { position: absolute; left: 0; top: 0; width: 120px; margin: -14px 0 0 -60px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: calc(20px * var(--g)); will-change: transform; }
+.fl-goal i { width: 20px; height: 20px; border: 3px solid var(--karton-hell); transform: rotate(45deg); box-shadow: 0 0 0 1.5px var(--tinte), inset 0 0 0 1.5px var(--tinte); }
+/* Meldung des Fluggeräts: groß oben, beim Absprung unten */
+.fl-top { position: absolute; left: 50%; top: calc(14px * var(--g)); transform: translateX(-50%); text-align: center; white-space: nowrap; }
+.fl-top b { display: block; font-size: calc(17px * var(--g)); font-weight: 600; }
+.fl-top span { display: block; font-size: calc(42px * var(--g)); line-height: 1; color: var(--hs); text-shadow: var(--rand-gross); }
+#flight-hud.low .fl-top span { animation: blink 0.3s infinite alternate; }
+.hc-state { position: absolute; left: 50%; top: calc(50% + 44px * var(--g)); transform: translateX(-50%); font-size: calc(24px * var(--g)); line-height: 1.1; color: var(--hs); white-space: nowrap; }
+.hc-state:empty { display: none; }
+/* Tempo links, Höhe und Vorrat rechts neben dem Visier */
+.fl-box { position: absolute; top: 50%; transform: translateY(-50%); line-height: 1; white-space: nowrap; }
+.fl-box.left { right: calc(50% + 200px * var(--g)); text-align: right; transform-origin: right center; }
+.fl-box.right { left: calc(50% + 200px * var(--g)); transform-origin: left center; }
+.fl-box small { display: block; font-size: calc(16px * var(--g)); font-weight: 600; }
+.fl-box b { font-size: calc(36px * var(--g)); font-variant-numeric: tabular-nums; text-shadow: var(--rand-gross); }
+/* übrige Raketen und Flares unter der Höhe */
+.fl-box.rk { top: calc(50% + 62px * var(--g)); }
+.fl-box.fx { top: calc(50% + 124px * var(--g)); }
+.fl-low { position: absolute; left: calc(22px * var(--g)); right: calc(22px * var(--g)); bottom: calc(18px * var(--g)); display: flex; justify-content: space-between; }
+/* Leiste des Panzers unten rechts (links stehen die eigenen Leben) */
+#tank-hud .fl-low { justify-content: flex-end; }
+.fl-bar { width: calc(220px * var(--g)); }
+.fl-bar.time { text-align: right; }
+.fl-bar small { font-size: calc(18px * var(--g)); font-weight: 600; }
+.fl-bar div { height: calc(8px * var(--g)); margin-top: calc(4px * var(--g)); background: rgba(255, 255, 255, 0.35); box-shadow: 0 0 0 2px var(--tinte); }
+.fl-bar i { display: block; height: 100%; width: 100%; background: #fff; }
+#tank-hud.low .fl-bar i { background: var(--hud-rot); }
+/* Steuerung, nur am Anfang */
+.fl-hint { transition: opacity 0.6s; position: absolute; left: 50%; bottom: calc(18px * var(--g)); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 540px * var(--g)); font-size: calc(17px * var(--g)); font-weight: 600; line-height: 1.55; text-align: center; text-wrap: balance; }
+.fl-hint kbd { white-space: nowrap; }
+#drop-hud .fl-top { padding-left: calc(34px * var(--g)); top: auto; bottom: calc(84px * var(--g)); }
+.dr-lamp { position: absolute; left: 0; bottom: calc(9px * var(--g)); width: calc(24px * var(--g)); height: calc(24px * var(--g)); border-radius: 50%; background: var(--fc); box-shadow: 0 0 0 2px var(--tinte), 0 0 0 4px #fff, 0 0 0 6px var(--tinte); }
+#drop-hud.green .dr-lamp, #drop-hud.pull .fl-top span { animation: blink 0.45s infinite alternate; }
+
+/* im Bomber und bei der Explosion ist am Boden nichts anzuzeigen */
+body.flying :is(#crosshair, #vitals, #ammo, #slots, #special, #money, #buyhint, #radar, #tasks-hud, #waypoint, #useprompt, #usebar, #protect, #name-tags, #pings, #scanned, #nuke-warn, #topbar, #net-status, #kill-note, #vest-crack),
+body.aerial :is(#crosshair, #vitals, #ammo, #slots, #special, #money, #buyhint, #radar, #tasks-hud, #waypoint, #useprompt, #usebar, #protect, #name-tags, #pings, #scanned, #topbar, #net-status, #spectate, #dmgdir, #scope, #optic, #vest-crack),
+body.heli :is(#crosshair, #vitals, #ammo, #slots, #special, #money, #buyhint, #tasks-hud, #waypoint, #useprompt, #usebar, #protect, #scanned, #dmgdir, #scope, #optic, #spectate),
+/* beim Anflug (game/heli.js) nur der Film: Kinobalken, keine Anzeige */
+body.cine.heli :is(#radar, #topbar, #net-status, #pings, #name-tags),
+body.drop :is(#crosshair, #vitals, #ammo, #slots, #special, #money, #buyhint, #tasks-hud, #waypoint, #useprompt, #usebar, #pickup, #protect, #scanned, #dmgdir, #scope, #optic, #spectate),
+body.tank :is(#crosshair, #ammo, #slots, #special, #money, #buyhint, #tasks-hud, #useprompt, #usebar, #scope, #optic, #pickup),
+/* Zuschauer (kam während einer laufenden Partie): nichts Eigenes anzeigen */
+body.spectator :is(#money, #buyhint, #vitals, #ammo, #slots, #special, #special-hint, #radar, #tasks-hud),
+/* Battle Royale: kein Geld und kein Kaufmenü */
+body.royale :is(#money, #buyhint),
+#hud.spectating :is(#vitals, #ammo, #special, #slots, #buyhint, #waypoint, #useprompt, #usebar, #protect, #vest-crack) { display: none !important; }
+body.cine #center-msg { top: 78%; }
+body.cine #round-end { top: auto; bottom: 11vh; }
+
+/* ---------- Kill-Cam und Zuschauen ---------- */
+#killbars i { position: absolute; left: 0; right: 0; height: 7.5vh; background: rgba(0, 0, 0, 0.82); }
+#killbars i:first-child { top: 0; }
+#killbars i:last-child { bottom: 0; }
+#spectate { position: absolute; left: 50%; bottom: 9.5vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; text-align: center; white-space: nowrap; }
+#spectate .head { display: flex; align-items: baseline; gap: calc(12px * var(--g)); font-size: calc(32px * var(--g)); font-weight: 700; line-height: 1.1; text-shadow: var(--rand-gross); }
+#spectate .head b { color: var(--karton-hell); }
+/* Lebenspunkte und Leben dessen, der einen erwischt hat */
+#spec-info { font-size: calc(24px * var(--g)); font-variant-numeric: tabular-nums; }
+#spectate .foot { display: flex; gap: calc(16px * var(--g)); font-size: calc(18px * var(--g)); font-weight: 600; }
+
+/* ---------- Statistik (Tab): ein Bogen, links angeschlagen, die Welt bleibt rechts zu sehen ---------- */
+#stats-panel { position: absolute; z-index: 4; left: 0; top: 0; bottom: 0; width: min(calc(460px * var(--g)), 100vw); padding: calc(34px * var(--g)) calc(36px * var(--g)); border-right: 6px solid var(--druck); color: var(--druck); text-shadow: none; font-size: calc(21px * var(--g));
+  background: var(--karton) var(--ringe) no-repeat left calc(-70px * var(--g)) bottom calc(-280px * var(--g)) / calc(440px * var(--g)); }
+#stats-panel:has(.royale-board) { background-image: none; }
+#stats-panel h3 { margin: 0 0 calc(14px * var(--g)); padding-bottom: calc(10px * var(--g)); border-bottom: 3px solid var(--druck); font-size: calc(36px * var(--g)); font-weight: 700; line-height: 1; }
+#stats-panel .row { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; padding: calc(6px * var(--g)) 0; border-bottom: 1px solid var(--linie); }
+#stats-panel .row span { color: var(--druck-matt); }
+#stats-panel .row b { font-size: calc(25px * var(--g)); font-variant-numeric: tabular-nums; text-align: right; }
+#stats-panel .board { width: 100%; margin: 0 0 calc(10px * var(--g)); border-collapse: collapse; font-size: inherit; line-height: 1.15; }
+#stats-panel .board th { padding: calc(8px * var(--g)) calc(6px * var(--g)) calc(3px * var(--g)) 0; font-size: calc(16px * var(--g)); font-weight: 400; color: var(--druck-matt); text-align: left; }
+#stats-panel .board th.tname { font-size: calc(24px * var(--g)); font-weight: 700; color: var(--druck); }
+#stats-panel .board .t-rot th.tname { color: var(--rot); }
+#stats-panel .board .t-blau th.tname { color: #213f78; }
+#stats-panel .board td { padding: calc(4px * var(--g)) calc(6px * var(--g)) calc(4px * var(--g)) 0; border-top: 1px solid var(--linie); font-weight: 600; white-space: nowrap; }
+#stats-panel .board :is(td, th).n { text-align: right; font-variant-numeric: tabular-nums; }
+#stats-panel .board tr.me td { color: var(--druck); font-weight: 700; }
+/* die eigene Zeile ist die getroffene */
+#stats-panel .board tr.me td:not(.n)::before { content: ''; display: inline-block; width: 1.2em; height: 1.2em; margin: 0 0.15em -0.28em -0.15em; background: var(--loch); }
+#stats-panel .board tr.dead td { opacity: 0.62; }
+#stats-panel .board td small { margin-left: 6px; font-size: 0.75em; font-weight: 400; color: var(--druck-matt); }
+#stats-panel .royale-board :is(td, th).n:first-child { width: 2.6em; text-align: left; }
+
+/* ---------- Kaufmenü: ein Bogen Preisliste, zwei Spalten, gekauft = Einschussloch ---------- */
+#buymenu { position: fixed; left: 0; top: 0; bottom: 0; width: min(calc(850px * var(--g)), 100vw); overflow: auto; padding: calc(24px * var(--g)) calc(34px * var(--g)) calc(18px * var(--g)) calc(40px * var(--g)); border-right: 6px solid var(--druck); background: var(--karton); color: var(--druck); font-size: calc(17px * var(--g)); }
+.buy-head { display: flex; align-items: baseline; gap: calc(26px * var(--g)); margin-bottom: calc(8px * var(--g)); }
+.buy-head h2 { margin: 0; font-size: calc(58px * var(--g)); font-weight: 700; line-height: 1; letter-spacing: -0.5px; }
+.buy-money { font-size: calc(38px * var(--g)); font-weight: 700; font-variant-numeric: tabular-nums; }
+.buy-time { flex: 1; font-size: calc(20px * var(--g)); color: var(--druck-matt); }
+.buy-head .close { align-self: center; width: calc(44px * var(--g)); height: calc(44px * var(--g)); padding: 0; border: 3px solid var(--druck); border-radius: 0; background: none; color: var(--druck); font-size: calc(20px * var(--g)); cursor: pointer; }
+.buy-head .close:hover { background: var(--druck); color: var(--karton); }
+.buy-grid { columns: 2; column-gap: calc(38px * var(--g)); }
+.buy-col { break-inside: avoid; padding-top: calc(8px * var(--g)); }
+.buy-col:nth-child(4) { break-before: column; }
+.buy-col h3 { margin: 0; padding-bottom: calc(3px * var(--g)); border-bottom: 3px solid var(--druck); font-size: calc(24px * var(--g)); font-weight: 700; line-height: 1.1; }
+.buy-hint { float: right; margin-top: calc(-24px * var(--g)); font-size: calc(15px * var(--g)); color: var(--druck-matt); }
+.buy-item { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: calc(12px * var(--g)); width: 100%; padding: calc(4px * var(--g)) 0 calc(5px * var(--g)) calc(30px * var(--g)); border: 0; border-bottom: 1px solid var(--linie); border-radius: 0; background: none; color: var(--druck); font: 400 calc(16px * var(--g))/1.2 var(--hud-schrift); font-stretch: 75%; text-align: left; cursor: pointer; }
+.buy-item .n, .buy-item .p { font-size: calc(24px * var(--g)); font-weight: 700; line-height: 1.1; }
+.buy-item .p { text-align: right; font-variant-numeric: tabular-nums; }
+.buy-item .t, .buy-item .stat { grid-column: 1; color: var(--druck-matt); }
+.buy-item .stat { font-variant-numeric: tabular-nums; }
+.buy-item .t:has(+ .p + .stat:empty) { grid-row: 2; }
+.buy-item .why { grid-column: 2; grid-row: 2 / span 2; max-width: calc(150px * var(--g)); text-align: right; font-weight: 700; color: var(--rot); }
+.buy-item:hover, .buy-item:focus-visible { background: rgba(25, 21, 16, 0.1); outline: none; box-shadow: inset 5px 0 0 var(--druck); }
+.buy-item.owned::before { content: ''; position: absolute; left: calc(-1px * var(--g)); top: calc(4px * var(--g)); width: calc(28px * var(--g)); height: calc(28px * var(--g)); background: var(--loch); }
+.buy-item.owned .why { color: var(--druck); }
+/* zu teuer oder gesperrt: blass, der Grund bleibt kräftig */
+.buy-item.blocked { cursor: default; }
+.buy-item.blocked :is(.n, .p, .t, .stat) { opacity: 0.55; }
+.buy-foot { margin-top: calc(10px * var(--g)); font-size: calc(16px * var(--g)); color: var(--druck-matt); }
+#buymenu kbd { padding: 0 0.4em; border: 2px solid var(--druck); border-radius: 0; background: none; color: var(--druck); font: 700 0.95em/1.2 var(--hud-schrift); font-stretch: 75%; }
+#buymenu .close:focus-visible { outline: 3px solid var(--rot); outline-offset: 2px; }
+
+/* ---------- Touch-Steuerung (Handy) ----------
+   Knöpfe: runde Scheiben mit dunklem Rand, weiße Zeichen; gedrückt = Karton. Lage und Größe wie bisher */
+body.touch { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
+#touch { position: fixed; inset: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
+#t-look { position: absolute; inset: 0; }
+#t-move { position: absolute; left: 0; bottom: 0; width: 42%; height: 74%; }
+#t-stick { position: fixed; left: 34px; bottom: 30px; width: 108px; height: 108px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--tinte), inset 0 0 0 2px var(--tinte); opacity: 0.55; pointer-events: none; }
+#t-stick.active { left: 0; top: 0; bottom: auto; opacity: 1; }
+#t-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--tinte); opacity: 0.85; }
+#t-stick.sprint #t-knob { background: var(--karton-hell); }
+#t-stick.sprint::after { content: 'Sprint'; position: absolute; left: 50%; top: -26px; transform: translateX(-50%); font: 700 16px var(--hud-schrift); font-stretch: 75%; color: var(--karton-hell); text-shadow: var(--rand); }
+.t-btn { position: absolute; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 2px var(--tinte); background: rgba(11, 9, 8, 0.4); color: #fff; font: 700 17px var(--hud-schrift); font-stretch: 75%; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.t-btn svg { width: 52%; height: 52%; fill: currentColor; stroke-width: 0; }
+.t-btn.on { background: var(--karton-hell); border-color: var(--karton-hell); color: var(--druck); }
+.t-fire { right: 30px; bottom: 58px; width: 92px; height: 92px; border-width: 3px; background: rgba(171, 33, 24, 0.6); }
+.t-fire.on { background: var(--rot); border-color: #fff; color: #fff; }
+.t-aim { right: 136px; bottom: 112px; width: 62px; height: 62px; }
+.t-jump { right: 136px; bottom: 30px; width: 62px; height: 62px; }
+.t-crouch { right: 210px; bottom: 16px; width: 52px; height: 52px; }
+.t-reload { right: 210px; bottom: 84px; width: 52px; height: 52px; }
+/* Raketen im Kampfhubschrauber: an der Stelle des Nachladeknopfs */
+.t-rocket { display: none; right: 210px; bottom: 84px; width: 52px; height: 52px; }
+body.heli .t-rocket { display: grid; }
+/* Täuschkörper im Kampfhubschrauber: an der Stelle des Serien-Knopfs */
+.t-flare { display: none; right: 44px; bottom: 170px; width: 56px; height: 56px; }
+body.heli .t-flare { display: grid; }
+#t-special-icon { display: grid; place-items: center; width: 100%; height: 100%; }
+/* der Rand füllt sich mit den Abschüssen, bereit = ganz Karton */
+.t-special { right: 44px; bottom: 170px; width: 60px; height: 60px; border: 0; background: radial-gradient(circle, rgba(11, 9, 8, 0.62) 0 24px, rgba(11, 9, 8, 0) 24.5px), conic-gradient(var(--karton-hell) var(--k, 0deg), rgba(255, 255, 255, 0.35) 0); }
+.t-special.ready { background: var(--karton-hell); color: var(--druck); animation: bereit 0.35s 5 alternate; }
+.t-special.on { background: #fff; color: var(--druck); }
+.t-use { right: 118px; bottom: 196px; width: auto; height: 48px; padding: 0 18px; border: 0; border-radius: 0; background: var(--rot); font-size: 21px; }
+.t-use.on { background: var(--druck); }
+.t-buy { left: 14px; top: 104px; width: auto; height: 40px; padding: 0 14px; border: 0; border-radius: 0; background: var(--karton-hell); color: var(--druck); font-size: 20px; }
+.t-chat { left: 14px; top: 152px; width: 42px; height: 42px; }
+.t-pause { right: 10px; top: 8px; width: 42px; height: 42px; }
+.t-scores { right: 60px; top: 8px; width: 42px; height: 42px; }
+.t-ping { right: 110px; top: 8px; width: 42px; height: 42px; }
+/* Waffenleiste nur zwischen Stick und Ducken-/Nachladen-Knopf; gekürzt werden zuerst die langen Granatennamen
+   (Fächer ab 4), nicht "Messer" oder die Waffen */
+#t-slots { position: absolute; left: 150px; right: 272px; bottom: 6px; display: flex; justify-content: center; gap: 6px; }
+#t-slots button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; max-width: 104px; min-height: 42px; padding: 2px 6px 8px; border: 0; background: none; color: #fff; font: 600 14px/1.1 var(--hud-schrift); font-stretch: 75%; text-shadow: var(--rand); touch-action: none; }
+#t-slots button .wicon { width: 44px; height: 18px; fill: currentColor; flex-shrink: 0; }
+#t-slots button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+#t-slots button::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 2px; height: 2px; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 0 1px var(--tinte); }
+#t-slots button.on { color: var(--karton-hell); }
+#t-slots button.on::after { bottom: 1px; height: 4px; background: var(--karton-hell); }
+#t-slots button:not([data-slot="1"]):not([data-slot="2"]):not([data-slot="3"]) { max-width: 86px; }
+#t-slots button:is([data-slot="1"], [data-slot="2"], [data-slot="3"]) { flex-shrink: 0.2; }
+/* was in Fahrzeugen und im Film keinen Sinn hat */
+body.cine :is(.t-rocket, .t-flare, .t-fire, .t-aim, #t-move),
+body.heli :is(.t-reload, .t-special, .t-use, .t-buy, .t-chat, .t-ping, #t-slots),
+body.tank :is(.t-reload, .t-special, .t-buy, .t-ping, #t-slots, .t-jump, .t-crouch),
+body.aerial :is(.t-jump, .t-crouch, .t-reload, .t-special, .t-use, .t-buy, .t-chat, .t-ping, #t-slots),
+/* beim Absprung bleiben Stick (gleiten), Wischen (umsehen) und der Sprung-Knopf (springen, Fallschirm) */
+body.drop :is(.t-fire, .t-aim, .t-crouch, .t-reload, .t-special, .t-use, .t-buy, .t-chat, .t-ping, .t-rocket, .t-flare, #t-slots) { display: none !important; }
+
+/* Anzeige auf dem Touchscreen: kleiner und um Stick und Knöpfe herum */
+body.touch :is(#buyhint, #slots, #special) { display: none !important; }
+body.touch #radar { left: 14px; top: 8px; transform: scale(0.55); transform-origin: top left; }
+body.touch #radar.big { transform: none; }
+body.touch #money { left: 14px; top: 8px; transform: scale(0.72); transform-origin: top left; }
+/* Leben, Weste, eigene Leben und Bombe in höchstens zwei Reihen neben dem Radar */
+body.touch #vitals { left: 14px; top: 40px; bottom: auto; transform: scale(0.55); transform-origin: top left; flex-wrap: wrap; max-width: 272px; gap: 6px 22px; }
+body.touch.radar #money { left: 142px; top: 8px; }
+body.touch.radar #vitals { left: 142px; top: 40px; }
+body.touch #net-status, body.touch.radar:is(.royale, .heli, .tank, .drop) #net-status { left: 14px; top: 200px; transform: scale(0.85); transform-origin: top left; }
+body.touch #tasks-hud, body.touch.radar #tasks-hud { left: 50%; top: 92px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+body.touch #topbar { top: 4px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+body.touch #topbar .duel .side span { max-width: 120px; }
+body.touch #killfeed { top: 58px; right: 10px; transform: scale(0.75); transform-origin: top right; }
+body.touch #ammo { right: auto; left: 50%; bottom: 54px; transform: translateX(-50%) scale(0.62); transform-origin: bottom center; }
+body.touch #chat-log { left: 14px; bottom: auto; top: 226px; transform: scale(0.8); transform-origin: top left; }
+/* Listen zum Antippen: hier als Bogen, weil darunter die Knöpfe liegen */
+body.touch :is(#chat-menu, #streak-menu) { z-index: 6; pointer-events: auto; padding: 10px 14px; background: var(--karton); color: var(--druck); text-shadow: none; border-left: 5px solid var(--druck); }
+body.touch #chat-menu { left: 104px; bottom: 8px; gap: 0; }
+body.touch #chat-menu div[data-chat] { padding: 7px 4px; border-top: 1px solid var(--linie); }
+body.touch #chat-menu kbd { display: none; }
+body.touch #streak-menu { right: 110px; top: 52px; bottom: auto; width: 270px; }
+body.touch #streak-menu .row { grid-template-columns: 26px 1fr; min-height: 44px; padding: 6px 0; font-size: 22px; border-top: 1px solid var(--linie); }
+body.touch #streak-menu svg { fill: var(--druck); stroke-width: 0; }
+body.touch #streak-menu b { color: var(--druck); }
+/* Rundenmeldungen unter der Anzeigetafel; die Aufgaben darunter so lange ausblenden */
+body.touch :is(#center-msg, #round-end) { top: 92px; transform: translateX(-50%) scale(0.62); transform-origin: top center; }
+body.touch #round-end.gross { top: 24%; transform: translateX(-50%); }
+body.touch:has(#center-msg.show, #round-end:not([hidden]), #scanned:not([hidden]), #zone-warn:not([hidden])) #tasks-hud { visibility: hidden; }
+body.touch #task-toast { top: 22%; transform: scale(0.75); transform-origin: top center; }
+body.touch #nuke-warn { top: 54vh; transform: translateX(-50%) scale(0.62); transform-origin: top center; }
+body.touch :is(#scanned, #zone-warn) { top: 88px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+body.touch :is(#protect, #useprompt, #usebar, #special-hint) { bottom: 110px; transform: translateX(-50%) scale(0.78); transform-origin: bottom center; }
+body.touch #protect { bottom: 146px; }
+body.touch #spectate { bottom: 12vh; transform: translateX(-50%) scale(0.72); transform-origin: bottom center; }
+body.touch #kill-note { top: calc(50% + 24px); transform: translateX(-50%) scale(0.72); transform-origin: top center; gap: 3px; }
+body.touch #kill-note .row span { display: none; }
+body.touch #pickup { top: calc(50% + 40px); transform: translateX(-50%) scale(0.85); }
+body.touch .fl-top { top: 6px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+body.touch #drop-hud .fl-top { top: auto; bottom: 38px; transform-origin: bottom center; }
+body.touch .fl-box { transform: translateY(-50%) scale(0.72); }
+body.touch .fl-box.left { right: calc(50% + 120px); }
+body.touch .fl-box.right { left: calc(50% + 120px); }
+/* rechts liegen dort die Knöpfe: Raketen und Flares unter das Tempo */
+body.touch .fl-box:is(.rk, .fx) { left: auto; right: calc(50% + 120px); text-align: right; transform-origin: right center; }
+body.touch .fl-box.rk { top: calc(50% + 44px); }
+body.touch .fl-box.fx { top: calc(50% + 88px); }
+body.touch .fl-low { left: 14px; right: auto; top: 10px; bottom: auto; flex-direction: column; gap: 8px; transform: scale(0.66); transform-origin: top left; }
+body.touch .fl-bar.time { text-align: left; }
+/* unter dem Radar (unten links und rechts liegen Stick und Knöpfe, oben in der Mitte der Spielstand) */
+body.touch .hc-low { top: 98px; transform: scale(0.6); }
+body.touch .hc-cross { transform: scale(0.85); }
+body.touch .hc-state { transform: translateX(-50%) scale(0.8); }
+body.touch .fl-hint { bottom: 6px; max-width: calc((100vw - 440px) / 0.78); transform: translateX(calc(-50% - 60px)) scale(0.78); transform-origin: bottom center; font-size: 16px; }
+body.touch #drop-hud .fl-hint { max-width: calc((100vw - 400px) / 0.78); transform: translateX(-50%) scale(0.78); }
+body.touch #stats-panel { width: min(400px, 60vw); padding: 14px 18px 10px 20px; font-size: 16px; background-image: none; }
+body.touch #stats-panel h3 { margin-bottom: 6px; padding-bottom: 5px; font-size: 25px; }
+body.touch #stats-panel .row { padding: 4px 0; }
+body.touch #stats-panel .row b { font-size: 19px; }
+body.touch #stats-panel .board th { padding-top: 4px; font-size: 14px; }
+body.touch #stats-panel .board th.tname { font-size: 19px; }
+body.touch #stats-panel .board td { padding-block: 2px; }
+body.touch #buymenu { padding: 10px 16px 10px 18px; }
+body.touch .buy-head { position: sticky; top: -10px; z-index: 1; margin: 0 0 4px; padding: 4px 0; background: var(--karton); }
+body.touch .buy-head h2 { font-size: 34px; }
+body.touch .buy-money { font-size: 28px; }
+body.touch .buy-time { font-size: 17px; }
+body.touch .buy-grid { column-gap: 24px; }
+body.touch .buy-item { min-height: 48px; }
+body.touch .buy-foot { display: none; }
+/* schmale Handys quer (z. B. Galaxy S7, 640 px): Radar, Geld, Leben und Tafel enger */
+@media (max-width: 700px) {
+  body.touch #radar { transform: scale(0.45); }
+  body.touch.radar #money { left: 120px; transform: scale(0.6); }
+  body.touch.radar #vitals { left: 120px; top: 34px; transform: scale(0.44); }
+  body.touch #topbar { transform: translateX(-50%) scale(0.58); }
+  body.touch #topbar .duel .side span { max-width: 100px; }
+  body.touch #t-slots { left: 144px; right: 266px; gap: 2px; }
+  body.touch #t-slots button { padding-inline: 4px; }
+  body.touch #stats-panel { width: 62vw; font-size: 15px; }
+}
+/* Abschussliste am Handy: nur so viele Zeilen, wie über den Serien- bzw. Bombe-Knopf passen (neue stehen oben) */
+@media (max-height: 430px) { body.touch #killfeed .kill:nth-child(n+5) { display: none; } }
+@media (max-height: 404px) { body.touch #killfeed .kill:nth-child(n+4) { display: none; } }
+@media (max-height: 379px) { body.touch #killfeed .kill:nth-child(n+3) { display: none; } }
+@media (max-height: 353px) { body.touch #killfeed .kill:nth-child(n+2) { display: none; } }
+@media (max-height: 340px) { body.touch #killfeed { top: 54px; transform: scale(0.65); } }
+/* niedrig: bei vielen Spielern nur die Tabelle */
+@media (max-height: 430px) { body.touch #stats-panel:has(.royale-board) { font-size: 14px; line-height: 1.05; } body.touch #stats-panel:has(.royale-board) .row { display: none; } }
+
+/* Handy hochkant: Bitte drehen */
+#rotate-hint { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; background: var(--karton); color: var(--druck); text-align: center; }
+#rotate-hint b { font-size: 34px; line-height: 1.05; }
+#rotate-hint span { font-size: 19px; color: var(--druck-matt); }
+#rotate-hint .phone { width: 44px; height: 72px; margin-bottom: 8px; border: 4px solid var(--druck); border-radius: 6px; animation: turn 1.6s ease-in-out infinite; }
+@keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  #round-end.gross :is(.title, .sub), .sk.ready, .t-special.ready, #scanned, #waypoint.armed i, #kill-note .who, #kill-note .row div, .kill, #task-toast.show, #flight-hud.low .fl-top span, .dr-lamp, #drop-hud.pull .fl-top span, #rotate-hint .phone { animation: none !important; }
+}

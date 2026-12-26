@@ -115,7 +115,7 @@ export class Hud {
       this.tasksT = 0;
       if (a.fresh) this._toastText('Tagesaufgabe geschafft!', `${a.text} · +${a.coins} Münzen`);
     });
-    // Abschussserien: je ein Symbol mit Ring (Fortschritt), das leuchtet, wenn sie bereit ist
+    // Abschussserien: je ein Symbol mit Strich (Fortschritt), gelb, sobald sie bereit ist
     this.el.specialList.innerHTML = STREAK_IDS.map((id) => `<span class="sk" data-id="${id}" title="${STREAKS[id].name}">${streakIcon(id)}<em data-roh></em></span>`).join('');
     this.streakEls = [...this.el.specialList.children];
     this.streaksOpen = false;
@@ -922,7 +922,7 @@ export class Hud {
   }
 
   // Waffenleiste unten rechts (Finns Wunsch: „nach unten“ und „so ähnlich wie in Fortnite“):
-  // je Platz die Taste, ein Bildchen und der Name, der gewählte Platz steht etwas höher
+  // je Platz ein Bildchen, die Taste und der Name, unter dem gewählten ein dicker Strich
   onWeaponChange() {
     const g = this.g;
     const inv = g.weapons.inv;
@@ -946,7 +946,7 @@ export class Hud {
     this.el.weapon.textContent = this.g.weaponName(w.def);
     const hasAmmo = !!w.def.mag;
     this.el.mag.textContent = hasAmmo ? w.mag : (w.count ?? 1) > 1 ? `×${w.count}` : '';
-    this.el.reserve.textContent = hasAmmo ? `/ ${w.reserve}` : '';
+    this.el.reserve.textContent = hasAmmo ? w.reserve : '';
     this.el.ammo.classList.toggle('empty', hasAmmo && w.mag === 0);
   }
 
@@ -1360,7 +1360,7 @@ export class Hud {
     this._show(el.waypoint, visible);
   }
 
-  // Abschussserien: Ring für jede Serie, die man gerade sammelt (in einer Partie die aus der Ausrüstung, im
+  // Abschussserien: Strich unter jeder Serie, die man gerade sammelt (in einer Partie die aus der Ausrüstung, im
   // Training alle), füllt sich mit den Abschüssen und leuchtet, wenn sie bereit ist. Dazu der Hinweis beim
   // Zielen für den Luftschlag
   _special(m) {
@@ -1373,7 +1373,7 @@ export class Hud {
       this._show(e, ids.includes(id));
       any ||= ready;
       const k = ready ? 1 : ids.includes(id) ? Math.min(1, m.streak / m.needFor(id)) : 0;
-      this._setVar(e, '--k', `${Math.round(k * 360)}deg`);
+      this._setVar(e, '--p', `${Math.round(k * 100)}%`);
       if (e._ready !== ready) {
         e._ready = ready;
         e.classList.toggle('ready', ready);
@@ -1443,6 +1443,10 @@ export class Hud {
     this._text(el.health, String(Math.ceil(p.health)));
     el.health.parentElement.classList.toggle('hurt', p.health <= 25);
     this._text(el.armor, String(Math.ceil(p.armor)));
+    if (el.armor._leer !== p.armor <= 0) {
+      el.armor._leer = p.armor <= 0;
+      el.armor.parentElement.classList.toggle('leer', el.armor._leer);
+    }
     if (el.helmet.hidden !== !p.helmet) el.helmet.hidden = !p.helmet;
     // eigene Leben in dieser Runde (nur bei mehreren Leben): volle Punkte = übrig
     const lives = m.duel && m.cfg?.lives > 1 && !m.spectator;

@@ -98,7 +98,8 @@ export class BuyMenu {
       b.classList.toggle('blocked', !!why && !owned);
       const price = m.priceOf(id);
       b.querySelector('.p').textContent = price ? fmtMoney(price) : 'gratis';
-      b.querySelector('.why').textContent = why && !owned ? why : '';
+      // gekauft, sonst der Grund, warum es gerade nicht geht (beim Geld gleich, wie viel fehlt)
+      b.querySelector('.why').textContent = owned ? 'gekauft' : why === 'Zu wenig Geld' ? `Dir fehlen ${fmtMoney(price - m.money)}` : why || '';
     }
   }
 
