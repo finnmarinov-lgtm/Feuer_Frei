@@ -317,7 +317,7 @@ export class Flight {
     g.airstrikes.cancel();
     if (g.buyMenu.open) g.closeBuyMenu();
     this.engine = g.audio.loop('bomber');
-    // der Alarm der Atombombe (Funkknistern und Sirene) schon beim Start (Wunsch von Finn, 02.12.2026); er
+    // der Alarm der Atombombe schon beim Start (Wunsch von Finn, 02.12.2026); er
     // heult, bis die Bombe einschlägt oder der Bomber abgeschossen wird (04.12.2026)
     g.audio.alarm(true, NUKE.flyTime + NUKE.fall + 5);
     g.hud.message('Du sitzt im Bomber', g.input.touch ? 'Wischen lenkt · roter Knopf wirft die Bombe ab' : 'Maus lenkt · Linksklick wirft die Bombe ab', 4);
