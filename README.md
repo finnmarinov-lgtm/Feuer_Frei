@@ -724,7 +724,7 @@ Die Erklärung beschreibt alle Datenflüsse. Ändert sich daran etwas, muss sie 
 - **Schwarz gedruckt** ist, was gerade rechts zu sehen ist (Charakter und Kisten). **Rot** gibt es nur für die eine Hauptaktion je Bogen.
 - **Die Scheibe mit den Ringen** füllt nur den freien Rest unter dem Inhalt (`::after` der Bögen). So liegt nie Schrift auf den Ringen.
 - **Klebende Knöpfe:** Die unterste Knopfzeile bleibt im Bild, der Inhalt darüber scrollt.
-- **Große Bildschirme:** `--z` vergrößert alle Menüs ab 1440p um 30 % und ab 4K um 80 %.
+- **Große Bildschirme:** `--z` vergrößert alle Menüs: bei 1080p um 15 %, ab 1440p um 30 %, ab 4K um 80 %.
 - **Spielanzeige aus:** Solange ein Bogen offen ist, hat `body` die Klasse `im-menue` (`show()` in `main.js`).
 
 ## Zähler für Seitenaufrufe

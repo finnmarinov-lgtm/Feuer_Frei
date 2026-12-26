@@ -189,7 +189,7 @@ export class Locker {
     $('lo-pistols').innerHTML = PISTOLS.map((id) => {
       const open = weaponUnlocked(id);
       const t = unlockTask(id);
-      const sub = open ? `${esc(WEAPONS[id].type)} · <span data-roh>${WEAPONS[id].price} $</span>` : `<span>Gesperrt: aus Kisten oder</span> <span>${esc(t.text)}</span>`;
+      const sub = open ? `<span>${esc(WEAPONS[id].type)}</span> · <span data-roh>${WEAPONS[id].price} $</span>` : `<span>Gesperrt: aus Kisten oder</span> <span>${esc(t.text)}</span>`;
       const skin = skinOf(looks, id);
       return card(`pistole:${id}`, l.pistols.includes(id), `<i class="swatch sw-${skin}">${weaponIcon(id)}</i>`, WEAPONS[id].name, sub, open ? '' : 'locked');
     }).join('');
