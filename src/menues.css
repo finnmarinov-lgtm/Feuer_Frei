@@ -570,7 +570,7 @@ body.touch .screen :is(input:not([type=range], [type=checkbox]), select) { min-h
   .menu-map { gap: 0; margin-top: 8px; padding: 6px 0 8px; font-size: 16px; }
   .menu-map .seg { display: flex; gap: 0 8px; }
   .menu-map .seg button { padding-left: 21px; font-size: 17px; }
-  .menu-map .seg button::before { width: 21px; height: 21px; margin-top: -10px; }
+  .menu-map .seg button::before { width: 19px; height: 19px; margin-top: -9px; }
   .menu-top { top: 10px; right: max(12px, env(safe-area-inset-right)); }
   .about { max-height: calc(100% - 72px); margin: 60px max(12px, env(safe-area-inset-right)) 0 0; padding: 8px 12px; border-top-width: 6px; }
   .tag-kopf { margin-bottom: 6px; }

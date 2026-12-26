@@ -714,7 +714,18 @@ Die Erklärung beschreibt alle Datenflüsse. Ändert sich daran etwas, muss sie 
 - **Mehrspieler:** Direktverbindung über Trystero. Die Mitspieler sehen die IP-Adresse; die Verbindungsangebote laufen AES-GCM-verschlüsselt über Supabase Realtime (bis Protokoll 12 über öffentliche Nostr-Relais); die STUN-Server von Google und Cloudflare sehen die IP-Adresse. Rückfall und Lobby-Liste laufen über Supabase Realtime und werden nur weitergeleitet.
 - **Konto:** liegt bei Supabase Pte. Ltd., mit Auftragsverarbeitung und Standardvertragsklauseln.
 
-**Schrift:** Rajdhani kommt nicht mehr von Google Fonts, sondern aus dem Paket `@fontsource/rajdhani`. Vite bündelt die Dateien mit, die Lizenz (SIL Open Font License) liegt unter `public/lizenzen/`. Vorher ging beim Laden die IP-Adresse jedes Besuchers an Google.
+**Schrift:** Das Spiel lädt keine Schriftdatei mehr. Es nimmt schmale Schriften, die auf den Geräten schon liegen (Windows: Bahnschrift, Apple: DIN Condensed, Android: Roboto Condensed), die Liste steht als `--schrift` in `src/menues.css`. Damit geht beim Laden auch keine IP-Adresse an einen Schriften-Dienst.
+
+## Oberfläche der Menüs: die Schießscheibe
+
+„Feuer frei“ ist das Kommando am Schießstand. Jedes Menü ist deshalb ein Bogen Scheibenkarton (sandgelb, schwarz bedruckt), der links angeschlagen ist; rechts bleibt die Spielwelt zu sehen. Alles dazu steht in `src/menues.css`, die Spielanzeige und die Farbmuster der Skins bleiben in `src/style.css`.
+
+- **Gewählt und geschafft heißt: ein Einschussloch.** Auswahl, Häkchen, Regler, getragene Skins, besetzte Plätze in der Lobby, Tagesaufgaben und der Ladebalken benutzen dieselben zwei Bilder `--loch` und `--leer`.
+- **Schwarz gedruckt** ist, was gerade rechts zu sehen ist (Charakter und Kisten). **Rot** gibt es nur für die eine Hauptaktion je Bogen.
+- **Die Scheibe mit den Ringen** füllt nur den freien Rest unter dem Inhalt (`::after` der Bögen). So liegt nie Schrift auf den Ringen.
+- **Klebende Knöpfe:** Die unterste Knopfzeile bleibt im Bild, der Inhalt darüber scrollt.
+- **Große Bildschirme:** `--z` vergrößert alle Menüs ab 1440p um 30 % und ab 4K um 80 %.
+- **Spielanzeige aus:** Solange ein Bogen offen ist, hat `body` die Klasse `im-menue` (`show()` in `main.js`).
 
 ## Zähler für Seitenaufrufe
 
