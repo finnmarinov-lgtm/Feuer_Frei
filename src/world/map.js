@@ -7,7 +7,7 @@ import { clockTowerLayout, buildClockTower } from './clocktower.js';
 import { dropSimple, simpleMaterial } from './simple.js';
 import { Breakables } from './breakables.js';
 import { buildShade, shadeMaterial, snowLeaves } from './shade.js';
-import { waterMaterial } from './water.js';
+import { meerBauen, waterMaterial } from './water.js';
 import { MATS, makeMaterial } from './stoffe.js';
 import { bodenAn, bodenStufe, inselNetz } from './boden.js';
 import { LEVEL } from '../settings.js';
@@ -539,7 +539,7 @@ export class Arena {
       const old = this.materials.find((m) => m.name === 'teile');
       if (old) return old;
     }
-    const m = key === 'water' ? waterMaterial(this.map) : makeMaterial(this.assets, blatt ? 'teile' : kind);
+    const m = key === 'water' ? waterMaterial('BRUNNEN') : makeMaterial(this.assets, blatt ? 'teile' : kind);
     this.materials.push(m);
     return m;
   }
@@ -682,11 +682,7 @@ export class Arena {
   // der Luftansicht (3.400 m), sonst sah man aus dem Bomber am Horizont einen Streifen Meeresboden.
   _buildWater() {
     if (this.map.water === undefined) return;
-    const size = this.map.waterSize || 4000;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), this._material('water'));
-    mesh.position.y = this.map.water;
-    mesh.name = 'Arena_water';
-    this.group.add(mesh);
+    meerBauen(this);
   }
 
   // Boden als feines Raster mit weichen Farbflecken, damit die Kachelung nicht auffällt
