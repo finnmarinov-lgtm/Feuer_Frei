@@ -19,8 +19,10 @@ export const MATS = {
   kai: { tex: 'concrete_floor_worn_001', tile: KORN, surface: 'stone' },
   mole: { tex: 'concrete_floor_worn_001', tile: KORN, surface: 'stone' },
   halle: { tex: 'concrete_floor_worn_001', tile: KORN, surface: 'stone' },
-  sandstone: { tex: 'sandstone_blocks_08', tile: 2.6, surface: 'stone' },
-  plaster: { tex: 'patterned_clay_plaster', tile: 2.6, surface: 'stone' },
+  // sandstone, plaster und metal kommen nur noch für den Klang vor (die Flächen zeichnen haeuser.js, hofbau.js und
+  // stahlbau.js); ihre früheren Bilder sind weg, gezeichnet sähen sie aus wie Quader, Putz und Blech der Häuser
+  sandstone: { tex: 'haeuser/quader', tile: 3.0, surface: 'stone' },
+  plaster: { tex: 'haeuser/putz', tile: 3.0, surface: 'stone' },
   // Oberflächen der Häuser (blender/haeuser.py). Kalkputz (Insel): die Farbe kommt aus tint (weiß, ocker, rosa ...),
   // darunter Bruchstein, wo der Putz ab ist
   kalk: { tex: 'haeuser/putz', tile: 3.0, surface: 'stone' },
@@ -38,7 +40,7 @@ export const MATS = {
   beton: { tex: 'arenen/beton', tile: 5, surface: 'stone' },
   kiste: { tex: 'arenen/kiste', surface: 'wood' },
   concrete: { tex: 'concrete_floor_worn_001', tile: 2.2, surface: 'stone' },
-  metal: { tex: 'rusty_corrugated_iron', tile: 2.4, surface: 'metal' },
+  metal: { tex: 'haeuser/blech', tile: 2.4, surface: 'metal' },
   // gestrichenes Trapezblech: Farbe aus tint, Rost aus der Textur
   sheet: { tex: 'haeuser/blech', tile: 2.4, surface: 'metal' },
   // glatter Anstrich ohne Textur (Regale, Stapler, Geländer), die Farbe kommt aus tint

@@ -15,12 +15,8 @@ const HDRI = { id: 'kloofendal_48d_partly_cloudy_puresky', res: '2k' };
 
 // id -> Auflösung
 const TEXTURES = {
-  sandy_gravel_02: '2k',
-  sandstone_blocks_08: '1k',
-  patterned_clay_plaster: '1k',
+  sandy_gravel_02: '1k',
   concrete_floor_worn_001: '1k',
-  rusty_corrugated_iron: '1k',
-  wood_planks: '1k',
 };
 const TEXTURE_MAPS = { Diffuse: 'diff', nor_gl: 'nor', arm: 'arm' };
 
