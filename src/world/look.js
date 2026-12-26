@@ -76,7 +76,7 @@ float weicherSchatten( sampler2DShadow karte, float texel, float breit, vec3 c, 
   }
   // kein vorzeitiges return: Der Windows-Übersetzer macht daraus eine Schleife und warnt dann vor den Abtastungen
   float abstand = 0.25 + ( 2.2 * weg.y + 6.5 * weg.z ) / max( weg.x, 0.01 );
-  float r = clamp( abstand * 4.6, 1.6, breit ) * texel;
+  float r = clamp( abstand * 3.45, 1.3, breit ) * texel;
   float s = 0.0;
   for ( int i = 0; i < 14; i ++ ) {
     vec2 o = vogelDiskSample( i, 14, phi ) * r;

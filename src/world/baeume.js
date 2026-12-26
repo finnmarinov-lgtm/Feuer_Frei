@@ -15,7 +15,7 @@ const GRENZEN = [
   [0, 0, 18, 60],
   [0, 26, 42, 90],
   [21, 55, 75, 140],
-  [34, 90, 110, 200],
+  [25, 64, 88, 170],
 ];
 // Kollision je Meter Größe (Radius, Höhe des Zylinders), Höhe der Krone, und wo ungefähr ihre Mitte sitzt (Höhe, Radius)
 const MASSE = {

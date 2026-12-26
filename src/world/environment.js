@@ -176,7 +176,7 @@ export function setupEnvironment(renderer, scene, viewScene, sky) {
     if (all) bias(sun, 0.055, 0.05);
     else bias(sun, 0.034, 0.035);
     // breite Halbschatten (Ultra): look.js rechnet sie aus, sobald der Radius über 16 liegt
-    sun.shadow.radius = q.softShadows ? 48 : q.shadowSize > 2048 ? 2.5 : 1.6;
+    sun.shadow.radius = q.softShadows ? 36 : q.shadowSize > 2048 ? 2.5 : 1.6;
     fern.visible = !fixed;
     if (fixed) {
       fern.shadow.map?.depthTexture?.dispose();
