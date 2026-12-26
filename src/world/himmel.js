@@ -35,8 +35,10 @@ vec2 wolkenStelle( vec3 d ) {
 }
 // w: Wert aus dem Bild; c: Himmel dahinter. Schattenseiten bläulich, beschienene Ränder warm, tief am Horizont blass im Dunst
 vec3 wolkenVor( vec3 c, vec3 w, float h, vec3 haze ) {
-  float hell = w.g * w.g * ${(HELL * 1.25).toFixed(2)};
-  vec3 wolke = hell * mix( vec3( 0.88, 0.96, 1.1 ), vec3( 1.04, 1.0, 0.95 ), smoothstep( 0.4, 1.2, hell / max( w.r, 0.05 ) ) ) + 0.07 * w.r;
+  float hell = w.g * w.g * ${HELL.toFixed(1)} / max( w.r, 0.04 );
+  // sehr helle Ränder zusammendrücken, sonst brennen sie zu weißen Flächen aus
+  hell = 0.06 + hell * 1.5 / ( 1.0 + 0.5 * hell );
+  vec3 wolke = hell * w.r * mix( vec3( 0.88, 0.96, 1.1 ), vec3( 1.04, 1.0, 0.95 ), smoothstep( 0.4, 1.1, hell ) );
   return c * ( 1.0 - w.r ) + mix( wolke, haze * 1.12 * w.r, 0.8 * exp( -6.5 * h ) );
 }
 `;
@@ -134,7 +136,7 @@ export function himmelMesh({ sonne, boden, nebelTon, panoMax }) {
         // am Boden: unter dem Horizont die Gegend im Dunst, davor die Aufnahme der Landschaft. Der Blickstrahl
         // trifft eine Kugel um die Mitte der Karte, so verschiebt sich der Hintergrund beim Laufen
         float ground = 1.0 - uHazeAmount;
-        c = mix(c, mix(uHaze, uFloor, 0.5) * nebelTon(s), ground * smoothstep(0.0, -0.05, d.y));
+        c = mix(c, mix(uHaze, uFloor, 0.5) * nebelTon(s), ground * smoothstep(-0.012, -0.06, d.y));
         vec3 o = uPanoAt / uPanoReach;
         float b = dot(o, d);
         vec4 p = textureCube(uPano, o + d * (sqrt(max(0.0, b * b - dot(o, o) + 1.0)) - b));

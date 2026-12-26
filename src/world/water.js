@@ -78,11 +78,11 @@ void main() {
   #else
   vec3 a = texture2D(uWellen, D1 * p / 9.0 + t * vec2(0.045, 0.02)).xyz - 0.5;
   vec3 b = texture2D(uWellen, D2 * p / 43.0 + t * vec2(-0.011, 0.018)).xyz - 0.5;
-  vec2 n = (a.xy * D1) * 0.62 + (b.xy * D2) * 0.6;
+  vec2 n = (a.xy * D1) * 0.56 + (b.xy * D2) * 0.5;
   float welle = a.z * 0.45 + b.z * 0.55;
   #if STUFE > 2
   vec3 c = texture2D(uWellen, D3 * p / 167.0 + t * vec2(0.0065, -0.003)).xyz - 0.5;
-  n += (c.xy * D3) * 0.5;
+  n += (c.xy * D3) * 0.34;
   welle += c.z * 0.4;
   #endif
   #if STUFE > 3
@@ -90,7 +90,12 @@ void main() {
   #endif
   // große Flecken: Seegras (g), Windfelder (b)
   vec3 gross = texture2D(uSchaum, D1 * p / 190.0 + 0.31).rgb;
-  n *= 0.72 + 0.56 * gross.b;
+  // in der Ferne ruhiger, sonst rauscht es
+  float fern = smoothstep(15.0, 700.0, dist);
+  n *= (0.72 + 0.56 * gross.b) * (1.0 - 0.45 * fern);
+  #ifdef KAI
+  n *= 0.75;
+  #endif
   #endif
 
   #ifdef STRAND
@@ -100,13 +105,16 @@ void main() {
   float nr = floor(zug), u = zug - nr;
   float wurf = fract(sin(nr * 12.9898) * 437.585);
   float zone = smoothstep(11.5, 4.0, vD + (gross.g - 0.5) * 8.0 + wurf * 4.0) * smoothstep(-0.3, 0.5, vD);
-  // vor der Front steigt das Wasser an
+  // der dünne Film am Rand ist glatter; vor der Front steigt das Wasser an
+  n *= mix(0.3, 1.0, smoothstep(-0.5, 5.0, vD));
   n -= normalize(p) * smoothstep(0.72, 0.97, u) * zone * 0.42;
   #endif
 
   vec3 N = normalize(vec3(n.x, 1.0, n.y));
   // in der Ferne sieht man vor allem die Wellenseiten, die einem zugewandt sind: weniger Spiegelung, höherer Himmel
-  float fern = smoothstep(15.0, 700.0, dist);
+  #ifdef BRUNNEN
+  const float fern = 0.0;
+  #endif
   float F = 0.02 + 0.98 * pow(1.0 - min(1.0, max(dot(N, V), 0.0) + 0.03 + 0.12 * fern), 5.0);
   vec3 R = reflect(-V, N);
   float sonne = 1.0;
@@ -130,10 +138,10 @@ void main() {
   #ifdef KAI
   vec3 body = mix(vec3(0.007, 0.045, 0.085), vec3(0.016, 0.115, 0.125), 0.25 + 0.75 * gross.g) * mix(0.55, 1.0, smoothstep(0.0, 5.0, d));
   #else
-  vec3 body = mix(vec3(0.006, 0.047, 0.108), vec3(0.018, 0.235, 0.27), exp(d * -0.034)) + vec3(0.075, 0.17, 0.11) * exp(d * -0.13);
-  // Seegras und Fels am Grund
-  float gras = smoothstep(0.5, 0.64, gross.g) * smoothstep(7.0, 15.0, d) * smoothstep(95.0, 35.0, d);
-  body = mix(body, vec3(0.006, 0.062, 0.07), gras * 0.72);
+  // heller Sand am Grund, stellenweise Seegras. Das Wasser schluckt erst Rot, dann Grün: So wird aus Sand Türkis und daraus Blau
+  float z = min(d * 0.24, 0.6 + d * 0.135);
+  float gras = smoothstep(0.5, 0.62, gross.g) * smoothstep(8.0, 16.0, d);
+  vec3 body = mix(vec3(0.5, 0.47, 0.35), vec3(0.03, 0.075, 0.05), gras * 0.8) * exp(-z * vec3(0.72, 0.17, 0.155)) + vec3(0.005, 0.046, 0.108) * (1.0 - exp(-0.22 * z));
   #endif
   // Windfelder; durch die Wellenkämme scheint Licht
   body *= 0.78 + 0.44 * gross.b;
@@ -149,7 +157,10 @@ void main() {
   // Durchsichtig: P ist die Farbe mal Deckkraft, A die Deckkraft. Unter dem flachen Wasser bleibt der Sand samt Schatten sichtbar.
   float tief = clamp((vD + 5.5) / 16.0, 0.0, 1.0);
   tief = 3.6 * tief * tief * (3.0 - 2.0 * tief) - 1.0;
-  float A = mix(1.0 - exp(-1.05 * max(tief, 0.0)), 1.0, smoothstep(4.0, 7.2, vD));
+  // Der gezeichnete Boden hört 7,5 m vor der Linie auf. Schräg gesehen trifft der Blick ihn weiter draußen als die Oberfläche;
+  // bis dorthin muss das Wasser ganz dicht sein
+  float schraeg = clamp(-dot(V.xz, normalize(p)) / max(V.y, 0.05), 0.0, 6.0) * min(2.3, 2.1 * max(tief, 0.0));
+  float A = mix(1.0 - exp(-1.05 * max(tief, 0.0)), 1.0, smoothstep(3.0, 7.3, vD + schraeg));
   // Das Wasser läuft mit jeder Welle den Strand hinauf (schnell) und wieder zurück (langsam)
   float lauf = fract(phase + welle * 0.2), nr0 = floor(phase + welle * 0.2);
   float wurf0 = fract(sin(nr0 * 12.9898) * 437.585);
@@ -182,7 +193,7 @@ void main() {
   vec3 P = mix(body, sky, F) + blitz;
   #ifndef BRUNNEN
   // Schaumkronen im Wind
-  float krone = smoothstep(0.24, 0.5, welle + (gross.b - 0.62) * 0.45);
+  float krone = smoothstep(0.3, 0.62, a.z * 0.8 + b.z * 0.5 + (gross.b - 0.62) * 0.4);
   #if STUFE > 2
   krone *= 0.35 + 0.65 * smoothstep(0.3, 0.7, texture2D(uSchaum, D2 * p / 6.1).r);
   #endif
