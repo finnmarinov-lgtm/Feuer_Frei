@@ -305,9 +305,11 @@ export class Sprites {
         this.hoch[i] = (H[a] + (H[b] - H[a]) * u) * this.s1[i];
         alpha[i] = this.a0[i] * Math.min(1, (1 - t) * 2.4);
       } else if (this.modus[i] === 2) {
-        size[i] = this.s0[i] + (this.s1[i] - this.s0[i]) * Math.sqrt(t);
+        // Staubstoß: Breite je Bild ebenfalls aus der Simulation, s0 ist der Maßstab
+        const f = this.folge[i] = 7 * Math.sqrt(t);
+        const a = Math.floor(f), B = MASS.staub;
+        size[i] = (B[a] + (B[Math.min(a + 1, 7)] - B[a]) * (f - a)) * this.s0[i];
         alpha[i] = this.a0[i] * (1 - t);
-        this.folge[i] = 7 * Math.sqrt(t);
       } else {
         size[i] = this.s0[i] + (this.s1[i] - this.s0[i]) * Math.sqrt(t);
         alpha[i] = this.a0[i] * (1 - t) * Math.min(1, t * 12 + 0.3);

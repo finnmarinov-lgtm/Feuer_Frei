@@ -88,7 +88,7 @@ function strikeJet(src) {
   const jet = new Raptor(src);
   NOSE.copy(jet.muzzle);
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: muzzleTexture(), color: new THREE.Color(4, 2.3, 1.1), transparent: true, depthWrite: false,
+    map: muzzleTexture(), color: new THREE.Color(5, 4.6, 4.2), transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending,
   }));
   flash.name = 'Mündungsfeuer';

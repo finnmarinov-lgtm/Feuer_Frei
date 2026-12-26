@@ -146,7 +146,7 @@ def sim_flamme():
 
 def sim_staub():
     """Staubstoß aus einer Wand oder dem Boden: schneller Strahl, der sich ausbreitet und zerfasert"""
-    s, o = szene(112, (2.2, 2.6), 40, 's1', vorticity=0.3, alpha=0.35, beta=0.0, use_dissolve_smoke=True, dissolve_speed=46, use_dissolve_smoke_log=False)
+    s, o = szene(112, (2.2, 2.6), 40, 's1', vorticity=0.3, alpha=0.35, beta=0.0, use_dissolve_smoke=False)
     r = random.Random(8)
     quelle((0, 0, 0.06), 0.13, 3, art='SMOKE', normal=3, zufall=1.5, tempo=(0, 0, 9), dichte=1.0, hitze=0.0)
     for i in range(9):
@@ -245,6 +245,8 @@ def umriss(dichte, box, grenze=0.02):
     an = q > grenze * max(q.max(), 1e-3)
     x = np.where(an.any(0))[0]
     z = np.where(an.any(1))[0]
+    if not len(x):
+        return -0.1, 0.1, 0.0, 0.2
     return (x[0] / nx - 0.5) * b, (x[-1] / nx - 0.5) * b, z[0] / nz * h - 0.03 * h, z[-1] / nz * h - 0.03 * h
 
 
@@ -512,8 +514,8 @@ def loch(art, saat, n):
         hoehe = 0.16 * rand_ * (1 + fein) - 0.4 * mulde + 0.1 * brocken
     else:
         # Brandfleck: Ruß in Strahlen nach außen, in der Mitte aufgeworfener heller Grund
-        strahl = np.interp((w + np.pi) / (2 * np.pi) * 48, np.arange(49), np.append(zufall.random(48), 0))
-        strahl[:] = 0.5 * strahl + 0.5 * np.interp((w + np.pi) / (2 * np.pi) * 13, np.arange(14), np.append(zufall.random(13), 0.5))
+        ringsum = lambda v: np.interp((w + np.pi) / (2 * np.pi) * len(v), np.arange(len(v) + 1), np.append(v, v[0]))
+        strahl = 0.5 * ringsum(zufall.random(48)) + 0.5 * ringsum(zufall.random(13))
         weit = 0.42 + 0.5 * strahl
         russ = stufe(1.0, 0.25, r / weit * 0.9 + 0.18 * fein + 0.12 * grob)
         mitte = stufe(0.24, 0.08, r + 0.05 * grob)

@@ -15,6 +15,8 @@ function randomDir(out, normal, spread) {
 
 // Zellen je Untergrund im Bild der Einschusslöcher (Spalte, Zeile von oben), dazu die Breite des Bildes in m
 const MARKEN = { stein: [[0, 0], [1, 0], [2, 0], [3, 0]], metall: [[0, 1], [1, 1]], holz: [[2, 1], [3, 1]], erde: [[2, 2], [3, 2], [2, 3], [3, 3]] };
+// Staubstoß je Untergrund: Maßstab, Dauer in s, Dichte
+const STOSS = { sand: [0.5, 1.05, 0.85], stone: [0.4, 0.95, 0.8], wood: [0.26, 0.7, 0.6], metal: [0.15, 0.35, 0.35] };
 const LOCH = { stone: ['stein', 0.15], metal: ['metall', 0.075], wood: ['holz', 0.13], sand: ['erde', 0.2] };
 
 const FIREWORK = [[3, 0.12, 0.06], [0.08, 0.5, 3.2], [3.4, 1.5, 0.05], [0.08, 1.9, 0.18], [2.4, 0.12, 1.7]];
@@ -188,21 +190,25 @@ export class Effects {
     else if (decal && surface !== 'tank') this._decal(point, _n, LOCH[surface]?.[1] ?? 0.15, LOCH[surface]?.[0]);
     const dust = SURFACE_DUST[surface] || SURFACE_DUST.stone;
     const metal = surface === 'metal' || surface === 'bell' || surface === 'tank';
-    const puffs = surface === 'sand' ? 6 : metal ? 2 : 4;
-    for (let i = 0; i < puffs; i++) {
-      randomDir(_v, _n, 0.9).multiplyScalar(0.8 + Math.random() * 1.8);
-      this.dust.spawn(point, _v, { color: dust, life: 0.6 + Math.random() * 0.7, size0: 0.08, size1: 0.45 + Math.random() * 0.3, alpha: 0.75, gravity: -0.3, drag: 3.5 });
+    // Staubstoß von der Fläche weg (Bildfolge aus der Simulation), dazu ein, zwei Schwaden, die stehen bleiben
+    const [gross, dauer, dicht] = STOSS[surface] || (metal ? STOSS.metal : STOSS.stone);
+    const sonne = this.sonne(point);
+    _v.copy(_n).multiplyScalar(0.12);
+    this.sprites.spawn(ART.staub, point, _v, { color: dust, life: dauer * (0.85 + Math.random() * 0.3), size0: gross * (0.85 + Math.random() * 0.3), alpha: dicht, zug: 1, sonne });
+    for (let i = 0; i < (metal ? 1 : 2); i++) {
+      randomDir(_v, _n, 0.9).multiplyScalar(0.8 + Math.random() * 1.6);
+      this.dust.spawn(point, _v, { color: dust, life: 0.7 + Math.random() * 0.7, size0: 0.1, size1: 0.45 + Math.random() * 0.35, alpha: 0.6, gravity: -0.25, drag: 3.5, start: 3, sonne });
     }
     if (metal) {
-      for (let i = 0; i < 9; i++) {
-        randomDir(_v, _n, 1.2).multiplyScalar(3 + Math.random() * 5);
-        this.sparks.spawn(point, _v, { color: [3.5, 2.2, 1.0], life: 0.2 + Math.random() * 0.3, size0: 0.035, size1: 0.01, gravity: 9.8, drag: 1 });
+      for (let i = 0; i < 10; i++) {
+        randomDir(_v, _n, 1.2).multiplyScalar(3 + Math.random() * 7);
+        this.sparks.spawn(point, _v, { color: [4, 2.6, 1.2], color2: [2.6, 0.7, 0.1], cool: 1, life: 0.16 + Math.random() * 0.32, size0: 0.022, size1: 0.008, gravity: 9.8, drag: 1, zug: 0.022 });
       }
     } else {
       const chipColor = surface === 'wood' ? [0.42, 0.28, 0.14] : surface === 'sand' ? [0.35, 0.28, 0.2] : [0.55, 0.52, 0.47];
       for (let i = 0; i < 5; i++) {
-        randomDir(_v, _n, 1.0).multiplyScalar(2 + Math.random() * 3);
-        this.chips.spawn(point, _v, { color: chipColor, life: 0.5 + Math.random() * 0.4, size0: 0.035, size1: 0.025, gravity: 9.8, drag: 0.5 });
+        randomDir(_v, _n, 1.0).multiplyScalar(1.6 + Math.random() * 3.4);
+        this.chips.spawn(point, _v, { color: chipColor, life: 0.5 + Math.random() * 0.4, size0: 0.018 + Math.random() * 0.03, size1: 0.016, gravity: 9.8, drag: 0.5, spin: 24 });
       }
     }
   }
