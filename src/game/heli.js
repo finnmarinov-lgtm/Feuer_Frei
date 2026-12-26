@@ -1005,7 +1005,7 @@ export class Heli {
     else _v.copy(o.root.position);
     const k = 0.1 + Math.random() * 0.08;
     fx.dust.spawn(_v, _w.set(0, 1.5, 0), { color: [k, k, k], life: 2.2, size0: 0.8, size1: 4, alpha: 0.65 * (1.1 - health), drag: 0.4 });
-    if (health < 0.35) fx.sparks.spawn(_v, _w.set(0, 0.6, 0), { color: [4, 1.8, 0.5], life: 0.4, size0: 1.2, size1: 0.3, drag: 0.5 });
+    if (health < 0.35) fx.flames.spawn(_v, _w.set(0, 0.8, 0), { color: [1.3, 1.2, 1.1], life: 0.45, size0: 0.6, size1: 1.2, drag: 0.5 });
   }
 
   // Abwind: dicht über dem Boden wirbelt der Rotor Staub auf
@@ -1219,7 +1219,7 @@ export class Heli {
     else _v.copy(c.root.position);
     const k = 0.05 + Math.random() * 0.06;
     fx.dust.spawn(_v, _w.set((Math.random() - 0.5) * 2, 2, (Math.random() - 0.5) * 2), { color: [k, k, k], life: 3.2, size0: 1.4, size1: 6.5, alpha: 0.85, drag: 0.5 });
-    fx.sparks.spawn(_v, _w.set((Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3), { color: [4, 1.6, 0.4], life: 0.35 + Math.random() * 0.25, size0: 1.8, size1: 0.4, drag: 1 });
+    fx.flames.spawn(_v, _w.set((Math.random() - 0.5) * 3, 1 + Math.random() * 2, (Math.random() - 0.5) * 3), { color: [1.3, 1.2, 1.1], life: 0.4 + Math.random() * 0.25, size0: 1, size1: 1.9, drag: 1 });
   }
 
   // Aufschlag: Explosion am Boden, das Wrack bleibt verkohlt und schief liegen und brennt
@@ -1290,8 +1290,8 @@ export class Heli {
     if (burning) {
       for (let i = 0; i < 2; i++) {
         _v.set(_m.x + (Math.random() - 0.5) * 4, _m.y - 0.6 + Math.random() * 0.8, _m.z + (Math.random() - 0.5) * 4);
-        fx.sparks.spawn(_v, _w.set((Math.random() - 0.5) * 0.8, 2 + Math.random() * 2, (Math.random() - 0.5) * 0.8), {
-          color: [4, 1.4 + Math.random() * 0.6, 0.3], life: 0.45 + Math.random() * 0.35, size0: 0.6 + 1.4 * k, size1: 0.3, drag: 0.6, alpha: 0.9,
+        fx.flames.spawn(_v, _w.set((Math.random() - 0.5) * 0.8, 2 + Math.random() * 2, (Math.random() - 0.5) * 0.8), {
+          color: [1.3, 1.2, 1.1], life: 0.5 + Math.random() * 0.4, size0: 0.4 + 0.8 * k, size1: 0.6 + 1.3 * k, drag: 0.6, alpha: 0.95,
         });
       }
     }

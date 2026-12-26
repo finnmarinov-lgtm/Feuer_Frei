@@ -65,6 +65,7 @@ const VIEW_GROUND = [0.03, 5200, 60, 220];
 const VIEW_AIR = [0.8, 5200, 620, 3300];
 const _eye = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
+const _licht = new THREE.Vector3();
 // Hauptmenü: so steht die eigene Figur da (zum Betrachter, etwas zur Seite gedreht), um diese Richtung
 // wiegt sie sich. Gezeichnet wird sie mit engem Sichtfeld wie mit einem Teleobjektiv: so wirkt sie nicht verzerrt
 const MENU_YAW = Math.PI - 0.8;
@@ -127,7 +128,7 @@ export class Game {
     // Uhrturm im Hof: Zeiger und Glocke laufen in der Zeit des Spieltakts
     setClockSource(() => this.frameTime ?? performance.now());
     this.arena.build();
-    this.effects = new Effects(this.scene);
+    this.effects = new Effects(this.scene, assets.bilder);
     this.targets = new Targets(this.scene, assets.models.target, audio, this.effects, this.physics);
     this.player = new Player(physics, audio);
     // Medaillen für besondere Abschüsse (Anzeige unter dem Fadenkreuz)
@@ -139,6 +140,7 @@ export class Game {
     this.opticTint = opticTint();
     this.viewScene.add(this.opticTint);
     this.weapons = new WeaponSystem(this);
+    this.effects.imLicht = (p) => (this.physics.raycast(_licht.copy(p).setY(p.y + 0.6), this.env.sunDir, 60) ? 0.12 : 1);
     this.grenades = new Grenades(this);
     this.rockets = new Rockets(this);
     this.flares = new Flares(this);
@@ -322,7 +324,8 @@ export class Game {
     this.grass.refresh(key);
     this.gulls.refresh(key);
     this.winter.refresh(key);
-    this.effects.setSimple(simple);
+    this.effects.setDetail(LEVEL[key]);
+    this.grenades?.setFein(LEVEL[key] >= 2);
     this.audio.hrtf = !simple;
     this.hud.radar.every = simple ? 1 / 20 : 1 / 30;
     this._applyTextureFilter();
@@ -1136,7 +1139,7 @@ export class Game {
     this.drops.update(dt);
     this.ammo.update(dt);
     this.tanks.update(dt);
-    this.effects.update(dt);
+    this.effects.update(dt, this.camera);
     windTick(dt);
     this.arena.update(dt, this.camera);
     this.grass.update(dt, this.camera);
