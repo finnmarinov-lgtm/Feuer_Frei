@@ -607,9 +607,9 @@ Voreingestellt ist **Automatisch** (seit 30.11.2026): Beim ersten Laden zeichnet
 |---|---|
 | Sehr niedrig | für schwache Grafikchips: sparsame Oberflächen der Arena (nur Farbe, Sonne und Schatten, `src/world/simple.js`), kein Licht von Mündungsfeuer und Explosionen, weniger Partikel, einfacherer Raumklang |
 | Niedrig | ohne Kantenglättung und Umgebungsverdeckung, Schatten der Arena werden nur einmal berechnet (Bewegliches wirft keinen Schatten), wenig Texturfilterung |
-| Mittel | Schatten in jedem Bild, 4-fache Kantenglättung |
+| Mittel | Schatten in jedem Bild, 2-fache Kantenglättung, weiche Ränder an Blättern und Halmen |
 | Hoch | dazu Umgebungsverdeckung (weiche Kontaktschatten), schärfere Schatten, höhere Auflösung auf hochauflösenden Bildschirmen, Feuer und Blitze leuchten nach |
-| Ultra | für starke Grafikkarten: doppelte Auflösung, noch feinere Schatten, sehr dichtes Gras |
+| Ultra | für starke Grafikkarten: jeder Bildschirmpunkt feiner berechnet (1,3-fache Auflösung, auf 4K die volle), Schatten, die mit dem Abstand weicher werden, Sonnenstrahlen, Wolkenschatten, feinste Bäume und sehr dichtes Gras |
 
 Dazu die **Auflösung** (Automatisch, 100 %, 85 %, 70 %, 50 %, 35 %): weniger Pixel sind der größte Hebel für schwache Grafikchips, das Bild wird dafür etwas unschärfer. Bei **Automatisch** regelt das Spiel beim Spielen nach (`src/engine/leistung.js`): Es misst, wie lange die Grafikkarte wirklich braucht, und geht nur dann herunter, wenn weniger Pixel auch helfen.
 
@@ -650,6 +650,39 @@ Von Dezember bis Februar liegt auf der Karte Hof Schnee, und ein paar Flocken fa
 | --- | --- | --- | --- | --- |
 | Hof (Schnee) | 8,5 | 8,4 | 4,2 | 4,0 |
 | Insel | 9,7 | 9,6 | 4,8 | 4,5 |
+
+### Neue Grafik aus Blender (seit 26.12.2026)
+
+Finns Wunsch vom 25.12.2026: Grafik überall so gut wie möglich, vor allem Bäume, Büsche, Wiesen, die Umgebung und die Battle-Royale-Insel, ohne dass die niedrigen Stufen langsamer werden. Alles ist selbst gebaut, nichts heruntergeladen. Vorbild ist die Mittelmeerküste (Korsika, Sardinien, Kreta). Deckung, Wege, Kollision und Netz-Protokoll sind unverändert.
+
+| Bereich | Blender-Skript | Im Spiel |
+|---|---|---|
+| Pinien, Ölbäume, Zypressen, Palmen | `baeume.py` | `src/world/baeume.js`, Blätter in `laub.js`, Wind in `wind.js` |
+| Büsche, Felsen | `buesche.py`, `fels_textur.py` | `buesche.js`, `felsen.js` |
+| Wiese, Wege, Pflaster, Blumen, Lavendel | `wiese.py` | `gras.js`, `boden.js`, `bodenkarte.js`, `feld.js` |
+| Dorf, Kirche, Burg, Scheune, Hafen der Insel | `haeuser.py` | `haeuser.js`, `orte.js`, `haeuserglsl.js` |
+| Hof, Lagerhalle, Hafen | `arenen.py` | `hofbau.js`, `hallenbau.js`, `hafenbau.js`, `stahlbau.js`, `clocktower.js`, `kai.js` |
+| Himmel und Meer | `himmel.py`, `meer.py` | `himmel.js`, `water.js` |
+| Berge, Orte und Inseln am Horizont | `fernsicht.py`, `ferninseln.py`, `fern_bilder.py` | `panorama.js`, `landscape.js` |
+| Explosionen, Rauch, Feuer, Mündungsfeuer, Einschusslöcher | `effekte.py`, `flammen.py` | `src/effects/sprites.js`, `muendung.js`, `effects.js`, Rauch- und Brandgranate in `src/weapons/grenades.js` |
+
+- **Effekte:** Feuerball, Qualm und Staub sind Gas-Simulationen aus Blender, als Bildfolgen auf einem Blatt (`atlas.webp`, für Niedrig und Sehr niedrig `atlas_klein.webp`). Gespeichert sind Licht von rechts, links und oben sowie die Dichte, das Spiel beleuchtet den Rauch damit mit seiner eigenen Sonne. Die Rauchgranate deckt so viel und so lange wie vorher (über 24 Wolken gemessen).
+- **Je Stufe andere Feinheit:** Bäume, Büsche und Halme gibt es in mehreren Fassungen, die mit dem Abstand und der Grafikstufe wechseln. Büsche, hinter denen man hockt, verdecken auf jeder Stufe etwa gleich viel.
+- **Warum es trotzdem schneller ist:** Himmel und Berge kommen aus fertigen Bildern statt aus Rechnungen je Bildpunkt, feste Schatten werden einmal gezeichnet, und die unteren Stufen bekommen eigene, sparsame Oberflächen.
+- **Keine Schattenvergleiche im Vertex-Shader:** Die Halme lasen zuerst direkt in der Schattenkarte nach. Auf NVIDIA stürzte damit der Grafikprozess von Chrome ab. Jetzt zeichnet das Spiel Sonne und Schatten am Boden einmal als Bild von oben (`sonnenKarte` in `gras.js`), und die Halme schlagen dort nach.
+- **Laden:** Die Bodenkarte der Insel rechnet ein Web Worker, während man noch im Menü ist (`bodenwerk.js` ruft `bodenmaler.js`, die Texturen macht `bodenkarte.js`). Das Himmelslicht ist klein (1024 breit); Sonne und Streulicht stehen fertig in `himmelslicht.js`, weil das kleine Bild den Glanz um die Sonne nur halb so stark enthielte. Beides schreibt `node scripts/himmel-klein.mjs <Original.hdr>`. Shader-Fehlerprotokolle liest das Spiel nur beim Entwickeln (`renderer.js`), im fertigen Spiel kostete das beim Laden der Insel über eine Sekunde.
+- **Texturen:** Die großen Fassungen (`*_fein`) lädt das Spiel erst ab der Stufe, die in `FEIN` (`assets.js`) steht.
+
+**Gemessen** (25. und 26.12.2026, Rechenzeit der Grafikkarte je Bild in ms, Intel-Grafik eines Laptops, vorher → jetzt, noch ohne die neuen Effekte):
+
+| Karte | Sehr niedrig | Niedrig | Mittel |
+|---|---|---|---|
+| Hof | 4,0 → 3,8 | 9,1 → 5,9 | 29,9 → 24,2 |
+| Lagerhalle | 4,0 → 3,9 | 10,0 → 5,6 | 28,9 → 21,1 |
+| Hafen | 5,2 → 4,0 | 12,6 → 5,7 | 31,3 → 19,9 |
+| Insel | 4,8 → 4,3 | 11,1 → 6,5 | nicht gemessen |
+
+Fünf Explosionen mit Rauch zugleich kosten je nach Stufe 1,5 bis 2,5 ms statt 1,9 bis 2,9 ms. Auf einer RTX 4060 brauchte Hoch 2,8 bis 4,8 ms, Ultra 7,4 bis 11,2 ms (Insel am meisten; ob Ultra dort dauerhaft über 100 Bilder schafft, ist noch nicht ungestört gemessen). Zu laden sind 28,4 statt 25,5 MB.
 
 ### Umgebung, Wasser und Licht (seit 22.12.2026)
 
