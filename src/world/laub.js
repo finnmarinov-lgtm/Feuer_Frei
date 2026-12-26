@@ -324,6 +324,8 @@ export function laubMaterial({ name = 'laub', map, normalMap = null, licht = 0.5
   const m = new THREE.MeshStandardMaterial({
     name, map, normalMap, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, roughness: 0.78, metalness: 0, ...extra,
   });
+  // sparsamer Schatten (look.js, sonnenSchatten)
+  m.defines.LAUB = '';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uLaub = m.userData.licht;
     sh.fragmentShader = sh.fragmentShader

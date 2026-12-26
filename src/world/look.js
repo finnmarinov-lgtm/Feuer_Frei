@@ -98,6 +98,10 @@ float sonnenSchatten( vec3 dx, vec3 dy, vec2 fernWeit ) {
   float fern = c.z > 1.0 || c.z < 0.0 ? 1.0 : smoothstep( 0.8, 0.97, max( e.x, e.y ) );
   float s = 1.0;
   if ( fern < 1.0 ) {
+    #ifdef LAUB
+    // Laub liegt in vielen Schichten übereinander und jede wird gerechnet: vier Stellen statt 32, im Blattwerk sieht man das nicht
+    s = kante( directionalShadowMap[ 0 ], c, texel * min( radius, 3.5 ) );
+    #else
     if ( radius > 16.0 ) {
       // wie schnell sich die Tiefe entlang der Fläche ändert, damit breite Ränder sich nicht selbst beschatten
       float det = dx.x * dy.y - dx.y * dy.x;
@@ -108,6 +112,7 @@ float sonnenSchatten( vec3 dx, vec3 dy, vec2 fernWeit ) {
       // Hoch: ein zweiter, engerer Ring macht die Kante weich
       if ( radius > 2.0 ) s = 0.5 * ( s + kante( directionalShadowMap[ 0 ], c, texel * radius * 0.45 ) );
     }
+    #endif
   }
   if ( fern > 0.0 ) {
     vec3 f = vDirectionalShadowCoord[ 1 ].xyz;
