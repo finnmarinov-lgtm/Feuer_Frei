@@ -273,7 +273,8 @@ void main() {
   vCol = vec3(0.0);
   vec2 p;
   float da = stelle(p);
-  if (da < 0.02 || draussen(p)) NICHTS
+  // ab hier fällt der Strand zum Meer ab, dort schwebten die Steinchen über dem Wasser
+  if (da < 0.02 || draussen(p) || length(p) > 108.0) NICHTS
   vec4 B = texture2D(uKarteB, aufKarte(p));
   vec4 A = texture2D(uKarteA, aufKarte(p));
   float h1 = zufall(spot.w), h2 = zufall(spot.w * 3.7), h3 = zufall(spot.w * 9.1), d = min(B.a * 5.0, 4.0);

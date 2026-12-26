@@ -108,6 +108,8 @@ void main() {
   // der dünne Film am Rand ist glatter; vor der Front steigt das Wasser an
   n *= mix(0.3, 1.0, smoothstep(-0.5, 5.0, vD));
   n -= normalize(p) * smoothstep(0.72, 0.97, u) * zone * 0.42;
+  // auf dem Strand liegt der Film schräg wie der Sand, sonst spiegelte er vom Meer aus gesehen den blauen Himmel
+  n += normalize(p) * 0.3 * smoothstep(0.8, -0.4, vD);
   #endif
 
   vec3 N = normalize(vec3(n.x, 1.0, n.y));
@@ -116,6 +118,10 @@ void main() {
   const float fern = 0.0;
   #endif
   float F = 0.02 + 0.98 * pow(1.0 - min(1.0, max(dot(N, V), 0.0) + 0.03 + 0.12 * fern), 5.0);
+  #ifdef STRAND
+  // knöcheltief sieht man vor allem den Grund
+  F = min(F, 0.3 + 0.7 * smoothstep(1.0, 7.0, vD));
+  #endif
   vec3 R = reflect(-V, N);
   float sonne = 1.0;
   #if STUFE > 2
