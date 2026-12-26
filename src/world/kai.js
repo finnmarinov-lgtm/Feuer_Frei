@@ -166,14 +166,14 @@ export function kaiKarte() {
       if (rot[k]) zu(ROST, rot[k]);
       if (riss[k]) mal(1 - riss[k]);
       // Erde vom Weg, hereingetragen und angeweht: So endet der Belag nicht wie abgeschnitten
-      const innen = Math.min(x - x0, x1 - x, z - z0), staub = weich(1.5, 0, innen + 0.45 * n3 + 0.3 * n2 + 0.2 * f1);
+      const innen = Math.min(x - x0, x1 - x, z - z0), staub = weich(2.1, -0.2, innen + 0.26 * n3 + 0.2 * n2 + 0.14 * f1);
       if (staub > 0) {
         mal(1 + staub * (0.06 * n3 + 0.05 * f1));
         zu(FARBE.weg, 0.94 * staub);
         fugen *= 1 - staub;
       }
       // auf der Zufahrt läuft die Fahrspur des Weges aus
-      const weg = weich(6.5, 0, (z - z0) + 1.6 * n3 + 0.7 * n2) * weich(0.5, 0.15, Math.abs(Math.abs(x + 0.15 * n2) - 0.95) + 0.08 * f1);
+      const weg = weich(6.5, 0, (z - z0) + 0.8 * n3 + 0.7 * n2) * weich(0.5, 0.15, Math.abs(Math.abs(x + 0.15 * n2) - 0.95) + 0.08 * f1);
       if (weg > 0) zu(FARBE.weg, 0.6 * weg);
 
       const o = k * 4;
