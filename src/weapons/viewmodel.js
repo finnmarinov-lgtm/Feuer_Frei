@@ -214,6 +214,8 @@ export class Viewmodel {
     this.reloadTilt = { ...RELOAD_TILT };
 
     this.flash = muendungsfeuer(2.1);
+    // gleich einhängen (die Waffe holt es sich in equip): so ist sein Shader schon beim Laden übersetzt
+    scene.add(this.flash);
     this.flashLight = new THREE.PointLight(0xffb060, 0, 1.2, 2);
     scene.add(this.flashLight);
 
