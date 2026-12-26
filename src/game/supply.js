@@ -265,7 +265,7 @@ export class SupplyDrops {
     const p = this.plane;
     if (p) {
       p.root.position.copy(p.pos);
-      for (const n of p.props) n.rotation.z += dt * 9;
+      for (const n of p.props) n.rotation.z -= dt * 11;
       p.engine?.move(p.pos);
     }
     const g = this.g;

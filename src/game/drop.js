@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { DROP, MOVE, TICK } from '../config.js';
 import { flattenParts } from '../engine/merge.js';
+import { LEVEL } from '../settings.js';
 import { MAP } from '../world/map.js';
 import { Raptor } from './f22.js';
-import { discTexture } from './heli.js';
 
 // Absprung im Battle Royale (Finns Wunsch vom 12.12.2026: „Man soll mit dem Flugzeug reinkommen und dann so abspringen
 // können“, nach einem echten Vorbild: ein Transportflugzeug, aus dem wirklich Soldaten abspringen). Zu Beginn sitzen
@@ -54,25 +54,109 @@ const _w = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
-/** Flugzeug: Rumpf ein Zeichenaufruf, die vier Propeller drehen sich als verwischte Scheiben */
+/**
+ * Verwischter Propeller: Bei 1.020 Umdrehungen in der Minute dreht sich ein Blatt in einer kurzen Belichtung rund 25 Grad
+ * weiter. Man sieht also vier breite, durchsichtige Fächer statt einer grauen Scheibe: an der Nabe dicht (dort ist das
+ * Blatt im Verhältnis zum Weg breit), nach außen dünner, die gelben Spitzen als Bogen. Das Bild ist ein Fächer in
+ * Polarkoordinaten (quer = Winkel, hoch = Radius), die Fläche ist wie das Blatt angestellt, damit auch von der Seite etwas
+ * zu sehen ist.
+ */
+const FAN = 56 * DEG;
+function propeller() {
+  const w = 128, h = 256;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  const img = g.createImageData(w, h);
+  const blur = 25 * DEG;
+  for (let j = 0; j < h; j++) {
+    const r = (1 - (j + 0.5) / h) * PROP_R;
+    // Blattbreite in Flugrichtung gesehen, als Winkel; an den Enden rund
+    const chord = (0.3 + 0.12 * Math.sin(Math.min(1, r / 1.5) * Math.PI)) * Math.sqrt(clamp((PROP_R - r) / 0.09, 0, 1)) * smooth((r - 0.3) / 0.12);
+    const blade = Math.min(blur, chord / Math.max(r, 0.35));
+    const tip = smooth((r - PROP_R + 0.17) / 0.02);
+    for (let i = 0; i < w; i++) {
+      const a = Math.abs((i + 0.5) / w - 0.5) * FAN;
+      // Anteil der Belichtung, in dem das Blatt hier vorbeikam (Trapez)
+      const cover = (blade / blur) * smooth(((blur + blade) / 2 - a) / Math.max(blade, 0.05));
+      const k = (j * w + i) * 4;
+      // zur Vorderkante hin etwas heller: dort fängt das Blatt das Licht
+      const light = 40 + 34 * (i / w);
+      img.data[k] = light + (196 - light) * tip;
+      img.data[k + 1] = light + 1 + (156 - light) * tip;
+      img.data[k + 2] = light + 4 + (34 - light) * tip;
+      img.data[k + 3] = 255 * Math.min(0.92, cover * 0.95);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const pos = [], uv = [], idx = [];
+  const A = 7, R = [0.15, 0.45, 1];
+  for (let b = 0; b < 4; b++) {
+    for (let i = 0; i <= A; i++) {
+      const t = i / A - 0.5;
+      const a = (b * Math.PI) / 2 + t * FAN;
+      R.forEach((f, j) => {
+        pos.push(Math.cos(a) * f * PROP_R, Math.sin(a) * f * PROP_R, t * 0.2);
+        uv.push(i / A, f);
+        if (i < A && j < 2) {
+          const n = (b * (A + 1) + i) * 3 + j;
+          idx.push(n, n + 1, n + 3, n + 1, n + 4, n + 3);
+        }
+      });
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setIndex(idx);
+  const material = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  material.name = 'Propeller';
+  return { geometry, material };
+}
+
+/** Bild halb so groß (schwache Rechner: ein Viertel des Grafikspeichers) */
+function half(t) {
+  const { width, height } = t.image;
+  const c = document.createElement('canvas');
+  c.width = width / 2;
+  c.height = height / 2;
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(t.image, 0, 0, c.width, c.height);
+  const s = new THREE.CanvasTexture(c);
+  s.colorSpace = t.colorSpace;
+  s.flipY = t.flipY;
+  s.wrapS = t.wrapS;
+  s.wrapT = t.wrapT;
+  return s;
+}
+
+const SKIN_MAPS = ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap'];
+// Licht im Laderaum: rot, bis gesprungen werden darf, danach weiß mit einem Hauch Grün (0 bis 1 je Farbe)
+const HOLD_RED = new THREE.Color(1.5, 0.12, 0.07);
+const HOLD_GREEN = new THREE.Color(0.72, 1.12, 0.74);
+
+/** Flugzeug: Haut samt Laderaum ein Zeichenaufruf (blender/hercules.py), die vier Propeller drehen sich als Fächer */
 function transportModel(src) {
   const model = src.clone();
   const names = ['Prop0', 'Prop1', 'Prop2', 'Prop3'];
-  for (const n of names) {
-    const node = model.getObjectByName(n);
-    if (node) for (const c of [...node.children]) c.removeFromParent();
-  }
-  flattenParts(model, ['TransportLightR', 'TransportLightL', 'TransportBeacon'], [...names, 'Door']);
-  const disc = new THREE.MeshBasicMaterial({ map: discTexture(4), transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const geo = new THREE.CircleGeometry(PROP_R, 40);
+  flattenParts(model, ['TransportSkin', 'TransportLightR', 'TransportLightL', 'TransportBeacon'], [...names, 'Door']);
+  const { geometry, material } = propeller();
   const props = [];
-  for (const n of names) {
+  names.forEach((n, i) => {
     const node = model.getObjectByName(n);
-    if (!node) continue;
-    node.add(new THREE.Mesh(geo, disc));
+    if (!node) return;
+    node.add(new THREE.Mesh(geometry, material));
+    node.rotation.z = i * 0.7;
     props.push(node);
-  }
-  return { model, props, door: model.getObjectByName('Door') };
+  });
+  let skin = null;
+  model.traverse((o) => { if (o.material?.name === 'TransportSkin') skin = o.material; });
+  return { model, props, skin, door: model.getObjectByName('Door') };
 }
 
 /** Körper (eigener oder der einer KI) nach der Landung hinstellen; spawn() hieße ein neues Leben (Munitionskisten) */
@@ -112,6 +196,8 @@ export class Drop {
     this.root = t.model;
     this.props = t.props;
     this.door = t.door;
+    this.skin = t.skin;
+    this.setDetail(LEVEL[game._quality()]);
     this.root.visible = false;
     game.scene.add(this.root);
     // Vorlagen zum Vorübersetzen der Shader (game.js, precompile): sichtbar, aber nicht in der Szene
@@ -174,6 +260,27 @@ export class Drop {
     const c = this.chuteTemplate.clone();
     c.visible = false;
     return c;
+  }
+
+  /** Grafikstufe (game.js): unter Mittel die Haut halb so groß und ohne Relief, das spart Speicher und Rechenzeit */
+  setDetail(level) {
+    const m = this.skin;
+    if (!m) return;
+    const big = (this.maps ||= Object.fromEntries(SKIN_MAPS.map((k) => [k, m[k]])));
+    for (const k of SKIN_MAPS) if (big[k]) big[k].anisotropy = 8;
+    const low = level < 2;
+    if (low && !this.small) {
+      const done = new Map();
+      this.small = Object.fromEntries(SKIN_MAPS.map((k) => {
+        const t = k === 'normalMap' ? null : big[k];
+        if (t && !done.has(t)) done.set(t, half(t));
+        return [k, t ? done.get(t) : null];
+      }));
+    }
+    const maps = low ? this.small : big;
+    if (m.map === maps.map) return;
+    Object.assign(m, maps);
+    m.needsUpdate = true;
   }
 
   // ---------- Start ----------
@@ -653,7 +760,10 @@ export class Drop {
     _v.lerpVectors(this.planePrev, this.planePos, alpha);
     this.root.position.copy(_v);
     this.root.rotation.set(0, this.planeYaw, 0);
-    for (const p of this.props) p.rotation.z += dt * 9;
+    // von hinten gesehen im Uhrzeigersinn, wie beim echten T56
+    for (const p of this.props) p.rotation.z -= dt * 11;
+    // Sprunglampe: Rot beim Countdown, dann Grün; sie färbt den ganzen Laderaum
+    if (this.skin) this.skin.emissive.lerp(g.match.phase === 'live' ? HOLD_GREEN : HOLD_RED, 1 - Math.exp(-dt * 8));
     this._moveEscort(dt, _v);
     this.engine?.move(_v);
     // eigener Schirm über den Schultern: beim Öffnen faltet er sich auf
