@@ -38,7 +38,7 @@ const DEG = Math.PI / 180;
 const GUN = KILLERS.hubschrauber;
 const S = HELI.speed;
 const WOB = HELI.wobble;
-// Kufen: so weit unter dem Mittelpunkt (Meter); so dicht kommt der Rumpf an Wände
+// Räder: so weit unter dem Mittelpunkt (Meter); so dicht kommt der Rumpf an Wände
 const SKID = 1.36;
 const RADIUS = 2.4;
 // außerhalb der Arena fliegt er so viel höher übers Gelände (Häuser und Bäume dort sind nicht fest)
