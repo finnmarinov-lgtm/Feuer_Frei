@@ -54,6 +54,8 @@ const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 // stattdessen die eigene Figur in der Mitte
 const SHOWCASE_SCREENS = new Set(['locker', 'kisten']);
 let onShow = null;
+// Münzzähler im Hauptmenü (setupMenus legt ihn an)
+let muenzen = null;
 
 function show(name) {
   for (const s of SCREENS) $(s).hidden = s !== name;
@@ -91,7 +93,6 @@ async function boot() {
   const audio = new Audio();
   audio.setVolume(settings.volume);
   const game = new Game({ renderer, physics, assets, input, audio, settings });
-  let muenzen = null;
   onShow = (name) => {
     if (name === 'menu') muenzen?.los();
     else muenzen?.stopp();
