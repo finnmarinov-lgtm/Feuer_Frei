@@ -339,6 +339,13 @@ export class Umfahren {
           const nx = x + u * c + v * s, nz = z + v * c - u * s;
           if (!this._frei(nx, nz, r)) return false;
           halter.move(k, nx, k.pos.y, nz);
+          // die Versorgungskiste ist fest: Wer davorsteht, steckte sonst in ihr
+          if (k.supply) {
+            for (const bot of g.match.squad?.bots.values() || []) {
+              const f = bot.body.feet;
+              if (f.y < 1.1 && Math.hypot(f.x - nx, f.z - nz) < 1.25) this.tanks._ueberrollt(bot);
+            }
+          }
           return true;
         };
         const seite = Math.min(ex, RUTSCH), vor = Math.min(ez, RUTSCH);
