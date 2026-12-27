@@ -296,10 +296,12 @@ def gondel(n, x0, fein):
         scheibe(n, HAUBE[-1][1], x, y0 - HAUBE[-1][0], z0, 'spalt', seg, -1, loch=0.6)
         rohr(n, KERN if fein else [KERN[i] for i in (0, 2, 4)], sk, 'kern', x, y0, z0)
         ende = KERN[-1][0]
-        rohr(n, ((ende - 0.42, 0.335), (ende, 0.352)), sk, 'heiss', x, y0, z0, innen=True)
-        scheibe(n, 0.375, x, y0 - ende, z0, 'heiss2', sk, -1, loch=0.352)
-        scheibe(n, 0.335, x, y0 - ende + 0.42, z0, 'heiss2', sk, -1)
-        if fein:
+        if not fein:
+            scheibe(n, 0.375, x, y0 - ende, z0, 'heiss2', sk, -1)
+        else:
+            rohr(n, ((ende - 0.42, 0.335), (ende, 0.352)), sk, 'heiss', x, y0, z0, innen=True)
+            scheibe(n, 0.375, x, y0 - ende, z0, 'heiss2', sk, -1, loch=0.352)
+            scheibe(n, 0.335, x, y0 - ende + 0.42, z0, 'heiss2', sk, -1)
             rohr(n, ((ende - 0.42, 0.17), (ende - 0.1, 0.13), (ende + 0.12, 0.0)), 10, 'heiss', x, y0, z0)
     n.zweit = nein
     # Verkleidung zwischen den beiden Triebwerken, darüber der nach vorn geneigte Pylon
@@ -643,28 +645,27 @@ def anbauten(n, fein):
     n.gitter([[(x, y + 0.5, z - 0.08)] * len(w), [(x + p, y + 0.5, q) for p, q in zip(a, b)]], [[(0, 0)] * len(w), [(p, q - z + 0.08) for p, q in zip(a, b)]], 'kuppelglas', nach=(0, 1, 0), spiegel=True)
     # Beulen der Störsender an Bug und Heck
     seite = lambda s, z: float(np.interp(-z, -quer([BUG - s])[1][0], quer([BUG - s])[0][0]))
-    B = [(4.9, -0.55, (0.2, 0.95, 0.34)), (43.6, 0.75, (0.22, 1.5, 0.3))]
-    if fein:
-        B += [(1.55, -0.45, (0.12, 0.28, 0.2)), (45.9, 0.55, (0.16, 0.42, 0.18))]
+    B = [(4.9, -0.55, (0.2, 0.95, 0.34)), (43.6, 0.75, (0.22, 1.5, 0.3)), (1.55, -0.45, (0.12, 0.28, 0.2)), (45.9, 0.55, (0.16, 0.42, 0.18))]
     for s, z, r in B:
         n.kugel((seite(s, z) - 0.04, BUG - s, z), r, 'beule', 9 if fein else 6, 6 if fein else 4, spiegel=True)
     # flache Haube der Satellitenantenne auf dem Rücken, Abschluss am Heck
     n.kugel((0, BUG - 27.5, 1.84), (0.42, 1.5, 0.26), 'beule', 12 if fein else 6, 7 if fein else 4, oben=True)
+    # Lufteinlässe vor der Flügelwurzel
+    s = 12.2
+    x = seite(s, 0.62)
+    T = np.array([(BUG - s, 0.62, 0.16, 0.2, 2.8), (BUG - s - 0.25, 0.62, 0.21, 0.25, 2.8), (BUG - s - 1.4, 0.62, 0.17, 0.22, 2.6), (BUG - s - 2.2, 0.62, 0.02, 0.05, 2.2)])
+    ys = [BUG - s - d for d in ((0, 0.06, 0.25, 0.9, 1.6, 2.2) if fein else (0, 0.25, 2.2))]
+    k = 11 if fein else 7
+    n.rohr(T, ys, k - 1, 'beule', x0=x, spiegel=True, u=ys)
+    a, b = oval(np.linspace(0, 2 * math.pi, k), 0.62, 0.15, 0.19, 2.8)
+    n.gitter([[(x, BUG - s - 0.03, 0.62)] * k, [(x + p, BUG - s - 0.03, q) for p, q in zip(a, b)]], [[(0, 0)] * k, [(p, q - 0.62) for p, q in zip(a, b)]], 'schwarz', nach=(0, 1, 0), spiegel=True)
     if fein:
         for x, z in ((0.26, 1.12), (0.2, 0.62)):
             n.kugel((x, BUG - 48.25, z), (0.12, 0.22, 0.12), 'kappe', 8, 5, spiegel=True)
-        # Lufteinlässe vor der Flügelwurzel
-        s = 12.2
-        x = seite(s, 0.62)
-        T = np.array([(BUG - s, 0.62, 0.16, 0.2, 2.8), (BUG - s - 0.25, 0.62, 0.21, 0.25, 2.8), (BUG - s - 1.4, 0.62, 0.17, 0.22, 2.6), (BUG - s - 2.2, 0.62, 0.02, 0.05, 2.2)])
-        ys = [BUG - s - d for d in (0, 0.06, 0.25, 0.9, 1.6, 2.2)]
-        n.rohr(T, ys, 10, 'beule', x0=x, spiegel=True, u=ys)
-        a, b = oval(np.linspace(0, 2 * math.pi, 11), 0.62, 0.15, 0.19, 2.8)
-        n.gitter([[(x, BUG - s - 0.03, 0.62)] * 11, [(x + p, BUG - s - 0.03, q) for p, q in zip(a, b)]], [[(0, 0)] * 11, [(p, q - 0.62) for p, q in zip(a, b)]], 'schwarz', nach=(0, 1, 0), spiegel=True)
         # Blattantennen
         for s, z, h, l, sg in ((8.4, 1.88, 0.5, 0.42, 1), (10.6, 1.88, 0.3, 0.3, 1), (31.0, 1.87, 0.42, 0.4, 1), (9.4, -1.84, 0.42, 0.36, -1), (11.2, -1.84, 0.28, 0.28, -1), (33.6, -1.76, 0.4, 0.36, -1)):
             y = BUG - s
-            P = [[(d, y + l * f - q * 0.45, z + sg * q) for d, f in ((0, 0.5), (0.028, 0.1), (0, -0.45), (-0.028, 0.1), (0, 0.5))] for q in (0, h)]
+            P = [[(d, y + l * f - q * 0.45, z + sg * q) for d, f in ((0, 0.5), (0.028 * sg, 0.1), (0, -0.45), (-0.028 * sg, 0.1), (0, 0.5))] for q in (0, h)]
             P.append([(0, y - h * 0.45 + 0.02, z + sg * (h + 0.02))] * 5)
             n.gitter(P, [[(i * 0.05, j * 0.05) for i in range(5)] for j in range(3)], 'antenne')
         # Staurohre an der Nase, Entlader an den Hinterkanten

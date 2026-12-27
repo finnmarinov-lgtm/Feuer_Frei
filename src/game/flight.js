@@ -37,20 +37,22 @@ const DOORS = 620;
 // Kamera nach dem Aufprall noch auf die Stelle (Sekunden)
 const LOW_WARN = 110;
 const CRASH_CAM = 1.8;
+// so weit hinter dem Bomber fliegt die Kamera
+const BACK = 49;
 // Trefferkästen am Bomber: [Mitte, halbe Größe], Nase zeigt nach -Z. Die gepfeilten Flügel sind in Stufen geteilt.
 const beide = ([x, y, z], h) => [[[x, y, z], h], [[-x, y, z], h]];
 const BOXES = [
-  [[0, 0, 0.8], [1.3, 1.5, 15.5]],
-  ...beide([3.2, 0.75, -1.4], [1.9, 0.8, 2.8]),
-  ...beide([7, 0.8, 1.1], [2, 0.8, 2.4]),
-  ...beide([11, 1.1, 3.7], [2, 0.8, 2]),
-  ...beide([15.4, 1.5, 6.6], [2.6, 0.8, 1.6]),
+  [[0, 0, 0.8], [1.5, 1.25, 15.5]],
+  ...beide([3.3, 0.75, -1.3], [1.8, 0.6, 2.9]),
+  ...beide([7, 0.8, 1.1], [2, 0.6, 2.4]),
+  ...beide([11, 1.1, 3.7], [2, 0.6, 1.9]),
+  ...beide([15.4, 1.6, 6.5], [2.5, 0.6, 1.5]),
   // Triebwerke
-  ...beide([6.8, -0.2, -2.4], [1.1, 0.7, 1.8]),
-  ...beide([11.7, 0.1, 1.3], [1.1, 0.7, 1.8]),
+  ...beide([6.8, -0.2, -2.4], [1.1, 0.6, 1.8]),
+  ...beide([11.7, 0.1, 1.3], [1.1, 0.6, 1.8]),
   // Höhen- und Seitenleitwerk
-  [[0, 0.5, 14], [5, 0.5, 1.4]],
-  [[0, 3.4, 13.7], [0.35, 2.2, 2]],
+  [[0, 0.5, 14], [4.8, 0.35, 1.3]],
+  [[0, 3.3, 13.7], [0.3, 2.1, 1.8]],
 ];
 
 // Kondensstreifen: so viele Stützpunkte im Abstand von so vielen Metern, je Doppelgondel ein Band
@@ -134,8 +136,8 @@ export function hitPlane(root, origin, dir, maxDist) {
   return hitBoxes(root, origin, dir, maxDist, BOXES);
 }
 
-// Glühen der acht Auslässe und Positionslichter: alles ein Zeichenaufruf. takt < 0: Dauerlicht, sonst blitzt es einmal je
-// Sekunde zu diesem Zeitpunkt.
+// Glühen der acht Auslässe und Positionslichter: alles ein Zeichenaufruf. takt -1: Dauerlicht, -2: nur von hinten zu
+// sehen (Auslässe), sonst blitzt es einmal je Sekunde zu diesem Zeitpunkt.
 const LIGHTS = new THREE.ShaderMaterial({
   name: 'Bomberlichter',
   uniforms: { bild: { value: null }, hoehe: { value: 720 }, zeit: { value: 0 } },
@@ -148,7 +150,9 @@ const LIGHTS = new THREE.ShaderMaterial({
     void main() {
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * mv;
-      float an = form.y < 0.0 ? 1.0 : 1.0 - smoothstep(0.0, 0.16, fract(zeit - form.y));
+      float an = 1.0;
+      if (form.y < -1.5) an = smoothstep(0.05, 0.6, dot(normalize(mat3(modelViewMatrix) * vec3(0.0, 0.0, 1.0)), normalize(-mv.xyz)));
+      else if (form.y >= 0.0) an = 1.0 - smoothstep(0.0, 0.16, fract(zeit - form.y));
       // weit weg nie kleiner als drei Punkte, dafür blasser
       float g = form.x * projectionMatrix[1][1] * hoehe * 0.5 / max(-mv.z, 0.1);
       gl_PointSize = max(g, 3.0);
@@ -179,7 +183,7 @@ function lights(model) {
     farbe.push(r, g, b, a);
     form.push(size, takt);
   };
-  for (let i = 0; i < 8; i++) add(`Eng${i}`, [2.4, 1, 0.42, 0.26, 0.85, -1]);
+  for (let i = 0; i < 8; i++) add(`Eng${i}`, [2.4, 1, 0.42, 0.24, 0.75, -2]);
   for (const [n, l] of Object.entries(LAMPS)) add(n, l);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -861,13 +865,13 @@ export class Flight {
       const tilt = -0.3 * (1 - smooth((this.distance - 260) / 480));
       this.tilt = (this.tilt ?? 0) + (tilt - (this.tilt ?? 0)) * Math.min(1, dt * 2.5);
       // etwas versetzt nach oben, damit das Flugzeug unter dem Zielkreis liegt
-      cam.position.copy(this.pos).addScaledVector(_d, -46);
-      cam.position.y += 10.5 - this.tilt * 30;
+      cam.position.copy(this.pos).addScaledVector(_d, -BACK);
+      cam.position.y += 11 - this.tilt * 30;
       const ground = Math.max(g.landscape.height(cam.position.x, cam.position.z), 0);
       cam.position.y = Math.max(cam.position.y, ground + 12);
       if (fl.active) {
         const p = this.camPitch + this.tilt, cp2 = Math.cos(p);
-        _w.set(-Math.sin(this.camYaw) * cp2, Math.sin(p), -Math.cos(this.camYaw) * cp2).multiplyScalar(46).add(cam.position);
+        _w.set(-Math.sin(this.camYaw) * cp2, Math.sin(p), -Math.cos(this.camYaw) * cp2).multiplyScalar(BACK).add(cam.position);
         fl.apply(cam, this.pos, _w, 12);
         cam.rotateZ(-this.roll * 0.12);
       } else {

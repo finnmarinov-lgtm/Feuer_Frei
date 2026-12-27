@@ -67,12 +67,15 @@ def rumpf(F, seite):
     um = np.interp(y, ys, halb(ys)).astype(f32)
     t = w / np.maximum(um, 0.05)
     haut = s > RINGE[0]
+    # am Bug sehen beide Seiten gleich aus, sonst gäbe es eine Naht zum gemeinsamen Feld um die Scheiben
+    sa = np.where(s < 7.55, 0, seite)
+    sx = np.where(s < 7.55, ax, F.x)
     F.farbe(UNTEN, stufe(0.1, -0.6, nz) * haut)
     R = np.array(RINGE)
     i = np.searchsorted(R, s)
     versatz = np.where(i % 2 == 0, 0.0, 0.045)
     j = np.searchsorted(np.array(STRINGER), t - versatz)
-    F.col *= (1 + haut * ((zufall(i, j, 5 + seite) - 0.5) * 0.17 + (zufall(i, j * 3 + 1, np.floor(s * 0.9)) - 0.5) * 0.05))[..., None]
+    F.col *= (1 + haut * ((zufall(i, j, 5 + sa) - 0.5) * 0.17 + (zufall(i, j * 3 + 1, np.floor(s * 0.9)) - 0.5) * 0.05))[..., None]
     for r in RINGE:
         F.naht(s - r, 0.02)
         F.doppel(w, s - r, wo=haut)
@@ -84,7 +87,7 @@ def rumpf(F, seite):
     F.nieten(s, (w % 0.45) - 0.225, 0.11, wo=haut, stark=0.24)
     # Blech zwischen den Spanten leicht eingefallen, an den Seiten des Vorder- und Hinterrumpfs schräge Falten
     F.hoch += haut * 0.0028 * np.cos((s + 0.2) / 0.51 * 2 * math.pi) * (0.5 + 0.5 * np.cos(w / 0.45 * 2 * math.pi))
-    falt = haut * stufe(0.72, 0.4, np.abs(nz)) * (stufe(5.6, 7.0, s) * stufe(15, 12.5, s) + 0.8 * stufe(24.5, 26, s) * stufe(40, 36, s)) * stufe(0.38, 0.62, rausch(s * 0.55, z * 0.8, ax * 0 + seite * 3, 2))
+    falt = haut * stufe(0.72, 0.4, np.abs(nz)) * (stufe(5.6, 7.0, s) * stufe(15, 12.5, s) + 0.8 * stufe(24.5, 26, s) * stufe(40, 36, s)) * stufe(0.38, 0.62, rausch(s * 0.55, z * 0.8, ax * 0 + sa * 3, 2))
     welle = np.sin((s * 1.15 - z * 1.0 + 0.5 * rausch(s * 0.6, z * 0.6, ax * 0 + 5, 2)) * 2 * math.pi / 0.62)
     F.hoch += 0.011 * falt * welle
     F.col *= (1 + 0.075 * falt * np.roll(welle, 1))[..., None]
@@ -184,15 +187,15 @@ def rumpf(F, seite):
     F.nieten(w, s - 47.82, 0.12)
 
     # Schmutz
-    flicken(F, s, z, 34, (6, 46, -1.6, 1.7), 40 + seite)
-    altern(F, F.x, y, z, 3 + seite, haut * 1.0)
+    flicken(F, s, z, 34, (8.2, 46, -1.6, 1.7), 40 + seite)
+    altern(F, sx, y, z, 3 + sa, haut * 1.0)
     lauf = rausch(s * 5, z * 0.3, ax * 0.3 + 7, 3)
     F.col *= (1 - haut * 0.3 * np.clip(lauf - 0.5, 0, 1) * stufe(1.8, 0.4, z))[..., None]
     F.farbe(rgb(70, 66, 60), un * haut * (0.08 + 0.55 * np.clip(rausch(s * 0.4, ax * 5, z * 0, 3) - 0.38, 0, 1)))
     # hinter der Flügelwurzel und den inneren Triebwerken ein Hauch Ruß
     F.farbe(RUSS, haut * stufe(23.5, 27, s) * stufe(46, 30, s) * np.exp(-((z - 0.55) / 0.55) ** 2) * 0.28 * (0.3 + rausch(s * 0.35, z * 6, ax * 3)))
     rng = np.random.default_rng(31 + seite)
-    F.fahnen(s, w, [(rng.uniform(3, 45), rng.uniform(0.5, 5.4), rng.uniform(0.8, 3.0), rng.uniform(0.02, 0.055), rng.uniform(0.2, 0.55)) for _ in range(80)])
+    F.fahnen(s, w, [(rng.uniform(7, 45), rng.uniform(0.5, 5.4), rng.uniform(0.8, 3.0), rng.uniform(0.02, 0.055), rng.uniform(0.2, 0.55)) for _ in range(80)])
     F.fahnen(s, ax, [(rng.uniform(12, 30), rng.uniform(0.05, 1.3), rng.uniform(1.5, 5.0), rng.uniform(0.03, 0.09), rng.uniform(0.3, 0.7)) for _ in range(22)], (0.13, 0.12, 0.11))
 
 
@@ -655,7 +658,7 @@ def innenraum(F):
         F.farbe(rgb(178, 180, 174), 1.0)
         F.setze(np.ones_like(a), rau=0.35, met=0.0)
         m = F.y - (BUG - 4.72 - 0.07)
-        v = F.flaeche(np.maximum(0.03 - m, np.abs(F.z - HELM_Z + 0.005) - 0.062))
+        v = F.flaeche(np.maximum(0.02 - m + 9 * (F.z - HELM_Z) ** 2, np.abs(F.z - HELM_Z + 0.005) - 0.085))
         F.farbe(rgb(14, 15, 17), v)
         F.setze(v, rau=0.08, met=0.6)
         F.farbe(rgb(168, 98, 40), F.linie(F.ax - 0.7, 0.05) * (F.z > HELM_Z + 0.06) * 0.9)
