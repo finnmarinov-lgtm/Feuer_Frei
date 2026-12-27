@@ -9,16 +9,16 @@ import { TEIL, balken, mal, tafel, vier } from './hausbau.js';
 // ein weiteres dazu. Ein neues Material oder ein neuer Shader entsteht dabei nie, das Bild hängt also nicht.
 
 const ECKEN = 16384, DREIECKE = 27000;
-const BETON = [0.72, 0.71, 0.68], KALK = [1.02, 0.98, 0.92], FELS = [0.86, 0.85, 0.82], HOLZ = [0.92, 0.84, 0.76], ZIEGEL = [1.0, 0.92, 0.86];
+const BETON = [0.72, 0.71, 0.68], KALK = [1.02, 0.98, 0.92], FELS = [0.74, 0.79, 0.84], HOLZ = [0.92, 0.84, 0.76], ZIEGEL = [1.0, 0.92, 0.86];
 
 const neu = () => ({ pos: [], nrm: [], uv: [], col: [], idx: [] });
 const zufall = (a, b) => a + Math.random() * (b - a);
 
-/** loser Stein: Kasten mit verzogenen Ecken, x, z Mitte, g halbe Größe, hoch: Höhe */
-function stein(acc, x, z, g, hoch, col, teil = 'ecke', y = 0) {
+/** loser Stein: Kasten mit verzogenen Ecken, x, z Mitte, g halbe Größe, hoch: Höhe, roh: 0 behauen bis 1 Bruchstück */
+function stein(acc, x, z, g, hoch, col, teil = 'ecke', y = 0, roh = 0) {
   const a = Math.random() * 6.28, c = Math.cos(a), s = Math.sin(a), lang = zufall(0.85, 1.5), E = [];
   for (let i = 0; i < 8; i++) {
-    const oben = i & 4, k = (oben ? 0.82 : 1) * zufall(0.8, 1.15);
+    const oben = i & 4, k = (oben ? 0.82 - 0.25 * roh : 1) * zufall(0.8 - 0.25 * roh, 1.15);
     const u = (i & 1 ? 1 : -1) * g * lang * k, v = (i & 2 ? 1 : -1) * g * k;
     E.push([x + u * c + v * s, y + (oben ? hoch * zufall(0.75, 1.1) : -0.03), z + v * c - u * s]);
   }
@@ -59,10 +59,10 @@ function haufen(b, k) {
     const v = Math.random() * vor;
     return [b.x + zufall(-1, 1) * (b.hx + rand) + b.dx * v, b.z + zufall(-1, 1) * (b.hz + rand) + b.dz * v];
   };
-  const steine = (zahl, g0, g1, col, teil, vor = 0.6, rand = 0.45) => {
+  const steine = (zahl, g0, g1, col, teil, vor = 0.6, rand = 0.45, roh = 0) => {
     for (let i = 0; i < n(zahl); i++) {
       const g = zufall(g0, g1), [x, z] = ort(rand, vor);
-      stein(acc, x, z, g, g * zufall(0.9, 1.5), mal(col, zufall(0.78, 1.12)), teil);
+      stein(acc, x, z, g, g * zufall(0.9, 1.5), mal(col, zufall(0.78, 1.12)), teil, 0, roh);
     }
   };
   const flaeche = 4 * b.hx * b.hz;
@@ -74,7 +74,7 @@ function haufen(b, k) {
   else if (b.kind === 'treppe') steine(12 + flaeche, 0.11, 0.3, mal(KALK, 1.05), 'gewaende');
   else if (b.kind === 'brunnen') steine(26, 0.1, 0.3, KALK, 'gesims', 0.9, 0.5);
   else if (b.kind === 'schutt') steine(5, 0.09, 0.2, mal(KALK, 0.92), 'ecke');
-  else if (b.kind === 'fels') steine(4 + flaeche * 1.6, 0.07, 0.12 + 0.13 * Math.min(1.6, b.h), FELS, 'gewaende', 0.5, 0.35);
+  else if (b.kind === 'fels') steine(4 + flaeche * 1.6, 0.07, 0.12 + 0.13 * Math.min(1.6, b.h), FELS, 'gewaende', 0.5, 0.35, 1);
   else if (b.kind === 'prop') {
     if (b.surface === 'wood') for (let i = 0; i < n(6); i++) {
       const [x, z] = ort(0.3, 0.5);

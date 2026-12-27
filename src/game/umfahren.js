@@ -235,7 +235,13 @@ export class Umfahren {
     br.knock(b, dx, dz, von);
     for (const o of br.bund(b)) this.umwerfen(o, b.dx, b.dz, von);
     // was darauf steht, geht mit (Kistenstapel)
-    if (b.kind === 'prop') for (const o of br.list) if (!o.down && o.kind === 'prop' && o.y > b.y && Math.hypot(o.x - b.x, o.z - b.z) < 0.9) br.knock(o, dx, dz);
+    if (b.kind === 'prop') {
+      for (const o of br.list) {
+        if (o.down || o.kind !== 'prop' || o.y <= b.y || Math.hypot(o.x - b.x, o.z - b.z) >= 0.9) continue;
+        br.knock(o, dx, dz);
+        this._darauf(o);
+      }
+    }
     this._darauf(b);
     _c.set(b.x, (b.y || 0) + Math.min(1, b.h * 0.5), b.z);
     const m = stoff(b), haus = b.kind === 'haus', near = g.camera.position.distanceTo(_c) < 90;

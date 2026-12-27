@@ -707,6 +707,19 @@ export class Tanks {
       }
       return;
     }
+    // nur eine Ecke im Weg (höchstens 0,75 m breit): an ihr vorbei
+    const c = Math.cos(t.yaw), s = Math.sin(t.yaw);
+    for (const d of [0.25, 0.5, 0.75]) {
+      for (const k of [d, -d]) {
+        if (!this._free(t, t.pos.x + c * k + fx, t.pos.z - s * k + fz, t.yaw)) continue;
+        const q = Math.sign(k) * Math.min(d, 1.6 * dt);
+        if (!this._free(t, t.pos.x + c * q, t.pos.z - s * q, t.yaw)) continue;
+        t.pos.x += c * q;
+        t.pos.z -= s * q;
+        t.speed = dir * Math.min(Math.abs(t.speed), 2);
+        return;
+      }
+    }
     if (Math.abs(t.speed) > 3) {
       this.g.audio.play('land', { position: t.pos, volume: 1.4 });
       this.g.shake(0.25);
