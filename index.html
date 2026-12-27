@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#191510">
+  <meta name="theme-color" content="#16263f">
   <link rel="icon" href="./favicon.ico" sizes="any">
   <link rel="icon" href="./favicon-96.png" type="image/png" sizes="96x96">
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -74,7 +74,7 @@
     <div id="waypoint" hidden><i></i><span id="waypoint-text"></span></div>
     <div id="useprompt" hidden></div>
     <div id="usebar" hidden><div id="usebar-label"></div><div class="track"><i id="usebar-fill"></i></div></div>
-    <div id="special-hint" hidden>Luftschlag: Ziel mit der Maus auf der Karte wählen · <kbd>Linksklick</kbd> bestätigen · <kbd>Rechtsklick</kbd> oder <kbd>X</kbd> abbrechen</div>
+    <div id="special-hint" class="angaben" hidden></div>
     <!-- Abschussserien: Liste zum Auswählen (mehrere bereit), Warnung, wenn einen eine Spähdrohne erfasst -->
     <div id="streak-menu" hidden></div>
     <div id="scanned" hidden>Eine Spähdrohne sieht dich</div>
@@ -214,7 +214,7 @@
       <button class="close" id="buy-close" title="Schließen (B)">✕</button>
     </div>
     <div class="buy-grid" id="buy-grid"></div>
-    <div class="buy-foot">Linksklick kaufen · Rechtsklick zurückgeben (nur in der Kaufzeit) · <kbd>B</kbd> schließen</div>
+    <div class="buy-foot angaben"><span>Linksklick kaufen</span><span>Rechtsklick zurückgeben (nur in der Kaufzeit)</span><span><kbd>B</kbd> schließen</span></div>
   </div>
 
   <!-- Menüs -->
@@ -228,8 +228,8 @@
     <!-- oben rechts wie in anderen Spielen: Konto und Einstellungen (Zahnrad) -->
     <div class="menu-top">
       <div class="menu-top-row">
-      <!-- Münzzähler: hier hinein fliegen nach einer Partie die verdienten Münzen (ui/muenzen.js) -->
-      <button id="btn-muenzen" class="top-btn muenz-chip" title="Münzen für Kisten"><i class="coin"></i><b id="menu-coins" data-roh></b></button>
+      <!-- Zähler der Marken (im Code: coins): hier hinein fliegen nach einer Partie die verdienten (ui/muenzen.js) -->
+      <button id="btn-muenzen" class="top-btn muenz-chip" title="Marken für Kisten"><i class="coin"></i><b id="menu-coins" data-roh></b></button>
       <button id="btn-konto" class="top-btn konto-chip" title="Konto" hidden>
         <span class="avatar"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.3"/><path d="M3.6 21c0-4.5 3.8-7.3 8.4-7.3s8.4 2.8 8.4 7.3z"/></svg><b id="btn-konto-initial" data-roh></b></span>
         <span id="btn-konto-text">Anmelden</span><span id="btn-konto-name" data-roh hidden></span>
@@ -242,24 +242,25 @@
       <button id="btn-bewerten" class="top-btn rate-chip" title="Spiel bewerten" aria-label="Spiel bewerten"><span class="rate-text">Spiel bewerten</span></button>
     </div>
     <!-- Mitte: die eigene Figur mit ihrem Skin (im Spiel-Bild gezeichnet, so groß wie #menu-figur, siehe
-         game.setShowcase), zu ihren Füßen die Spieler online -->
+         game.setShowcase) -->
     <div class="menu-figur" id="menu-figur" title="Charakter"></div>
-    <div class="menu-foot">
-      <div class="online-pill" id="menu-online" data-roh hidden><i></i><span id="menu-online-text"></span></div>
-    </div>
-    <!-- links: der Bogen mit dem Spielmenü -->
-    <div class="menu-play">
+    <!-- links oben: Schriftzug, darunter Charakter und Kisten -->
+    <div class="menu-kopf">
       <div class="logo">FEUER <span>FREI</span></div>
-      <div class="buttons">
-        <button class="primary" id="btn-duel">Mehrspieler</button>
-        <button id="btn-bots">Gegen KI</button>
-        <button id="btn-royale" class="royale-btn">Battle Royale</button>
-        <button id="btn-start">Training</button>
-        <button id="btn-locker">Charakter</button>
-        <button id="btn-kisten" class="kisten-btn">Kisten</button>
-      </div>
-      <div class="menu-map">Karte <div class="seg" id="menu-map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button><button data-v="insel">Insel</button></div>
-        <small id="menu-map-info"></small></div>
+      <button id="btn-locker">Charakter</button>
+      <button id="btn-kisten" class="kisten-btn">Kisten</button>
+    </div>
+    <!-- Karte für Hintergrund und Training. Die Bilder (data-bild) lädt main.js erst, wenn das Menü steht -->
+    <div class="menu-map"><span class="lab">Karte</span>
+      <div class="seg karten" id="menu-map"><button data-v="hof"><img data-bild="./assets/menue/hof.webp" width="640" height="360" alt="" decoding="async"><span>Hof</span></button><button data-v="halle"><img data-bild="./assets/menue/halle.webp" width="640" height="360" alt="" decoding="async"><span>Lagerhalle</span></button><button data-v="hafen"><img data-bild="./assets/menue/hafen.webp" width="640" height="360" alt="" decoding="async"><span>Hafen</span></button><button data-v="insel"><img data-bild="./assets/menue/insel.webp" width="640" height="360" alt="" decoding="async"><span>Insel</span></button></div>
+      <small id="menu-map-info"></small></div>
+    <!-- unten: die vier Spielmodi als Bilder, durch schräge Fugen getrennt -->
+    <div class="modi">
+      <button class="modus haupt" id="btn-duel"><img data-bild="./assets/menue/duell.webp" width="640" height="360" alt="" decoding="async"><span class="name">Mehrspieler</span>
+        <span class="online-pill" id="menu-online" data-roh hidden><i></i><span id="menu-online-text"></span></span></button>
+      <button class="modus" id="btn-bots"><img data-bild="./assets/menue/ki.webp" width="640" height="360" alt="" decoding="async"><span class="name">Gegen KI</span></button>
+      <button class="modus" id="btn-royale"><img data-bild="./assets/menue/royale.webp" width="640" height="360" alt="" decoding="async"><span class="name">Battle Royale</span></button>
+      <button class="modus" id="btn-start"><img data-bild="./assets/menue/training.webp" width="640" height="360" alt="" decoding="async"><span class="name">Training</span></button>
     </div>
 
     <!-- rechts: Tagesaufgaben, darunter aufklappbar die Beschreibung für Besucher und Suchmaschinen -->
@@ -278,16 +279,16 @@
         <li><b>Training:</b> freies Üben an Klappzielen, ohne Zeitgrenze.</li>
         <li><b>Karten:</b> Hof, Lagerhalle, Hafen und die große Insel. <b>Waffen:</b> alle Waffen, nur Pistolen oder Scharfschützen, dazu Messer und Granaten aus dem Kaufmenü.</li>
         <li><b>Abschussserien:</b> Spähdrohne, Luftschlag mit der F-22 und die Atombombe, bei der du den Bomber selbst fliegst.</li>
-        <li><b>Skins</b> für Waffen, Messer und Figur, freigeschaltet über Aufgaben und Kisten (Münzen gibt es fürs Spielen, kein echtes Geld).</li>
+        <li><b>Skins</b> für Waffen, Messer und Figur, freigeschaltet über Aufgaben und Kisten (Erkennungsmarken gibt es fürs Spielen, kein echtes Geld).</li>
       </ul>
       <p class="tech">Gebaut mit Three.js und der Physik-Engine Rapier. <span>Modell der F-22:</span> <a href="lizenzen/f22.txt" target="_blank" rel="noopener">bohmerang (CC BY-NC-SA 4.0)</a></p>
-      <p class="tech legal"><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> · <a href="nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a></p>
+      <p class="tech legal angaben"><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a><a href="nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a></p>
       </details>
     </section>
   </div>
 
   <div id="lobby" class="screen dim" hidden>
-    <h1 id="lobby-title">Mehrspieler</h1>
+    <div class="kopf"><img data-bild="./assets/menue/duell.webp" width="640" height="360" alt="" decoding="async"><h1 id="lobby-title">Mehrspieler</h1></div>
     <label class="lobby-name">Dein Name <input id="lobby-name" maxlength="16" spellcheck="false" autocomplete="off"></label>
     <small class="name-note" id="lobby-name-note" hidden></small>
     <div class="lobby-note" id="lobby-note" hidden></div>
@@ -331,7 +332,7 @@
           <small id="lobby-pub-info"></small></div>
         <div class="opt"><span class="lab">Modus</span> <div class="seg" data-opt="mode"><button data-v="kampf">Kampf</button><button data-v="bombe">Bombe</button></div>
           <small id="lobby-mode-info"></small></div>
-        <div class="opt"><span class="lab">Karte</span> <div class="seg" data-opt="map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button></div>
+        <div class="opt"><span class="lab">Karte</span> <div class="seg karten" data-opt="map"><button data-v="hof"><img data-bild="./assets/menue/hof.webp" width="640" height="360" alt="" decoding="async"><span>Hof</span></button><button data-v="halle"><img data-bild="./assets/menue/halle.webp" width="640" height="360" alt="" decoding="async"><span>Lagerhalle</span></button><button data-v="hafen"><img data-bild="./assets/menue/hafen.webp" width="640" height="360" alt="" decoding="async"><span>Hafen</span></button></div>
           <small id="lobby-map-info"></small></div>
         <div class="opt"><span class="lab">Waffen</span> <div class="seg" data-opt="arms"><button data-v="alle">Alle</button><button data-v="pistolen">Nur Pistolen</button><button data-v="adler">Scharfschützen</button></div>
           <small id="lobby-arms-info"></small></div>
@@ -344,14 +345,14 @@
   </div>
 
   <div id="bots" class="screen dim" hidden>
-    <h1>Gegen KI</h1>
+    <div class="kopf"><img data-bild="./assets/menue/ki.webp" width="640" height="360" alt="" decoding="async"><h1>Gegen KI</h1></div>
     <div class="hint">Ein Computer-Gegner spielt nach denselben Regeln wie ein Freund im 1 gegen 1.</div>
     <div class="opts" id="bot-opts">
       <div class="opt"><span class="lab">Schwierigkeit</span> <div class="seg" data-opt="level"><button data-v="anfaenger">Anfänger</button><button data-v="leicht">Leicht</button><button data-v="mittel">Mittel</button><button data-v="schwer">Schwer</button></div>
         <small id="bot-level-info"></small>
-        <small class="bot-coins"><i class="coin"></i><span>Münzen:</span> <span>Abschuss</span> <b id="bot-coins-kill" data-roh></b> <span>Sieg</span> <b id="bot-coins-win" data-roh></b></small></div>
+        <small class="bot-coins"><i class="coin"></i><span>Marken:</span> <span>Abschuss</span> <b id="bot-coins-kill" data-roh></b> <span>Sieg</span> <b id="bot-coins-win" data-roh></b></small></div>
       <div class="opt"><span class="lab">Modus</span> <div class="seg" data-opt="mode"><button data-v="kampf">Kampf</button><button data-v="bombe">Bombe</button></div></div>
-      <div class="opt"><span class="lab">Karte</span> <div class="seg" data-opt="map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button></div></div>
+      <div class="opt"><span class="lab">Karte</span> <div class="seg karten" data-opt="map"><button data-v="hof"><img data-bild="./assets/menue/hof.webp" width="640" height="360" alt="" decoding="async"><span>Hof</span></button><button data-v="halle"><img data-bild="./assets/menue/halle.webp" width="640" height="360" alt="" decoding="async"><span>Lagerhalle</span></button><button data-v="hafen"><img data-bild="./assets/menue/hafen.webp" width="640" height="360" alt="" decoding="async"><span>Hafen</span></button></div></div>
       <div class="opt"><span class="lab">Waffen</span> <div class="seg" data-opt="arms"><button data-v="alle">Alle</button><button data-v="pistolen">Nur Pistolen</button><button data-v="adler">Scharfschützen</button></div>
         <small id="bot-arms-info"></small></div>
       <div class="opt"><span class="lab">Leben pro Runde</span> <div class="seg" data-opt="lives"><button data-v="1">1</button><button data-v="3">3</button></div></div>
@@ -365,13 +366,14 @@
 
   <!-- Battle Royale: jeder gegen jeden mit der KI auf der Insel (game/royale.js) -->
   <div id="royale" class="screen dim" hidden>
-    <h1>Battle Royale</h1>
+    <div class="kopf"><img data-bild="./assets/menue/royale.webp" width="640" height="360" alt="" decoding="async"><h1>Battle Royale</h1></div>
     <div class="hint">Jeder gegen jeden auf der Insel. Waffen und Westen findest du in Kisten, die Zone wird immer kleiner. Erwischt es dich früh, springst du einmal neu ab. Wer zuletzt steht, gewinnt.</div>
     <div class="opts" id="royale-opts">
+      <div class="opt"><span class="lab">Karte</span> <div class="karten"><div class="karte on"><img data-bild="./assets/menue/insel.webp" width="640" height="360" alt="" decoding="async"><span>Insel</span></div></div></div>
       <div class="opt"><span class="lab">KI-Gegner</span> <div class="seg" data-opt="bots"><button data-v="5">5</button><button data-v="9">9</button><button data-v="14">14</button></div>
         <small id="royale-bots-info"></small></div>
       <div class="opt"><span class="lab">Schwierigkeit</span> <div class="seg" data-opt="level"><button data-v="anfaenger">Anfänger</button><button data-v="leicht">Leicht</button><button data-v="mittel">Mittel</button><button data-v="schwer">Schwer</button></div>
-        <small class="bot-coins"><i class="coin"></i><span>Münzen:</span> <span>Abschuss</span> <b id="royale-coins-kill" data-roh></b> <span>Sieg</span> <b id="royale-coins-win" data-roh></b></small></div>
+        <small class="bot-coins"><i class="coin"></i><span>Marken:</span> <span>Abschuss</span> <b id="royale-coins-kill" data-roh></b> <span>Sieg</span> <b id="royale-coins-win" data-roh></b></small></div>
     </div>
     <div class="buttons">
       <button class="primary" id="btn-royale-start">Los geht’s</button>
@@ -389,14 +391,14 @@
       <button id="btn-fullscreen" hidden>Vollbild</button>
       <button id="btn-quit">Training beenden</button>
     </div>
-    <div class="hint" id="pause-fullscreen" hidden>Vollbild verlassen: Esc · zurück: hier oder mit Weiter</div>
+    <div class="hint" id="pause-fullscreen" hidden>Esc verlässt das Vollbild, zurück geht es hier oder mit „Weiter“</div>
   </div>
 
   <div id="konto" class="screen dim" hidden data-tippen>
     <h1>Konto</h1>
     <div class="form konto-form" id="konto-aus">
       <p class="konto-info">Mit einem Konto werden deine Skins, dein Aufgaben-Fortschritt und deine Notizen gespeichert. Meldest du dich auf einem anderen Gerät an, ist alles da.</p>
-      <p class="konto-info konto-bonus"><i class="coin"></i><span>Geschenk fürs Konto: 1.000 Münzen für Kisten.</span></p>
+      <p class="konto-info konto-bonus"><i class="coin"></i><span>Geschenk fürs Konto: 1.000 Marken für Kisten.</span></p>
       <div class="seg" id="konto-modus"><button data-v="anmelden" class="on">Anmelden</button><button data-v="neu">Konto erstellen</button></div>
       <label><span>Benutzername</span><input id="konto-name" maxlength="20" spellcheck="false" autocomplete="username"></label>
       <label><span>Passwort</span><input id="konto-pass" type="password" maxlength="72" autocomplete="current-password"></label>
@@ -405,12 +407,12 @@
       <div class="buttons"><button class="primary" id="btn-konto-los">Anmelden</button></div>
       <p class="konto-info small">Es gibt keine E-Mail: Ein vergessenes Passwort lässt sich nicht zurücksetzen. Nimm ein Passwort, das du sonst nirgends benutzt.</p>
       <p class="konto-info small">Mit dem Anlegen eines Kontos stimmst du den Nutzungsbedingungen zu.</p>
-      <p class="konto-info small legal"><a href="nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a> · <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
+      <p class="konto-info small legal angaben"><a href="nutzungsbedingungen.html" target="_blank" rel="noopener">Nutzungsbedingungen</a><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
     </div>
     <div class="form konto-form" id="konto-an" hidden>
       <p class="konto-wer">Angemeldet als <b id="konto-wer" data-roh></b></p>
       <p class="konto-info small" id="konto-stand"></p>
-      <p class="konto-info konto-bonus"><i class="coin"></i><span>Geschenk fürs Konto: 1.000 Münzen für Kisten sind gutgeschrieben.</span></p>
+      <p class="konto-info konto-bonus"><i class="coin"></i><span>Geschenk fürs Konto: 1.000 Marken für Kisten sind gutgeschrieben.</span></p>
       <div class="buttons konto-row"><button id="btn-konto-sync">Jetzt abgleichen</button><button id="btn-konto-ab">Abmelden</button></div>
       <p class="konto-info small">Beim Abmelden verschwinden Skins, Fortschritt und Notizen von diesem Gerät, im Konto bleiben sie.</p>
       <details>
@@ -543,8 +545,8 @@
       <svg viewBox="0 0 24 24"><path d="M3 10h18v4H3zM4.5 14h15v7h-15z"/><path d="M11 10h2v11h-2z" fill="#fff" opacity=".55"/><path d="M12 10c-1.6-3.6-6.2-5.2-6.8-2.6C4.6 10 9.4 10 12 10zm0 0c1.6-3.6 6.2-5.2 6.8-2.6.6 2.6-4.2 2.6-6.8 2.6z"/></svg>
       <div><b id="res-gift-title">Neuer Skin freigeschaltet!</b><span id="res-gift-text"></span></div>
     </div>
-    <!-- beim Spielen verdiente Münzen (für Kisten) -->
-    <div id="res-coins" hidden><i class="coin"></i><b id="res-coins-n" data-roh></b><span>Münzen verdient</span><small id="res-coins-hint"></small></div>
+    <!-- beim Spielen verdiente Marken (für Kisten) -->
+    <div id="res-coins" hidden><i class="coin"></i><b id="res-coins-n" data-roh></b><span>Marken verdient</span><small id="res-coins-hint"></small></div>
     <div id="res-tag" hidden></div>
     <!-- in der Partie verdiente Medaillen -->
     <div id="res-medals" hidden></div>
@@ -584,27 +586,27 @@
     <div class="locker-label" id="locker-label"></div>
   </div>
 
-  <!-- Kisten: links Münzen, Kiste und Inhalt, rechts dreht sich der Skin (wie in der Waffenkammer) -->
+  <!-- Kisten: links Marken, Kiste und Inhalt, rechts dreht sich der Skin (wie in der Waffenkammer) -->
   <div id="kisten" class="screen" hidden>
     <div class="locker-panel kisten-panel">
       <div class="kisten-head">
         <h1>Kisten</h1>
-        <div class="coins-chip"><i class="coin"></i><b id="kisten-coins" data-roh></b><span>Münzen</span></div>
+        <div class="coins-chip"><i class="coin"></i><b id="kisten-coins" data-roh></b><span>Marken</span></div>
       </div>
       <div class="kiste-card">
-        <div class="kiste-box"><i></i></div>
+        <img data-bild="./assets/menue/kiste.webp" width="400" height="300" alt="" decoding="async">
         <div class="kiste-info">
           <b>Waffenkiste</b>
-          <span>Ein Skin, eine Abschussserie oder sogar eine neue Waffe. Mit etwas Glück der Jackpot: ein Diamant-Skin und 1.000 Münzen.</span>
+          <span>Ein Skin, eine Abschussserie oder sogar eine neue Waffe. Mit etwas Glück der Jackpot: ein Diamant-Skin und 1.000 Marken.</span>
           <button class="primary" id="btn-kiste-open"><span>Kiste öffnen</span><em><i class="coin"></i><b id="kiste-price" data-roh></b></em></button>
           <small id="kiste-need"></small>
         </div>
       </div>
-      <button class="kisten-konto" id="btn-kisten-konto" hidden><i class="coin"></i><b data-roh>+<span id="kisten-konto-n"></span></b><span>Münzen geschenkt, wenn du ein Konto erstellst</span></button>
+      <button class="kisten-konto" id="btn-kisten-konto" hidden><i class="coin"></i><b data-roh>+<span id="kisten-konto-n"></span></b><span>Marken geschenkt, wenn du ein Konto erstellst</span></button>
       <div class="kisten-odds" id="kisten-odds"></div>
       <div class="kisten-sub"><b>Inhalt</b><em id="kisten-have" data-roh></em><span>Geöffnet:</span><em id="kisten-opened" data-roh></em></div>
       <div class="kisten-items" id="kisten-items"></div>
-      <p class="kisten-how">Münzen gibt es fürs Spielen: Abschuss 10, Kopfschuss +5, Bombe legen oder entschärfen 15, Spähdrohne abschießen 15, Atombombe 250, Sieg 100. Je stärker der Gegner, desto mehr: KI Anfänger die Hälfte, Mittel das 1,5-Fache, Schwer das 2,5-Fache, gegen Menschen das Doppelte. Die goldene Banane bringt 100.000. Doppelte Skins geben Münzen zurück. Fürs Konto gibt es 1.000 Münzen geschenkt. Kein echtes Geld.</p>
+      <p class="kisten-how">Erkennungsmarken gibt es fürs Spielen: Abschuss 10, Kopfschuss +5, Bombe legen oder entschärfen 15, Spähdrohne abschießen 15, Atombombe 250, Sieg 100. Je stärker der Gegner, desto mehr: KI Anfänger die Hälfte, Mittel das 1,5-Fache, Schwer das 2,5-Fache, gegen Menschen das Doppelte. Die goldene Banane bringt 100.000. Doppelte Skins geben Marken zurück. Fürs Konto gibt es 1.000 Marken geschenkt. Kein echtes Geld.</p>
       <div class="buttons"><button id="btn-kisten-back">Zurück</button></div>
     </div>
     <div class="locker-label" id="kisten-label"></div>
@@ -632,7 +634,7 @@
 
   <div id="click-resume" class="screen dim" hidden>
     <h1 id="click-title">Klicken zum Weiterspielen</h1>
-    <div class="hint" id="click-hint"></div>
+    <div class="hint angaben" id="click-hint"></div>
   </div>
 
   <!-- Notizblock: schlichtes weißes Blatt, auf Tastendruck sofort sichtbar -->

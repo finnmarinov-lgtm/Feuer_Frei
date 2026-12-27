@@ -28,7 +28,7 @@ import { MAP, MAPS, setMap } from './world/map.js';
 import { TEAM_NAMES, otherTeam } from './game/sides.js';
 import { zaehleAufruf } from './net/zaehler.js';
 import { Online } from './net/online.js';
-import { geld, locale, setSprache, sprache, starteUebersetzung, t } from './i18n.js';
+import { angaben, geld, locale, setSprache, sprache, starteUebersetzung, t } from './i18n.js';
 import { starteFehleranzeige, zeigeFehler, zeigeGrafikAusfall } from './ui/fehler.js';
 import { initBewertung } from './ui/bewertung.js';
 
@@ -54,8 +54,19 @@ const nextFrame = () => new Promise((r) => setTimeout(r, 0));
 // stattdessen die eigene Figur in der Mitte
 const SHOWCASE_SCREENS = new Set(['locker', 'kisten']);
 let onShow = null;
-// Münzzähler im Hauptmenü (setupMenus legt ihn an)
+// Marken-Zähler im Hauptmenü (setupMenus legt ihn an); aus diesem Knopf fliegen die Marken der letzten Partie
 let muenzen = null;
+let gespielt = 'btn-duel';
+
+// Bilder der Menüs und des Kaufmenüs erst holen, wenn das Hauptmenü steht: Sie sollen den Start nicht aufhalten
+function ladeBilder() {
+  setTimeout(() => {
+    for (const img of document.querySelectorAll('img[data-bild]')) {
+      img.src = img.dataset.bild;
+      delete img.dataset.bild;
+    }
+  }, 60);
+}
 
 function show(name) {
   for (const s of SCREENS) $(s).hidden = s !== name;
@@ -146,12 +157,13 @@ async function boot() {
     $('menu-online').hidden = n < 2;
     const de = sprache() === 'de';
     let text = `${n} online`;
-    if (spiel) text += de ? ` · ${spiel} ${spiel === 1 ? 'spielt' : 'spielen'} gerade` : ` · ${spiel} in a match`;
+    if (spiel) text += de ? `, ${spiel} ${spiel === 1 ? 'spielt' : 'spielen'} gerade` : `, ${spiel} in a match`;
     $('menu-online-text').textContent = text;
   };
   setInterval(() => online.setWhere(game.state === 'menu' ? 'menu' : 'spiel'), 2000);
 
   show('menu');
+  ladeBilder();
   // Einladungslink (…?lobby=CODE): gleich der Lobby beitreten
   const params = new URLSearchParams(location.search);
   const code = parseCode(params.get('lobby'));
@@ -251,7 +263,7 @@ function setupMenus(game, input, audio) {
     let hint = `1 gegen 1 gegen ${who} · ${place} · Kaufzeit läuft, ${game.hint('buy')}`;
     if (m.bombMode) hint = `Bombenmodus gegen ${who} · ${place} · Runde 1: ${m.attacking ? 'Du greifst an und legst die Bombe' : 'Du verteidigst deinen Bombenplatz'}`;
     if (opts.resume) hint = `Runde ${m.round} gegen ${opts.theirName}`;
-    $('click-hint').textContent = hint;
+    $('click-hint').innerHTML = angaben(hint);
     show('click-resume');
   }
   game.onRematch = (cfg) => startDuel(duelNet, {
@@ -273,13 +285,13 @@ function setupMenus(game, input, audio) {
     const tap = input.touch ? 'Tippen' : 'Klicken';
     if (m.spectator) {
       $('click-title').textContent = `${tap} zum Zuschauen`;
-      $('click-hint').textContent = `Hier läuft schon eine Partie: Du schaust zu, bis sie vorbei ist, danach geht es in der Lobby weiter · ${input.touch ? 'Feuerknopf' : 'Leertaste oder Klick'}: nächster Spieler`;
+      $('click-hint').innerHTML = angaben(`Hier läuft schon eine Partie: Du schaust zu, bis sie vorbei ist, danach geht es in der Lobby weiter · ${input.touch ? 'Feuerknopf' : 'Leertaste oder Klick'}: nächster Spieler`);
       show('click-resume');
       return;
     }
     if (m.royale) {
       $('click-title').textContent = `${tap} zum Spielen`;
-      $('click-hint').textContent = `Battle Royale auf der Insel · ${m.roster.size} Spieler · Kisten öffnen mit ${game.hint('loot')} · bleib in der Zone`;
+      $('click-hint').innerHTML = angaben(`Battle Royale auf der Insel · ${m.roster.size} Spieler · Kisten öffnen mit ${game.hint('loot')} · bleib in der Zone`);
       show('click-resume');
       return;
     }
@@ -289,7 +301,7 @@ function setupMenus(game, input, audio) {
     let hint = `${size} · Du bist in ${TEAM_NAMES[m.team]} · ${place} · Kaufzeit läuft, ${game.hint('buy')}`;
     if (m.bombMode) hint = `${size} im Bombenmodus · Du bist in ${TEAM_NAMES[m.team]} · ${place} · Runde 1: ${m.attacking ? 'Ihr greift an' : 'Ihr verteidigt'}`;
     if (opts.resume) hint = `Runde ${m.round} · ${TEAM_NAMES[m.team]}`;
-    $('click-hint').textContent = hint;
+    $('click-hint').innerHTML = angaben(hint);
     show('click-resume');
   }
   game.onTeamRematch = (msg) => startTeam(teamNet, {
@@ -300,7 +312,11 @@ function setupMenus(game, input, audio) {
   const lobby = new Lobby({
     show,
     // zwei Menschen: das 1 gegen 1, sonst das Team-Spiel
-    onStart: (net, opts) => (opts.kind === 'team' ? startTeam(net, opts) : startDuel(net, opts)),
+    onStart: (net, opts) => {
+      gespielt = 'btn-duel';
+      if (opts.kind === 'team') startTeam(net, opts);
+      else startDuel(net, opts);
+    },
     netMode: new URLSearchParams(location.search).get('netz'),
     keyName: (action) => input.label(action),
     // eigener Messer-Skin: der Gegner soll ihn auch sehen
@@ -335,7 +351,7 @@ function setupMenus(game, input, audio) {
     show('menu');
   });
 
-  // ---------- Kisten: Skins für Münzen, die man beim Spielen verdient ----------
+  // ---------- Kisten: Skins für Marken, die man beim Spielen verdient ----------
   const setLooks = (looks) => {
     settings.looks = looks;
     saveSettings(settings);
@@ -358,8 +374,8 @@ function setupMenus(game, input, audio) {
   $('btn-kisten-back').addEventListener('click', () => {
     if (kisten.back()) show('menu');
   });
-  // Münzen oben im Hauptmenü; nach einer Partie fliegen die verdienten hinein
-  muenzen = new Muenzen({ chip: $('btn-muenzen'), zahl: $('menu-coins'), quelle: $('btn-kisten'), stand: coins, audio });
+  // Marken oben im Hauptmenü; nach einer Partie fliegen die verdienten aus dem gespielten Modus hinein
+  muenzen = new Muenzen({ chip: $('btn-muenzen'), zahl: $('menu-coins'), quelle: () => $(gespielt), stand: coins, audio });
   $('btn-muenzen').addEventListener('click', () => kisten.open());
   if (import.meta.env.DEV) window.__muenzen = muenzen;
   const syncCoins = () => {
@@ -369,7 +385,7 @@ function setupMenus(game, input, audio) {
   syncCoins();
   onProgressSaved(syncCoins);
 
-  // ---------- Tagesaufgaben: jeden Tag drei neue, zusammen so viele Münzen wie eine Kiste ----------
+  // ---------- Tagesaufgaben: jeden Tag drei neue, zusammen so viele Marken wie eine Kiste ----------
   let dailyDone = [];
   onDaily((a) => {
     if (a.fresh) dailyDone.push(a);
@@ -385,8 +401,8 @@ function setupMenus(game, input, audio) {
     $('menu-tag').classList.toggle('fertig', all);
     $('menu-tag-list').innerHTML = list.map((a) => `<li class="${a.done ? 'done' : ''}"><span>${a.text}</span>`
       + `<em data-roh>${a.done ? '✓' : `${a.value} / ${a.goal}`}</em><i class="coin"></i><b data-roh>${a.coins}</b>`
-      // bis 12 Treffer: je Treffer ein Loch in der Scheibe, darüber der Balken
-      + (a.goal <= 12 ? `<div class="loecher">${Array.from({ length: a.goal }, (_, i) => `<i class="${i < a.value ? 'an' : ''}"></i>`).join('')}</div>`
+      // bis 12 Treffer: je Treffer ein Feld, darüber ein glatter Balken
+      + (a.goal <= 12 ? `<div class="schritte">${Array.from({ length: a.goal }, (_, i) => `<i class="${i < a.value ? 'an' : ''}"></i>`).join('')}</div>`
         : `<div class="prog"><i style="width:${Math.round((a.value / a.goal) * 100)}%"></i></div>`) + '</li>').join('');
   };
   syncDaily();
@@ -454,10 +470,10 @@ function setupMenus(game, input, audio) {
   onProgressSaved(() => konto.merken('fortschritt'));
   const skinLabel = (t) => {
     const name = LOCKER.find((l) => l.id === t.reward[0]).name;
-    return t.weapon ? `Neue Waffe · ${name}` : `${name} · ${FINISHES[t.reward[1]].name}`;
+    return t.weapon ? `Neue Waffe: ${name}` : `${name}: ${FINISHES[t.reward[1]].name}`;
   };
   function showNewSkins() {
-    // Münzen aus dieser Partie
+    // Marken aus dieser Partie
     const gain = takeCoinGain();
     muenzen.merke(gain);
     $('res-coins').hidden = !gain;
@@ -483,7 +499,7 @@ function setupMenus(game, input, audio) {
     $('menu-map-info').textContent = MAP.desc;
   }
   $('menu-map').addEventListener('click', (e) => {
-    const id = e.target.dataset?.v;
+    const id = e.target.closest('[data-v]')?.dataset.v;
     if (!id || !MAPS[id]) return;
     game.loadMap(id);
     try {
@@ -507,7 +523,7 @@ function setupMenus(game, input, audio) {
       for (const b of seg.children) b.classList.toggle('on', b.dataset.v === String(botOpts[seg.dataset.opt]));
     }
     $('bot-arms-info').textContent = (ARMS[botOpts.arms] || ARMS.alle).info;
-    // je stärker die KI, desto mehr Münzen
+    // je stärker die KI, desto mehr Marken
     $('bot-coins-kill').textContent = coinsFor('kill:', COIN_RATE[botOpts.level]);
     $('bot-coins-win').textContent = coinsFor('wins', COIN_RATE[botOpts.level]);
     $('bot-level-info').textContent = (BOT_INFO[botOpts.level] || '')
@@ -515,7 +531,7 @@ function setupMenus(game, input, audio) {
   }
   for (const seg of document.querySelectorAll('#bot-opts .seg')) {
     seg.addEventListener('click', (e) => {
-      const raw = e.target.dataset?.v;
+      const raw = e.target.closest('[data-v]')?.dataset.v;
       if (!raw) return;
       const key = seg.dataset.opt;
       botOpts = { ...botOpts, [key]: key === 'lives' || key === 'wins' ? Number(raw) : raw };
@@ -538,6 +554,7 @@ function setupMenus(game, input, audio) {
     // erst die Karte, dann die KI (sie berechnet ihr Wegenetz auf der geladenen Karte)
     if (!MAPS[botOpts.map]) botOpts.map = 'hof';
     game.loadMap(botOpts.map);
+    gespielt = 'btn-bots';
     const net = new BotNet(game, botOpts.level);
     enterFullscreen();
     startDuel(net, {
@@ -562,11 +579,11 @@ function setupMenus(game, input, audio) {
     $('royale-coins-kill').textContent = coinsFor('kill:', COIN_RATE[royaleOpts.level]);
     $('royale-coins-win').textContent = coinsFor('wins', COIN_RATE[royaleOpts.level]);
     const n = royaleOpts.bots + 1;
-    $('royale-bots-info').textContent = n > 10 ? `${n} Spieler auf der Insel · braucht einen schnellen Rechner` : `${n} Spieler auf der Insel`;
+    $('royale-bots-info').textContent = n > 10 ? `${n} Spieler auf der Insel, braucht einen schnellen Rechner` : `${n} Spieler auf der Insel`;
   }
   for (const seg of document.querySelectorAll('#royale-opts .seg')) {
     seg.addEventListener('click', (e) => {
-      const raw = e.target.dataset?.v;
+      const raw = e.target.closest('[data-v]')?.dataset.v;
       if (!raw) return;
       const key = seg.dataset.opt;
       royaleOpts = { ...royaleOpts, [key]: key === 'bots' ? Number(raw) : raw };
@@ -587,6 +604,7 @@ function setupMenus(game, input, audio) {
   function startRoyale() {
     // startTeam lädt die Insel, danach baut die KI ihr Wegenetz darauf
     const net = new OfflineNet(royaleOpts.level);
+    gespielt = 'btn-royale';
     enterFullscreen();
     startTeam(net, {
       key: 'ich', isHost: true, hostKey: 'ich', hostPeer: net.id, royale: true,
@@ -654,7 +672,7 @@ function setupMenus(game, input, audio) {
     }
     // eine Partie kann auf einer anderen Karte gewesen sein
     syncMenuMap();
-    // mitten in der Partie gegangen: Die Münzen bis dahin zählen auch
+    // mitten in der Partie gegangen: Die Marken bis dahin zählen auch
     muenzen.merke(takeCoinGain());
     show('menu');
   }
@@ -759,7 +777,7 @@ function setupMenus(game, input, audio) {
         const title = code ? 'Klicken zum Ändern' : slot === 0 ? 'Klicken zum Belegen' : 'Zweite Taste hinzufügen';
         return `<button class="${cls}" data-action="${a.id}" data-slot="${slot}" title="${title}">${text}</button>`;
       };
-      rows.push(`<tr><td>${btn(0)}${codes[0] ? btn(1) : ''}</td><td>${a.label}</td></tr>`);
+      rows.push(`<tr><td>${btn(0)}${codes[0] ? btn(1) : ''}</td><td><div class="angaben">${angaben(a.label)}</div></td></tr>`);
     }
     rows.push('<tr class="fixed"><td><kbd>Esc</kbd></td><td>Pause</td></tr>');
     rows.push(`<tr class="fixed"><td><kbd id="help-bosskey">${escapeHtml(keyLabel(settings.bossKey))}</kbd></td>`
@@ -1097,8 +1115,8 @@ function setupMenus(game, input, audio) {
     ];
     $('res-grid').innerHTML = tiles.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
     const why = {
-      elim: 'Keine Leben mehr', 'time-lives': 'Zeit · mehr Leben', 'time-hp': 'Zeit · mehr Lebenspunkte', 'time-draw': 'Zeit · Gleichstand',
-      bomb: 'Bombe explodiert', defuse: 'Bombe entschärft', 'time-bomb': 'Zeit · keine Bombe', nuke: 'Atombombe',
+      elim: 'Keine Leben mehr', 'time-lives': 'Zeit: mehr Leben', 'time-hp': 'Zeit: mehr Lebenspunkte', 'time-draw': 'Zeit: Gleichstand',
+      bomb: 'Bombe explodiert', defuse: 'Bombe entschärft', 'time-bomb': 'Zeit: keine Bombe', nuke: 'Atombombe',
     };
     $('res-rounds').innerHTML = '<tr><th>Runde</th><th>Ergebnis</th><th>Wie</th><th>Ausgeschaltet</th><th>Tode</th></tr>' +
       r.rounds.map((x, i) => `<tr><td>${i + 1}</td><td class="${x.won ? 'win' : x.draw ? '' : 'loss'}">${x.won ? 'Gewonnen' : x.draw ? 'Unentschieden' : 'Verloren'}</td>` +
@@ -1156,8 +1174,8 @@ function setupMenus(game, input, audio) {
     $('res-board').innerHTML = table(r.myTeam) + table(otherTeam(r.myTeam));
     $('res-board').hidden = false;
     const why = {
-      elim: 'Team ausgeschaltet', 'time-lives': 'Zeit · mehr Leben', 'time-hp': 'Zeit · mehr Lebenspunkte', 'time-draw': 'Zeit · Gleichstand',
-      bomb: 'Bombe explodiert', defuse: 'Bombe entschärft', 'time-bomb': 'Zeit · keine Bombe', nuke: 'Atombombe',
+      elim: 'Team ausgeschaltet', 'time-lives': 'Zeit: mehr Leben', 'time-hp': 'Zeit: mehr Lebenspunkte', 'time-draw': 'Zeit: Gleichstand',
+      bomb: 'Bombe explodiert', defuse: 'Bombe entschärft', 'time-bomb': 'Zeit: keine Bombe', nuke: 'Atombombe',
     };
     $('res-rounds').innerHTML = '<tr><th>Runde</th><th>Ergebnis</th><th>Wie</th><th>Ausgeschaltet</th><th>Tode</th></tr>' +
       r.rounds.map((x, i) => `<tr><td>${i + 1}</td><td class="${x.won ? 'win' : x.draw ? '' : 'loss'}">${x.won ? 'Gewonnen' : x.draw ? 'Unentschieden' : 'Verloren'}</td>` +
@@ -1250,7 +1268,7 @@ function setupMenus(game, input, audio) {
   }
 
   function renderKonto() {
-    // Geschenk fürs Konto: 1.000 Münzen zählen mit, solange man angemeldet ist
+    // Geschenk fürs Konto: 1.000 Marken zählen mit, solange man angemeldet ist
     setAccountBonus(konto.angemeldet, konto.name);
     syncCoins();
     if (!$('kisten').hidden) kisten.render();

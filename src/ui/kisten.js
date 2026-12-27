@@ -25,7 +25,7 @@ const swatchIcon = (i) => (i.kind === 'serie' ? streakIcon(i.target) : i.kind ==
 const card = (item, cls = '') => `<div class="kcard tier-${item.tier} ${cls}" data-id="${item.id}">`
   + `<i class="${swatchClass(item)}">${swatchIcon(item)}</i><span>${esc(head(item))}</span><b>${esc(name(item))}</b></div>`;
 
-// Kisten: links Münzen, die Kiste mit Preis, die Chancen und der ganze Inhalt; rechts im Bild
+// Kisten: links die Marken, die Kiste mit Preis, die Chancen und der ganze Inhalt; rechts im Bild
 // dreht sich die Vorschau (wie in der Waffenkammer). Beim Öffnen läuft eine Rolle mit Karten
 // durch und bleibt auf dem Gewinn stehen. Gewürfelt und gespeichert wird schon beim Klick
 // (cosmetics.openCase), die Rolle zeigt das Ergebnis nur noch.
@@ -47,7 +47,7 @@ export class Kisten {
     });
     this.roll = null;
     this.result = null;
-    // Münzen aus dem laufenden Öffnen (Doppeltes, Jackpot) erst zeigen, wenn die Rolle steht
+    // Marken aus dem laufenden Öffnen (Doppeltes, Jackpot) erst zeigen, wenn die Rolle steht
     this.hold = 0;
     this.hover = null;
     this.picked = null;
@@ -105,7 +105,7 @@ export class Kisten {
     const enough = have >= CASE.price;
     $('btn-kiste-open').disabled = !enough || !!this.roll;
     $('btn-roll-again').disabled = !enough || !!this.roll;
-    $('kiste-need').textContent = enough ? '' : `Noch ${CASE.price - have} Münzen bis zur nächsten Kiste`;
+    $('kiste-need').textContent = enough ? '' : `Noch ${CASE.price - have} ${CASE.price - have === 1 ? 'Marke' : 'Marken'} bis zur nächsten Kiste`;
     $('kisten-opened').textContent = num(casesOpened());
     $('btn-kisten-konto').hidden = !this.kontoOffen();
     $('kisten-konto-n').textContent = num(CASE.account);
@@ -221,7 +221,7 @@ export class Kisten {
     $('roll-swatch').innerHTML = swatchIcon(item);
     $('roll-target').textContent = head(item);
     $('roll-name').textContent = name(item);
-    const plus = (n) => `<b class="plus" data-roh>+${num(n)}</b> <span>Münzen</span>`;
+    const plus = (n) => `<b class="plus" data-roh>+${num(n)}</b> <span>Marken</span>`;
     let note = fresh ? '<span>Neuer Skin!</span>' : '<span>Schon in deiner Sammlung</span>';
     if (item.kind === 'serie') note = fresh ? '<span>Ab jetzt für immer: unter Charakter › Ausrüstung auswählen</span>' : '<span>Schon freigeschaltet</span>';
     else if (item.kind === 'waffe') {
@@ -257,7 +257,7 @@ export class Kisten {
     this._preview();
   }
 
-  // Jackpot: Münzen regnen über den Bildschirm
+  // Jackpot: Marken regnen über den Bildschirm
   _coinRain() {
     let html = '';
     for (let i = 0; i < 44; i++) {

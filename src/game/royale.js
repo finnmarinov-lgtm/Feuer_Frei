@@ -275,7 +275,7 @@ export class RoyaleMatch extends TeamMatch {
   }
 
   get roundLabel() {
-    return `Battle Royale · ${this.roster.size} Spieler`;
+    return `Battle Royale, ${this.roster.size} Spieler`;
   }
 
   get roundTime() {

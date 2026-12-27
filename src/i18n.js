@@ -77,8 +77,8 @@ const EN = {
   'Abschussserien:': 'Killstreaks:',
   'Spähdrohne, Luftschlag mit der F-22 und die Atombombe, bei der du den Bomber selbst fliegst.':
     'recon drone, air strike with the F-22, and the nuke where you fly the bomber yourself.',
-  'für Waffen, Messer und Figur, freigeschaltet über Aufgaben und Kisten (Münzen gibt es fürs Spielen, kein echtes Geld).':
-    'for weapons, knife and character, unlocked through challenges and cases (you earn coins by playing, no real money).',
+  'für Waffen, Messer und Figur, freigeschaltet über Aufgaben und Kisten (Erkennungsmarken gibt es fürs Spielen, kein echtes Geld).':
+    'for weapons, knife and character, unlocked through challenges and cases (you earn dog tags by playing, no real money).',
   'Gebaut mit Three.js und der Physik-Engine Rapier.': 'Built with Three.js and the Rapier physics engine.',
   'Mehrspieler:': 'Multiplayer:',
   'Gegen KI:': 'Vs AI:',
@@ -189,7 +189,8 @@ const EN = {
   // Kaufmenü und Anzeige im Spiel
   'Kaufmenü': 'Buy menu',
   'Schließen (B)': 'Close (B)',
-  'Linksklick kaufen · Rechtsklick zurückgeben (nur in der Kaufzeit) ·': 'Left click to buy · right click to refund (only during buy time) ·',
+  'Linksklick kaufen': 'Left click to buy',
+  'Rechtsklick zurückgeben (nur in der Kaufzeit)': 'Right click to refund (only during buy time)',
   'schließen': 'to close',
   'Kaufzeit': 'Buy time',
   'Du': 'You',
@@ -389,8 +390,8 @@ const EN = {
   'Du standest im eigenen Feuer': 'You stood in your own fire',
   'Luftschlag: Ziel auf der Karte antippen · roter Knopf bestätigt · Flugzeug bricht ab':
     'Air strike: tap the target on the map · red button confirms · plane cancels',
-  'Luftschlag: Ziel mit der Maus auf der Karte wählen ·': 'Air strike: pick the target on the map with the mouse ·',
-  'bestätigen ·': 'confirms ·',
+  'Luftschlag: Ziel mit der Maus auf der Karte wählen': 'Air strike: pick the target on the map with the mouse',
+  'bestätigen': 'confirms',
   'abbrechen': 'cancels',
   'oder': 'or',
   'Linksklick': 'Left click',
@@ -528,7 +529,7 @@ const EN = {
   'Duell verlassen': 'Leave duel',
   'Spiel beenden': 'End match',
   'Vollbild': 'Fullscreen',
-  'Vollbild verlassen: Esc · zurück: hier oder mit Weiter': 'Esc leaves fullscreen · get it back here or with Resume',
+  'Esc verlässt das Vollbild, zurück geht es hier oder mit „Weiter“': 'Esc leaves fullscreen, get it back here or with “Resume”',
   'Klicken': 'Click',
   'Tippen': 'Tap',
   'Klicken zum Spielen': 'Click to play',
@@ -651,6 +652,7 @@ const EN = {
   'Gleich kommt die Auswertung': 'Results coming up',
   'Rundensiege': 'Rounds won',
   'Ausgeschaltet / Tode': 'Kills / deaths',
+  'Treffergenauigkeit / Kopfschüsse': 'Accuracy / headshots',
   'Verbindung': 'Connection',
   'Ziele umgelegt': 'Targets knocked down',
   'Granaten geworfen': 'Grenades thrown',
@@ -726,11 +728,11 @@ const EN = {
   'noch gesperrt': 'still locked',
 
   // Kisten
-  'Münzen': 'Coins',
-  'Münzen für Kisten': 'Coins for cases',
+  'Marken': 'dog tags',
+  'Marken für Kisten': 'Dog tags for cases',
   'Waffenkiste': 'Weapon case',
-  'Ein Skin, eine Abschussserie oder sogar eine neue Waffe. Mit etwas Glück der Jackpot: ein Diamant-Skin und 1.000 Münzen.':
-    'A skin, a killstreak or even a new weapon. With some luck the jackpot: a diamond skin and 1,000 coins.',
+  'Ein Skin, eine Abschussserie oder sogar eine neue Waffe. Mit etwas Glück der Jackpot: ein Diamant-Skin und 1.000 Marken.':
+    'A skin, a killstreak or even a new weapon. With some luck the jackpot: a diamond skin and 1,000 dog tags.',
   'Ab jetzt für immer: unter Charakter › Ausrüstung auswählen': 'Yours for good: pick it under Character › Loadout',
   'Schon freigeschaltet': 'Already unlocked',
   'Gesperrt: nur aus Kisten': 'Locked: only from cases',
@@ -739,14 +741,14 @@ const EN = {
   'Strahlung': 'Radiation',
   'Waffe freischalten': 'Unlock weapon',
   'Kiste öffnen': 'Open case',
-  'Münzen gibt es fürs Spielen: Abschuss 10, Kopfschuss +5, Bombe legen oder entschärfen 15, Spähdrohne abschießen 15, Atombombe 250, Sieg 100. Je stärker der Gegner, desto mehr: KI Anfänger die Hälfte, Mittel das 1,5-Fache, Schwer das 2,5-Fache, gegen Menschen das Doppelte. Die goldene Banane bringt 100.000. Doppelte Skins geben Münzen zurück. Fürs Konto gibt es 1.000 Münzen geschenkt. Kein echtes Geld.':
-    'You earn coins by playing: kill 10, headshot +5, planting or defusing the bomb 15, shooting down a recon drone 15, nuke 250, win 100. The stronger the opponent, the more you get: beginner AI half, medium 1.5x, hard 2.5x, against humans double. The golden banana is worth 100,000. Duplicate skins give coins back. Creating an account gives you 1,000 coins. No real money.',
-  'Münzen:': 'Coins:',
+  'Erkennungsmarken gibt es fürs Spielen: Abschuss 10, Kopfschuss +5, Bombe legen oder entschärfen 15, Spähdrohne abschießen 15, Atombombe 250, Sieg 100. Je stärker der Gegner, desto mehr: KI Anfänger die Hälfte, Mittel das 1,5-Fache, Schwer das 2,5-Fache, gegen Menschen das Doppelte. Die goldene Banane bringt 100.000. Doppelte Skins geben Marken zurück. Fürs Konto gibt es 1.000 Marken geschenkt. Kein echtes Geld.':
+    'You earn dog tags by playing: kill 10, headshot +5, planting or defusing the bomb 15, shooting down a recon drone 15, nuke 250, win 100. The stronger the opponent, the more you get: beginner AI half, medium 1.5x, hard 2.5x, against humans double. The golden banana is worth 100,000. Duplicate skins give dog tags back. Creating an account gives you 1,000 dog tags. No real money.',
+  'Marken:': 'Dog tags:',
   'Abschuss': 'Kill',
   'Sieg': 'Win',
-  'Münzen geschenkt, wenn du ein Konto erstellst': 'coins as a gift when you create an account',
-  'Geschenk fürs Konto: 1.000 Münzen für Kisten.': 'Account gift: 1,000 coins for cases.',
-  'Geschenk fürs Konto: 1.000 Münzen für Kisten sind gutgeschrieben.': 'Account gift: 1,000 coins for cases have been added.',
+  'Marken geschenkt, wenn du ein Konto erstellst': 'dog tags as a gift when you create an account',
+  'Geschenk fürs Konto: 1.000 Marken für Kisten.': 'Account gift: 1,000 dog tags for cases.',
+  'Geschenk fürs Konto: 1.000 Marken für Kisten sind gutgeschrieben.': 'Account gift: 1,000 dog tags for cases have been added.',
   'Inhalt': 'Contents',
   'Geöffnet:': 'Opened:',
   'Klicken zum Überspringen': 'Click to skip',
@@ -756,7 +758,7 @@ const EN = {
   'Neuer Skin!': 'New skin!',
   'Schon in deiner Sammlung': 'Already in your collection',
   'Nur aus Kisten': 'Only from cases',
-  'Münzen verdient': 'coins earned',
+  'Marken verdient': 'dog tags earned',
   'Das reicht für eine Kiste!': 'Enough for a case!',
   'Selten': 'Rare',
   'Episch': 'Epic',
@@ -929,8 +931,8 @@ const EN = {
   'Dein Ziel': 'Your waypoint',
   'Große Karte mit Zielwahl (Battle Royale)': 'Large map with waypoint (Battle Royale)',
   'Karte: Ziel antippen · daneben tippen schließt': 'Map: tap a spot to set your waypoint · tap outside to close',
-  'Ziel setzen ·': 'set waypoint ·',
-  'Ziel löschen ·': 'remove waypoint ·',
+  'Ziel setzen': 'set waypoint',
+  'Ziel löschen': 'remove waypoint',
   'Dorf': 'Village',
   'Militärbasis': 'Military base',
   'Funkstation': 'Radio station',
@@ -1079,7 +1081,7 @@ const VORLAGEN = [
   ['Gespeichert um {}', 'Saved at {1}'],
   ['Zu viele falsche Versuche. In {n} Minuten geht es wieder.', 'Too many wrong attempts. Try again in {1} minutes.'],
   ['Runde {n}', 'Round {1}'],
-  ['{} · alle Plätze voll, zum Tauschen etwas in die Hand nehmen', '{1} · all slots full, hold an item to swap it'],
+  ['{}: alle Plätze voll, zum Tauschen etwas in die Hand nehmen', '{1}: all slots full, hold an item to swap it'],
   ['{} gegen {} tauschen', 'Swap {2} for {1}'],
   ['Ein {} heilt nur bis {n} Lebenspunkte', '{1} only heals up to {2} health'],
   ['Munition aus {} nehmen', 'Take ammo from {1}'],
@@ -1088,11 +1090,11 @@ const VORLAGEN = [
   ['{} anziehen', 'Put on {1}'],
   ['{} aufheben', 'Pick up {1}'],
   ['Runde {n}/{n}', 'Round {1}/{2}'],
-  ['Runde {n} · Sieg bei {n}', 'Round {1} · first to {2}'],
-  ['Runde {n} · Du greifst an', 'Round {1} · you attack'],
-  ['Runde {n} · Du verteidigst', 'Round {1} · you defend'],
-  ['Runde {n} · Ihr greift an', 'Round {1} · your team attacks'],
-  ['Runde {n} · Ihr verteidigt', 'Round {1} · your team defends'],
+  ['Runde {n}, Sieg bei {n}', 'Round {1}, first to {2}'],
+  ['Runde {n}: Du greifst an', 'Round {1}: you attack'],
+  ['Runde {n}: Du verteidigst', 'Round {1}: you defend'],
+  ['Runde {n}: Ihr greift an', 'Round {1}: your team attacks'],
+  ['Runde {n}: Ihr verteidigt', 'Round {1}: your team defends'],
   ['Runde {n} · {} hat gewartet', 'Round {1} · {2} waited'],
   ['Runde {n}: {}', 'Round {1}: {2}'],
   ['Runde {n} gegen {}', 'Round {1} against {2}'],
@@ -1135,8 +1137,9 @@ const VORLAGEN = [
   ['{} im Bombenmodus', '{1} bomb mode'],
   ['Du bist in {}', 'You are in {1}'],
   ['{n} neue Skins freigeschaltet!', '{1} new skins unlocked!'],
-  ['Noch {n} Münzen bis zur nächsten Kiste', '{1} more coins until the next case'],
-  ['+{} Münzen', '+{1} coins'],
+  ['Noch {n} Marken bis zur nächsten Kiste', '{1} more dog tags until the next case'],
+  ['Noch {n} Marke bis zur nächsten Kiste', '{1} more dog tag until the next case'],
+  ['+{} Marken', '+{1} dog tags'],
   ['{}. Auswählen kannst du alle Skins unter „Skins & Aufgaben“.', '{1}. You can pick all skins under “Skins & challenges”.'],
   ['{} Auf dem Handy spielt die KI in jeder Stufe schwächer als am PC.', '{1} On phones the AI plays weaker at every level than on a PC.'],
   // Steuerung
@@ -1173,8 +1176,7 @@ const VORLAGEN = [
   ['{} halten', 'hold {1}'],
   ['Umgelegt: {n}', 'Knocked down: {1}'],
   ['Ziele: {n} / {n}', 'Targets: {1} / {2}'],
-  ['· noch {n} s', '· {1} s left'],
-  ['· jederzeit, alles gratis', '· any time, everything free'],
+  ['jederzeit, alles gratis', 'any time, everything free'],
   ['{n},{n} s', '{1}.{2} s'],
   ['{n} Leben', '{1} lives'],
   ['Noch {n} Leben', '{1} lives left'],
@@ -1233,7 +1235,7 @@ const VORLAGEN = [
   ['Fallschirm mit {}', 'Parachute with {1}'],
   ['noch {n} von {n}', '{1} of {2} left'],
   ['{} war schneller', '{1} was faster'],
-  ['+{n} Münzen', '+{1} coins'],
+  ['+{n} Marken', '+{1} dog tags'],
   ['{} hat als Letzter überlebt', '{1} survived as the last one'],
   ['Die Atombombe von {} hat alle ausgelöscht', 'The nuke from {1} wiped out everyone'],
 ].map(([de, en]) => vorlage(de, en));
@@ -1308,6 +1310,15 @@ export function locale() {
 export function geld(v) {
   const n = Math.round(v).toLocaleString(locale());
   return sprache() === 'de' ? `${n} $` : `$${n}`;
+}
+
+/**
+ * Kurze Angaben nebeneinander, z. B. "Hof · Nur Pistolen · Kaufzeit läuft": je ein Stück mit Abstand statt einer Kette
+ * mit Punkten (Klasse angaben in menues.css). Übersetzt wird vorher im Ganzen, weil manche Vorlagen über den Punkt gehen
+ */
+export function angaben(text) {
+  return t(String(text ?? '')).split(' · ')
+    .map((s) => `<span data-roh>${s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)}</span>`).join('');
 }
 
 const ATTRIBUTE = ['aria-label', 'title', 'placeholder'];

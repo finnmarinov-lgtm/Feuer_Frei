@@ -184,7 +184,7 @@ export class Duel extends Match {
   }
 
   get roundLabel() {
-    return `Runde ${this.round} · Sieg bei ${this.cfg.wins}`;
+    return `Runde ${this.round}, Sieg bei ${this.cfg.wins}`;
   }
 
   /** Waffen-Modus dieser Partie (Alle, Nur Pistolen, Scharfschützen) */
@@ -358,7 +358,7 @@ export class Duel extends Match {
     if (this.isHost) bananaNav(g);
     if (this.bombMode) {
       g.hud.message(
-        this.attacking ? `Runde ${r} · Du greifst an` : `Runde ${r} · Du verteidigst`,
+        this.attacking ? `Runde ${r}: Du greifst an` : `Runde ${r}: Du verteidigst`,
         `${this.attacking ? 'Leg die Bombe auf dem Platz des Gegners' : 'Halte deinen Bombenplatz'} · Kaufzeit: ${g.hint('buy')}`,
         3.5,
       );
@@ -621,7 +621,7 @@ export class Duel extends Match {
       if (!this.bananaSent) g.audio.play('banana');
       g.hud.message('Goldene Banane!', had ? 'Den goldenen Spieler-Skin hast du schon' : 'Goldener Spieler-Skin freigeschaltet', 3.5);
       g.hud.notice('Du hast die goldene Banane!');
-      g.hud.notice(`+${coinsFor('banane').toLocaleString(locale())} Münzen`);
+      g.hud.notice(`+${coinsFor('banane').toLocaleString(locale())} Marken`);
     } else {
       const who = this.name(by);
       g.hud.message(`${who} hat die goldene Banane!`, 'Sie taucht nur ganz selten auf', 2.5);

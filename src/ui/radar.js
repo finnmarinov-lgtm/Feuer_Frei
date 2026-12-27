@@ -458,7 +458,7 @@ export class Radar {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
-    c.font = `700 condensed ${big ? Math.round(11 * this.u) : Math.round(15 * this.u)}px Bahnschrift, 'Roboto Condensed', 'Arial Narrow', sans-serif`;
+    c.font = `600 ${big ? Math.round(10 * this.u) : Math.round(13 * this.u)}px Bahnschrift, 'Segoe UI', Roboto, sans-serif`;
     const write = (text, x, y) => {
       c.lineWidth = 3.5;
       c.strokeStyle = 'rgba(0, 0, 0, 0.75)';
@@ -479,7 +479,7 @@ export class Radar {
   // Zielkreuz auf der großen Karte
   _pointer(c, at) {
     const sx = this._sx(at.x), sy = this._sy(at.z);
-    for (const [w, color] of [[4.5, 'rgba(0, 0, 0, 0.7)'], [2, '#ead3a4']]) {
+    for (const [w, color] of [[4.5, 'rgba(0, 0, 0, 0.7)'], [2, '#ffffff']]) {
       c.beginPath();
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         c.moveTo(sx + dx * 4, sy + dy * 4);

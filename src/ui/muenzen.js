@@ -1,13 +1,14 @@
-// Münzzähler oben im Hauptmenü (Finns Wunsch vom 27.12.2026): Wer nach einer Partie ins Hauptmenü zurückkommt, sieht
-// die verdienten Münzen aus dem Menü springen und in den Zähler fliegen. Bei jeder Münze zählt er hoch und wackelt,
-// bei der letzten blinkt er. Es bewegen sich nur transform und opacity, und nach der letzten Münze ist alles wieder weg.
+// Zähler der Erkennungsmarken oben im Hauptmenü (Finns Wunsch vom 27.12.2026; im Code heißt die Währung weiter coins,
+// früher waren es Münzen): Wer nach einer Partie ins Hauptmenü zurückkommt, sieht die verdienten Marken aus dem gespielten
+// Modus springen und in den Zähler fliegen. Bei jeder zählt er hoch und wackelt, bei der letzten blinkt er. Es bewegen
+// sich nur transform und opacity, und nach der letzten Marke ist alles wieder weg.
 import { locale } from '../i18n.js';
 
 const MAX = 22;
 const ruhig = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export class Muenzen {
-  /** stand: () => Münzen auf dem Konto; quelle: Element, aus dem die Münzen kommen */
+  /** stand: () => Marken auf dem Konto; quelle: () => Element, aus dem sie kommen */
   constructor({ chip, zahl, quelle, stand, audio }) {
     Object.assign(this, { chip, zahl, quelle, stand, audio });
     this.offen = 0; // verdient, aber noch nicht gezeigt
@@ -28,12 +29,12 @@ export class Muenzen {
     if (!this.flug) this._schreibe(Math.max(0, this.stand() - this.offen));
   }
 
-  /** verdiente Münzen vormerken: Sie fliegen beim nächsten Mal im Hauptmenü */
+  /** verdiente Marken vormerken: Sie fliegen beim nächsten Mal im Hauptmenü */
   merke(n) {
     this.offen += Math.max(0, n);
   }
 
-  /** Hauptmenü ist zu sehen: vorgemerkte Münzen losschicken */
+  /** Hauptmenü ist zu sehen: vorgemerkte Marken losschicken */
   los() {
     const n = this.offen;
     if (this.flug || !n) return;
@@ -48,7 +49,7 @@ export class Muenzen {
   }
 
   _wirf(f) {
-    const q = this.quelle.getBoundingClientRect(), z = this.chip.querySelector('.coin').getBoundingClientRect();
+    const q = this.quelle().getBoundingClientRect(), z = this.chip.querySelector('.coin').getBoundingClientRect();
     const zx = z.left + z.width / 2, zy = z.top + z.height / 2;
     const x0 = q.left + q.width / 2, y0 = q.top + q.height / 2;
     const weit = Math.min(150, window.innerHeight * 0.17);
@@ -57,9 +58,10 @@ export class Muenzen {
       const w = Math.random() * Math.PI * 2, r = weit * (0.35 + Math.random() * 0.65);
       const x1 = x0 + Math.cos(w) * r * 1.35, y1 = y0 + Math.sin(w) * r * 0.8 - weit * 0.35;
       const dreh = Math.random() < 0.5 ? 1 : -1;
-      const seite = document.createElement('i'), muenze = document.createElement('i');
-      seite.append(muenze);
-      muenze.className = 'coin';
+      const seite = document.createElement('i'), hoehe = document.createElement('i'), marke = document.createElement('i');
+      seite.append(hoehe);
+      hoehe.append(marke);
+      marke.className = 'coin';
       this.ebene.append(seite);
       const zeit = { duration: 980 + Math.random() * 160, delay: i * (520 / f.zahl), fill: 'both' };
       const hoch = 0.36;
@@ -70,10 +72,18 @@ export class Muenzen {
         { transform: `translateX(${x1}px)`, opacity: 1, offset: hoch, easing: 'cubic-bezier(.6,0,.85,.55)' },
         { transform: `translateX(${zx}px)`, opacity: 1 },
       ], zeit);
-      muenze.animate([
+      // wie an einer Kette: Sie pendelt aus, dreht sich dabei einmal um sich selbst und hängt am Ende wie im Zähler
+      marke.animate([
+        { transform: `rotate(${dreh * 34}deg) rotateY(0deg)`, easing: 'ease-in-out' },
+        { transform: `rotate(${dreh * -26}deg) rotateY(${dreh * 90}deg)`, offset: 0.25, easing: 'ease-in-out' },
+        { transform: `rotate(${dreh * 18}deg) rotateY(${dreh * 190}deg)`, offset: 0.5, easing: 'ease-in-out' },
+        { transform: `rotate(${dreh * -9}deg) rotateY(${dreh * 290}deg)`, offset: 0.76, easing: 'ease-in-out' },
+        { transform: `rotate(0deg) rotateY(${dreh * 360}deg)` },
+      ], zeit);
+      hoehe.animate([
         { transform: `translateY(${y0}px) scale(.3)`, easing: 'cubic-bezier(.15,.8,.35,1)' },
-        { transform: `translateY(${y1}px) scale(1.15)`, offset: hoch, easing: 'cubic-bezier(.35,.2,.7,1)' },
-        { transform: `translateY(${zy}px) rotate(${dreh * 200}deg) scale(.8)` },
+        { transform: `translateY(${y1}px) scale(1.2)`, offset: hoch, easing: 'cubic-bezier(.35,.2,.7,1)' },
+        { transform: `translateY(${zy}px) scale(.85)` },
       ], zeit).onfinish = () => {
         seite.remove();
         if (this.flug === f) this._landet(f);

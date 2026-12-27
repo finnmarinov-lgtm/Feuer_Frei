@@ -400,7 +400,7 @@ export class Drops {
       const how = inv.fit(it);
       if (how.full) {
         ok = false;
-        text = `${name} · alle Plätze voll, zum Tauschen etwas in die Hand nehmen`;
+        text = `${name}: alle Plätze voll, zum Tauschen etwas in die Hand nehmen`;
       } else if (how.maxed) {
         ok = false;
         text = `Munition für ${name} ist voll`;
