@@ -56,6 +56,8 @@ let onShow = null;
 
 function show(name) {
   for (const s of SCREENS) $(s).hidden = s !== name;
+  // Die Bögen decken nur die linke Seite ab: rechts daneben soll keine halbe Spielanzeige stehen
+  document.body.classList.toggle('im-menue', !!name && name !== 'click-resume');
   onShow?.(name);
 }
 

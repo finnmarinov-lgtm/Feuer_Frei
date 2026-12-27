@@ -16,6 +16,7 @@ import { Duel } from './duel.js';
 import { TeamMatch } from './teams.js';
 import { RoyaleMatch } from './royale.js';
 import { RemotePlayer } from './remote.js';
+import { Figur, figurenStufe, menuHaltung } from './figur.js';
 import { KillCam } from './killcam.js';
 import { Airstrikes } from './airstrike.js';
 import { Drones } from './drone.js';
@@ -70,6 +71,8 @@ const _licht = new THREE.Vector3();
 // wiegt sie sich. Gezeichnet wird sie mit engem Sichtfeld wie mit einem Teleobjektiv: so wirkt sie nicht verzerrt
 const MENU_YAW = Math.PI - 0.8;
 const MENU_FOV = 30;
+// Höhe der Figur mit Helm (Meter)
+const FIGUR_HOEHE = 1.77;
 
 // weicher runder Schatten unter den Füßen der Figur (Mitte dunkel, nach außen durchsichtig); y = Sohlen
 function footShadow(y) {
@@ -327,6 +330,7 @@ export class Game {
     this.env.setDetail?.(LEVEL[key]);
     this.landscape?.setDetail?.(LEVEL[key]);
     this.drop?.setDetail(LEVEL[key]);
+    this.flight?.setDetail(LEVEL[key]);
     this.arena.setDetail(key);
     this.arena.setSimple(simple);
     refine(this.assets, LEVEL[key]).then(() => this._applyTextureFilter());
@@ -334,6 +338,7 @@ export class Game {
     this.gulls.refresh(key);
     this.winter.refresh(key);
     this.effects.setDetail(LEVEL[key]);
+    figurenStufe(LEVEL[key]);
     this.grenades?.setFein(LEVEL[key] >= 2);
     this.audio.hrtf = !simple;
     this.hud.radar.every = simple ? 1 / 20 : 1 / 30;
@@ -1375,6 +1380,7 @@ export class Game {
     for (const part of m.userData.parts) applyFinish(part.model, part.names, spec.skin, part.scale);
     // das Gewehr in der Hand der Figur trägt den Skin des Wolfs
     if (m.userData.gun) applyFinish(m.userData.gun, PAINT.wolf, skinOf(this.looks, 'wolf'));
+    m.userData.figur?.auffrischen();
     // Hauptmenü: groß im Feld stage, sonst rechts im Bild (Waffenkammer, Kisten)
     m.userData.stage = spec.stage || null;
     this._viewFov(m.userData.stage ? MENU_FOV : this.settings.viewmodelFov);
@@ -1398,12 +1404,11 @@ export class Game {
   _showcaseModel(target) {
     const holder = new THREE.Group();
     const parts = [];
-    // arms: Waffenmodelle bringen die Arme der Ego-Ansicht mit, die gehören nicht in die Vorschau.
-    // Bei der Figur heißen die Ärmel aber genauso (SleeveL/R): dort bleibt alles dran.
-    const add = (name, paint, scale, size, x, arms = false) => {
+    const add = (name, paint, scale, size, x) => {
       const src = this.assets.models[name].clone();
+      // Waffenmodelle bringen die Arme der Ego-Ansicht mit, die gehören nicht in die Vorschau
       const remove = [];
-      if (!arms) src.traverse((o) => { if (/^(Hand|Wrist|Sleeve)/.test(o.name)) remove.push(o); });
+      src.traverse((o) => { if (/^(Hand|Wrist|Sleeve)/.test(o.name)) remove.push(o); });
       for (const o of remove) o.removeFromParent();
       // Atombombe ohne Fallschirm
       if (name === 'atombombe') src.getObjectByName('Chute')?.removeFromParent();
@@ -1421,29 +1426,37 @@ export class Game {
       parts.push({ model: src, names: paint, scale, pivot });
     };
     if (target === 'spieler') {
-      add('soldier', ['Uniform'], 8, 1.85, 0, true);
-      const soldier = parts[0].model;
-      // Helm neutral (im Spiel zeigt er die Teamfarbe)
-      soldier.traverse((o) => {
-        if (o.isMesh && o.material.name === 'Helmet') o.material = Object.assign(o.material.clone(), { name: 'HelmetPreview' });
-        if (o.isMesh && o.material.name === 'HelmetPreview') o.material.color.set('#3b4048');
-      });
-      // die Figur hat zwei linke Arme (für Gewehr und Pistole): nur den fürs Gewehr, dazu ein Gewehr
-      // in die Hand, damit die Haltung stimmt
-      soldier.getObjectByName('ArmLShort').visible = false;
-      soldier.getObjectByName('ArmLLong').visible = true;
+      const figur = new Figur(this.assets.models.soldier, { schau: true });
+      const soldier = figur.root;
+      // Helm in der Farbe der Ausrüstung (im Spiel zeigt er die Teamfarbe)
+      figur.stoffe.Helmet.color.set('#a79f82');
+      // im Menü steht sie vor heller Kulisse: etwas kräftigeres Licht auf Stoff und Ausrüstung
+      figur.stoffe.Uniform.color.multiplyScalar(1.3);
+      figur.stoffe.Ausruestung.color.multiplyScalar(1.2);
+      for (const mesh of figur.meshes) mesh.frustumCulled = false;
       const gun = this.assets.models.wolf.clone();
+      const left = gun.getObjectByName('HandL')?.getWorldPosition(new THREE.Vector3());
       const arms = [];
       gun.traverse((o) => { if (/^(Hand|Wrist|Sleeve)/.test(o.name)) arms.push(o); });
       for (const o of arms) o.removeFromParent();
       mergeByMaterial(gun);
       gun.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
       applyFinish(gun, PAINT.wolf, skinOf(this.looks, 'wolf'));
-      soldier.getObjectByName('WeaponAnchor').add(gun);
+      figur.n.anchor.add(gun);
+      figur.griff('lang', left ? left.toArray() : [-0.02, -0.01, -0.28]);
+      menuHaltung(figur, 0);
       holder.userData.gun = gun;
+      holder.userData.figur = figur;
+      // 1,85 m groß in der Vorschau, die Mitte im Drehpunkt
+      const k = 1.85 / FIGUR_HOEHE;
+      const pivot = new THREE.Group();
+      soldier.position.y = -FIGUR_HOEHE / 2;
+      pivot.add(soldier);
+      pivot.scale.setScalar(k);
+      holder.add(pivot);
+      parts.push({ model: soldier, names: ['Uniform'], scale: 8, pivot });
       // weicher Schatten unter den Füßen: sonst schwebt die Figur vor der Karte (Hauptmenü)
-      const box = new THREE.Box3().setFromObject(parts[0].pivot);
-      holder.add(footShadow(box.min.y));
+      holder.add(footShadow(-1.85 / 2));
       holder.position.set(1.05, -0.05, -3.4);
       holder.userData.spin = true;
     } else if (target === 'messer') {
@@ -1474,6 +1487,7 @@ export class Game {
       m.userData.t += dt;
       const t = m.userData.t;
       const staged = m.userData.stage && this._fitStage(m);
+      if (m.userData.figur) menuHaltung(m.userData.figur, t);
       for (const part of m.userData.parts) {
         // Hauptmenü: halb zur Seite gedreht, wiegt sich langsam hin und her
         if (staged) {
