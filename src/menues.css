@@ -36,6 +36,8 @@
 
 /* solange ein Menü offen ist, ist die Spielanzeige aus (main.js, show) */
 .im-menue #hud { visibility: hidden; }
+/* „Klicken zum Spielen“ sagt schon, was ansteht: keine zweite Meldung dahinter */
+.klick #hud :is(#center-msg, #crosshair) { visibility: hidden; }
 
 /* ---------- Tafel links, rechts bleibt die Welt zu sehen ----------
    .locker-panel: Charakter und Kisten, .roll-result: der Gewinn aus der Kiste (rechts daneben dreht sich der Skin) */
@@ -225,7 +227,7 @@
 .ueber h1 { display: inline; font-size: 14.5px; font-weight: 400; }
 .ueber p, .ueber li { margin-top: 8px; }
 
-/* oben rechts: Bewertung, Münzen, Konto, Einstellungen */
+/* oben rechts: Bewertung, Marken, Konto, Einstellungen */
 .menu-top { position: absolute; top: 24px; right: 24px; z-index: 2; display: flex; flex-direction: row-reverse; gap: 8px; }
 .menu-top-row { display: flex; gap: 8px; }
 .screen .top-btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; background: rgba(22, 38, 63, 0.94); font-weight: 600; }
@@ -461,7 +463,9 @@ body:not(.touch) .touch-help, body:not(.touch) #set-allgemein label:has(#set-tou
 .trow .ok { grid-column: 2; grid-row: 1 / 3; font-weight: 600; text-align: right; color: var(--gut); }
 .trow.done { background: none; }
 /* rechts unter Figur, Waffe oder Skin: nur Schrift über der Welt */
-.locker-label { position: absolute; left: 75%; bottom: 8%; width: 44%; transform: translateX(-50%); text-align: center; font-size: 17px; font-weight: 600; line-height: 1.35; text-shadow: var(--schatten); pointer-events: none; }
+.locker-label { position: absolute; left: 75%; bottom: 10%; width: 44%; transform: translateX(-50%); text-align: center; font-size: 17px; font-weight: 600; line-height: 1.35; text-shadow: var(--schatten); pointer-events: none; }
+/* weicher dunkler Grund: dahinter kann eine Kiste oder heller Schnee liegen */
+.locker-label:not(:empty)::before { content: ''; position: absolute; inset: -56px -4% -56px; z-index: -1; background: radial-gradient(closest-side, rgba(12, 23, 41, 0.72) 0, rgba(12, 23, 41, 0.62) 30%, rgba(12, 23, 41, 0.38) 58%, rgba(12, 23, 41, 0.14) 82%, rgba(12, 23, 41, 0) 100%); }
 .locker-label b { display: block; font-size: 38px; line-height: 1.15; letter-spacing: -0.015em; }
 .locker-label small { display: block; font-size: 16px; }
 

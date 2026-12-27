@@ -21,7 +21,7 @@ const INFO = {
   smoke: '16 Sekunden Sichtschutz',
   brand: '7 Sekunden Feuer am Boden',
   nashorn: 'Explodiert beim Aufschlag',
-  habicht: 'Schaltet auf Bomber, Hubschrauber und Drohnen auf',
+  habicht: 'Schaltet auf alles auf, was fliegt',
 };
 
 export class BuyMenu {

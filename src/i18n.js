@@ -362,7 +362,7 @@ const EN = {
   'Schnell Flares werfen': 'Drop flares now',
   'Nachladen · im Hubschrauber: Raketen': 'Reload · in the helicopter: rockets',
   'Waffe begutachten · im Hubschrauber: Flares': 'Inspect weapon · in the helicopter: flares',
-  'Schaltet auf Bomber, Hubschrauber und Drohnen auf': 'Locks onto bombers, helicopters and drones',
+  'Schaltet auf alles auf, was fliegt': 'Locks onto anything that flies',
   'Bomber': 'Bomber',
   'Zeit': 'Time',
   'Jetzt abwerfen!': 'Drop it now!',
