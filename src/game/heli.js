@@ -1347,6 +1347,8 @@ export class Heli {
         if (b.roughness !== undefined) b.roughness = 1;
         if (b.metalness !== undefined) b.metalness = 0.1;
         if (b.transparent) b.opacity = 0.75;
+        // man läuft durch das Wrack hindurch: von innen soll es die Sicht nicht versperren
+        b.side = THREE.FrontSide;
         burnt.set(o.material, b);
         c.mats.push(b);
       }
