@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { HELI, KILLERS, ROCKETS, TICK, WEAPONS } from '../config.js';
-import { flattenParts } from '../engine/merge.js';
+import { skinDetail } from '../engine/haut.js';
+import { LEVEL } from '../settings.js';
 import { MAP } from '../world/map.js';
 import { hitBoxes } from './flight.js';
 import { packHeli } from './plane.js';
@@ -25,6 +26,10 @@ import { FLAG } from './remote.js';
 // Schuss stößt das MG etwas weg. F wirft Täuschkörper (game/flares.js): Lenkraketen fliegen ihnen hinterher, auch
 // die Fliegerfaust der KI (ai/bot.js).
 //
+// Seit 27.12.2026 ist er dem AH-64D Apache nachgebaut, mit Cockpit, Besatzung und gemalter Haut (blender/apache.py und
+// apache_textur.py): Die Raketen kommen aus den einzelnen Rohren der Behälter. Es gibt zwei Fassungen mit derselben Haut,
+// die feine zeigt nur, wer auf Hoch oder Ultra dicht dran ist (FEIN).
+//
 // Die anderen sehen ihn wie den Bomber: seine Lage steht im eigenen Zustand (Feld "hc", siehe plane.js), die
 // Schüsse kommen als gewöhnliche Schüsse (Ereignis "f" mit der Waffe 'hubschrauber', siehe duel.js), Treffer auf
 // ihn wie beim Bomber in der Zone 'plane' (Flight.damage gibt sie hierher weiter).
@@ -46,14 +51,14 @@ const SIGHT = new THREE.Vector3(0, -0.8, -4.8);
 const FOV = 72;
 const FOV_SIGHT = 28;
 // Trefferkästen [Mitte, halbe Größe], Nase nach -Z: Rumpf mit Kanzel und Seitenkästen, Triebwerke, Heckausleger,
-// Seitenflosse, Stummelflügel mit Raketenbehältern und Lenkflugkörpern (Modell: blender/fluggeraet.py, seit 13.12.2026
-// mit den Maßen des echten AH-64D)
+// Seitenflosse, Stummelflügel mit Raketenbehältern und Lenkflugkörpern (Modell: blender/apache.py, mit den Maßen des
+// echten AH-64D)
 const BOXES = [
-  [[0, 0.25, -1.4], [0.78, 1.11, 4.5]],
-  [[0, 0.93, 0.7], [1.3, 0.39, 1.7]],
-  [[0, 0.38, 5.9], [0.3, 0.42, 2.9]],
-  [[0, 1.12, 8.35], [0.4, 1.35, 0.8]],
-  [[0, -0.1, -0.41], [2.65, 0.47, 0.86]],
+  [[0, 0.4, -1.55], [0.8, 1.1, 4.45]],
+  [[0, 1.0, 0.72], [1.3, 0.41, 1.85]],
+  [[0, 0.45, 5.6], [0.32, 0.45, 2.9]],
+  [[0, 1.15, 8.35], [0.4, 1.1, 0.85]],
+  [[0, -0.15, -0.42], [2.62, 0.45, 0.86]],
 ];
 // Halbmesser der Rotorscheiben (Meter): 14,63 m und 2,79 m Durchmesser wie beim echten Apache
 const MAIN_R = 7.3;
@@ -61,6 +66,15 @@ const TAIL_R = 1.4;
 // Rotoren: Umdrehungen pro Sekunde
 const SPIN = 4.6;
 const TAIL_SPIN = 21;
+// feine Fassung (rund 18.000 Dreiecke statt 5.400) nur ab dieser Grafikstufe (LEVEL: Hoch) und näher als FEIN Meter
+const FEIN_AB = 3;
+const FEIN = 40;
+// die 19 Rohre eines Raketenbehälters, gemessen von seiner Mitte (wie ROHRE in blender/apache.py): eins in der Mitte,
+// sechs darum, zwölf außen; gefeuert wird von außen nach innen
+const TUBES = [[12, 0.153, Math.PI / 12], [6, 0.079, 0], [1, 0, 0]].flatMap(([n, r, a0]) => Array.from(
+  { length: n },
+  (_, k) => [r * Math.cos(a0 + (k * 2 * Math.PI) / n), r * Math.sin(a0 + (k * 2 * Math.PI) / n)],
+));
 // so lange fliegt er nach Ablauf der Zeit allein davon (Sekunden)
 const LEAVE = 6;
 // unter dieser Höhe wirbelt der Rotor Staub auf (Meter)
@@ -105,73 +119,92 @@ export function hitHeli(root, origin, dir, maxDist) {
   return hitBoxes(root, origin, dir, maxDist, BOXES);
 }
 
-/** verwischte Rotorblätter: eine Scheibe mit blades dunkleren Streifen, innen und am Rand durchsichtig */
-export function discTexture(blades) {
+/**
+ * Verwischte Rotorblätter: vier Schlieren, vorn scharf (dort ist das Blatt gerade) und nach hinten auslaufend, dazu ein
+ * Hauch über der ganzen Scheibe und ein heller Ring von den Blattspitzen. chord: Blatttiefe und root: Blattanfang, beide
+ * als Anteil am Halbmesser; at: Winkel der vier Blätter; lag: Länge der Schliere (Bogenmaß)
+ */
+function rotorTexture(size, chord, root, at, lag) {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = c.height = size;
   const g = c.getContext('2d');
-  g.translate(64, 64);
-  const n = 72;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const k = 0.5 + 0.5 * Math.cos(a * blades);
-    const alpha = 0.06 + 0.32 * k ** 3;
-    const grad = g.createRadialGradient(0, 0, 3, 0, 0, 63);
-    grad.addColorStop(0, 'rgba(18, 19, 21, 0)');
-    grad.addColorStop(0.14, `rgba(18, 19, 21, ${alpha})`);
-    grad.addColorStop(0.95, `rgba(18, 19, 21, ${alpha * 0.8})`);
-    grad.addColorStop(1, 'rgba(18, 19, 21, 0)');
-    g.fillStyle = grad;
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.arc(0, 0, 63, a, a + (Math.PI * 2) / n + 0.01);
-    g.fill();
+  const img = g.createImageData(size, size);
+  const TAU = Math.PI * 2;
+  const step = (a, b, x) => smooth((x - a) / (b - a));
+  for (let y = 0, i = 0; y < size; y++) {
+    for (let x = 0; x < size; x++, i += 4) {
+      const u = ((x + 0.5) / size) * 2 - 1, v = 1 - ((y + 0.5) / size) * 2;
+      const r = Math.hypot(u, v);
+      if (r > 1 || r < root * 0.8) continue;
+      const a = Math.atan2(v, u);
+      // Abstand hinter der Vorderkante des nächsten Blatts, das hier schon vorbei ist
+      let back = TAU;
+      for (const w of at) back = Math.min(back, (((w - a) % TAU) + TAU) % TAU);
+      const width = chord / r;
+      const front = step(0, 0.012 / r, back);
+      const blade = front * (1 - step(width, width + lag, back) * 0.55) * (1 - step(width, width + lag, back)) * 0.42;
+      const edge = step(root * 0.8, root, r) * (1 - step(0.975, 1, r));
+      const tip = Math.exp(-(((r - 0.955) / 0.012) ** 2));
+      const alpha = edge * (0.055 + blade + tip * 0.07);
+      const k = 20 + 150 * tip * (0.07 / (0.07 + blade));
+      img.data[i] = k;
+      img.data[i + 1] = k + 1;
+      img.data[i + 2] = k;
+      img.data[i + 3] = Math.min(255, alpha * 255);
+    }
   }
+  g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 
-/** Modell: Rumpf ein Zeichenaufruf, Turm und Rotoren beweglich; die Blätter drehen sich als Scheiben */
+/** Drehscheibe eines Rotors in der Ebene XY, zum Rand hin um cone Meter angehoben (im Flug biegen sich die Blätter hoch) */
+function rotorDisc(r, r0, cone, map) {
+  const geo = new THREE.RingGeometry(r0, r, 48, cone ? 3 : 1);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, cone * (Math.hypot(p.getX(i), p.getY(i)) / r) ** 2);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+    map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false,
+  }));
+  return m;
+}
+
+/**
+ * Modell (blender/apache.py): Rumpf, Scheiben und Blinklichter je ein Zeichenaufruf, dazu Rotorkopf, Kanone und die beiden
+ * Drehscheiben. Rumpf, Rotorkopf und Kanone gibt es fein und grob (Namen auf Fein und Grob), zu sehen ist immer nur eins.
+ */
 function heliModel(src) {
+  src.traverse((o) => {
+    if (!o.isMesh) return;
+    // ohne Nebel: vom Boden aus soll man ihn gut sehen (und abschießen können)
+    o.material.fog = false;
+    if (o.material.name === 'HeliGlas') {
+      // Scheiben: spiegeln den Himmel, dahinter sieht man die Besatzung
+      Object.assign(o.material, { transparent: true, opacity: 0.38, metalness: 0.9, roughness: 0.05, depthWrite: false });
+      o.renderOrder = 1;
+    }
+    // auch die Vorschau im Menü (game.js _showcaseModel) nimmt dieses Modell: dort reicht die grobe Fassung
+    if (o.name.endsWith('Fein')) o.visible = false;
+  });
   const model = src.clone();
-  // bewegliche Teile vor dem Zusammenfassen abnehmen, danach wieder an ihre Gelenke hängen
-  const moving = [];
-  for (const n of ['Rotor', 'TailRotor', 'Turret']) {
-    const node = model.getObjectByName(n);
-    if (!node) continue;
-    const kids = [...node.children];
-    for (const k of kids) k.removeFromParent();
-    moving.push([n, kids]);
-  }
-  flattenParts(model, ['HeliLamp'], ['Rotor', 'TailRotor', 'Turret', 'Smoke', 'RocketL', 'RocketR']);
-  for (const [n, kids] of moving) {
-    const node = model.getObjectByName(n);
-    for (const k of kids) node?.add(k);
-  }
   // im Flug sieht man statt der Blätter verwischte Scheiben (die Blätter selbst flimmerten nur)
   for (const n of ['RotorBlades', 'TailBlades']) {
     const b = model.getObjectByName(n);
     if (b) b.visible = false;
   }
-  const disc = (r, blades) => new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({
-    map: discTexture(blades), transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false,
-  }));
-  const main = disc(MAIN_R, 4);
-  main.geometry.rotateX(-Math.PI / 2);
+  const quarter = Math.PI / 2;
+  const main = rotorDisc(MAIN_R, 1.2, 0.3, rotorTexture(512, 0.073, 0.2, [0.5, 1.5, 2.5, 3.5].map((k) => k * quarter), 0.42));
+  main.geometry.rotateX(-quarter);
   main.position.y = 0.02;
   main.name = 'RotorDisc';
   model.getObjectByName('Rotor')?.add(main);
-  const tail = disc(TAIL_R, 4);
-  tail.geometry.rotateY(Math.PI / 2);
-  // außen neben den Blättern (der Heckrotor sitzt links an der Flosse)
-  tail.position.x = Math.sign(model.getObjectByName('TailRotor')?.position.x || 1) * 0.04;
+  // Heckrotor: die Blätter stehen wie eine Schere, nicht im rechten Winkel
+  const tail = rotorDisc(TAIL_R, 0.16, 0, rotorTexture(256, 0.18, 0.12, [0.32, 0.68, 1.32, 1.68].map((k) => k * Math.PI), 0.7));
+  tail.geometry.rotateY(quarter);
   tail.name = 'TailDisc';
   model.getObjectByName('TailRotor')?.add(tail);
-  // ohne Nebel: vom Boden aus soll man ihn gut sehen (und abschießen können)
-  model.traverse((o) => {
-    if (o.isMesh) o.material.fog = false;
-  });
   const root = new THREE.Group();
   root.name = 'Kampfhubschrauber';
   root.rotation.order = 'YXZ';
@@ -183,15 +216,23 @@ function heliModel(src) {
 function partsOf(root) {
   const turret = root.getObjectByName('Turret');
   if (turret) turret.rotation.order = 'YXZ';
+  const both = (end) => ['Heli', 'Kopf', 'Kanone'].map((n) => root.getObjectByName(n + end)).filter(Boolean);
   return {
+    root,
     rotor: root.getObjectByName('Rotor'),
     tail: root.getObjectByName('TailRotor'),
     turret,
     muzzle: root.getObjectByName('Muzzle'),
     smoke: root.getObjectByName('Smoke'),
-    // Startpunkte der Raketen vor den Behältern: links, rechts
+    // Mitte der Raketenbehälter vorn: links, rechts
     pods: [root.getObjectByName('RocketL'), root.getObjectByName('RocketR')],
+    discs: [root.getObjectByName('RotorDisc'), root.getObjectByName('TailDisc')],
+    blades: [root.getObjectByName('RotorBlades'), root.getObjectByName('TailBlades')],
+    fine: both('Fein'),
+    rough: both('Grob'),
+    near: false,
     spin: Math.random() * Math.PI * 2,
+    tailSpin: 0,
   };
 }
 
@@ -199,6 +240,8 @@ export class Heli {
   constructor(game) {
     this.g = game;
     this.template = heliModel(game.assets.models.heli);
+    this.template.traverse((o) => { if (o.material?.name === 'HeliSkin') this.skin = o.material; });
+    this.setDetail(LEVEL[game._quality()]);
     // 'fly' = man fliegt ihn, 'crash' = abgeschossen, die Kamera schaut dem Absturz zu, null = am Boden
     this.state = null;
     this.root = null;
@@ -269,6 +312,22 @@ export class Heli {
     // Raketenwarner: wer gerade auf einen zielt, Zeit bis zur nächsten Warnung
     this.locked = null;
     this.lockT = 0;
+  }
+
+  /** Grafikstufe (game.js) */
+  setDetail(level) {
+    this.level = level;
+    skinDetail(this.skin, level);
+  }
+
+  // feine Fassung nur nah und nur auf den hohen Grafikstufen; etwas Spielraum, damit sie an der Grenze nicht flackert
+  _detail(parts) {
+    const far = parts.root.position.distanceTo(this.g.camera.position);
+    const near = this.level >= FEIN_AB && far < FEIN + (parts.near ? 3 : 0);
+    if (near === parts.near) return;
+    parts.near = near;
+    for (const o of parts.fine) o.visible = near;
+    for (const o of parts.rough) o.visible = !near;
   }
 
   /** man fliegt gerade den Hubschrauber */
@@ -821,7 +880,9 @@ export class Heli {
     this._aimPoint(this.aim);
     const pod = this.parts?.pods[this.rkSide];
     this.rkSide = 1 - this.rkSide;
-    if (pod) pod.getWorldPosition(_m);
+    // jede aus dem nächsten Rohr
+    const tube = TUBES[((HELI.rockets.count - this.rockets) >> 1) % TUBES.length];
+    if (pod) pod.localToWorld(_m.set(tube[0], tube[1], 0));
     else _m.copy(this.pos);
     _d.subVectors(this.aim, _m).normalize();
     const r = HELI.rockets.spread * DEG;
@@ -959,11 +1020,14 @@ export class Heli {
     parts.turret.rotation.set(pitch, yaw, 0);
   }
 
-  _rotors(parts, dt) {
+  // turn: so schnell dreht der Heckrotor noch (Anteil)
+  _rotors(parts, dt, turn = 1) {
     if (!parts) return;
     parts.spin = (parts.spin + dt * SPIN * Math.PI * 2) % (Math.PI * 2);
+    parts.tailSpin = (parts.tailSpin + dt * turn * TAIL_SPIN * Math.PI * 2) % (Math.PI * 2);
     if (parts.rotor) parts.rotor.rotation.y = parts.spin;
-    if (parts.tail) parts.tail.rotation.x = (parts.spin * TAIL_SPIN) / SPIN;
+    if (parts.tail) parts.tail.rotation.x = parts.tailSpin;
+    this._detail(parts);
   }
 
   /** eigener Hubschrauber, die der anderen, die davonfliegen, Anzeige */
@@ -1202,11 +1266,30 @@ export class Heli {
     }
     r.updateMatrixWorld(true);
     // der Rotor wird langsamer, das Triebwerk erstirbt
-    this._rotors(c.parts, dt * Math.max(0.3, 1 - c.t * 0.18));
+    const turn = Math.max(0.3, 1 - c.t * 0.18);
+    this._rotors(c.parts, dt * turn, 0.04);
+    this._blades(c, turn);
     c.engine?.move(r.position);
     c.engine?.set(Math.max(0.05, 0.62 - c.t * 0.2));
     this._trail(dt, c);
     if (r.position.y - SKID * 0.8 <= c.ground || c.t > C.max) this._impact(c);
+  }
+
+  // Der ausgefallene Heckrotor zeigt sofort seine Blätter, der Hauptrotor erst, wenn er langsam genug dreht: Seine
+  // Scheibe (eigene Kopie des Materials) verblasst dabei
+  _blades(c, turn) {
+    const { discs: [disc, tailDisc], blades: [blades, tailBlades] } = c.parts;
+    if (tailDisc?.visible) {
+      tailDisc.visible = false;
+      if (tailBlades) tailBlades.visible = true;
+    }
+    if (turn > 0.8 || !disc || !blades) return;
+    if (!blades.visible) {
+      blades.visible = true;
+      disc.material = disc.material.clone();
+      c.mats.push(disc.material);
+    }
+    disc.material.opacity = smooth((turn - 0.35) / 0.45);
   }
 
   // Rauchfahne und Flammen am Triebwerk
@@ -1248,20 +1331,24 @@ export class Heli {
 
   // ausgebrannt: alles dunkel und matt (eigene Kopien der Materialien, die Vorlage teilen alle), der Rotor steht
   _char(c) {
+    for (const d of c.parts.discs) if (d) d.visible = false;
+    for (const b of c.parts.blades) if (b) b.visible = true;
+    // beide Fassungen, auch die gerade unsichtbare
+    const burnt = new Map();
     c.root.traverse((o) => {
-      if (o.name === 'RotorDisc' || o.name === 'TailDisc') o.visible = false;
-      else if (o.name === 'RotorBlades' || o.name === 'TailBlades') o.visible = true;
-      if (!o.isMesh || !o.visible) return;
-      const burnt = (mat) => {
-        const b = mat.clone();
+      if (!o.isMesh || c.parts.discs.includes(o)) return;
+      let b = burnt.get(o.material);
+      if (!b) {
+        b = o.material.clone();
         b.color?.multiplyScalar(0.14);
         b.emissive?.setRGB(0, 0, 0);
         if (b.roughness !== undefined) b.roughness = 1;
         if (b.metalness !== undefined) b.metalness = 0.1;
+        if (b.transparent) b.opacity = 0.75;
+        burnt.set(o.material, b);
         c.mats.push(b);
-        return b;
-      };
-      o.material = Array.isArray(o.material) ? o.material.map(burnt) : burnt(o.material);
+      }
+      o.material = b;
     });
   }
 
@@ -1279,6 +1366,7 @@ export class Heli {
       r.position.y -= dt * 1.6;
       r.updateMatrixWorld(true);
     }
+    this._detail(c.parts);
     c.fireT -= dt;
     if (c.fireT > 0) return true;
     c.fireT = burning ? 0.05 : 0.25;
