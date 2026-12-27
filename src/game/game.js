@@ -789,6 +789,14 @@ export class Game {
     this._setMode('training');
   }
 
+  /** Umgebung der Karte (leise) und das Rauschen außerhalb der Zone im Battle Royale */
+  _ambience() {
+    const inside = this.state !== 'menu' && this.state !== 'results';
+    // hoch in der Luft übertönt der Motor oder der Fahrtwind alles
+    this.audio.ambience(inside ? MAP.id : null, this.airborne || this.tanks.driving ? 0.15 : 1, !!this.winter.on);
+    this.audio.zone(inside && !!this.match?.zoneOut && this.player.alive);
+  }
+
   /** Hinweistexte passend zur Steuerung (Tastatur oder Touchscreen) */
   hint(what) {
     const touch = this.input.touch;
@@ -1130,6 +1138,7 @@ export class Game {
     }
     // in der Pause ohne Netz steht die Welt: auch Motoren und Drohnen schweigen
     this.audio.setLoops(simulate);
+    this._ambience();
     this._updateAerial();
     const alpha = simulate ? this.acc / TICK : 1;
     const sprinting = simulate && (this.player.sprinting || this.player.sliding);

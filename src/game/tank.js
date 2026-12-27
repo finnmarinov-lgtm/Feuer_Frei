@@ -509,6 +509,7 @@ export class Tanks {
     this.sight = 0;
     this.t = 0;
     this.hitT = this.fireT = 0;
+    this.turnV = this.spin = 0;
     // der Körper sitzt im Panzer: keine Kollision, Füße in der Mitte
     p.collider.setEnabled(false);
     p.vel.set(0, 0, 0);
@@ -627,7 +628,11 @@ export class Tanks {
     // Turm und Kanone zum Punkt unter dem Fadenkreuz
     this._aimPoint(this.aim, t, t.pos);
     const dx = this.aim.x - t.pos.x, dz = this.aim.z - t.pos.z;
+    const before = t.turret;
     t.turret = wrap(turnTo(t.turret, Math.atan2(-dx, -dz) - t.yaw, TANK.turretSpeed * dt));
+    // wie schnell er sich dreht (0 bis 1), für den Klang des Turmantriebs
+    this.turnV += (Math.abs(wrap(t.turret - before)) / (TANK.turretSpeed * dt) - this.turnV) * 0.3;
+    this.spin = Math.abs(clamp(turn, -1, 1));
     // Höhe vom Drehpunkt der Kanone aus (knapp 2 m über dem Boden), die Neigung der Wanne abgezogen
     const lean = t.pitch * Math.cos(t.turret) - t.roll * Math.sin(t.turret);
     const want = Math.atan2(this.aim.y - (t.pos.y + 1.95), Math.max(1, Math.hypot(dx, dz))) - lean;
@@ -673,7 +678,7 @@ export class Tanks {
         t.speed *= 1 - 2 * dt;
       } else {
         if (Math.abs(t.speed) > 3) {
-          this.g.audio.play('land', { position: t.pos, volume: 1.4 });
+          this.g.audio.play('tankBump', { position: t.pos });
           this.g.shake(0.25);
         }
         t.speed = 0;
@@ -728,7 +733,7 @@ export class Tanks {
       return;
     }
     const wood = b.kind === 'tree' || b.kind === 'fence' || b.surface === 'wood';
-    g.audio.play(b.kind === 'tree' ? 'treeFall' : wood || b.kind === 'straw' ? 'woodBreak' : b.surface === 'metal' ? 'tankHatch' : 'wallBreak', { position: _c });
+    g.audio.play(b.kind === 'tree' ? 'treeFall' : wood || b.kind === 'straw' ? 'woodBreak' : b.surface === 'metal' ? 'metalBreak' : 'wallBreak', { position: _c });
     if (!near) return;
     const col = wood ? [0.3, 0.2, 0.11] : b.kind === 'straw' ? [0.6, 0.48, 0.22] : b.kind === 'sand' ? [0.45, 0.38, 0.25] : [0.62, 0.55, 0.44];
     this._bits(_c, b, wood ? 12 : 18, col);
@@ -916,7 +921,7 @@ export class Tanks {
     _c.copy(t.pos);
     _c.y += 1.6;
     g.effects.explosion(_c, t.pos.y, 1.6);
-    g.audio.play('explosion', { position: _c, volume: 1.4 });
+    g.audio.play('explosion', { position: _c, volume: 1.4, heavy: true });
     g.shake(Math.max(0, 1 - g.player.feet.distanceTo(_c) / 40));
     t.root.traverse((o) => {
       if (!o.isMesh) return;
@@ -951,7 +956,9 @@ export class Tanks {
     const t = this.mine;
     if (!t) return;
     const g = this.g;
-    this.engine?.set(0.55 + 0.45 * clamp(Math.abs(t.speed) / TANK.speed, 0, 1));
+    // auf der Stelle drehen: Der Motor zieht an und die Ketten rasseln auch dann
+    this.engine?.set(0.55 + 0.45 * clamp(Math.max(Math.abs(t.speed) / TANK.speed, this.spin * 0.4), 0, 1));
+    this.engine?.turn(this.turnV);
     // wohin das Rohr gerade zeigt (für den kleinen Kreis)
     const mz = t.parts.muzzle;
     if (mz) {

@@ -157,6 +157,19 @@ Seit 14.12.2026 (Finns Wunsch: „Man soll außerdem noch hören, aus welcher Ri
 - **Test vom 14.12.2026:** Gestellte Geräusche lagen an der richtigen Stelle (rechts 90°, links −90°, hinten 180°, vorne 0°), Schritte in 40 m kamen nicht mehr an. Ein KI-Gegner 18 m hinter dem Spieler erzeugte in 9 Sekunden 57 Schuss-Zeichen, höchstens 1,4° neben seiner echten Richtung, und stand auf dem Radar. Mit abgeschalteter Einstellung kam nichts. Es gab keine Fehler.
 - Technisch: `sound()` und `_soundMarks()` in `src/ui/hud.js` (Reichweiten in `SOUND_MARKS`), aufgerufen beim Schuss eines Gegners (`_onFire` in `src/game/duel.js`), bei seinen Schritten (`remote.js`) und bei Explosionen (`grenades.js`, `rockets.js`); der Klang in `shot()` und `_out()` in `src/engine/audio.js`.
 
+## Klänge
+
+Seit 27.12.2026 (Finn: „auch alle anderen Sounds verbessern, die noch nicht verbessert wurden“) klingt alles nach echten Geräuschen, nicht mehr nur Schüsse, Explosionen und Schritte. Neu sind 127 Klänge in 225 Dateien (zusammen 1,5 MB):
+
+- **Panzer:** Motor im Stand und unter Last, rasselnde Ketten (mit dem Tempo), Turmantrieb, Kanone, Luke, Abpraller, Anstoßen; dazu Bäume, Zäune, Mauern, Metall und Büsche, die er umfährt.
+- **Luft:** Rotor und Turbinen des Hubschraubers (außen anders als im Cockpit), seine Bordkanone, Raketen, Suchkopf (knurrt beim Suchen, Dauerton bei fester Erfassung), Bomber, Transportflugzeug, Jets, Drohne, Absprung, Fahrtwind, Fallschirm. Was heranfliegt, klingt höher, was wegfliegt, tiefer (Dopplereffekt).
+- **Kugeln:** Einschläge je Material, ab und zu ein Querschläger, und eine gegnerische Kugel, die dicht am Kopf vorbeigeht, zischt. Körper, Weste und Kopf klingen beim Treffen verschieden, der helle Kopftreffer ist geblieben.
+- **Rest:** Handgriffe an der Waffe, Granaten, Messer, Heilen und Platten, Kisten, Runde, Bombe, leise Klicks in den Menüs, die Zone im Battle Royale und eine leise Umgebung je Karte (Wind, Halle, Wasser am Kai, Bäume und Grillen).
+
+Was oft kommt, hat zwei bis vier Fassungen und schwankt etwas in der Tonhöhe. Mit der Entfernung wird alles leiser und dumpfer. Die Lautstärken sind im Browser gemessen: Schritte und Handgriffe sind so laut wie vorher, denn wie weit man sie hört, gehört zum Spiel.
+
+Technik: Tabelle in `src/engine/klaenge.js` (Name im Spiel, Datei, Lautstärke), abgespielt in `src/engine/audio.js` (`_recorded` für einzelne Klänge, `_loopSample` für Dauergeräusche, `ambience` für die Umgebung). Die Dateien laden nach dem ersten Klick im Menü, höchstens sechs gleichzeitig; bis eine da ist, spielt der frühere, erzeugte Klang. Die Umgebung lädt erst mit ihrer Karte. Gebaut sind die Klänge mit Python und earshot, die Bauanleitung liegt in `scripts/klaenge/`: `python bauen.py panzer-motor` baut einen neu, `python tabelle.py` schreibt die Tabelle. Weiter erzeugt werden nur die Glocke im Uhrturm (jeder Treffer ist ein Ton von „Jingle Bells“) und das Pfeifen im Ohr nach der Blendgranate.
+
 ## Munitionskisten
 
 Seit 11.12.2026 stehen auf jeder Karte vier **Munitionskisten** (auf der Insel zehn, im Battle Royale seit 14.12.2026 keine: Munition kommt dort aus den Beutekisten und von Besiegten, Finn: „Die Munitionskisten können beim Battle Royale entfernt werden“) (Wunsch von Finn: „dass man sieht, dass man die aufheben kann“), je zwei pro Hälfte an gespiegelten Stellen, meist oben auf einer Holzkiste in Hüft- bis Brusthöhe:
@@ -535,7 +548,7 @@ Die Weste hat **50 Punkte** (früher 100, die hat in einem Leben nie jemand aufg
 | Nashorn | 1 + 2 Raketen |
 | Habicht | 1 + 1 Rakete |
 
-Beim Nachladen einer Waffe mit Magazin kippt die Waffe zur Seite, das leere Magazin fällt heraus und die linke Hand steckt ein neues ein. Die Keiler lädt weiter Patrone für Patrone. Seit 02.12.2026 klingt das Nachladen der Gewehre nach einer Aufnahme (Magazin raus, Magazin rein, Verschluss), seit 10.12.2026 nur noch bei den Hauptwaffen (auch der MP Falke), die Pistolen klingen wieder wie vorher. Ebenfalls Aufnahmen sind der Atomalarm und der Knall der Atombombe (Herkunft und Lizenz in `public/lizenzen/klaenge.txt`); alle anderen Geräusche erzeugt das Spiel selbst.
+Beim Nachladen einer Waffe mit Magazin kippt die Waffe zur Seite, das leere Magazin fällt heraus und die linke Hand steckt ein neues ein. Die Keiler lädt weiter Patrone für Patrone. Seit 02.12.2026 klingt das Nachladen der Gewehre nach einer Aufnahme (Magazin raus, Magazin rein, Verschluss), seit 10.12.2026 nur noch bei den Hauptwaffen (auch der MP Falke), die Pistolen klingen wieder wie vorher. Seit 27.12.2026 kommen auch alle anderen Geräusche aus Aufnahmen, siehe „Klänge“ (Herkunft und Lizenz in `public/lizenzen/klaenge.txt`).
 
 **Messer:** Im Mehrspieler hat Team Rot (im 1 gegen 1 der Host) ein **Karambit**, Team Blau (Gast, auch die KI) ein **Butterflymesser**. Im Training entscheidet der Zufall. Beim Ziehen und beim Begutachten (`F`) dreht sich das Karambit einmal um den Zeigefinger, das Butterfly klappt auf: Klinge und zweite Griffhälfte schwingen über die Faust, dann klappt die Griffhälfte unten herum zurück. Ein Hieb bricht das sofort ab. Beide Messer haben dieselben Werte. In der Waffenleiste heißt es weiter „Messer“, welches es ist, steht über der Munitionsanzeige und im Kill-Feed. Wer das Geschenk hat (Sieg gegen die KI auf Schwer), trägt eine Regenbogen-Klinge.
 

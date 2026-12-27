@@ -1,4 +1,4 @@
-Klänge aus Aufnahmen (alle hier nicht genannten Geräusche erzeugt das Spiel selbst per WebAudio)
+Klänge des Spiels (nur die Glocke im Uhrturm und das Pfeifen im Ohr erzeugt das Spiel selbst per WebAudio)
 
 Die beiden Vorlagen hat Finn am 02.12.2026 ausgesucht. Dem Dateinamen nach (Nutzer-Titel-Nummer) stammen sie
 von Pixabay und stehen damit unter der Pixabay-Inhaltslizenz: frei nutzbar, auch in Spielen, ohne Nennung.
@@ -31,3 +31,182 @@ schritt-holz-1 bis -6     "step/floorboard"
 schritt-kies-1 bis -4     "step/pebbles"
 schritt-gras-1 bis -3     "step/lawn"
 schritt-schnee-1 bis -3   "step/powder"
+
+Alle übrigen Klänge (seit 27.12.2026)
+
+Selbst zusammengesetzt aus einzelnen Klängen des Programms earshot 1.0.0 (MIT-Lizenz, wie oben: neue Fassungen
+gemeinfreier Aufnahmen, frei nutzbar ohne Nennung) und eigenen Berechnungen (Töne, Metallklang, Rauschen). Die Töne von
+Klavier, Harfe, Marimba und gezupften Geigen kommen ebenfalls aus earshot. Heruntergeladen wurde nichts. Die Bauanleitung
+steht in scripts/klaenge/. Hinter jedem Namen: was es ist und woraus es besteht.
+
+
+Panzer:
+panzer-motor: Panzer: Motor (im Stand) (tractor/idle)
+panzer-fahrt: Panzer: Motor unter Last (fährt) (tractor/idle, truck/reverse, vacuum/cleaner)
+panzer-ketten: Panzer: Ketten rasseln und quietschen (chain/rattle, dumbbell/grab, garage_door/open, gate/metal, metal/drop)
+panzer-turm: Panzer: Turm dreht sich (drill/electric)
+panzer-schuss-1 bis -2: Panzer: Kanone feuert (boom/heavy, explosion/near, gunshot/rifle, heavy_drop/floor, thunder/crack)
+panzer-luke-1 bis -2: Panzer: Luke schlägt zu (car_trunk/slam, heavy_drop/floor, lock/latch)
+panzer-treffer-1 bis -4: Panzer: Kugel prallt an der Panzerung ab (anvil/strike, cap_gun/shot, hit/metal, metal/drop)
+panzer-anstoss: Panzer: fährt gegen ein festes Hindernis (break/rock, car_door/slam, gate/metal, impact/car)
+baum-bruch-1 bis -3: Umfahren: Baum bricht (break/crate, step/leaves, tree/fall, twigs/snap)
+baum-aufschlag-1 bis -2: Umfahren: Baum schlägt auf (bag/drop, land/dirt, step/leaves, step/twigs)
+mauer-bruch-1 bis -3: Umfahren: Mauer bricht (break/rock, impact/car, land/concrete)
+holz-bruch-1 bis -3: Umfahren: Holz splittert (Zaun, Kiste) (break/crate, hit/wood, twigs/snap)
+metall-bruch-1 bis -2: Umfahren: Metall wird umgedrückt (bin/lid, garage_door/open, gate/metal, metal/drop)
+busch-1 bis -2: Umfahren: Busch raschelt (step/leaves, step/twigs)
+
+Hubschrauber:
+heli-aussen: Hubschrauber von außen: Rotor und Turbinen (helicopter/rotor, rocket/launch, vacuum/cleaner)
+heli-innen: Hubschrauber im Cockpit (drill/electric, helicopter/rotor, vacuum/cleaner, wind/gale)
+heli-mg-1 bis -4: Hubschrauber: Bordkanone (30 mm) (explosion/near, gunshot/rifle, lock/latch)
+
+Raketen:
+rakete-start-1 bis -3: Rakete zündet und fliegt weg (Werfer und Hubschrauber) (fire/whoosh, rocket/launch, spray_can/spray)
+schuss-rakete-1 bis -2: Raketenwerfer: Abschussknall (balloon/burst, boom/heavy, explosion/near, fire/whoosh, gunshot/rifle)
+raketenflug: Rakete im Flug (Raketenmotor) (gas_stove/ignite, rocket/launch)
+suchkopf-suche: Lenkrakete: Suchkopf sucht (Knurren) (ganz berechnet)
+suchkopf-fest: Lenkrakete: Ziel fest erfasst (Dauerton) (ganz berechnet)
+
+Hubschrauber:
+warn-erfasst: Hubschrauber: Warnton, ein Gegner zielt auf dich (ganz berechnet)
+warn-rakete: Warnton: Lenkrakete kommt (ganz berechnet)
+heli-absturz: Hubschrauber: getroffen, Alarm und stotternde Turbine (gate/metal, helicopter/rotor, vacuum/cleaner)
+taeuschkoerper: Hubschrauber: Täuschkörper (fire/whoosh, gas_stove/ignite, match/strike, party_popper/pop)
+
+Flugzeuge:
+bomber-aussen: Bomber von außen: Triebwerke (pass/jet, rocket/launch, vacuum/cleaner)
+bomber-innen: Bomber im Cockpit (rocket/launch, vacuum/cleaner, wind/gale)
+jet-1 bis -2: Jet fliegt vorbei (pass/jet, rocket/launch, thunder/crack)
+bordkanone: Luftschlag: Bordkanone des Jets (gunshot/rifle, thunder/crack)
+kanonen-einschlag-1 bis -3: Luftschlag: Granate der Bordkanone schlägt ein (break/rock, cap_gun/shot, explosion/near, land/dirt)
+rumpf-treffer-1 bis -3: Treffer am eigenen Flugzeug oder Hubschrauber (break/glass, car_door/slam, hit/metal, metal/drop)
+bombe-los: Bomber: Bombe klinkt aus (car_trunk/slam, lock/latch, spray_can/spray, switch/industrial, whoosh/low)
+hercules-aussen: Transportflugzeug von außen: vier Propeller (pass/jet, tractor/idle, vacuum/cleaner, wind/gale)
+hercules-innen: Transportflugzeug im Laderaum (belt/buckle, chain/rattle, metal/drop, pass/jet, tractor/idle, vacuum/cleaner, wind/gale)
+
+Drohne:
+drohne: Spähdrohne fliegt (drill/electric, vacuum/cleaner)
+drohne-start: Spähdrohne läuft an und hebt ab (switch/small, whoosh/airy)
+drohne-absturz: Spähdrohne abgeschossen (break/crate, break/glass, can/drop, explosion/near)
+drohne-suchlauf: Spähdrohne sucht die Umgebung ab (ganz berechnet)
+entdeckt: Du wurdest von der Drohne entdeckt (ganz berechnet)
+
+Waffen:
+abzug-leer-1 bis -2: Leeres Magazin: Abzug klickt (stapler/desk, switch/small)
+magazin-faellt-1 bis -2: Leeres Magazin fällt auf den Boden (knock/plastic, metal/drop)
+pumpe-1 bis -2: Schrotflinte durchladen (car_trunk/slam, curtain/draw, gun/reload, lock/latch)
+patrone-rein-1 bis -3: Schrotpatrone einschieben (curtain/draw, gun/reload, lock/latch, tap/finger)
+repetieren-1 bis -2: Scharfschützengewehr: Verschluss öffnen und schließen (car_trunk/slam, drawer/slide, gun/reload, lock/latch)
+ziehen-1 bis -2: Waffe ziehen (cloth/rustle, leather/grab, lock/latch, switch/small)
+zielfernrohr: Durch die Optik schauen (cloth/rustle, tick/key)
+
+Bewegung:
+schritt-metall-1 bis -4: Schritt auf Metall (metal/drop, saucepan/hit, step/concrete)
+landen-1 bis -3: Nach einem Sprung landen (belt/buckle, cloth/rustle, land/concrete, land/dirt)
+rutschen-1 bis -2: Rutschen (broom/sweep, land/dirt, step/pebbles, swipe/cloth)
+hochziehen-1 bis -2: An einer Kante hochziehen (belt/buckle, cloth/rustle, hit/slap, land/concrete, leather/grab, swipe/cloth)
+
+Granaten:
+granate-stift-1 bis -2: Granate: Stift ziehen (clip/snap, keys/bunch, lock/latch)
+granate-wurf-1 bis -3: Granate werfen (cloth/rustle, swipe/cloth, swish/cane)
+granate-aufprall-1 bis -4: Granate prallt auf (dumbbell/grab, land/concrete, metal/drop)
+blendgranate-1 bis -2: Blendgranate (balloon/burst, cap_gun/shot, explosion/near, thunder/crack)
+rauchgranate: Rauchgranate zischt (gas_stove/ignite, party_popper/pop, spray_can/spray, water/sizzle)
+brandgranate-1 bis -2: Brandgranate zerspringt und fängt Feuer (break/glass, fire/whoosh, glass/break)
+feuer: Feuer brennt (fire/camp, fire/large)
+
+Messer:
+messer-schwung-1 bis -3: Messer: Hieb in die Luft (cloth/rustle, knife/swish, swish/blade)
+messer-treffer-1 bis -2: Messer trifft (apple/bite, cloth/tear, hit/slap, knife/slice, punch/body)
+messer-fang: Messer nach dem Hochwerfen fangen (clap/hands, leather/grab)
+
+Treffer:
+treffer-koerper-1 bis -4: Treffer am Körper (hit/punch, hit/slap, punch/body)
+treffer-weste-1 bis -3: Treffer an der Weste (break/rock, hit/punch, hit/wood, knock/plastic)
+treffer-kopf-1 bis -3: Kopftreffer (Helm) (anvil/strike, cap_gun/shot, hit/punch)
+kopf-abschuss: Abschuss mit Kopftreffer (hit/punch, keys/bunch, shine/blade)
+abschuss: Abschuss (hit/punch)
+verletzt-1 bis -3: Selbst getroffen (cloth/rustle, hurt/thud, punch/body)
+weste-bruch-1 bis -2: Weste zerbricht (break/crate, break/rock, hit/punch, plate/break)
+schutz: Treffer auf einen geschützten Gegner (glass/tap, whoosh/blade)
+
+Einschläge:
+einschlag-stein-1 bis -4: Kugel trifft Stein (break/rock, cap_gun/shot, land/concrete)
+einschlag-metall-1 bis -4: Kugel trifft Metall (anvil/strike, brake_drum/hit, cap_gun/shot, hit/metal, metal/drop, saucepan/hit)
+einschlag-holz-1 bis -3: Kugel trifft Holz (break/crate, cap_gun/shot, hit/wood, twigs/snap)
+einschlag-erde-1 bis -4: Kugel trifft Sand oder Erde (broom/sweep, hit/slap, land/dirt, step/pebbles)
+querschlaeger-1 bis -4: Querschläger (break/rock, hit/metal)
+vorbeizischen-1 bis -4: Kugel zischt am Kopf vorbei (swish/fast, swish/zing, whip/crack)
+
+Oberfläche:
+muenzeRein-1 bis -3: Marke in den Zähler (tap/fingertip)
+muenzenFertig: Marken fertig gezählt (Töne harfe, Töne marimba)
+menue-klick-1 bis -2: Menü: Knopf gedrückt (keyboard/mechanical, switch/small)
+menue-zurueck: Menü: zurück, schließen (cloth/rustle, keyboard/mechanical)
+kaufen: Kaufmenü: gekauft (Töne marimba, leather/grab, lock/latch)
+nein: Geht nicht (knock/wood)
+piep: Piepton (Countdown, Hinweise) (ganz berechnet)
+chat: Nachricht im Chat (Töne marimba, tap/fingertip)
+ping: Markierung eines Mitspielers (Töne harfe)
+ping-gegner: Gegner markiert (knock/wood)
+
+Runde:
+runde-start: Runde beginnt (Töne harfe, Töne klavier, snare/tight, timpani/hit)
+runde-gewonnen: Runde gewonnen (Töne harfe, Töne klavier, bass_drum/orchestral, cymbal/orchestral)
+runde-verloren: Runde verloren (Töne klavier, Töne pizzicato, timpani/hit)
+serie-bereit: Abschussserie bereit (Töne harfe, Töne klavier, hit/punch, switch/industrial)
+atombombe-bereit: Atombombe verdient (Töne klavier, brass/low, swell/air, timpani/hit)
+medaille-1 bis -4: Medaille: Mehrfachschlag (Töne harfe, Töne marimba, hit/punch)
+feuerwerk-1 bis -3: Feuerwerk nach dem Sieg (explosion/near, fire/camp, party_popper/pop)
+
+Kisten:
+kiste-tick-1 bis -2: Kiste: Rolle läuft über eine Karte (knock/wood, tick/key)
+kiste-auf: Kiste geht auf (belt/buckle, bin/lid, drawer/slide, lock/latch, whoosh/airy)
+kiste-gewinn-1 bis -4: Kiste: Gewinn (selten, episch, besonders, legendär) (Töne harfe, Töne klavier, Töne marimba, cymbal/orchestral, hit/punch, shine/sweep)
+jackpot: Jackpot in der Kiste (Töne harfe, Töne klavier, bass_drum/orchestral, cymbal/orchestral, timpani/hit)
+banane-da: Goldene Banane ist aufgetaucht (Töne harfe, shine/sweep)
+banane: Goldene Banane eingesammelt (Töne harfe, Töne marimba)
+
+Ausrüstung:
+munition-deckel-1 bis -2: Munitionskiste oder Beutekiste öffnen (belt/buckle, bin/lid, lock/latch, metal/drop)
+munition-nehmen-1 bis -2: Munition aufnehmen (coins/handful, gun/reload, lock/latch)
+munition-neu: Neue Munitionskiste steht da (coins/handful, heavy_drop/floor, land/dirt)
+heilen-start: Heilen: Verband aufreißen (cloth/rustle, crisp_packet/rustle, envelope/tear)
+heilen-fertig: Heilen: Verband sitzt (Töne harfe, Töne marimba, hands/rub, swipe/cloth)
+platte-start: Schutzplatte: Klettverschluss auf (cloth/rustle, velcro/rip)
+platte-rein: Schutzplatte sitzt (bag/drop, belt/buckle, break/rock, knock/plastic, velcro/rip)
+deckung-auf: Mobile Deckung aufstellen (car_trunk/slam, drawer/slide, lock/latch, metal/drop)
+deckung-faellt: Mobile Deckung fällt um (bin/lid, break/crate, car_door/slam, gate/metal, metal/drop)
+
+Bombe:
+bombe-taste-1 bis -3: Bombe legen: Tastendruck (keyboard/mechanical)
+bombe-piep: Bombe piept (ganz berechnet)
+bombe-gelegt: Bombe ist scharf (Töne klavier, timpani/hit)
+entschaerfen-tick-1 bis -3: Bombe entschärfen: Zange am Draht (scissors/snip, switch/small)
+entschaerft: Bombe entschärft (scissors/snip, switch/industrial)
+
+Funk:
+funk: Funkspruch: Luftschlag angefordert (switch/small)
+luftwarnung: Warnung: Luftschlag im Anflug (ganz berechnet)
+
+Runde:
+zone-warnung: Battle Royale: Die Zone wird kleiner (brass/low, ship_horn/blast, timpani/hit)
+zone: Battle Royale: außerhalb der Zone (fire/camp, wind/gale)
+
+Training:
+ziel-treffer-1 bis -3: Training: Stahlziel getroffen (brake_drum/hit, metal/drop)
+ziel-kopf-1 bis -2: Training: Kopf des Stahlziels getroffen (anvil/strike)
+ziel-hoch: Training: Ziel klappt hoch (drill/electric, gate/metal, lock/latch, metal/drop)
+ziel-runter: Training: Ziel fällt um (brake_drum/hit, car_door/slam, gate/metal, metal/drop)
+
+Absprung:
+absprung: Aus dem Flugzeug springen (cloth/flag, land/concrete, whoosh_big/gust, wind/gale)
+fallschirm: Fallschirm geht auf (bag/drop, cloth/flag, cloth/tear, impact/slam, leather/grab, whip/swish, wings/flap, zipper/pull)
+freifall: Fahrtwind im freien Fall und am Fallschirm (cloth/flag, rocket/launch, spray_can/spray, wind/gale)
+
+Umgebung:
+umgebung-hof: Umgebung Hof: Wind zwischen den Mauern, ferne Stadt (city/distant, gate/metal, wind/open)
+umgebung-halle: Umgebung Halle: Brummen, Zug, knackendes Blech (factory/workshop, fridge/hum, hit/metal, wind/window)
+umgebung-hafen: Umgebung Hafen: Wasser am Kai, Wind, Möwe (lock/latch, waves/rocks, waves/sand, wind/open)
+umgebung-insel: Umgebung Insel: Wind in den Bäumen, Grillen, Vögel (forest/morning, night/crickets, waves/sand, wind/trees)
