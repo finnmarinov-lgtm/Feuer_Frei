@@ -171,6 +171,13 @@ export class AmmoCrates {
     }
   }
 
+  /** Kiste woanders hinstellen (der Panzer schiebt sie weg, umfahren.js) */
+  move(c, x, y, z) {
+    c.heim ||= c.pos.clone();
+    c.pos.set(x, y, z);
+    c.root.position.copy(c.pos);
+  }
+
   /** wie viele Schuss allen Waffen fehlen (Magazin und Vorrat) */
   _missing() {
     const inv = this.g.weapons.inv;

@@ -207,20 +207,23 @@ export class Radar {
     // Pflanzen und Felsen (Insel): Büsche als grüne Flecken, Bäume und Felsen als Punkte
     const flora = a.floraSpec;
     if (flora) {
+      // was der Panzer umgefahren hat, ist weg (Boxen und Requisiten tragen dafür selbst eine Marke, weg)
+      const weg = new Set(a.breakables.list.filter((b) => b.down).map((b) => `${b.x},${b.z}`));
+      const steht = ([x, z]) => !weg.has(`${x},${z}`);
       c.fillStyle = BUSH;
-      for (const [x, z, s] of flora.bushes) {
+      for (const [x, z, s] of flora.bushes.filter(steht)) {
         c.beginPath();
         c.arc(this._sx(x), this._sy(z), Math.max(1.2, 1.3 * s * k), 0, Math.PI * 2);
         c.fill();
       }
       c.fillStyle = TREE;
-      for (const [x, z] of flora.trees) {
+      for (const [x, z] of flora.trees.filter(steht)) {
         c.beginPath();
         c.arc(this._sx(x), this._sy(z), Math.max(1.2, 1.1 * k), 0, Math.PI * 2);
         c.fill();
       }
       c.fillStyle = LOW;
-      for (const [x, z, w, , d] of flora.rocks) {
+      for (const [x, z, w, , d] of flora.rocks.filter(steht)) {
         c.beginPath();
         c.arc(this._sx(x), this._sy(z), Math.max(1.2, 0.4 * (w + d) * k), 0, Math.PI * 2);
         c.fill();
@@ -229,7 +232,7 @@ export class Radar {
     const layers = { low: [], stair: [], wall: [] };
     for (const box of a.boxes) {
       // unsichtbare Wände nur für Spieler, Boden, Sockel und alles über Kopfhöhe (Dächer) zählen nicht
-      if (box.collider === 'none' || box.collider === 'clip' || box.mat === 'ground') continue;
+      if (box.collider === 'none' || box.collider === 'clip' || box.mat === 'ground' || box.weg) continue;
       const y0 = box.min[1], y1 = box.max[1];
       if (y1 <= 0.35 || y0 >= 2.2) continue;
       layers[box.collider === 'stair' ? 'stair' : y1 < 1.4 ? 'low' : 'wall'].push(box);
@@ -238,7 +241,7 @@ export class Radar {
     for (const box of layers.low) rect(box.min[0], box.min[2], box.max[0], box.max[2]);
     // Kisten und Fässer (niedrige Deckung)
     for (const p of a.props) {
-      if (p.top < 0.6) continue;
+      if (p.top < 0.6 || p.weg) continue;
       c.save();
       c.translate(this._sx(p.x), this._sy(p.z));
       c.beginPath();
@@ -254,6 +257,20 @@ export class Radar {
     for (const box of layers.stair) rect(box.min[0], box.min[2], box.max[0], box.max[2]);
     c.fillStyle = WALL;
     for (const box of layers.wall) rect(box.min[0], box.min[2], box.max[0], box.max[2]);
+    // vom Panzer verschobene Container stehen jetzt woanders
+    for (const b of a.breakables.list) {
+      if (!b.heim || b.down) continue;
+      c.save();
+      c.translate(this._sx(b.x), this._sy(b.z));
+      c.rotate(-b.yaw);
+      c.fillRect(-b.hx * k, -b.hz * k, 2 * b.hx * k, 2 * b.hz * k);
+      c.restore();
+    }
+  }
+
+  /** die Karte beim nächsten Bild neu malen (der Panzer hat etwas umgefahren) */
+  neuMalen() {
+    this.mapId = null;
   }
 
   // Gegner entdecken: wen sieht man selbst oder ein Mitspieler (Blickfeld, freie Sicht, kein Rauch)?
