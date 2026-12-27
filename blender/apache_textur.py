@@ -777,7 +777,7 @@ def malen(m):
 
 INNERE = ('wanne', 'boden', 'schott', 'blende', 'brettV', 'brettH', 'schirm', 'konsole', 'geraet', 'sitz', 'panzer', 'weste', 'helm', 'visier', 'kombi')
 # bewegliche Blätter und Kleinteile, die sich ein Feld teilen: ohne gebackene Schatten
-OHNE_AO = ('blattO', 'blattU', 'heckblatt', 'metall', 'chrom', 'gummi', 'rahmen', 'geraet', 'kante', 'blech', 'flosse', 'lenkrakete', 'rohr', 'kombi', 'helm', 'weste', 'sitz',
+OHNE_AO = ('blattO', 'blattU', 'heckblatt', 'metall', 'chrom', 'gummi', 'rahmen', 'geraet', 'kante', 'blech', 'flosse', 'lenkrakete', 'rohr', 'rohrplatte', 'rohrheck', 'kombi', 'helm', 'weste', 'sitz',
            'panzer', 'visier', 'schirm', 'reifen', 'felge', 'bein', 'klarglas', 'lichtR', 'lichtL')
 
 
