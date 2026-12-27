@@ -86,8 +86,8 @@ const SHOT = {
   rifle2: { set: 'schuss-gewehr', rate: 1.13, len: 0.9, gain: 0.65 },
   sniper: { set: 'schuss-gewehr', rate: 0.8, len: 2.3, gain: 0.95, boom: 0.7 },
   shotgun: { set: 'schuss-gewehr', rate: 0.68, len: 1.7, gain: 0.9, boom: 0.9 },
-  rocket: { set: 'schuss-rakete', rate: 1, len: 1, gain: 1, boom: 0.5 },
-  chopper: { set: 'heli-mg', rate: 1, len: 0.42, gain: 1, boom: 0.35 },
+  rocket: { set: 'schuss-rakete', rate: 1, len: 1, gain: 0.7, boom: 0.5 },
+  chopper: { set: 'heli-mg', rate: 1, len: 0.42, gain: 0.7, boom: 0.3 },
 };
 
 // Schritte aus Aufnahmen je Untergrund. 'sand' ist der Boden der Karte: Kies, Gras, Beton oder
@@ -95,7 +95,7 @@ const SHOT = {
 const STEP = { stone: 'schritt-beton', bell: 'schritt-beton', wood: 'schritt-holz', kies: 'schritt-kies', gras: 'schritt-gras', schnee: 'schritt-schnee', metal: 'schritt-metall', tank: 'schritt-metall' };
 // Lautstärke je Untergrund, gemessen: überall ähnlich laut und nur wenig lauter als die früheren erzeugten Schritte,
 // denn wie weit man Schritte hört, gehört zum Spiel
-const STEP_GAIN = { 'schritt-beton': 0.17, 'schritt-holz': 0.26, 'schritt-kies': 0.17, 'schritt-gras': 0.42, 'schritt-schnee': 0.11, 'schritt-metall': 1 };
+const STEP_GAIN = { 'schritt-beton': 0.17, 'schritt-holz': 0.26, 'schritt-kies': 0.17, 'schritt-gras': 0.42, 'schritt-schnee': 0.11, 'schritt-metall': 0.15 };
 
 // ab hier (Meter) klingt eine Explosion fern: nur noch das Grollen statt des harten Knalls, dazwischen beides
 const FAR = [25, 70];
@@ -118,8 +118,8 @@ const COIN_GAP = 0.035;
 // Dauerton der Zielerfassung: jeder Aufruf von lockTone verlängert ihn um so viele Sekunden
 const LOCK_HOLD = 0.2;
 // Lautstärke des Suchkopfs (Knurren beim Suchen, Dauerton bei fester Erfassung) und des drehenden Panzerturms
-const SEEKER = { search: 1, locked: 1 };
-const TURRET = { aussen: 1, innen: 1 };
+const SEEKER = { search: 0.085, locked: 0.051 };
+const TURRET = { aussen: 0.63, innen: 0.75 };
 // Schall ist 343 m/s schnell: Was heranfliegt, klingt höher, was wegfliegt, tiefer (Dopplereffekt)
 const SOUND_SPEED = 343;
 
