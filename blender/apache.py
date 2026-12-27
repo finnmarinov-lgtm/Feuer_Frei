@@ -120,13 +120,16 @@ class Bau(Netz):
         self.stumm = alt
 
     @contextmanager
-    def grob(self, zeilen=None, spalten=None):
-        """in der groben Fassung nur diese Zeilen und Spalten jedes Gitters"""
+    def reihen(self, zeilen=None, spalten=None):
+        """nur diese Zeilen und Spalten jedes Gitters"""
         alt = self.zeilen, self.spalten
-        if not self.fein:
-            self.zeilen, self.spalten = zeilen, spalten
+        self.zeilen, self.spalten = zeilen, spalten
         yield
         self.zeilen, self.spalten = alt
+
+    def grob(self, zeilen=None, spalten=None):
+        """dasselbe, aber nur in der groben Fassung"""
+        return self.reihen(*((None, None) if self.fein else (zeilen, spalten)))
 
     @contextmanager
     def gedreht(self, M, c):
@@ -264,6 +267,10 @@ def bau_rahmen(n):
         if i < 5:
             n.stab(a, b, dick, 'rahmen', segs=seg, spiegel=True)
         n.stab((-xt, y, zt), (xt, y, zt), dick, 'rahmen', segs=seg)
+        with n.nur_fein():
+            n.kasten((xt - 0.004, y, zt - 0.004), (0.042, 0.042, 0.042), 'rahmen', spiegel=True)      # Knoten: schließt die Stoßstellen
+            if i in (0, 5):
+                n.kasten((xb - 0.004, y, zb - 0.004), (0.046, 0.046, 0.046), 'rahmen', spiegel=True)
         if i:
             y0, xb0, zb0, xt0, zt0 = KANZEL[i - 1]
             n.stab((xt0, y0, zt0), (xt, y, zt), 0.024, 'rahmen', segs=seg, spiegel=True)
@@ -323,7 +330,7 @@ def bau_cockpit(n):
     n.gitter(P, P[..., [0, 2]], 'schott', nach=(0, 1, 0))
     # Rückwand hinter dem Piloten bis hinauf zum Triebwerksdeck
     h = haelfte(0.95, True)[:5]
-    P = np.array([np.column_stack([h[:, 0], np.full(5, 0.955), h[:, 1]]), np.column_stack([h[:, 0], np.full(5, 0.955), np.full(5, HB)])])
+    P = np.array([np.column_stack([h[:, 0], np.full(5, 0.94), h[:, 1]]), np.column_stack([h[:, 0], np.full(5, 0.94), np.full(5, HB)])])
     n.gitter(P, P[..., [0, 2]], 'schott', nach=(0, 1, 0), spiegel=True)
     # Blenden über den Gerätebrettern, Gerätebretter
     for feld, kante, unten in (('brettV', ((4.70, 0.31, 0.33), (4.42, 0.47, 0.37), (4.14, 0.62, 0.35), (4.11, 0.585, 0.35)), 0.02),
@@ -371,7 +378,7 @@ def bau_mensch(n, y, z):
     k = (0, y - 0.02, z + 0.8)
     kugel(n, k, (0.125, 0.145, 0.145), n.s(14, 8), n.s(8, 4), 'helm')
     kugel(n, (0, y - 0.012, z + 0.79), (0.128, 0.147, 0.135), n.s(8, 4), n.s(3, 2), 'visier', az=(math.radians(18), math.radians(162)), hoch=(-0.5, 0.42))
-    arme = n.s(6, 4)
+    arme = n.s(8, 4)
     for s in (1, -1):
         vor = 0.42 if s > 0 else 0.36
         hand = (0.13 * s if s > 0 else -0.27, y + vor, z + 0.3)
@@ -380,7 +387,7 @@ def bau_mensch(n, y, z):
         zug(n, [(sch, 0.06, 0.06), (tuple((np.array(sch) + ell) / 2), 0.055, 0.055), (ell, 0.045, 0.045), (tuple((np.array(ell) + hand) / 2), 0.045, 0.045), (hand, 0.033, 0.033)],
             arme, 'kombi', quer=(0, 0.3, 1), kappen='a')
         with n.nur_fein():
-            kugel(n, hand, (0.042, 0.055, 0.045), 6, 4, 'gummi')
+            kugel(n, hand, (0.042, 0.055, 0.045), 8, 4, 'gummi')
         knie = (0.15 * s, y + 0.44, z + 0.17)
         fuss = (0.13 * s, y + 0.66, z - 0.2)
         zug(n, [((0.09 * s, y, z + 0.05), 0.085, 0.08), (tuple((np.array((0.09 * s, y, z + 0.05)) + knie) / 2), 0.082, 0.075), (knie, 0.066, 0.066), (fuss, 0.05, 0.05)],
@@ -485,7 +492,7 @@ def bau_behaelter(n):
     with n.nur_fein():
         for a, b in ROHRE:
             c = (x + a, 0, z + b)
-            rund(n, c, 1, ((y - 0.024, ROHR_R), (y + 0.004, ROHR_R - 0.003), (y - 0.14, 0)), 8, 'rohr', nach=(0, 1, 0), spiegel=True)
+            rund(n, c, 1, ((y - 0.021, ROHR_R), (y - 0.16, 0)), 8, 'rohr', nach=(0, 1, 0), spiegel=True)
         for q in (0.24, 0.62):                                        # Aufhängungen
             n.kasten((x, q, z + 0.235), (0.07, 0.09, 0.09), 'metall', spiegel=True, seiten='xXyY')
 
@@ -612,7 +619,7 @@ def bau_heckrotor(n):
             a = math.radians(grad)
             M = ((1, 0, 0), (0, math.cos(a), -math.sin(a)), (0, math.sin(a), math.cos(a)))
             dx = x + (0.028 if k % 2 else -0.028)
-            with n.gedreht(M, (x, y, z)), n.grob(spalten=(0, 3, 6, 9, 12)):
+            with n.gedreht(M, (x, y, z)), n.reihen(spalten=(0, 3, 6, 9, 12)):
                 tragflaeche(n, tuple((z + r, y + v, y + h, dx, d) for r, v, h, d in ((0.1, 0.045, -0.05, 0.035), (0.3, 0.05, -0.08, 0.035), (0.42, 0.075, -0.175, 0.035), (1.36, 0.075, -0.175, 0.026), (1.395, 0.05, -0.16, 0.012))),
                             ('heckblatt', 'heckblatt'), spiegel=False, hoch=True)
 
@@ -673,7 +680,7 @@ def bau_blaetter(n):
         for k in range(4):
             a = k * math.pi / 2 + math.pi / 4
             M = ((math.cos(a), -math.sin(a), 0), (math.sin(a), math.cos(a), 0), (0, 0, 1))
-            with n.gedreht(M, (0, MAST, 0)):
+            with n.gedreht(M, (0, MAST, 0)), n.reihen(spalten=(0, 2, 4, 6, 9, 12)):
                 # im Stand hängen die Blätter leicht durch
                 tragflaeche(n, tuple((r, MAST + v, MAST + h, KOPF + 0.012 - 0.004 * (r - 1.6) ** 2, d) for r, v, h, d in BLATT), ('blattO', 'blattU'), spiegel=False)
 
@@ -699,7 +706,7 @@ def bau_anbau(n):
         n.stab((0.62, 4.4, 0.3), (0.62, 4.62, 0.3), 0.009, 'metall', segs=5, spiegel=True)
         for y, z, w in ((3.05, 0.42, 0.545), (1.5, 0.52, 0.562)):
             for a, b in (((w, y - 0.1, z), (w + 0.05, y - 0.1, z)), ((w + 0.05, y - 0.1, z), (w + 0.05, y + 0.1, z)), ((w + 0.05, y + 0.1, z), (w, y + 0.1, z))):
-                n.stab(a, b, 0.01, 'metall', segs=4, spiegel=True)
+                n.stab(a, b, 0.01, 'blech', segs=4, spiegel=True)
         for y in (3.55, 1.95):
             n.kasten((0.87, y, -0.3), (0.05, 0.22, 0.05), 'metall', spiegel=True)
         # Leitungen am Triebwerk, Haken am Deck
@@ -749,7 +756,7 @@ def _teil(n, name, material, N, teile, gelenk=None):
             t.flaechen.append(f)
             t.uv.append(uv)
             t.feld.append(feld)
-    o = t.objekt(name, material, N)
+    o = t.objekt(name, material, N, kante=52)           # auch siebeneckige Kleinteile wirken rund und sparen Ecken
     bm = bmesh.new()
     bm.from_mesh(o.data)
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')

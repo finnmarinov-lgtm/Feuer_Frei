@@ -141,8 +141,9 @@ function rotorTexture(size, chord, root, at, lag) {
       let back = TAU;
       for (const w of at) back = Math.min(back, (((w - a) % TAU) + TAU) % TAU);
       const width = chord / r;
-      const front = step(0, 0.012 / r, back);
-      const blade = front * (1 - step(width, width + lag, back) * 0.55) * (1 - step(width, width + lag, back)) * 0.42;
+      // das Blatt selbst, weich begrenzt, und dahinter die Schliere
+      const front = step(0, 0.05, back);
+      const blade = front * (0.2 * (1 - step(width * 0.6, width * 1.6, back)) + 0.2 * Math.max(0, 1 - back / (width + lag)) ** 2);
       const edge = step(root * 0.8, root, r) * (1 - step(0.975, 1, r));
       const tip = Math.exp(-(((r - 0.955) / 0.012) ** 2));
       const alpha = edge * (0.055 + blade + tip * 0.07);
@@ -182,7 +183,8 @@ function heliModel(src) {
     o.material.fog = false;
     if (o.material.name === 'HeliGlas') {
       // Scheiben: spiegeln den Himmel, dahinter sieht man die Besatzung
-      Object.assign(o.material, { transparent: true, opacity: 0.38, metalness: 0.9, roughness: 0.05, depthWrite: false });
+      Object.assign(o.material, { transparent: true, opacity: 0.34, metalness: 1, roughness: 0.04, depthWrite: false, side: THREE.FrontSide });
+      o.material.color.set(0x8a9c9e);
       o.renderOrder = 1;
     }
     // auch die Vorschau im Menü (game.js _showcaseModel) nimmt dieses Modell: dort reicht die grobe Fassung

@@ -15,9 +15,9 @@ from apache import AUSSEN, HB, HINTEN, LAUF, LENK, MUENDUNG, POD, POD_L, ROHRE, 
 
 ORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'apache')
 BILDER = ('haut', 'nor', 'arm')
-OLIV = rgb(88, 92, 73)          # mattes Oliv der Heereshubschrauber
-OLIV_H = rgb(100, 104, 84)      # von der Sonne ausgeblichen
-OLIV_D = rgb(66, 69, 56)
+OLIV = rgb(97, 101, 80)          # mattes Oliv der Heereshubschrauber
+OLIV_H = rgb(112, 116, 94)      # von der Sonne ausgeblichen
+OLIV_D = rgb(74, 77, 62)
 TINTE = rgb(34, 36, 31)         # Beschriftung, dunkel und unauffällig
 TRITT = rgb(48, 50, 45)         # Rutschschutz
 STAUB = rgb(126, 114, 90)
@@ -26,7 +26,7 @@ STAHL = rgb(126, 126, 122)
 WAFFE = rgb(56, 58, 58)
 GELB = rgb(188, 154, 44)
 GUMMI = rgb(30, 30, 30)
-KABINE = rgb(70, 74, 75)        # Innenraum dunkelgrau
+KABINE = rgb(104, 109, 108)        # Innenraum dunkelgrau
 F_ = 0.009                      # Breite einer Fuge
 
 
@@ -235,7 +235,7 @@ def rumpf(F, hinten, seite):
         # Ruß der Auslässe auf Ausleger und Rücken, Öl unter dem Getriebe
         n = rausch(F.x * 3, y * 0.7, z * 3, 4)
         r = stufe(-2.1, -3.2, y) * stufe(-8.4, -4.2, y) * stufe(0.1, 0.85, z + 0.05 * (-3 - y))
-        F.farbe(RUSS, r * (0.15 + 0.9 * np.clip(n - 0.3, 0, 1)) * 0.95)
+        F.farbe(RUSS, r * (0.08 + 0.75 * np.clip(n - 0.35, 0, 1)) * 0.9)
         F.rau += 0.15 * r
         for i, st in ((0, 0.7), (4, 0.35)):
             abrieb(F, v - K[i], 0.012, st, i)
@@ -413,8 +413,8 @@ def schirmbild(F, a, b, ca, cb, w, h, art=0):
         balken = (np.abs((x * 6) % 1 - 0.5) < 0.25) & (y < zufall(np.floor(x * 6), x * 0 + art) * 0.6 - 0.25) & (y > -0.4)
         c[balken] = rgb(70, 200, 110)
         c[(np.abs((y * 11) % 1 - 0.5) < 0.2) & (y > 0.2) & (n > 0.45)] = rgb(150, 220, 160)
-    F.col += (c.astype(f32) - F.col) * g[..., None]
-    F.setze(g, rau=0.12, met=0.1)
+    F.col += (np.minimum(c.astype(f32) * 1.9, 0.9) - F.col) * g[..., None]     # sie leuchten, sonst verschwänden sie im Dunkeln
+    F.setze(g, rau=0.12, met=0.0)
 
 
 def brett(F):
@@ -563,9 +563,9 @@ def rohrplatte(F):
 def rohr(F):
     F.farbe(rgb(16, 16, 16), 1.0)
     F.setze(np.ones_like(F.u), rau=0.9, met=0.1)
-    F.farbe(rgb(134, 134, 126), F.flaeche(F.u - 0.03))
-    F.setze(F.flaeche(F.u - 0.03), rau=0.4, met=0.6)
-    F.farbe(rgb(66, 70, 56), F.flaeche(0.115 - F.u) * 0.9)       # Spitze der Rakete im Rohr
+    F.farbe(rgb(134, 134, 126), F.flaeche(F.u - 0.012))
+    F.setze(F.flaeche(F.u - 0.012), rau=0.4, met=0.6)
+    F.farbe(rgb(66, 70, 56), F.flaeche(0.1 - F.u) * 0.9)       # Spitze der Rakete im Rohr
 
 
 def lenkrakete(F):
@@ -691,7 +691,7 @@ def werfer(F):
 
 
 EINFACH = {   # Farbe, Rauheit, Metall, Streuung
-    'metall': (rgb(112, 113, 108), 0.42, 0.7, 0.5), 'chrom': (rgb(176, 177, 174), 0.16, 0.95, 0.15), 'gummi': (GUMMI, 0.9, 0.0, 0.3), 'geraet': (rgb(40, 42, 43), 0.6, 0.1, 0.4),
+    'metall': (rgb(112, 113, 108), 0.52, 0.6, 0.5), 'chrom': (rgb(176, 177, 174), 0.16, 0.95, 0.15), 'gummi': (GUMMI, 0.9, 0.0, 0.3), 'geraet': (rgb(40, 42, 43), 0.6, 0.1, 0.4),
     'blende': (rgb(26, 27, 27), 0.95, 0.0, 0.3), 'sitz': (rgb(62, 64, 52), 0.95, 0.0, 0.5), 'panzer': (rgb(82, 86, 76), 0.6, 0.1, 0.4), 'visier': (rgb(18, 22, 24), 0.07, 0.85, 0.1),
     'heiss': (rgb(30, 26, 23), 0.8, 0.3, 0.6), 'kanal': (rgb(24, 25, 26), 0.8, 0.1, 0.3), 'flosse': (rgb(48, 50, 44), 0.55, 0.2, 0.3), 'klarglas': (rgb(190, 196, 196), 0.08, 0.6, 0.1),
     'lichtR': (rgb(30, 190, 90), 0.15, 0.2, 0.2), 'lichtL': (rgb(210, 40, 30), 0.15, 0.2, 0.2),
