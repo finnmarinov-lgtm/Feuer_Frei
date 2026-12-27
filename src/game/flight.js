@@ -37,16 +37,23 @@ const DOORS = 620;
 // Kamera nach dem Aufprall noch auf die Stelle (Sekunden)
 const LOW_WARN = 110;
 const CRASH_CAM = 1.8;
-// Trefferkästen am Bomber: [Mitte, halbe Größe], Nase zeigt nach -Z
+// Trefferkästen am Bomber: [Mitte, halbe Größe], Nase zeigt nach -Z. Die gepfeilten Flügel sind in Stufen geteilt.
+const beide = ([x, y, z], h) => [[[x, y, z], h], [[-x, y, z], h]];
 const BOXES = [
-  [[0, 0, 0], [3.4, 1.5, 5.6]],
-  [[7.6, 0, 2.2], [4.6, 0.8, 3.2]],
-  [[-7.6, 0, 2.2], [4.6, 0.8, 3.2]],
-  [[13.6, 0, 4.4], [3.4, 0.7, 2]],
-  [[-13.6, 0, 4.4], [3.4, 0.7, 2]],
+  [[0, 0, 0.8], [1.3, 1.5, 15.5]],
+  ...beide([3.2, 0.75, -1.4], [1.9, 0.8, 2.8]),
+  ...beide([7, 0.8, 1.1], [2, 0.8, 2.4]),
+  ...beide([11, 1.1, 3.7], [2, 0.8, 2]),
+  ...beide([15.4, 1.5, 6.6], [2.6, 0.8, 1.6]),
+  // Triebwerke
+  ...beide([6.8, -0.2, -2.4], [1.1, 0.7, 1.8]),
+  ...beide([11.7, 0.1, 1.3], [1.1, 0.7, 1.8]),
+  // Höhen- und Seitenleitwerk
+  [[0, 0.5, 14], [5, 0.5, 1.4]],
+  [[0, 3.4, 13.7], [0.35, 2.2, 2]],
 ];
 
-// Kondensstreifen: so viele Stützpunkte im Abstand von so vielen Metern
+// Kondensstreifen: so viele Stützpunkte im Abstand von so vielen Metern, je Doppelgondel ein Band
 const TRAIL = 42;
 const TRAIL_STEP = 4.5;
 const TRAIL_MATERIAL = new THREE.ShaderMaterial({
@@ -65,12 +72,17 @@ const TRAIL_MATERIAL = new THREE.ShaderMaterial({
     }`,
   transparent: true, depthWrite: false, side: THREE.DoubleSide,
 });
-// Flügelspitzen im Modell
-const TIPS = [new THREE.Vector3(16.6, 0, 5.4), new THREE.Vector3(-16.6, 0, 5.4)];
-// was am Bomber zuerst aufsetzt: Nase, Bauch, Heck und die Flügelspitzen (Maße aus dem Modell); so weit vor der Mitte
-// steckt die Nase in einer Wand
-const TOUCH = [new THREE.Vector3(0, -1, -6.4), new THREE.Vector3(0, -1.1, -1), new THREE.Vector3(0, -0.45, 7), ...TIPS];
-const NOSE = 7;
+const TRAIL_FROM = [6.77, -6.77, 11.68, -11.68].map((x) => new THREE.Vector3(x, x * x > 80 ? 0.13 : -0.22, x * x > 80 ? 3.6 : -0.1));
+// was am Bomber zuerst aufsetzt (Maße aus dem Modell): Nase, Sichtkuppeln darunter, Bauch, Heck, Triebwerke, Flügel- und
+// Leitwerksspitzen; so weit vor der Mitte steckt die Nase in einer Wand
+const TOUCH = [
+  [0, -0.35, -14.6], [0, -1.38, -13.2], [0, -1.2, -8], [0, -1.2, -1], [0, -1.2, 5.5], [0, -0.7, 11], [0, 0.1, 15.4],
+  [6.77, -0.75, -3], [-6.77, -0.75, -3], [11.68, -0.4, 0.7], [-11.68, -0.4, 0.7],
+  [18, 2.2, 7.6], [-18, 2.2, 7.6], [5, 0.45, 15.2], [-5, 0.45, 15.2],
+].map((p) => new THREE.Vector3(...p));
+const NOSE = 15.2;
+// so nah muss die Kamera sein, damit die feine Fassung mit echtem Cockpit zu sehen ist (nur Hoch und Ultra)
+const NEAR = 170;
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -122,39 +134,89 @@ export function hitPlane(root, origin, dir, maxDist) {
   return hitBoxes(root, origin, dir, maxDist, BOXES);
 }
 
-/** Bomber (blender/bomber.py): Rumpf samt Schacht ein Zeichenaufruf, dazu Positionslichter und die Bombenklappen
- * (beweglich, gleiche Haut). nuke: Modell der Bombe, sie hängt bis zum Abwurf im Schacht. */
+// Glühen der acht Auslässe und Positionslichter: alles ein Zeichenaufruf. takt < 0: Dauerlicht, sonst blitzt es einmal je
+// Sekunde zu diesem Zeitpunkt.
+const LIGHTS = new THREE.ShaderMaterial({
+  name: 'Bomberlichter',
+  uniforms: { bild: { value: null }, hoehe: { value: 720 }, zeit: { value: 0 } },
+  vertexShader: /* glsl */ `
+    attribute vec4 farbe;
+    attribute vec2 form;
+    uniform float hoehe;
+    uniform float zeit;
+    varying vec4 vFarbe;
+    void main() {
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      float an = form.y < 0.0 ? 1.0 : 1.0 - smoothstep(0.0, 0.16, fract(zeit - form.y));
+      // weit weg nie kleiner als drei Punkte, dafür blasser
+      float g = form.x * projectionMatrix[1][1] * hoehe * 0.5 / max(-mv.z, 0.1);
+      gl_PointSize = max(g, 3.0);
+      vFarbe = vec4(farbe.rgb, farbe.a * an * clamp(g / 3.0, 0.25, 1.0));
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D bild;
+    varying vec4 vFarbe;
+    void main() {
+      gl_FragColor = vec4(vFarbe.rgb, texture2D(bild, gl_PointCoord).a * vFarbe.a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+});
+// Knoten im Modell: Farbe, Stärke, Größe in Metern, Takt
+const LAMPS = {
+  LichtR: [0.2, 2.2, 0.5, 1, 0.5, -1], LichtL: [2.6, 0.18, 0.12, 1, 0.5, -1], LichtH: [2, 2, 1.9, 0.9, 0.3, -1],
+  LichtO: [3, 0.2, 0.12, 1, 0.9, 0], LichtU: [3, 0.2, 0.12, 1, 0.9, 0.5],
+};
+
+function lights(model) {
+  const pos = [], farbe = [], form = [];
+  const add = (n, [r, g, b, a, size, takt]) => {
+    const p = model.getObjectByName(n)?.position;
+    if (!p) return;
+    pos.push(p.x, p.y, p.z);
+    farbe.push(r, g, b, a);
+    form.push(size, takt);
+  };
+  for (let i = 0; i < 8; i++) add(`Eng${i}`, [2.4, 1, 0.42, 0.26, 0.85, -1]);
+  for (const [n, l] of Object.entries(LAMPS)) add(n, l);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('farbe', new THREE.Float32BufferAttribute(farbe, 4));
+  geo.setAttribute('form', new THREE.Float32BufferAttribute(form, 2));
+  LIGHTS.uniforms.bild.value = sparkTexture();
+  const p = new THREE.Points(geo, LIGHTS);
+  p.name = 'Lichter';
+  return p;
+}
+
+/** Glas: dunkel getönt, der Himmel spiegelt sich mit voller Kraft (sonst verblasste die Spiegelung mit der Durchsicht) */
+function glass(m) {
+  m.color.setRGB(0.012, 0.018, 0.02);
+  Object.assign(m, { roughness: 0.06, metalness: 0, transparent: true, opacity: 0.42, depthWrite: false, premultipliedAlpha: true, envMapIntensity: 1.3 });
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', ''); };
+  m.customProgramCacheKey = () => 'bomberglas';
+}
+
+/** Bomber (blender/bomber.py), Vorbild B-52: Rumpf, Flügel, Triebwerke und Cockpit sind ein Zeichenaufruf (HautFein, von
+ * weitem HautGrob), dazu Scheiben, Lichter und die zwei Bombenklappen (gleiche Haut). nuke: Modell der Bombe, sie hängt
+ * bis zum Abwurf im Schacht. */
 function bomberModel(src, nuke) {
   const model = src.clone();
-  const doors = [];
-  for (const s of ['L', 'R']) {
-    const panel = model.getObjectByName(`DoorPanel${s}`);
-    if (!panel) continue;
-    doors.push([`Door${s}`, panel]);
-    panel.removeFromParent();
-  }
-  flattenParts(model, ['BomberSkin', 'BomberLightL', 'BomberLightR', 'BomberBeacon'], ['DoorL', 'DoorR', 'Drop', 'EngL', 'EngR']);
-  for (const [n, panel] of doors) model.getObjectByName(n)?.add(panel);
+  model.getObjectByName('Scheiben').material = model.getObjectByName('Scheiben').material.clone();
+  glass(model.getObjectByName('Scheiben').material);
+  model.add(lights(model));
   const bomb = nuke.clone();
   bomb.getObjectByName('Chute')?.removeFromParent();
   flattenParts(bomb, [], []);
   bomb.name = 'Bombe';
-  bomb.position.y = -0.2;
-  bomb.scale.setScalar(1.05);
+  bomb.position.copy(model.getObjectByName('Haken').position);
+  bomb.scale.setScalar(0.9);
   bomb.visible = false;
   model.add(bomb);
   // ohne Nebel: sonst sähe man ihn vom Boden aus nicht kommen
   model.traverse((o) => { if (o.isMesh) o.material.fog = false; });
-  // Glühen der Triebwerke
-  const glow = new THREE.SpriteMaterial({
-    map: sparkTexture(), color: new THREE.Color(2.6, 1.2, 0.5), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  for (const n of ['EngL', 'EngR']) {
-    const s = new THREE.Sprite(glow);
-    // flach wie der Auslass, sonst verdeckte der Schein die Abgasrinne
-    s.scale.set(1.9, 0.6, 1);
-    model.getObjectByName(n)?.add(s);
-  }
   const root = new THREE.Group();
   root.name = 'Bomber';
   root.rotation.order = 'YXZ';
@@ -162,27 +224,35 @@ function bomberModel(src, nuke) {
   return root;
 }
 
-/** Kondensstreifen: ein Band hinter einer Flügelspitze, das zur Kamera zeigt und nach hinten verblasst */
+/** Kondensstreifen: je Doppelgondel ein Band, das zur Kamera zeigt und nach hinten verblasst (alle zusammen ein Mesh) */
 class Trail {
   constructor(scene) {
     this.scene = scene;
-    this.points = [];
+    this.lines = TRAIL_FROM.map(() => []);
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(TRAIL * 2), 1).setUsage(THREE.DynamicDrawUsage));
+    const count = TRAIL * 2 * this.lines.length;
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('alpha', new THREE.BufferAttribute(new Float32Array(count), 1).setUsage(THREE.DynamicDrawUsage));
     const idx = [];
-    for (let i = 0; i + 1 < TRAIL; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    this.lines.forEach((_, l) => {
+      for (let i = l * TRAIL; i + 1 < (l + 1) * TRAIL; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
+    });
     geo.setIndex(idx);
-    geo.setDrawRange(0, 0);
     this.mesh = new THREE.Mesh(geo, TRAIL_MATERIAL);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
     scene.add(this.mesh);
   }
 
-  /** neue Stelle p (pro Bild), camera = wohin das Band zeigt */
-  update(p, camera) {
-    const list = this.points;
+  /** pro Bild: matrix = Lage des Bombers, camera = wohin die Bänder zeigen */
+  update(matrix, camera) {
+    this.lines.forEach((list, l) => this._line(list, l * TRAIL, _o.copy(TRAIL_FROM[l]).applyMatrix4(matrix), camera));
+    this.mesh.geometry.attributes.position.needsUpdate = true;
+    this.mesh.geometry.attributes.alpha.needsUpdate = true;
+  }
+
+  // ein Band ab Stützpunkt o, vorn an der Stelle p
+  _line(list, o, p, camera) {
     if (!list.length || list[0].distanceToSquared(p) > TRAIL_STEP * TRAIL_STEP) {
       list.unshift(p.clone());
       if (list.length > TRAIL - 1) list.pop();
@@ -190,8 +260,9 @@ class Trail {
     const n = list.length + 1;
     const pos = this.mesh.geometry.attributes.position.array;
     const alpha = this.mesh.geometry.attributes.alpha.array;
-    for (let i = 0; i < n; i++) {
-      const a = i === 0 ? p : list[i - 1];
+    for (let i = 0; i < TRAIL; i++) {
+      // was noch keinen Stützpunkt hat, liegt unsichtbar auf dem letzten
+      const a = i === 0 ? p : list[Math.min(i, n - 1) - 1];
       const b = i + 1 < n ? list[i] : null;
       const prev = i === 0 ? null : i === 1 ? p : list[i - 2];
       if (b) _w.subVectors(a, b);
@@ -199,19 +270,16 @@ class Trail {
       _v.subVectors(camera.position, a);
       _w.cross(_v).normalize();
       const k = i / TRAIL;
-      const half = 0.25 + 1.2 * k;
-      pos[i * 6] = a.x + _w.x * half;
-      pos[i * 6 + 1] = a.y + _w.y * half;
-      pos[i * 6 + 2] = a.z + _w.z * half;
-      pos[i * 6 + 3] = a.x - _w.x * half;
-      pos[i * 6 + 4] = a.y - _w.y * half;
-      pos[i * 6 + 5] = a.z - _w.z * half;
-      alpha[i * 2] = alpha[i * 2 + 1] = 0.15 * (1 - k) * Math.min(1, i / 3);
+      const half = i < n ? 0.4 + 1.3 * k : 0;
+      const q = (o + i) * 6;
+      pos[q] = a.x + _w.x * half;
+      pos[q + 1] = a.y + _w.y * half;
+      pos[q + 2] = a.z + _w.z * half;
+      pos[q + 3] = a.x - _w.x * half;
+      pos[q + 4] = a.y - _w.y * half;
+      pos[q + 5] = a.z - _w.z * half;
+      alpha[(o + i) * 2] = alpha[(o + i) * 2 + 1] = i < n ? 0.1 * (1 - k) * Math.min(1, i / 3) : 0;
     }
-    const g = this.mesh.geometry;
-    g.setDrawRange(0, Math.max(0, n - 1) * 6);
-    g.attributes.position.needsUpdate = true;
-    g.attributes.alpha.needsUpdate = true;
   }
 
   dispose() {
@@ -272,7 +340,15 @@ export class Flight {
 
   /** Grafikstufe (game.js) */
   setDetail(level) {
+    this.level = level;
     skinDetail(this.skin, level);
+  }
+
+  // von nahem die feine Fassung mit Cockpit, Piloten und Fanschaufeln, sonst die grobe mit gemalten Scheiben
+  _detail(root) {
+    const near = this.level >= 3 && root.position.distanceToSquared(this.g.camera.position) < NEAR * NEAR;
+    root.getObjectByName('HautFein').visible = root.getObjectByName('Scheiben').visible = near;
+    root.getObjectByName('HautGrob').visible = !near;
   }
 
   /** man steuert gerade den Bomber */
@@ -327,7 +403,7 @@ export class Flight {
     this.plane = this.template.clone();
     g.scene.add(this.plane);
     this._place();
-    this.trails = TIPS.map(() => new Trail(g.scene));
+    this.trail = new Trail(g.scene);
     // der eigene Körper ist so lange nicht am Boden
     g.player.collider.setEnabled(false);
     g.player.vel.set(0, 0, 0);
@@ -351,8 +427,8 @@ export class Flight {
       g.scene.remove(this.plane);
       this.plane = null;
     }
-    for (const t of this.trails ?? []) t.dispose();
-    this.trails = null;
+    this.trail?.dispose();
+    this.trail = null;
     this.engine?.stop();
     this.engine = null;
     this.zone.visible = this.zoneIn.visible = this.mark.visible = false;
@@ -428,8 +504,8 @@ export class Flight {
       g.scene.remove(this.plane);
       this.plane = null;
     }
-    for (const t of this.trails ?? []) t.dispose();
-    this.trails = null;
+    this.trail?.dispose();
+    this.trail = null;
     this.zone.visible = this.zoneIn.visible = this.mark.visible = false;
     g.hud.flight(null);
     this.state = 'crash';
@@ -665,10 +741,13 @@ export class Flight {
   /** eigener Bomber, Bomber der anderen, Anzeige */
   update(dt) {
     const g = this.g;
+    LIGHTS.uniforms.zeit.value = (performance.now() / 1000) % 60;
+    LIGHTS.uniforms.hoehe.value = g.renderer.renderer.domElement.height;
     if (this.plane) {
       this._place();
       this.engine?.set(0.55 + (0.45 * (this.speed - SPEED.min)) / (SPEED.max - SPEED.min));
-      this.trails?.forEach((t, i) => t.update(_o.copy(TIPS[i]).applyMatrix4(this.plane.matrixWorld), g.camera));
+      this._detail(this.plane);
+      this.trail?.update(this.plane.matrixWorld, g.camera);
       this._smoke(dt, this.pos, this.hp / NUKE.hp);
     }
     if (this.state === 'fly') {
@@ -691,7 +770,8 @@ export class Flight {
 
   _burning(pos, quat, health) {
     const g = this.g;
-    _v.set(-3.7, 0.4, 3.6).applyQuaternion(quat).add(pos);
+    // am linken inneren Triebwerk
+    _v.set(-6.77, -0.1, -0.2).applyQuaternion(quat).add(pos);
     const k = 0.1 + Math.random() * 0.1;
     g.effects.dust.spawn(_v, _w.set(0, 1, 0), { color: [k, k, k], life: 2.6, size0: 1.6, size1: 6.5, alpha: 0.7 * (1.1 - health), drag: 0.3 });
     if (health < 0.4) g.effects.flames.spawn(_v, _w.set(0, 0.8, 0), { color: [1.3, 1.2, 1.1], life: 0.55, size0: 1.3, size1: 2.4, drag: 0.5 });
@@ -719,7 +799,7 @@ export class Flight {
       }
       if (!o) {
         const team = m.teamMode ? r.team : null;
-        o = { root: this.template.clone(), doors: 0, enemy: team ? team !== m.myTeam : true, engine: g.audio.loop('bomber', { position: { x: pl.x, y: pl.y, z: pl.z }, ref: 90 }), smokeT: 0, trails: TIPS.map(() => new Trail(g.scene)) };
+        o = { root: this.template.clone(), doors: 0, enemy: team ? team !== m.myTeam : true, engine: g.audio.loop('bomber', { position: { x: pl.x, y: pl.y, z: pl.z }, ref: 90 }), smokeT: 0, trail: new Trail(g.scene) };
         g.scene.add(o.root);
         this.others.set(r, o);
       }
@@ -729,7 +809,8 @@ export class Flight {
       o.doors = clamp(o.doors + (Math.hypot(pl.x, pl.z) < DOORS ? dt : -dt) * 0.9, 0, 1);
       this._doors(o.root, o.doors, !g.nuke.cur);
       o.root.updateMatrixWorld(true);
-      o.trails.forEach((t, i) => t.update(_o.copy(TIPS[i]).applyMatrix4(o.root.matrixWorld), g.camera));
+      this._detail(o.root);
+      o.trail.update(o.root.matrixWorld, g.camera);
       o.engine?.move(o.root.position);
       o.engine?.set(0.8);
       o.smokeT -= dt;
@@ -750,7 +831,7 @@ export class Flight {
   _drop1(o) {
     this.g.scene.remove(o.root);
     o.engine?.stop();
-    for (const t of o.trails) t.dispose();
+    o.trail.dispose();
   }
 
   /** Kamera: hinter dem Bomber mit Blick in Zielrichtung, oder das Bombenvisier */
