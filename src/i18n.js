@@ -727,6 +727,7 @@ const EN = {
 
   // Kisten
   'Münzen': 'Coins',
+  'Münzen für Kisten': 'Coins for cases',
   'Waffenkiste': 'Weapon case',
   'Ein Skin, eine Abschussserie oder sogar eine neue Waffe. Mit etwas Glück der Jackpot: ein Diamant-Skin und 1.000 Münzen.':
     'A skin, a killstreak or even a new weapon. With some luck the jackpot: a diamond skin and 1,000 coins.',

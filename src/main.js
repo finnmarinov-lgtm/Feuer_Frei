@@ -21,6 +21,7 @@ import { Konto } from './net/konto.js';
 import { rude } from './names.js';
 import { FINISHES } from './weapons/finishes.js';
 import { Locker } from './ui/locker.js';
+import { Muenzen } from './ui/muenzen.js';
 import { Kisten } from './ui/kisten.js';
 import { ARMS, ROYALE } from './config.js';
 import { MAP, MAPS, setMap } from './world/map.js';
@@ -90,7 +91,10 @@ async function boot() {
   const audio = new Audio();
   audio.setVolume(settings.volume);
   const game = new Game({ renderer, physics, assets, input, audio, settings });
+  let muenzen = null;
   onShow = (name) => {
+    if (name === 'menu') muenzen?.los();
+    else muenzen?.stopp();
     // Hauptmenü: die eigene Figur mit ihrem Skin groß in der Mitte (im Feld #menu-figur)
     if (name === 'menu') game.setShowcase({ target: 'spieler', skin: skinOf(game.looks, 'spieler'), stage: $('menu-figur') });
     else if (!SHOWCASE_SCREENS.has(name)) game.setShowcase(null);
@@ -353,9 +357,12 @@ function setupMenus(game, input, audio) {
   $('btn-kisten-back').addEventListener('click', () => {
     if (kisten.back()) show('menu');
   });
-  // Münzen im Hauptmenü; der Knopf leuchtet, wenn es für eine Kiste reicht
+  // Münzen oben im Hauptmenü; nach einer Partie fliegen die verdienten hinein
+  muenzen = new Muenzen({ chip: $('btn-muenzen'), zahl: $('menu-coins'), quelle: $('btn-kisten'), stand: coins, audio });
+  $('btn-muenzen').addEventListener('click', () => kisten.open());
+  if (import.meta.env.DEV) window.__muenzen = muenzen;
   const syncCoins = () => {
-    $('menu-coins').textContent = Math.round(coins()).toLocaleString(locale());
+    muenzen.zeige();
     $('btn-kisten').classList.toggle('ready', coins() >= CASE.price);
   };
   syncCoins();
@@ -451,6 +458,7 @@ function setupMenus(game, input, audio) {
   function showNewSkins() {
     // Münzen aus dieser Partie
     const gain = takeCoinGain();
+    muenzen.merke(gain);
     $('res-coins').hidden = !gain;
     $('res-coins-n').textContent = `+${gain.toLocaleString(locale())}`;
     $('res-coins-hint').textContent = coins() >= CASE.price ? 'Das reicht für eine Kiste!' : '';
@@ -645,6 +653,8 @@ function setupMenus(game, input, audio) {
     }
     // eine Partie kann auf einer anderen Karte gewesen sein
     syncMenuMap();
+    // mitten in der Partie gegangen: Die Münzen bis dahin zählen auch
+    muenzen.merke(takeCoinGain());
     show('menu');
   }
 

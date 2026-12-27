@@ -161,9 +161,6 @@
 .menu-play .buttons button.primary:is(:hover, :focus-visible), #pause .buttons button.primary:is(:hover, :focus-visible) { padding-left: 50px; background: var(--druck); color: #fff; }
 .menu-play .buttons button.primary:is(:hover, :focus-visible)::before, #pause .buttons button.primary:is(:hover, :focus-visible)::before { left: 9px; }
 .menu-play #btn-locker { margin-top: 12px; }
-.kisten-btn em { display: flex; align-items: center; gap: 6px; margin-left: 14px; font-style: normal; font-weight: 600; font-size: 0.72em; color: var(--druck-matt); font-variant-numeric: tabular-nums; }
-/* reicht für eine Kiste: Zahl schwarz statt matt */
-.kisten-btn.ready em { color: var(--druck); font-weight: 700; }
 .menu-map { display: flex; flex-direction: column; gap: 3px; margin-top: 18px; padding: 10px 0 22px; border-top: 3px solid var(--druck); font-size: 18px; color: var(--druck-matt); }
 .menu-map .seg { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 26px; }
 .menu-map small { margin-top: 3px; font-size: 16px; line-height: 1.25; }
@@ -205,6 +202,20 @@
 /* angemeldet: Anfangsbuchstabe auf einem Stück Karton statt der Figur */
 .konto-chip.an .avatar { background: var(--karton); color: var(--druck); }
 .konto-chip.an .avatar svg, .konto-chip:not(.an) .avatar b { display: none; }
+
+/* Münzzähler (ui/muenzen.js): wackelt bei jeder Münze, blinkt bei der letzten; darunter kurz, wie viel dazukam */
+.screen .muenz-chip { position: relative; gap: 9px; padding: 0 16px 0 11px; font-size: 21px; font-variant-numeric: tabular-nums; will-change: transform; }
+.muenz-chip .coin { font-size: 24px; }
+.muenz-chip b { font-weight: 700; }
+.muenz-chip::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #ffd257; opacity: 0; pointer-events: none; }
+.muenz-chip::after { content: attr(data-plus); position: absolute; top: 100%; right: 14px; margin-top: 4px; color: #ffd257; font-size: 22px; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); opacity: 0; pointer-events: none; }
+.muenz-chip.blinkt::before { animation: muenz-blink 0.62s ease-out; }
+.muenz-chip.blinkt::after { animation: muenz-plus 1.9s ease-out; }
+@keyframes muenz-blink { 0%, 45% { opacity: 0; } 12%, 60% { opacity: 0.85; } 100% { opacity: 0; } }
+@keyframes muenz-plus { 0% { opacity: 0; transform: translateY(-8px); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(6px); } }
+.muenz-flug { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+.muenz-flug i { position: absolute; left: 0; top: 0; will-change: transform; }
+.muenz-flug .coin { font-size: 26px; margin: -13px 0 0 -13px; }
 
 /* ---------- Mehrspieler ---------- */
 .lobby-name { display: flex; align-items: center; gap: 14px; color: var(--druck-matt); }
@@ -570,7 +581,6 @@ body.touch .screen :is(input:not([type=range], [type=checkbox]), select) { min-h
   .menu-play .buttons button:not(.primary):is(:hover, :focus-visible) { padding-left: 30px; }
   .menu-play .buttons button:not(.primary):is(:hover, :focus-visible)::before { width: 30px; height: 30px; margin-top: -15px; }
   .menu-play #btn-locker { margin-top: 0; }
-  .menu-play .kisten-btn em { margin-left: 9px; }
   .menu-map { gap: 0; margin-top: 8px; padding: 6px 0 8px; font-size: 16px; }
   .menu-map .seg { display: flex; gap: 0 8px; }
   .menu-map .seg button { padding-left: 21px; font-size: 17px; }

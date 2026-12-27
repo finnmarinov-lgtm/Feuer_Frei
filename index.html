@@ -228,6 +228,8 @@
     <!-- oben rechts wie in anderen Spielen: Konto und Einstellungen (Zahnrad) -->
     <div class="menu-top">
       <div class="menu-top-row">
+      <!-- Münzzähler: hier hinein fliegen nach einer Partie die verdienten Münzen (ui/muenzen.js) -->
+      <button id="btn-muenzen" class="top-btn muenz-chip" title="Münzen für Kisten"><i class="coin"></i><b id="menu-coins" data-roh></b></button>
       <button id="btn-konto" class="top-btn konto-chip" title="Konto" hidden>
         <span class="avatar"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.3"/><path d="M3.6 21c0-4.5 3.8-7.3 8.4-7.3s8.4 2.8 8.4 7.3z"/></svg><b id="btn-konto-initial" data-roh></b></span>
         <span id="btn-konto-text">Anmelden</span><span id="btn-konto-name" data-roh hidden></span>
@@ -254,7 +256,7 @@
         <button id="btn-royale" class="royale-btn">Battle Royale</button>
         <button id="btn-start">Training</button>
         <button id="btn-locker">Charakter</button>
-        <button id="btn-kisten" class="kisten-btn"><span>Kisten</span><em><i class="coin"></i><b id="menu-coins" data-roh></b></em></button>
+        <button id="btn-kisten" class="kisten-btn">Kisten</button>
       </div>
       <div class="menu-map">Karte <div class="seg" id="menu-map"><button data-v="hof">Hof</button><button data-v="halle">Lagerhalle</button><button data-v="hafen">Hafen</button><button data-v="insel">Insel</button></div>
         <small id="menu-map-info"></small></div>
