@@ -474,6 +474,8 @@ body.cine #round-end { top: auto; bottom: 11vh; }
 .buy-item.blocked { cursor: default; }
 .buy-item.blocked :is(.n, .p, .t, .stat) { opacity: 0.55; }
 .buy-foot { margin-top: calc(6px * var(--g)); font-size: calc(16px * var(--g)); color: var(--druck-matt); }
+/* die Kaufzeit steht auf dem Bogen, die Tafel dahinter würde nur halb hervorschauen */
+body:has(#buymenu:not([hidden])) :is(#topbar, #center-msg) { visibility: hidden; }
 #buymenu kbd { padding: 0 0.4em; border: 2px solid var(--druck); border-radius: 0; background: none; color: var(--druck); font: 700 0.95em/1.2 var(--hud-schrift); font-stretch: 75%; }
 #buymenu .close:focus-visible { outline: 3px solid var(--rot); outline-offset: 2px; }
 
