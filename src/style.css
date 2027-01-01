@@ -1,548 +1,44 @@
+/* Grundlagen für alles: Farben, Schrift, Fehleranzeige, Notizblock und die Farbmuster der Skins.
+   Menüs: menues.css, Anzeige im Spiel und Kaufmenü: hud.css */
 :root {
-  --text: #f3f1ec;
-  --muted: #a9adb2;
-  --panel: rgba(12, 14, 17, 0.52);
-  --panel-strong: rgba(12, 14, 17, 0.86);
-  --accent: #f2b33d;
-  --accent-dark: #b97f13;
-  --money: #8fe36b;
-  --danger: #ff5a4a;
+  --blau: #16263f;
+  --blau-hell: #223857;
+  --blau-heller: #30507a;
+  /* Schrift auf Orange und Weiß, Grund der Eingabefelder */
+  --tief: #0c1729;
+  --matt: #b4c3da;
+  --orange: #ff4f2b;
+  /* Fehler und Erfolge als Schrift auf Blau */
+  --warnung: #ff9f88;
+  --gut: #7fe3a0;
+  --linie: rgba(255, 255, 255, 0.16);
+  /* Schriften, die auf den Geräten schon liegen (Windows, Apple, Android): nichts zu laden, keine Anfrage nach außen */
+  --schrift: 'Bahnschrift', 'Segoe UI Variable Display', 'Segoe UI', Roboto, system-ui, sans-serif;
+  /* Schrift direkt über der Welt: weicher Schatten, der sie auch auf Schnee trägt */
+  --schatten: 0 0 2px rgba(8, 16, 30, 0.9), 0 1px 5px rgba(8, 16, 30, 0.75), 0 2px 18px rgba(8, 16, 30, 0.6);
+  /* Fadenkreuz (Farbe aus den Einstellungen) */
   --cross: #5cff7a;
-  --font: 'Bahnschrift', 'DIN Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', sans-serif;
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0f12; color: var(--text); font-family: var(--font); user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--tief); color: #fff; font-family: var(--schrift); user-select: none; }
 [hidden] { display: none !important; }
 #game { position: fixed; inset: 0; }
 #game canvas { display: block; width: 100%; height: 100%; }
-kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; border: 1px solid rgba(255,255,255,0.35); border-bottom-width: 2px; border-radius: 4px; font: 600 0.85em var(--font); text-align: center; background: rgba(255,255,255,0.08); margin-right: 0.2em; }
-
-/* ---------- HUD ---------- */
-#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
-
-#crosshair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; --gap: 5px; --len: 7px; --w: 2px; }
-#crosshair i { position: absolute; background: var(--cross); box-shadow: 0 0 0 1px rgba(0,0,0,0.55); }
-#crosshair .t, #crosshair .b { width: var(--w); height: var(--len); left: calc(var(--w) / -2); }
-#crosshair .l, #crosshair .r { height: var(--w); width: var(--len); top: calc(var(--w) / -2); }
-#crosshair .t { bottom: var(--gap); }
-#crosshair .b { top: var(--gap); }
-#crosshair .l { right: var(--gap); }
-#crosshair .r { left: var(--gap); }
-#crosshair .dot { width: 2px; height: 2px; left: -1px; top: -1px; }
-#crosshair.dot-only i:not(.dot) { display: none; }
-#crosshair.dot-only .dot { width: 6px; height: 6px; left: -3px; top: -3px; border-radius: 50%; }
-
-#hitmarker { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
-#hitmarker i { position: absolute; width: 2px; height: 9px; background: #fff; left: -1px; top: -4.5px; box-shadow: 0 0 2px rgba(0,0,0,0.8); }
-#hitmarker i:nth-child(1) { transform: rotate(45deg) translateY(-12px); }
-#hitmarker i:nth-child(2) { transform: rotate(135deg) translateY(-12px); }
-#hitmarker i:nth-child(3) { transform: rotate(225deg) translateY(-12px); }
-#hitmarker i:nth-child(4) { transform: rotate(315deg) translateY(-12px); }
-#hitmarker.head i { background: #ff6b4a; }
-#hitmarker.shield i { background: #7fb4ff; }
-#chat-log { position: absolute; left: 22px; bottom: 82px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-.chat { background: var(--panel-strong); padding: 3px 10px; border-radius: 5px; font-size: 17px; font-weight: 600; }
-.chat b { color: #ff8a6b; }
-.chat.mine b { color: var(--money); }
-.chat.note { color: var(--muted); font-size: 15px; }
-#chat-menu { position: absolute; left: 22px; bottom: 214px; background: var(--panel-strong); padding: 8px 12px 10px; border-radius: 7px; font-size: 17px; font-weight: 600; display: flex; flex-direction: column; gap: 4px; min-width: 190px; box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.4); }
-#chat-menu .head { color: var(--accent); font-size: 15px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px; }
-#chat-menu kbd { margin-right: 8px; }
-#protect { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); font-size: 18px; font-weight: 700; color: #a9ceff; background: var(--panel); padding: 4px 14px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(127, 180, 255, 0.45); }
-
-/* Bombenmodus: Wegmarke, Hinweis "E halten", Fortschritt, Bomben-Symbol */
-#waypoint { position: absolute; left: 0; top: 0; width: 150px; margin: -10px 0 0 -75px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: #ffc6ae; }
-#waypoint i { width: 13px; height: 13px; transform: rotate(45deg); background: rgba(232, 86, 40, 0.92); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45); }
-#waypoint span { background: var(--panel); padding: 1px 8px; border-radius: 4px; white-space: nowrap; }
-#waypoint.armed i { background: #ff2a1a; animation: blink 0.5s infinite alternate; }
-@keyframes blink { from { opacity: 1; } to { opacity: 0.3; } }
-#useprompt, #special-hint { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); font-size: 20px; font-weight: 700; background: var(--panel-strong); padding: 6px 16px; border-radius: 7px; white-space: nowrap; box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.5); }
-#special-hint { z-index: 6; font-size: 18px; color: var(--accent); }
-#usebar { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); width: 330px; text-align: center; background: var(--panel-strong); padding: 8px 14px 10px; border-radius: 8px; font-size: 18px; font-weight: 700; }
-#usebar .track { margin-top: 6px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-#usebar .track i { display: block; height: 100%; width: 0; background: #ff6a3d; }
-#usebar.defuse .track i { background: #5cc8ff; }
-#useprompt.note { font-size: 17px; font-weight: 600; color: var(--muted); box-shadow: none; }
-#usebar.heal .track i { background: #46c46a; }
-#usebar.plate .track i { background: #a9bccf; }
-/* Geräusche um das Fadenkreuz (hud.sound): Bogen außen am Kreis, Zeichen innen, aufrecht */
-#sounds { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; --r: clamp(95px, 19vh, 175px); }
-#sounds .snd { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transform: rotate(var(--a, 0deg)); color: #f2f4f7; }
-#sounds .snd.shot { color: #ffc15e; }
-#sounds .snd.boom { color: #ff7a4d; }
-#sounds .arc { position: absolute; left: 0; top: calc(-1 * var(--r)); width: 76px; height: 19px; transform: translate(-50%, -50%); overflow: visible; filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)); }
-#sounds .arc path { fill: none; stroke: currentColor; stroke-width: 4.4; stroke-linecap: round; }
-#sounds .ico { position: absolute; left: 0; top: calc(-1 * var(--r) + 27px); width: 30px; height: 30px; padding: 4px; box-sizing: border-box; border-radius: 50%; background: rgba(12, 14, 18, 0.5); transform: translate(-50%, -50%) rotate(calc(-1 * var(--a, 0deg))); filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7)); }
-#sounds .ico path { fill: currentColor; }
-.vital.bomb { font-size: 18px; color: #ff9a7a; padding: 6px 12px; }
-/* eigene Leben in dieser Runde: volle Punkte = übrig */
-.vital.lives b { font-size: 24px; letter-spacing: 2px; color: #ff8f7f; }
-.vital.lives svg { fill: #ff8f7f; }
-.vital.bomb svg { width: 22px; height: 22px; fill: #ff9a7a; stroke: #ff9a7a; }
-
-/* Abschussserien über der Munitionsanzeige: je ein Symbol, der Ring zeigt die Abschüsse bis dahin */
-#special { position: absolute; right: 22px; bottom: 184px; display: flex; align-items: center; gap: 8px; background: var(--panel); padding: 5px 10px 5px 7px; border-radius: 8px; font-size: 15px; font-weight: 700; color: var(--muted); }
-#special-list { display: flex; gap: 5px; }
-.sk { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(#f2b33d var(--k, 0deg), rgba(255, 255, 255, 0.16) 0); }
-.sk::before { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: #171a1e; }
-.sk svg { position: relative; width: 20px; height: 20px; fill: #8d9298; }
-.sk em { position: absolute; right: -4px; bottom: -4px; font: 700 11px var(--font); font-style: normal; color: #1a1407; background: #7fd4ff; border-radius: 6px; padding: 0 3px; text-shadow: none; }
-.sk em:empty { display: none; }
-.sk.ready svg { fill: #1a1407; }
-.sk.ready::before { background: #f2b33d; }
-.sk.ready { box-shadow: 0 0 12px rgba(242, 179, 61, 0.7); }
-.sk.ready[data-id='atombombe']::before { background: #d8ff3a; }
-.sk.ready[data-id='atombombe'] { background: #d8ff3a; box-shadow: 0 0 16px rgba(216, 255, 58, 0.8); }
-#special kbd { opacity: 0.35; margin: 0; }
-#special.ready { animation: glow 0.9s infinite alternate; }
-#special.ready kbd { opacity: 1; color: var(--accent); }
-/* Liste, wenn mehrere Serien bereit sind */
-#streak-menu { position: absolute; right: 22px; bottom: 238px; width: 330px; background: var(--panel-strong); padding: 8px 12px 10px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.45); }
-#streak-menu .head { color: var(--accent); font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
-#streak-menu .row { display: grid; grid-template-columns: auto 24px 1fr auto; align-items: center; gap: 2px 9px; padding: 5px 4px; border-radius: 6px; font-size: 18px; }
-#streak-menu .row + .row { border-top: 1px solid rgba(255, 255, 255, 0.08); }
-#streak-menu kbd { grid-column: 1; margin: 0; }
-#streak-menu svg { grid-column: 2; width: 22px; height: 22px; fill: var(--accent); }
-#streak-menu b { grid-column: 3; }
-#streak-menu em { grid-column: 4; font-style: normal; font-size: 13px; color: #7fd4ff; }
-#streak-menu em i { font-style: normal; }
-#streak-menu small { grid-column: 2 / -1; font-size: 13px; color: var(--muted); line-height: 1.2; }
-#scanned { position: absolute; left: 50%; top: 148px; transform: translateX(-50%); padding: 4px 16px; border-radius: 6px; font-size: 19px; font-weight: 700; color: #ffd9d2; background: rgba(150, 24, 14, 0.82); animation: blink 0.28s infinite alternate; }
-/* Atombombe fällt: Sekunden bis zum Einschlag */
-#nuke-warn { position: absolute; left: 50%; top: 60vh; transform: translateX(-50%); display: flex; align-items: baseline; gap: 12px; padding: 6px 24px 8px; border-radius: 8px; font-size: 26px; font-weight: 700; color: #fff3d6; background: rgba(150, 20, 10, 0.85); box-shadow: 0 0 30px rgba(255, 60, 20, 0.55); }
-#nuke-warn b { font-size: 46px; line-height: 1; min-width: 28px; text-align: center; color: #ffe45c; }
-/* Bomber am Himmel: Zeichen mit Entfernung und Trefferpunkten */
-#pings .plane-tag { position: absolute; left: 0; top: 0; width: 90px; margin: 14px 0 0 -45px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 15px; font-weight: 700; color: #a9ceff; will-change: transform; }
-#pings .plane-tag.foe { color: #ff8a76; }
-/* Habicht: Rahmen ums Ziel beim Aufschalten (gelb), aufgeschaltet (rot), Suchkreis in der Bildmitte */
-/* Habicht: rotes Kästchen um das Ziel (gestrichelt beim Aufschalten, durchgezogen aufgeschaltet und solange die Rakete folgt) */
-/* Kästchen des Lenkraketenwerfers: über den Entfernungstafeln (die Schrift steht oben, die Tafel hängt unten), dunkler
-   Saum, damit das Rot auch vor hellem Himmel und Wolken steht. --u: Größe passend zum Bildschirm (hud.js) */
-#pings .lock-box { --u: 1; position: absolute; left: 0; top: 0; z-index: 3; box-sizing: border-box; width: 84px; height: 84px; translate: -50% -50%; border: calc(3px * var(--u)) solid #ff3b2e; border-radius: 2px; box-shadow: 0 0 0 calc(1.5px * var(--u)) rgba(20, 0, 0, 0.55), inset 0 0 0 calc(1.5px * var(--u)) rgba(20, 0, 0, 0.55); will-change: transform, width, height; }
-#pings .lock-box span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: calc(7px * var(--u)); font-size: calc(15px * var(--u)); font-weight: 700; color: #ffb4ab; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 6px rgba(0, 0, 0, 0.8); }
-#pings .lock-box.locked { border-width: calc(4px * var(--u)); background: rgba(255, 59, 46, 0.12); }
-#pings .lock-box.locked span { color: #ff8478; }
-#pings .lock-box.chase { animation: lock-chase 0.6s ease-in-out infinite alternate; }
-@keyframes lock-chase { from { opacity: 1; } to { opacity: 0.55; } }
-#pings .lock-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 1.5px solid rgba(255, 215, 106, 0.55); border-radius: 50%; }
-#pings .plane-tag svg { width: 22px; height: 22px; fill: currentColor; filter: drop-shadow(0 1px 2px #000); }
-#pings .plane-tag span { background: var(--panel); padding: 0 8px; border-radius: 4px; }
-#pings .plane-tag div { width: 64px; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.5); overflow: hidden; }
-#pings .plane-tag div i { display: block; height: 100%; width: 100%; background: currentColor; }
-/* von der eigenen Spähdrohne erfasst: rotes Zeichen über dem Gegner */
-#pings .spot { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; }
-#pings .spot i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border: 2px solid #ff5a42; border-radius: 3px; transform: rotate(45deg); box-shadow: 0 0 8px rgba(255, 60, 40, 0.9), inset 0 0 6px rgba(255, 60, 40, 0.7); }
-#pings .spot i::after { content: ''; position: absolute; left: 4px; top: 4px; width: 4px; height: 4px; background: #ff5a42; }
-
-/* Anzeige im Bomber */
-#flight-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; }
-#flight-hud.go { --fc: #58ff7a; }
-#flight-hud.far { --fc: #ff7a5a; }
-#flight-hud.low { --fc: #ff4a3a; }
-#flight-hud.low .fl-top { box-shadow: inset 0 0 0 2px #ff4a3a, 0 0 22px rgba(255, 74, 58, 0.5); animation: fl-low 0.4s steps(2) infinite; }
-@keyframes fl-low { 50% { box-shadow: inset 0 0 0 2px rgba(255, 74, 58, 0.3), 0 0 6px rgba(255, 74, 58, 0.2); } }
-.fl-dot { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
-#fl-aim::before { content: ''; position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.9); box-shadow: 0 0 4px rgba(0, 0, 0, 0.7), inset 0 0 4px rgba(0, 0, 0, 0.5); }
-#fl-aim::after { content: ''; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
-#fl-nose::before, #fl-nose::after { content: ''; position: absolute; background: var(--fc); box-shadow: 0 0 3px rgba(0, 0, 0, 0.8); }
-#fl-nose::before { left: -11px; top: -1px; width: 22px; height: 2px; }
-#fl-nose::after { left: -1px; top: -11px; width: 2px; height: 22px; }
-.fl-goal { position: absolute; left: 0; top: 0; width: 120px; margin: -14px 0 0 -60px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 16px; will-change: transform; }
-.fl-goal i { width: 20px; height: 20px; border: 3px solid #ff5a3d; transform: rotate(45deg); box-shadow: 0 0 8px rgba(255, 90, 61, 0.8); }
-.fl-goal span { background: var(--panel); padding: 0 8px; border-radius: 4px; }
-.fl-top { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); text-align: center; background: var(--panel); padding: 5px 22px 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
-.fl-top b { display: block; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
-.fl-top span { font-size: 24px; color: var(--fc); white-space: nowrap; }
-#flight-hud.go .fl-top { box-shadow: inset 0 0 0 2px #58ff7a, 0 0 22px rgba(88, 255, 122, 0.45); }
-.fl-box { position: absolute; top: 50%; transform: translateY(-50%); background: var(--panel); padding: 6px 14px 8px; border-radius: 7px; border-left: 3px solid var(--fc); min-width: 104px; }
-.fl-box.left { left: calc(50% - 330px); }
-.fl-box.right { left: calc(50% + 226px); }
-.fl-box small { display: block; font-size: 13px; color: var(--muted); }
-.fl-box b { font-size: 23px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.fl-low { position: absolute; left: 22px; right: 22px; bottom: 22px; display: flex; justify-content: space-between; pointer-events: none; }
-.fl-bar { width: 210px; background: var(--panel); padding: 4px 12px 9px; border-radius: 7px; }
-.fl-bar small { font-size: 13px; color: var(--muted); }
-.fl-bar div { height: 8px; margin-top: 2px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
-.fl-bar i { display: block; height: 100%; width: 100%; background: #8fe36b; }
-.fl-bar.time i { background: var(--accent); }
-.fl-hint { transition: opacity 0.6s; position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); font-size: 15px; font-weight: 600; color: var(--muted); white-space: nowrap; background: var(--panel); padding: 3px 14px; border-radius: 6px; }
-.fl-sight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 34vh, rgba(0, 0, 0, 0.82) 34.3vh); }
-.fl-sight i { position: absolute; left: 50%; top: 50%; background: rgba(88, 255, 122, 0.85); }
-.fl-sight i:first-child { width: 60vh; height: 1px; margin-left: -30vh; }
-.fl-sight i:last-child { width: 1px; height: 60vh; margin-top: -30vh; }
-/* im Bomber und bei der Explosion ist am Boden nichts anzuzeigen */
-body.flying #crosshair, body.flying #vitals, body.flying #ammo, body.flying #slots, body.flying #special, body.flying #money,
-body.flying #buyhint, body.flying #radar, body.flying #tasks-hud, body.flying #waypoint, body.flying #useprompt, body.flying #usebar,
-body.flying #protect, body.flying #name-tags, body.flying #pings, body.flying #scanned, body.flying #nuke-warn, body.flying #topbar, body.flying #net-status,
-body.aerial #crosshair, body.aerial #vitals, body.aerial #ammo, body.aerial #slots, body.aerial #special, body.aerial #money,
-body.aerial #buyhint, body.aerial #radar, body.aerial #tasks-hud, body.aerial #waypoint, body.aerial #useprompt, body.aerial #usebar,
-body.aerial #protect, body.aerial #name-tags, body.aerial #pings, body.aerial #scanned, body.aerial #topbar, body.aerial #net-status,
-body.aerial #spectate, body.aerial #dmgdir, body.aerial #scope, body.aerial #optic { display: none !important; }
-
-/* Anzeige im Kampfhubschrauber: Fadenkreuz mit Hitzering, Tempo, Höhe, Trefferpunkte, Sprit; Radar und Stand bleiben */
-#heli-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; pointer-events: none; }
-#heli-hud.hot { --fc: #ff6a3a; }
-#heli-hud.far, #heli-hud.fuel, #heli-hud.stop { --fc: #ffb13a; }
-.hc-cross { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; --h: 0; }
-.hc-cross::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--fc) calc(var(--h) * 360deg), rgba(255, 255, 255, 0.3) 0); -webkit-mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 22px, transparent 22.5px); mask: radial-gradient(circle, transparent 0 19px, #000 19.5px 22px, transparent 22.5px); filter: drop-shadow(0 0 1px #000); }
-.hc-cross::after { content: ''; position: absolute; left: -9px; top: -9px; right: -9px; bottom: -9px; background: linear-gradient(var(--fc), var(--fc)) 0 50% / 13px 2px no-repeat, linear-gradient(var(--fc), var(--fc)) 100% 50% / 13px 2px no-repeat, linear-gradient(var(--fc), var(--fc)) 50% 100% / 2px 13px no-repeat; }
-.hc-cross i { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--fc); box-shadow: 0 0 2px #000; }
-#heli-hud.hot .hc-cross { animation: hc-hot 0.4s steps(2) infinite; }
-@keyframes hc-hot { 50% { opacity: 0.35; } }
-.hc-state { position: absolute; left: 50%; top: calc(50% + 44px); transform: translateX(-50%); font-size: 18px; color: var(--fc); background: var(--panel); padding: 2px 12px 3px; border-radius: 6px; white-space: nowrap; }
-.hc-state:empty { display: none; }
-.hc-sight { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 0 30vh, rgba(0, 0, 0, 0.8) 30.3vh); }
-/* übrige Raketen unter der Höhe */
-.fl-box.rk { top: calc(50% + 66px); }
-body.touch .fl-box.rk { top: calc(50% + 50px); }
-/* übrige Flares darunter */
-.fl-box.fx { top: calc(50% + 132px); }
-body.touch .fl-box.fx { top: calc(50% + 100px); }
-/* beim Anflug (game/heli.js) nur der Film: Kinobalken, keine Anzeige */
-body.cine.heli #radar, body.cine.heli #topbar, body.cine.heli #net-status, body.cine.heli #pings, body.cine.heli #name-tags { display: none !important; }
-body.heli #crosshair, body.heli #vitals, body.heli #ammo, body.heli #slots, body.heli #special, body.heli #money,
-body.heli #buyhint, body.heli #tasks-hud, body.heli #waypoint, body.heli #useprompt, body.heli #usebar,
-body.heli #protect, body.heli #scanned, body.heli #dmgdir, body.heli #scope, body.heli #optic, body.heli #spectate { display: none !important; }
-/* Absprung im Battle Royale (game/drop.js): Licht an der Rampe, Fallgeschwindigkeit, Höhe; Radar und Stand bleiben */
-#drop-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; pointer-events: none; }
-#drop-hud.red { --fc: #ff5a4a; }
-#drop-hud.green { --fc: #58ff7a; }
-#drop-hud.pull { --fc: #ffd27a; }
-/* unten in der Mitte über dem Steuerungshinweis: oben stehen schon Spielstand und Meldungen */
-#drop-hud .fl-top { padding-left: 50px; top: auto; bottom: 62px; }
-body.touch #drop-hud .fl-top { top: auto; bottom: 34px; transform: translateX(-50%) scale(0.72); transform-origin: bottom center; }
-.dr-lamp { position: absolute; left: 16px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 50%; background: var(--fc); box-shadow: 0 0 12px var(--fc), inset 0 0 4px rgba(0, 0, 0, 0.5); }
-#drop-hud.red .fl-top, #drop-hud.green .fl-top, #drop-hud.pull .fl-top { box-shadow: inset 0 0 0 2px var(--fc), 0 0 22px var(--fc); }
-#drop-hud.green .fl-top, #drop-hud.pull .fl-top { animation: dr-go 0.6s ease-in-out infinite alternate; }
-@keyframes dr-go { to { box-shadow: inset 0 0 0 2px var(--fc), 0 0 4px transparent; } }
-body.drop #crosshair, body.drop #vitals, body.drop #ammo, body.drop #slots, body.drop #special, body.drop #money,
-body.drop #buyhint, body.drop #tasks-hud, body.drop #waypoint, body.drop #useprompt, body.drop #usebar, body.drop #pickup,
-body.drop #protect, body.drop #scanned, body.drop #dmgdir, body.drop #scope, body.drop #optic, body.drop #spectate { display: none !important; }
-/* am Handy: Stick (gleiten), Wischen (umsehen) und der Sprung-Knopf (springen, Fallschirm) */
-body.drop .t-fire, body.drop .t-aim, body.drop .t-crouch, body.drop .t-reload, body.drop .t-special, body.drop .t-use, body.drop .t-buy,
-body.drop .t-chat, body.drop .t-ping, body.drop .t-rocket, body.drop .t-flare, body.drop #t-slots { display: none !important; }
-/* Panzer (game/tank.js): eigene Anzeige wie im Hubschrauber, Leben, Radar und Wegmarke der Zone bleiben */
-#tank-hud { position: absolute; inset: 0; font-weight: 700; color: #dff3e4; --fc: #8fe3a8; pointer-events: none; }
-#tank-hud.load { --fc: #ffd27a; }
-#tank-hud.low { --fc: #ff6a3a; }
-/* Leiste des Panzers unten rechts (links stehen die eigenen Leben) */
-#tank-hud .fl-low { justify-content: flex-end; }
-.tk-gun { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border: 2px solid var(--fc); border-radius: 50%; box-shadow: 0 0 2px #000, inset 0 0 2px #000; }
-body.tank #crosshair, body.tank #ammo, body.tank #slots, body.tank #special, body.tank #money, body.tank #buyhint,
-body.tank #tasks-hud, body.tank #useprompt, body.tank #usebar, body.tank #scope, body.tank #optic, body.tank #pickup { display: none !important; }
-body.cine #center-msg { top: 78%; }
-body.cine #round-end { top: auto; bottom: 11vh; }
-@keyframes glow { from { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.6); } to { box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 1), 0 0 14px rgba(242, 179, 61, 0.55); } }
-
-#damage-layer { position: absolute; inset: 0; overflow: hidden; }
-.dmg { position: absolute; font-weight: 700; font-size: 20px; color: #fff; transform: translate(-50%, -50%); white-space: nowrap; }
-.dmg.head { color: #ff8a5c; font-size: 24px; }
-
-#topbar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto; gap: 0 16px; align-items: baseline; background: var(--panel); padding: 6px 18px 8px; border-radius: 6px; min-width: 250px; }
-#topbar .timer { font-size: 34px; font-weight: 700; letter-spacing: 1px; grid-row: span 2; font-variant-numeric: tabular-nums; }
-#topbar .timer.low { color: var(--danger); }
-#topbar .round { font-size: 15px; color: var(--muted); font-weight: 600; }
-#topbar .phase { font-size: 16px; font-weight: 700; color: var(--accent); }
-#topbar .targets { grid-column: 1 / -1; font-size: 15px; font-weight: 600; color: var(--text); text-align: center; }
-#topbar .duel { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px; margin-top: 4px; padding-top: 5px; border-top: 1px solid rgba(255,255,255,0.1); }
-#topbar .duel b { font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.1; }
-#topbar .duel .side { display: flex; flex-direction: column; font-size: 16px; font-weight: 700; max-width: 150px; }
-#topbar .duel .side span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#topbar .duel .me { text-align: right; align-items: flex-end; color: var(--money); }
-#topbar .duel .them { text-align: left; align-items: flex-start; color: #ff8a6b; }
-#topbar .duel .side i { font-style: normal; font-size: 13px; letter-spacing: 2px; color: var(--text); opacity: 0.85; }
-#topbar .duel .side.t-rot { color: #ff8a6b; }
-#topbar .duel .side.t-blau { color: #8fb8ff; }
-/* Team-Spiel: Namen über den Mitspielern */
-#name-tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-#name-tags .tag { position: absolute; left: 0; top: 0; font-size: 14px; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 4px #000; will-change: transform; }
-#name-tags .tag.t-rot { color: #ffb09c; }
-#name-tags .tag.t-blau { color: #a9c8ff; }
-/* Markierungen der Mitspieler: Punkt mit Puls, darunter Name (oder "Gegner") und Entfernung */
-#pings { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-#pings .ping { position: absolute; left: 0; top: 0; width: 160px; margin: -8px 0 0 -80px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: var(--accent); --pc: 242, 179, 61; will-change: transform; }
-#pings .ping i { width: 14px; height: 14px; border-radius: 50%; background: rgb(var(--pc)); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5); }
-#pings .ping.pulse i { animation: pingPulse 0.9s ease-out 3; }
-#pings .ping span { background: var(--panel); padding: 1px 8px; border-radius: 4px; white-space: nowrap; text-shadow: 0 1px 2px #000; }
-#pings .ping.foe { color: #ff9a8a; --pc: 255, 80, 60; }
-#pings .ping.foe i { border-radius: 2px; transform: rotate(45deg); }
-@keyframes pingPulse { from { box-shadow: 0 0 0 0 rgba(var(--pc), 0.85), 0 0 0 2px rgba(0, 0, 0, 0.5); } to { box-shadow: 0 0 0 16px rgba(var(--pc), 0), 0 0 0 2px rgba(0, 0, 0, 0.5); } }
-#net-status { position: absolute; left: 22px; top: 106px; font-size: 14px; font-weight: 600; color: var(--money); background: var(--panel); padding: 2px 10px; border-radius: 5px; }
-#net-status.server { color: var(--accent); }
-#net-status.bad { color: var(--danger); }
-#dmgdir { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; border-radius: 50%; opacity: 0; transform: translate(-50%, -50%);
-  background: conic-gradient(from -32deg, rgba(255, 50, 40, 0) 0deg, rgba(255, 50, 40, 0.9) 32deg, rgba(255, 50, 40, 0) 64deg, transparent 64deg);
-  -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%, #000 71%, transparent 72%);
-  mask: radial-gradient(circle, transparent 62%, #000 63%, #000 71%, transparent 72%); }
-
-#radar { position: absolute; left: 22px; top: 18px; width: 216px; height: 150px; background: rgba(14, 16, 20, 0.8); border-radius: 6px; }
-/* beim Zielen für den Luftschlag groß (Größe setzt ui/radar.js), über allem anderen im HUD */
-#radar.big { z-index: 5; background: rgba(14, 16, 20, 0.92); box-shadow: 0 0 0 2px rgba(242, 179, 61, 0.8), 0 12px 40px rgba(0, 0, 0, 0.6); }
-/* Zuschauer (kam während einer laufenden Partie): nichts Eigenes anzeigen */
-body.spectator #money, body.spectator #buyhint, body.spectator #vitals, body.spectator #ammo, body.spectator #slots,
-body.spectator #special, body.spectator #special-hint, body.spectator #radar, body.spectator #tasks-hud { display: none !important; }
-/* mit Radar rücken Geld, Kaufhinweis, Verbindung und Aufgaben darunter */
-body.radar #money { top: 178px; }
-body.radar #buyhint { top: 226px; }
-body.radar #net-status { top: 266px; }
-body.radar #tasks-hud { top: 328px; }
-#money { position: absolute; left: 22px; top: 18px; font-size: 30px; font-weight: 700; color: var(--money); background: var(--panel); padding: 2px 14px; border-radius: 6px; }
-#money-delta { font-size: 20px; margin-left: 8px; opacity: 0; transition: opacity 0.3s; }
-#money-delta.show { opacity: 1; transition: none; }
-#money-delta.neg { color: var(--danger); }
-#buyhint { position: absolute; left: 22px; top: 66px; font-size: 16px; font-weight: 600; background: var(--panel); padding: 4px 10px; border-radius: 6px; }
-
-#vitals { position: absolute; left: 22px; bottom: 20px; display: flex; gap: 10px; }
-.vital { display: flex; align-items: center; gap: 8px; background: var(--panel); padding: 6px 16px 6px 12px; border-radius: 6px; font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.vital svg { width: 26px; height: 26px; fill: var(--text); }
-.vital.hurt b { color: var(--danger); }
-#hud-helmet { font-size: 16px; color: var(--muted); }
-
-#ammo { position: absolute; right: 22px; bottom: 92px; text-align: right; background: var(--panel); padding: 6px 16px; border-radius: 6px; }
-#ammo .weapon-name { font-size: 16px; color: var(--muted); font-weight: 600; }
-#ammo .count b { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; }
-#ammo .count span { font-size: 22px; color: var(--muted); margin-left: 6px; font-variant-numeric: tabular-nums; }
-#ammo.empty .count b { color: var(--danger); }
-#ammo.reloading .count b { opacity: 0.45; }
-/* Munitionskiste: "+N" am Munitionszähler, grünes Aufleuchten, Hinweis unter dem Fadenkreuz */
-#ammo-gain { position: absolute; right: 14px; top: -30px; font-size: 22px; font-weight: 700; color: #8dff7a; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); opacity: 0; pointer-events: none; }
-#ammo-gain.gain { animation: ammo-gain 1.5s ease-out forwards; }
-@keyframes ammo-gain { 0% { opacity: 0; transform: translateY(8px); } 12% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-10px); } }
-#ammo.gain { animation: ammo-glow 0.9s ease-out; }
-@keyframes ammo-glow { 0% { box-shadow: 0 0 0 2px #8dff7a, 0 0 20px rgba(141, 255, 122, 0.55); } 100% { box-shadow: 0 0 0 2px transparent, 0 0 20px transparent; } }
-#pickup { position: absolute; left: 50%; top: calc(50% + 62px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: var(--panel); padding: 5px 12px; border-radius: 6px; font-size: 16px; font-weight: 600; color: #ffd27a; white-space: nowrap; pointer-events: none; }
-#pickup.full, #pickup.wait, #pickup.item.no { color: var(--muted); font-weight: 500; }
-#pickup .rar { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
-#pickup .cnt { color: #fff; font-weight: 700; }
-
-/* Waffenleiste unten rechts (seit 13.12.2026, vorher rechts in der Mitte): je Platz Taste, Bildchen und Name,
-   der gewählte Platz steht etwas höher; darüber die Munition */
-#slots { position: absolute; right: 22px; bottom: 20px; display: flex; gap: 5px; align-items: flex-end; }
-.slot { position: relative; width: 70px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; padding-bottom: 5px; background: var(--panel); border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); transition: transform 0.12s ease-out; }
-.slot .key { position: absolute; left: 6px; top: 2px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.slot .wicon { width: 50px; height: 21px; fill: #eceae4; flex-shrink: 0; }
-.slot .nm { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; max-width: 64px; overflow: hidden; text-overflow: ellipsis; }
-.slot.active { transform: translateY(-6px); background: rgba(242, 179, 61, 0.24); box-shadow: inset 0 0 0 2px var(--accent); }
-.slot.active .key, .slot.active .nm { color: #fff; }
-.slot.empty { opacity: 0.45; }
-/* Battle Royale: Seltenheit als Farbe von unten und als Leiste am unteren Rand, oben rechts die Zahl der Granaten */
-.slot.rar { background: linear-gradient(to top, color-mix(in srgb, var(--rar) 40%, transparent), color-mix(in srgb, var(--rar) 6%, transparent) 75%), var(--panel); box-shadow: inset 0 -3px 0 var(--rar), inset 0 0 0 1px rgba(255, 255, 255, 0.1); }
-.slot.rar.active { box-shadow: inset 0 -3px 0 var(--rar), inset 0 0 0 2px var(--accent); }
-.slot .cnt { position: absolute; right: 6px; top: 2px; font-size: 12px; font-weight: 800; color: #fff; }
-
-/* Kill-Feed: Schütze, Waffen-Symbol, Kopfschuss-Zeichen, Opfer (Namen in Teamfarben) */
-#killfeed { position: absolute; right: 22px; top: 18px; display: flex; flex-direction: column; gap: 5px; align-items: flex-end; }
-.kill { display: flex; align-items: center; gap: 7px; background: var(--panel-strong); padding: 4px 12px; border-radius: 5px; font-size: 17px; font-weight: 600; box-shadow: inset 0 0 0 2px rgba(242, 179, 61, 0.55); animation: killIn 0.22s ease-out; }
-.kill.other { box-shadow: none; }
-.kill b { font-weight: 700; white-space: nowrap; }
-.kill b.t-host, .kill b.t-rot { color: #ff8a6b; }
-.kill b.t-guest, .kill b.t-blau { color: #8fb8ff; }
-.kill .wicon { width: 44px; height: 18px; fill: #eceae4; flex-shrink: 0; }
-.kill .hs { width: 17px; height: 17px; fill: #ff8a5c; flex-shrink: 0; margin-left: -3px; }
-.kill .self { color: var(--muted); }
-.kill .m { color: var(--money); margin-left: 4px; }
-@keyframes killIn { from { transform: translateX(28px); opacity: 0; } to { transform: none; opacity: 1; } }
-
-/* Kill-Cam und Gegner-Sicht: Schriftzug unten, Kinobalken in der Kill-Cam, eigene Anzeigen aus */
-#killbars i { position: absolute; left: 0; right: 0; height: 7.5vh; background: rgba(0, 0, 0, 0.82); }
-#killbars i:first-child { top: 0; }
-#killbars i:last-child { bottom: 0; }
-#spectate { position: absolute; left: 50%; bottom: 10vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; white-space: nowrap; }
-#spectate .head { display: flex; align-items: center; gap: 10px; background: var(--panel-strong); padding: 6px 16px 6px 8px; border-radius: 7px; font-size: 21px; font-weight: 700; }
-#spectate .head b { background: #d23b2a; color: #fff; padding: 2px 10px; border-radius: 4px; font-size: 15px; letter-spacing: 1.5px; text-transform: uppercase; }
-#spectate.live .head b { background: #2f6fd0; }
-/* Lebenspunkte und Leben dessen, der einen erwischt hat */
-#spec-info { color: #ff8f7f; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
-#spectate .foot { display: flex; gap: 14px; font-size: 15px; font-weight: 600; color: var(--muted); background: var(--panel); padding: 4px 12px; border-radius: 6px; }
-#spectate .foot span + span:not([hidden])::before { content: '·'; margin-right: 14px; }
-#hud.spectating #vitals, #hud.spectating #ammo, #hud.spectating #special, #hud.spectating #slots, #hud.spectating #buyhint,
-#hud.spectating #waypoint, #hud.spectating #useprompt, #hud.spectating #usebar, #hud.spectating #protect { display: none !important; }
-
-#center-msg { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.4s; }
-#center-msg.show { opacity: 1; transition: opacity 0.15s; }
-/* helle Schrift mit dunklem Saum: Grau war vor Holz und hellem Himmel kaum zu lesen */
-#center-msg .title, #center-msg .sub { text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 10px rgba(0,0,0,0.75), 0 0 22px rgba(0,0,0,0.5); }
-#center-msg .title { font-size: 46px; font-weight: 700; letter-spacing: 1px; }
-#center-msg .sub { font-size: 21px; color: #eceae4; font-weight: 700; }
-
-#round-end { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); text-align: center; background: var(--panel-strong); padding: 18px 40px 20px; border-radius: 8px; min-width: 380px; }
-#round-end .title { font-size: 40px; font-weight: 700; }
-#round-end.win .title { color: var(--money); }
-#round-end.loss .title { color: var(--danger); }
-#round-end.draw .title { color: var(--accent); }
-#round-end .sub { font-size: 20px; color: var(--muted); font-weight: 600; }
-/* Sieg im Battle Royale: groß und ohne Kasten, der Rest der Anzeige tritt zurück, damit man das Feuerwerk sieht */
-#round-end.gross { top: 30%; background: none; padding: 0; }
-#round-end.gross .title { font-size: min(128px, 15vw, 22vh); line-height: 1; letter-spacing: 0.02em; color: #ffd45a; text-shadow: 0 3px 0 #9a6410, 0 6px 26px rgba(0, 0, 0, 0.55); animation: siegRein 0.55s cubic-bezier(0.2, 1.5, 0.4, 1); }
-#round-end.gross .sub { margin-top: 12px; font-size: 26px; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8); animation: siegSub 0.9s ease-out; }
-@keyframes siegRein { from { transform: scale(2.4); opacity: 0; } }
-@keyframes siegSub { 0%, 45% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { #round-end.gross .title, #round-end.gross .sub { animation: none; } }
-#hud:has(#round-end.gross:not([hidden])) > :is(#tasks-hud, #task-toast, #slots, #ammo, #vitals, #pings, #kill-note, #killfeed, #crosshair, #special) { opacity: 0; transition: opacity 0.4s; }
-#round-end .bonus { margin-top: 8px; font-size: 22px; color: var(--money); font-weight: 700; }
-
-#stats-panel { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--panel-strong); padding: 18px 28px; border-radius: 8px; min-width: 360px; font-size: 18px; }
-#stats-panel h3 { margin: 0 0 10px; font-size: 22px; }
-#stats-panel .row { display: flex; justify-content: space-between; gap: 30px; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.07); }
-/* Team-Spiel: Tabelle mit allen Spielern (Tab) */
-.board { width: 100%; border-collapse: collapse; font-size: 17px; margin: 2px 0 10px; }
-.board th { text-align: left; font-size: 14px; color: var(--muted); font-weight: 600; padding: 3px 8px; }
-.board th.tname { font-size: 17px; font-weight: 700; }
-.board .t-rot th.tname { color: #ff8a6b; }
-.board .t-blau th.tname { color: #8fb8ff; }
-.board td { padding: 3px 8px; border-top: 1px solid rgba(255,255,255,0.07); white-space: nowrap; }
-.board td.n { text-align: right; font-variant-numeric: tabular-nums; }
-.board tr.me td { color: var(--accent); }
-.board tr.dead td { opacity: 0.5; }
-.board td small { color: var(--muted); font-size: 13px; margin-left: 6px; }
-
-#fps { position: absolute; left: 22px; top: 136px; font-size: 14px; color: var(--muted); }
-
-#scope { position: absolute; inset: 0; display: none; background: radial-gradient(circle at center, transparent 0, transparent calc(min(46vh, 46vw)), #000 calc(min(46vh, 46vw) + 2px)); }
-#scope.on { display: block; }
-/* Optik der Raketenwerfer (ui/optik.js): der Suchkreis des Habichts gehört dann zum Fadenkreuz */
-#optic { position: absolute; inset: 0; display: none; }
-#optic.on { display: block; }
-#optic svg { position: absolute; left: 0; top: 0; }
-#hud.optic #pings .lock-ring { display: none; }
-#scope .scope-lines::before, #scope .scope-lines::after { content: ''; position: absolute; background: #000; }
-#scope .scope-lines::before { left: 0; right: 0; top: 50%; height: 1px; }
-#scope .scope-lines::after { top: 0; bottom: 0; left: 50%; width: 1px; }
-
-#vignette { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(190, 20, 10, 0.55) 100%); }
-/* Battle Royale: außerhalb der Zone ein bläulicher Rand, der pulsiert, und die Warnung oben */
-body.zone-out #hud::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, rgba(50, 100, 255, 0.5) 100%); animation: zonepulse 1.1s ease-in-out infinite alternate; }
-@keyframes zonepulse { from { opacity: 0.55; } to { opacity: 1; } }
-#zone-warn { position: absolute; left: 50%; top: 148px; transform: translateX(-50%); padding: 4px 16px; border-radius: 6px; font-size: 19px; font-weight: 700; color: #e2ecff; background: rgba(30, 64, 170, 0.85); box-shadow: 0 0 22px rgba(70, 120, 255, 0.5); white-space: nowrap; }
-/* Battle Royale: kein Geld und kein Kaufmenü */
-body.royale #money, body.royale #buyhint { display: none !important; }
-.royale-board td.n:first-child, .royale-board th.n:first-child { width: 3.2em; text-align: center; }
-#flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
-
-/* ---------- Kaufmenü ---------- */
-#buymenu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(1120px, 96vw); max-height: 88vh; overflow: auto; background: rgba(14, 16, 19, 0.93); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 18px 22px 14px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
-.buy-head { display: flex; align-items: center; gap: 22px; margin-bottom: 12px; }
-.buy-head h2 { margin: 0; font-size: 28px; }
-.buy-money { font-size: 26px; font-weight: 700; color: var(--money); }
-.buy-time { color: var(--muted); font-size: 18px; font-weight: 600; flex: 1; }
-.buy-head .close { background: none; border: 1px solid rgba(255,255,255,0.2); color: var(--text); font-size: 18px; width: 36px; height: 36px; border-radius: 6px; cursor: pointer; }
-.buy-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
-.buy-col h3 { margin: 0 0 8px; font-size: 16px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
-.buy-item { display: block; width: 100%; text-align: left; margin-bottom: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); color: var(--text); border-radius: 7px; padding: 8px 10px; cursor: pointer; font-family: var(--font); transition: background 0.1s, border-color 0.1s; }
-.buy-item:hover { background: rgba(242, 179, 61, 0.14); border-color: rgba(242, 179, 61, 0.6); }
-.buy-hint { display: block; margin: -4px 0 8px; font-size: 12px; color: var(--muted); }
-.buy-item .n { font-size: 19px; font-weight: 700; display: block; }
-.buy-item .t { font-size: 13px; color: var(--muted); display: block; }
-.buy-item .p { font-size: 17px; font-weight: 700; color: var(--money); display: block; margin-top: 2px; }
-.buy-item .stat { font-size: 12px; color: var(--muted); display: block; margin-top: 3px; }
-.buy-item.owned { border-color: rgba(143, 227, 107, 0.6); }
-.buy-item.owned .p::after { content: ' · gekauft'; color: var(--money); font-weight: 600; font-size: 13px; }
-.buy-item.blocked { opacity: 0.45; }
-.buy-item.blocked .p { color: var(--danger); }
-.buy-item .why { font-size: 12px; color: var(--danger); display: block; }
-.buy-foot { margin-top: 10px; color: var(--muted); font-size: 14px; text-align: center; }
+kbd { display: inline-block; min-width: 1.5em; margin-right: 0.2em; padding: 0.05em 0.45em 0.1em; border-radius: 3px; background: var(--blau-heller); color: #fff; font: 700 0.92em/1.3 var(--schrift); text-align: center; }
 
 /* Maus gefangen: Zeiger nirgends zeigen, auch wenn ein Fenster von außen ihn wieder eingeblendet hat (input.js) */
 .maus-weg, .maus-weg * { cursor: none !important; }
-@keyframes giftIn { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-/* ---------- Touch-Steuerung (Handy) ---------- */
-body.touch { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; }
-#touch { position: fixed; inset: 0; touch-action: none; -webkit-tap-highlight-color: transparent; }
-#t-look { position: absolute; inset: 0; }
-#t-move { position: absolute; left: 0; bottom: 0; width: 42%; height: 74%; }
-#t-stick { position: fixed; left: 34px; bottom: 30px; width: 108px; height: 108px; border-radius: 50%; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25); opacity: 0.5; pointer-events: none; }
-#t-stick.active { left: 0; top: 0; bottom: auto; opacity: 1; }
-#t-knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255, 255, 255, 0.4); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
-#t-stick.sprint #t-knob { background: var(--accent); }
-#t-stick.sprint::after { content: 'Sprint'; position: absolute; left: 50%; top: -24px; transform: translateX(-50%); font: 700 13px var(--font); color: var(--accent); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); }
-.t-btn { position: absolute; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.32); background: rgba(12, 14, 17, 0.36); color: var(--text); font: 700 15px var(--font); touch-action: none; -webkit-tap-highlight-color: transparent; }
-.t-btn svg { width: 52%; height: 52%; fill: currentColor; }
-.t-btn.on { background: rgba(242, 179, 61, 0.45); border-color: var(--accent); }
-.t-fire { right: 30px; bottom: 58px; width: 92px; height: 92px; background: rgba(255, 90, 74, 0.28); border-color: rgba(255, 130, 110, 0.75); }
-.t-fire.on { background: rgba(255, 90, 74, 0.55); }
-.t-aim { right: 136px; bottom: 112px; width: 62px; height: 62px; }
-.t-jump { right: 136px; bottom: 30px; width: 62px; height: 62px; }
-.t-crouch { right: 210px; bottom: 16px; width: 52px; height: 52px; }
-.t-reload { right: 210px; bottom: 84px; width: 52px; height: 52px; }
-/* Raketen im Kampfhubschrauber: an der Stelle des Nachladeknopfs */
-.t-rocket { display: none; right: 210px; bottom: 84px; width: 52px; height: 52px; }
-body.heli .t-rocket { display: grid; }
-body.cine .t-rocket { display: none !important; }
-/* Täuschkörper im Kampfhubschrauber: an der Stelle des Serien-Knopfs */
-.t-flare { display: none; right: 44px; bottom: 170px; width: 56px; height: 56px; }
-body.heli .t-flare { display: grid; }
-body.cine .t-flare { display: none !important; }
-body.touch #streak-menu { right: 110px; bottom: 160px; width: 300px; transform: scale(0.86); transform-origin: bottom right; pointer-events: auto; z-index: 6; }
-body.touch #streak-menu .row { grid-template-columns: 24px 1fr auto; padding: 9px 4px; }
-body.touch #streak-menu svg { grid-column: 1; }
-body.touch #streak-menu b { grid-column: 2; }
-body.touch #streak-menu em { grid-column: 3; }
-body.touch #streak-menu small { grid-column: 1 / -1; }
-body.touch #nuke-warn { top: 56vh; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
-body.touch #scanned { top: 92px; transform: translateX(-50%) scale(0.8); }
-body.touch .fl-top { top: 6px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
-body.touch .fl-box { transform: translateY(-50%) scale(0.72); }
-body.touch .fl-box.left { left: calc(50% - 235px); }
-body.touch .fl-box.right { left: calc(50% + 130px); }
-body.touch .fl-low { left: 14px; right: auto; top: 10px; bottom: auto; flex-direction: column; gap: 8px; transform: scale(0.66); transform-origin: top left; }
-body.cine .t-fire, body.cine .t-aim, body.cine #t-move { display: none !important; }
-body.touch .fl-hint { bottom: 8px; transform: translateX(-50%) scale(0.78); transform-origin: bottom center; }
-body.heli .t-reload, body.heli .t-special, body.heli .t-use, body.heli .t-buy, body.heli .t-chat, body.heli .t-ping, body.heli #t-slots { display: none !important; }
-body.tank .t-reload, body.tank .t-special, body.tank .t-buy, body.tank .t-ping, body.tank #t-slots, body.tank .t-jump, body.tank .t-crouch { display: none !important; }
-/* am Handy unter dem Radar (unten links und rechts liegen Stick und Knöpfe, oben in der Mitte der Spielstand) */
-body.touch .hc-low { top: 98px; transform: scale(0.6); }
-body.touch .hc-cross { transform: scale(0.85); }
-body.aerial .t-jump, body.aerial .t-crouch, body.aerial .t-reload, body.aerial .t-special, body.aerial .t-use, body.aerial .t-buy, body.aerial .t-chat, body.aerial .t-ping, body.aerial #t-slots { display: none !important; }
-#t-special-icon { display: grid; place-items: center; width: 100%; height: 100%; }
-.t-special { right: 44px; bottom: 170px; width: 60px; height: 60px; background: conic-gradient(rgba(242, 179, 61, 0.55) var(--k, 0deg), rgba(12, 14, 17, 0.36) 0); }
-.t-special.ready { border-color: var(--accent); animation: glow 0.9s infinite alternate; }
-.t-special.on { background: rgba(242, 179, 61, 0.6); }
-.t-use { right: 118px; bottom: 196px; width: auto; height: 48px; padding: 0 18px; border-radius: 24px; background: rgba(232, 86, 40, 0.6); border-color: #ff9a7a; font-size: 17px; }
-.t-use.on { background: rgba(232, 86, 40, 0.9); }
-.t-buy { left: 14px; top: 104px; width: auto; height: 36px; padding: 0 14px; border-radius: 8px; background: rgba(143, 227, 107, 0.25); border-color: rgba(143, 227, 107, 0.7); }
-.t-chat { left: 14px; top: 148px; width: 42px; height: 42px; }
-.t-pause { right: 10px; top: 8px; width: 42px; height: 42px; }
-.t-scores { right: 60px; top: 8px; width: 42px; height: 42px; }
-.t-ping { right: 110px; top: 8px; width: 42px; height: 42px; }
-#t-slots { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); display: flex; gap: 6px; }
-#t-slots button { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 58px; padding: 4px 7px 3px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(12, 14, 17, 0.5); color: var(--text); font: 700 12px var(--font); line-height: 1.1; touch-action: none; }
-#t-slots button .wicon { width: 42px; height: 18px; fill: currentColor; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)); }
-#t-slots button.on { background: rgba(242, 179, 61, 0.3); border-color: var(--accent); }
-#rotate-hint { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(8, 10, 12, 0.94); text-align: center; padding: 20px; }
-#rotate-hint b { font-size: 26px; }
-#rotate-hint span { color: var(--muted); font-size: 16px; }
-#rotate-hint .phone { width: 44px; height: 72px; border: 3px solid var(--text); border-radius: 8px; animation: turn 1.6s ease-in-out infinite; }
 /* Fehleranzeige: oben in der Mitte, über allem außer dem Notizblock */
-#fehler { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 90; width: min(560px, calc(100vw - 24px)); box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border-radius: 9px; background: var(--panel-strong); box-shadow: inset 0 0 0 2px var(--danger), 0 6px 24px rgba(0,0,0,0.5); font-size: 15px; }
-#fehler b { color: var(--danger); font-size: 18px; }
-#fehler code { font: 600 13px/1.35 Consolas, 'Courier New', monospace; color: var(--text); overflow-wrap: anywhere; user-select: text; }
-#fehler small { color: var(--muted); font-size: 14px; }
-.fehler-knoepfe { display: flex; gap: 8px; margin-top: 2px; }
-.fehler-knoepfe button { font: 700 16px var(--font); padding: 6px 14px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: var(--text); cursor: pointer; }
-.fehler-knoepfe button:first-child { background: var(--accent); color: #1a1407; border-color: var(--accent); }
-@keyframes turn { 0%, 30% { transform: rotate(0deg); } 60%, 100% { transform: rotate(-90deg); } }
-
-/* Anzeige auf dem Touchscreen: kleiner und um Stick und Knöpfe herum */
-body.touch #money { left: 14px; top: 8px; transform: scale(0.72); transform-origin: top left; }
-body.touch #vitals { left: 14px; top: 50px; bottom: auto; transform: scale(0.62); transform-origin: top left; }
-body.touch #buyhint, body.touch #slots, body.touch #special { display: none !important; }
-body.touch #net-status { left: 14px; top: 196px; transform: scale(0.85); transform-origin: top left; }
-body.touch #topbar { top: 4px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
-body.touch #killfeed { top: 58px; right: 10px; transform: scale(0.75); transform-origin: top right; }
-body.touch #ammo { right: auto; left: 50%; bottom: 50px; transform: translateX(-50%) scale(0.62); transform-origin: bottom center; padding: 2px 12px; }
-body.touch #chat-log { left: 14px; bottom: auto; top: 226px; transform: scale(0.8); transform-origin: top left; }
-body.touch #chat-menu { left: 64px; top: 100px; bottom: auto; pointer-events: auto; }
-body.touch #chat-menu div[data-chat] { padding: 5px 4px; }
-body.touch #center-msg { top: 17%; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
-body.touch #round-end { top: 18%; transform: translateX(-50%) scale(0.7); transform-origin: top center; }
-body.touch #stats-panel { transform: translate(-50%, -50%) scale(0.75); }
-body.touch #protect, body.touch #useprompt, body.touch #usebar, body.touch #special-hint { bottom: 106px; transform: translateX(-50%) scale(0.78); transform-origin: bottom center; }
-body.touch #protect { bottom: 152px; }
-body.touch #spectate { bottom: 12vh; transform: translateX(-50%) scale(0.72); transform-origin: bottom center; }
-body.touch #buymenu { max-height: 94vh; padding: 10px 12px; }
-body.touch .buy-foot { display: none; }
-@media (max-height: 540px) { .buy-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; } }
+#fehler { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 90; width: min(560px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 7px; padding: 16px 20px 18px; border-radius: 4px; background: var(--blau); color: #fff; font-size: 16px; line-height: 1.35; }
+#fehler b { font-size: 20px; }
+#fehler code { font: 600 13px/1.35 Consolas, 'Courier New', monospace; color: var(--warnung); overflow-wrap: anywhere; user-select: text; }
+#fehler small { color: var(--matt); font-size: 14.5px; }
+.fehler-knoepfe { display: flex; gap: 8px; margin-top: 5px; }
+.fehler-knoepfe button { min-height: 40px; padding: 7px 18px 8px; border: 0; border-radius: 4px; background: var(--blau-hell); color: #fff; font: 600 16px var(--schrift); cursor: pointer; }
+.fehler-knoepfe button:hover { background: var(--blau-heller); }
+.fehler-knoepfe button:first-child { background: var(--orange); color: var(--tief); font-weight: 700; }
+.fehler-knoepfe button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 
 /* ---------- Notizblock ---------- */
 #notes { position: fixed; inset: 0; z-index: 100; background: #eef0f3; display: flex; justify-content: center; overflow: auto; user-select: text; }
@@ -551,8 +47,9 @@ body.touch .buy-foot { display: none; }
 #notes-date { color: #6b7280; font-size: 14px; margin-bottom: 22px; }
 #notes-text { flex: 1; min-height: 60vh; border: none; outline: none; resize: none; font: inherit; color: inherit; background: transparent; padding: 0; user-select: text; }
 
-.prog { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
-.prog i { display: block; height: 100%; background: linear-gradient(90deg, #d0602a, #ffb23d); }
+/* Fortschritt als Balken */
+.prog { height: 5px; border-radius: 3px; background: var(--linie); overflow: hidden; }
+.prog i { display: block; height: 100%; background: #fff; }
 /* Farbmuster der Skins */
 .sw-standard { background: linear-gradient(135deg, #4a4f57, #24272c); }
 .sw-wueste { background: radial-gradient(circle at 30% 30%, #6f5536 18%, transparent 19%), radial-gradient(circle at 70% 65%, #9d7b4b 22%, transparent 23%), radial-gradient(circle at 70% 20%, #e3d1aa 14%, transparent 15%), #cdb07c; }
@@ -568,75 +65,13 @@ body.touch .buy-foot { display: none; }
 .sw-lava { background: radial-gradient(circle at 35% 40%, #ffb13a 8%, #e0461a 18%, transparent 32%), radial-gradient(circle at 70% 70%, #ff7a1a 6%, transparent 22%), #151011; }
 .sw-neon { background: repeating-linear-gradient(135deg, #07080a 0 6px, #1ee3f0 6px 8px, #07080a 8px 14px, #f03ce0 14px 16px); }
 .sw-galaxie { background: radial-gradient(circle at 25% 30%, #fff 1px, transparent 2px), radial-gradient(circle at 70% 60%, #fff 1px, transparent 2px), radial-gradient(circle at 55% 25%, #cfd8ff 1px, transparent 2px), radial-gradient(circle at 40% 60%, #5b1f7a, #140a2a 70%); }
-/* Aufgaben im Spiel: Live-Fortschritt links, Einblendung bei neuem Skin */
-#tasks-hud { position: absolute; left: 22px; top: 168px; display: flex; flex-direction: column; gap: 6px; width: 260px; }
-.trk { background: var(--panel); border-radius: 6px; padding: 6px 10px 7px; display: grid; grid-template-columns: 1fr auto; column-gap: 8px; row-gap: 3px; transition: background 0.3s, box-shadow 0.3s; }
-.trk b { grid-column: 1 / 3; font-size: 14px; color: var(--accent); }
-.trk span { grid-column: 1 / 3; font-size: 13px; font-weight: 600; color: var(--text); opacity: 0.85; }
-.trk .prog { align-self: center; }
-.trk em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--muted); }
-.trk.hot { background: rgba(242, 179, 61, 0.28); box-shadow: inset 0 0 0 1px rgba(242, 179, 61, 0.7); }
-.trk.done em { color: var(--money); }
-#task-toast { position: absolute; left: 50%; top: 118px; transform: translateX(-50%); text-align: center; padding: 10px 26px 12px; border-radius: 10px; border: 3px solid transparent;
-  background: linear-gradient(var(--panel-strong), var(--panel-strong)) padding-box, linear-gradient(90deg, #ff4d4d, #ffb84d, #fff04d, #5dff7a, #4dc3ff, #9b6bff, #ff5cf1) border-box; }
-#task-toast .title { font-size: 26px; font-weight: 700; color: var(--accent); }
-#task-toast .sub { font-size: 16px; font-weight: 600; }
-#task-toast.show { animation: giftIn 0.5s cubic-bezier(0.2, 1.4, 0.4, 1); }
-body.touch #tasks-hud { left: 50%; top: 86px; transform: translateX(-50%) scale(0.68); transform-origin: top center; }
-/* Handy: Radar klein oben links, Geld und Leben rechts daneben */
-body.touch #radar { left: 14px; top: 8px; transform: scale(0.55); transform-origin: top left; }
-body.touch #radar.big { transform: none; }
-body.touch.radar #money { left: 140px; top: 8px; }
-body.touch.radar #vitals { left: 140px; top: 50px; }
-body.touch.radar #net-status { top: 196px; }
-body.touch.radar #tasks-hud { top: 86px; }
-body.touch #task-toast { top: 22%; transform: translateX(-50%) scale(0.75); }
 
-/* Handy-Korrekturen nach dem Testlauf vom 07.11.2026 */
-/* Leben, Weste, Herzen und Bombe in höchstens zwei Reihen: in einer Reihe ragten sie unter die
-   Anzeigetafel oben in der Mitte und verdeckten Teamnamen und Spielstand */
-body.touch #vitals { flex-wrap: wrap; max-width: 272px; row-gap: 6px; transform: scale(0.55); }
-/* Waffenleiste nur zwischen Stick und Ducken-/Nachladen-Knopf (lag sonst über "Ducken", ein Tipp
-   wechselte dann die Waffe); lange Namen werden gekürzt */
-body.touch #t-slots { left: 150px; right: 272px; transform: none; justify-content: center; }
-body.touch #t-slots button { flex: 0 1 auto; min-width: 0; max-width: 104px; min-height: 40px; }
-body.touch #t-slots button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* gekürzt werden zuerst die langen Granatennamen (Fächer ab 4), nicht "Messer" oder die Waffen */
-body.touch #t-slots button:not([data-slot="1"]):not([data-slot="2"]):not([data-slot="3"]) { max-width: 86px; }
-body.touch #t-slots button[data-slot="1"], body.touch #t-slots button[data-slot="2"], body.touch #t-slots button[data-slot="3"] { flex-shrink: 0.2; }
-/* Rundenmeldungen unter der Anzeigetafel; die Aufgaben darunter so lange ausblenden */
-body.touch #center-msg { top: 90px; transform: translateX(-50%) scale(0.62); }
-body.touch #round-end { top: 90px; transform: translateX(-50%) scale(0.62); }
-body.touch:has(#center-msg.show) #tasks-hud, body.touch:has(#round-end:not([hidden])) #tasks-hud { visibility: hidden; }
-/* größere Ziele für den Finger */
-body.touch .t-buy { height: 40px; }
-/* schmale Handys quer (z. B. Galaxy S7, 640 px): Radar, Geld, Leben und Tafel enger */
-@media (max-width: 700px) {
-  body.touch #radar { transform: scale(0.45); }
-  body.touch.radar #money { left: 118px; transform: scale(0.6); }
-  body.touch.radar #vitals { left: 118px; top: 42px; transform: scale(0.46); }
-  body.touch #topbar { transform: translateX(-50%) scale(0.58); }
-  body.touch #t-slots { left: 140px; right: 266px; gap: 4px; }
-  body.touch #t-slots button { padding: 3px 5px 4px; }
-}
-
-/* Killfeed am Handy: nur so viele Zeilen, wie über den Luftschlag- bzw. Bombe-Knopf passen
-   (bei 640 x 320 lag er sonst darüber); neue Meldungen stehen oben, die ältesten fallen weg */
-@media (max-height: 430px) { body.touch #killfeed .kill:nth-child(n+5) { display: none; } }
-@media (max-height: 404px) { body.touch #killfeed .kill:nth-child(n+4) { display: none; } }
-@media (max-height: 379px) { body.touch #killfeed .kill:nth-child(n+3) { display: none; } }
-@media (max-height: 353px) { body.touch #killfeed .kill:nth-child(n+2) { display: none; } }
-@media (max-height: 340px) { body.touch #killfeed { top: 54px; transform: scale(0.65); } }
-/* ---------- Kisten: Skins für Münzen (ui/kisten.js) ---------- */
-/* Seltenheitsstufen: --tier ist die Farbe der Stufe */
+/* Seltenheitsstufen der Kisten: --tier ist die Farbe der Stufe */
 .tier-selten { --tier: #4f8fff; }
 .tier-episch { --tier: #a862ff; }
 .tier-spezial { --tier: #7fd4ff; }
 .tier-legendaer { --tier: #ff4d6a; }
 .tier-jackpot { --tier: #ffcf3d; }
-.coin { display: inline-block; width: 1em; height: 1em; border-radius: 50%; flex-shrink: 0; vertical-align: -0.14em;
-  background: radial-gradient(circle at 35% 30%, #fff3b0, #f2b33d 45%, #a86e0c); box-shadow: inset 0 0 0 0.09em #8a5a08; }
-.trk.tag b { color: #8fd0ff; }
 /* Farbmuster der Kisten-Skins */
 .sw-mint { background: linear-gradient(135deg, #8df0cf, #35cf9d 50%, #14795a); }
 .sw-violett { background: linear-gradient(135deg, #a877ff, #6427cc 55%, #33106e); }
@@ -663,31 +98,3 @@ body.touch .t-buy { height: 40px; }
 .swatch.sw-serie-atombombe svg { fill: #e4ff5a; }
 .swatch.sw-waffe-hornisse svg { fill: #ffd98a; }
 .sw-diamant { background: conic-gradient(from 20deg at 50% 45%, #fff, #a8dcff, #e9d5ff, #fff, #9fe8ff, #ffe9f6, #cfeaff, #fff); }
-/* Eigener Abschuss: Name und Medaillen unter dem Fadenkreuz (hud.killNote, game/medaillen.js) */
-#kill-note { position: absolute; left: 50%; top: calc(50% + 132px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; opacity: 0; transition: opacity 0.35s; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8); pointer-events: none; }
-#kill-note.show { opacity: 1; transition: none; }
-#kill-note.show .who { animation: noteIn 0.18s ease-out; }
-#kill-note .who { font-size: 21px; font-weight: 600; white-space: nowrap; }
-#kill-note .who b { color: #ff7a4f; font-weight: 700; }
-#kill-note .row { display: flex; gap: 18px; }
-#kill-note .row div { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 14px; font-weight: 700; letter-spacing: 0.02em; white-space: nowrap; }
-#kill-note.show .row div { animation: medalIn 0.32s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
-#kill-note.show .row div:nth-child(2) { animation-delay: 0.09s; }
-#kill-note.show .row div:nth-child(3) { animation-delay: 0.18s; }
-@keyframes noteIn { from { transform: scale(1.18); opacity: 0; } }
-@keyframes medalIn { from { transform: scale(1.9); opacity: 0; } }
-.medal { position: relative; width: 44px; height: 44px; display: grid; place-items: center; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); background: linear-gradient(160deg, #8d99a8, #4b5664); color: #fff; font-style: normal; }
-.medal svg { width: 25px; height: 25px; fill: currentColor; }
-.medal em { position: absolute; bottom: 5px; font-size: 12px; font-weight: 800; font-style: normal; line-height: 1; }
-.medal:has(em) svg { margin-top: -10px; width: 22px; height: 22px; }
-.medal.m1 { background: linear-gradient(160deg, #d39a4a, #7e4f1d); }
-.medal.m2 { background: linear-gradient(160deg, #ffd25e, #b87a10); color: #2b1c02; }
-.medal.m3 { background: linear-gradient(160deg, #ff7d5a, #a81f1f); }
-#vest-crack { position: absolute; left: calc(50% + 34px); top: calc(50% - 40px); width: 30px; height: 30px; opacity: 0; color: #8fc4ff; filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.8)); pointer-events: none; }
-#vest-crack svg { width: 100%; height: 100%; fill: currentColor; }
-.dmg.vest { color: #8fc4ff; }
-.vital.broke { animation: vestBroke 0.9s ease-out; }
-@keyframes vestBroke { 0%, 40% { background: rgba(90, 160, 255, 0.85); } 20%, 60% { background: rgba(10, 20, 40, 0.7); } }
-body.touch #kill-note { top: calc(50% + 28px); transform: translateX(-50%) scale(0.72); transform-origin: top center; gap: 3px; }
-body.touch #kill-note .row span { display: none; }
-body.flying #kill-note, body.flying #vest-crack, body.aerial #vest-crack, #hud.spectating #vest-crack { display: none; }

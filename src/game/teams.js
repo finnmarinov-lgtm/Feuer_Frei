@@ -249,7 +249,7 @@ export class TeamMatch extends Duel {
     }
     if (this.bombMode) {
       g.hud.message(
-        this.attacking ? `Runde ${r} · Ihr greift an` : `Runde ${r} · Ihr verteidigt`,
+        this.attacking ? `Runde ${r}: Ihr greift an` : `Runde ${r}: Ihr verteidigt`,
         `${this.attacking ? 'Legt die Bombe auf dem Platz der Gegner' : 'Haltet euren Bombenplatz'} · Kaufzeit: ${g.hint('buy')}`,
         3.5,
       );
@@ -278,7 +278,7 @@ export class TeamMatch extends Duel {
   }
 
   get roundLabel() {
-    return `Runde ${this.round} · Sieg bei ${this.cfg.wins}`;
+    return `Runde ${this.round}, Sieg bei ${this.cfg.wins}`;
   }
 
   /** Zuschauer: der eigene Spieler bleibt draußen, die Kamera zeigt die anderen (siehe KillCam) */

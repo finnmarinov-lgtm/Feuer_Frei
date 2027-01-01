@@ -1,5 +1,5 @@
 // Medaillen für besondere Abschüsse (seit 23.12.2026): Unter dem Fadenkreuz steht, wen man ausgeschaltet hat, und
-// darunter, was daran besonders war. Nur Anzeige und Klang: Geld, Münzen und Serien bleiben, wie sie sind.
+// darunter, was daran besonders war. Nur Anzeige und Klang: Geld, Marken und Serien bleiben, wie sie sind.
 
 const P = {
   stern: '<path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/>',

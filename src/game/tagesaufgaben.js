@@ -1,5 +1,5 @@
 // Tagesaufgaben (22.12.2026): jeden Tag drei neue, eine leichte, eine mittlere und eine schwere. Zusammen bringen sie
-// genau so viele Münzen, wie eine Kiste kostet. Alle Spieler haben am selben Tag dieselben drei, das Datum legt sie fest;
+// genau so viele Marken, wie eine Kiste kostet. Alle Spieler haben am selben Tag dieselben drei, das Datum legt sie fest;
 // ein Server ist dafür nicht nötig.
 //
 // Der Stand steckt in drei gewöhnlichen Zählern des Fortschritts (cosmetics.js): 'tag:0' bis 'tag:2', jeweils
@@ -33,7 +33,7 @@ const SCHWER = [
   { text: 'Schalte 5 Gegner mit dem Adler aus', goal: 5, match: ['kill:adler'] },
   { text: 'Schaffe 12 Kopfschüsse', goal: 12, match: ['head:'] },
 ];
-// Münzen je Stufe, zusammen 250 = eine Kiste (CASE.price)
+// Marken je Stufe, zusammen 250 = eine Kiste (CASE.price)
 const STUFEN = [[LEICHT, 60], [MITTEL, 80], [SCHWER, 110]];
 
 const TAG = 86400000;
