@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ARMOR, RARITY, ROYALE, WEAPONS, itemDef, rarityOf } from '../config.js';
 import { flattenParts, worldMaterial } from '../engine/merge.js';
+import { WERFER_HAUT, nurGrob } from '../weapons/fassung.js';
 import { RING_FS, RING_VS } from './ammo.js';
 import { PAINT } from './cosmetics.js';
 import { itemMesh } from '../weapons/items.js';
@@ -196,8 +197,9 @@ export class Drops {
       }
     });
     for (const o of remove) o.removeFromParent();
+    nurGrob(w);
     // dieselbe Aufteilung wie in remote.js (_weaponModel): Das Ergebnis liegt dort schon im Zwischenspeicher
-    flattenParts(w, PAINT[id] || [], ['Muzzle']);
+    flattenParts(w, PAINT[id] || [WERFER_HAUT[id]], ['Muzzle']);
     w.getObjectByName('Muzzle')?.removeFromParent();
     return w;
   }

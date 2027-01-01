@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { KNIFE_SKINS, MOVE, STREAKS, STREAK_IDS, TEAM_KNIFE, TICK, WEAPONS } from '../config.js';
 import { mergeByMaterial } from '../engine/merge.js';
+import { nurFein, nurGrob } from '../weapons/fassung.js';
 import { setupEnvironment } from '../world/environment.js';
 import { Panorama } from '../world/panorama.js';
 import { WATER_TIME } from '../world/water.js';
@@ -341,6 +342,7 @@ export class Game {
     this.effects.setDetail(LEVEL[key]);
     figurenStufe(LEVEL[key]);
     this.grenades?.setFein(LEVEL[key] >= 2);
+    this.viewmodel?.setDetail(LEVEL[key]);
     this.audio.hrtf = !simple;
     this.hud.radar.every = simple ? 1 / 20 : 1 / 30;
     this._applyTextureFilter();
@@ -1422,6 +1424,7 @@ export class Game {
       for (const o of remove) o.removeFromParent();
       // Atombombe ohne Fallschirm
       if (name === 'atombombe') src.getObjectByName('Chute')?.removeFromParent();
+      nurFein(src);
       mergeByMaterial(src);
       src.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
       const box = new THREE.Box3().setFromObject(src);
@@ -1449,6 +1452,7 @@ export class Game {
       const arms = [];
       gun.traverse((o) => { if (/^(Hand|Wrist|Sleeve)/.test(o.name)) arms.push(o); });
       for (const o of arms) o.removeFromParent();
+      nurGrob(gun);
       mergeByMaterial(gun);
       gun.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
       applyFinish(gun, PAINT.wolf, skinOf(this.looks, 'wolf'));

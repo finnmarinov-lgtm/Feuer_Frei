@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { KNIFE_SKINS, MOVE, TEAM_KNIFE, WEAPONS, WEAPON_IDS } from '../config.js';
 import { GROUP, groups } from '../engine/physics.js';
 import { flattenParts, worldMaterial } from '../engine/merge.js';
+import { WERFER_HAUT, nurGrob } from '../weapons/fassung.js';
 import { muendungsfeuer } from '../effects/muendung.js';
 import { applyFinish } from '../weapons/finishes.js';
 import { PAINT, emptyLooks, skinOf } from './cosmetics.js';
@@ -259,9 +260,10 @@ export class RemotePlayer {
       }
     });
     for (const o of remove) o.removeFromParent();
+    nurGrob(w);
     // in fremder Hand bewegt sich nichts an der Waffe: ganz zusammenfassen, nur Teile mit Skin
     // (beim Messer je nach Messerart) bleiben für sich
-    flattenParts(w, PAINT[def.slot === 'knife' ? holdKey : def.id] || [], ['Muzzle']);
+    flattenParts(w, PAINT[def.slot === 'knife' ? holdKey : def.id] || [WERFER_HAUT[def.id]], ['Muzzle']);
     const off = HOLD_OFFSET[holdKey];
     if (off) w.position.set(...off);
     const griff = { pistol: 'pistole', knife: 'frei', grenade: 'frei' }[def.anim] || 'lang';

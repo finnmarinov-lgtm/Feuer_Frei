@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Gemalte Haut großer Flugzeuge (C-130, Bomber): je Grafikstufe die passenden Bilder
+// Gemalte Haut (große Flugzeuge, Hände der Ich-Ansicht): je Grafikstufe die passenden Bilder
 
 /** Bild halb so groß (schwache Rechner: ein Viertel des Grafikspeichers) */
 function half(t) {
@@ -19,7 +19,7 @@ function half(t) {
   return s;
 }
 
-const SKIN_MAPS = ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap'];
+const SKIN_MAPS = ['map', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'normalMap', 'aoMap'];
 const sets = new WeakMap();
 
 /** unter Mittel (level < 2) die Haut halb so groß und ohne Relief, das spart Speicher und Rechenzeit */

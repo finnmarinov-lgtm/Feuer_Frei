@@ -6,6 +6,8 @@ import { mergeByMaterial } from '../engine/merge.js';
 import { applyFinish } from './finishes.js';
 import { itemMesh } from './items.js';
 import { PAINT, SLEEVE, emptyLooks, skinOf } from '../game/cosmetics.js';
+import { armeAnlegen, haendeVorbereiten, setzeStufe } from './haende.js';
+import { grobAbtrennen, hautStufe, paaren } from './fassung.js';
 
 const ease = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 const smooth = (t) => {
@@ -161,6 +163,11 @@ export class Viewmodel {
     this.root = new THREE.Group();
     camera.add(this.root);
     this.models = {};
+    // Handschuhe und Ärmel an allen Waffen (weapons/haende.js)
+    this.haende = assets.models.haende;
+    this.arme = [];
+    this.vorlagen = assets.models;
+    haendeVorbereiten(this.haende);
     for (const [id, def] of Object.entries(WEAPONS)) {
       // das Messer gibt es in zwei Ausführungen (je Team eine), jede mit eigener Haltung
       const variants = def.slot === 'knife'
@@ -168,6 +175,8 @@ export class Viewmodel {
         : [{ key: id, model: def.model, view: def.view }];
       for (const v of variants) {
         const model = assets.models[v.model].clone();
+        const grob = grobAbtrennen(model);
+        this.arme.push(...armeAnlegen(model, v.model, assets.models.haende));
         model.traverse((o) => {
           if (o.isMesh) {
             o.frustumCulled = false;
@@ -176,6 +185,7 @@ export class Viewmodel {
         });
         // 30 bis 40 Einzelteile pro Waffe: gleiche Materialien am selben Gelenk zusammenfassen
         mergeByMaterial(model);
+        this.arme.push(...paaren(model, grob));
         model.visible = false;
         const toss = def.slot === 'knife' ? tossGroup(model) : null;
         const find = (n) => model.getObjectByName(n) || null;
@@ -275,10 +285,17 @@ export class Viewmodel {
     this.useK = 0;
   }
 
+  /** Grafikstufe: ab Mittel feine Hände und Werfer, darunter die groben */
+  setDetail(level) {
+    setzeStufe(this.arme, this.haende, level);
+    hautStufe(this.vorlagen, level);
+  }
+
   // Heilitems und Schutzplatten (seit 14.12.2026): Hand, Handgelenk und Ärmel aus dem Modell der Splittergranate,
   // statt der Granate liegt das Stück in der Hand (Modelle in items.js, Lage in ITEMS[…].hold)
   _itemModel(assets, id, def) {
     const model = assets.models.he.clone();
+    this.arme.push(...armeAnlegen(model, 'he', assets.models.haende));
     const drop = [];
     model.traverse((o) => {
       if ((o.isMesh && !/^(HandR|WristR|SleeveR)$/.test(o.name)) || o.name === 'Pin') drop.push(o);

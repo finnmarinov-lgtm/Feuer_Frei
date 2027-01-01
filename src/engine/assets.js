@@ -8,7 +8,7 @@ const BASE = import.meta.env.BASE_URL + 'assets/';
 // Nur was das Spiel wirklich nutzt (ohne Bilder, die ein Modell selbst mitbringt). Texturen: Ordner unter
 // assets/textures mit diff.jpg, nor.jpg und arm.jpg; Modelle: assets/models/<Name>.glb
 const PAKETE = {
-  waffen: { models: ['wolf', 'luchs', 'falke', 'keiler', 'adler', 'natter', 'kobra', 'karambit', 'butterfly', 'nashorn', 'habicht', 'he', 'flash', 'smoke', 'brand'] },
+  waffen: { models: ['wolf', 'luchs', 'falke', 'keiler', 'adler', 'natter', 'kobra', 'karambit', 'butterfly', 'nashorn', 'habicht', 'he', 'flash', 'smoke', 'brand', 'haende'] },
   spiel: { models: ['target', 'props', 'soldier', 'ammo'] },
   geraet: { models: ['hornisse', 'f22', 'bomber', 'atombombe', 'drohne', 'heli', 'panzer', 'transport', 'chute'] },
   arena: { textures: ['sandy_gravel_02', 'concrete_floor_worn_001', 'arenen/kasten', 'arenen/blatt', 'arenen/backstein', 'arenen/beton', 'arenen/kiste'] },
