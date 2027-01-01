@@ -303,6 +303,7 @@ export class Game {
     this.camera.fov = s.fov;
     this.camera.updateProjectionMatrix();
     this.audio.setVolume(s.volume);
+    this.input.centerPointer = s.centerPointer;
     this.hud.setCrosshairColor(s.crosshairColor);
     if (this.renderer.qualityKey !== this._quality() || this.renderer.extraMsaa !== this._extraMsaa()) this._changeQuality();
     else if (this.renderer.renderScale !== this._renderScale()) this.renderer.setScale(this._renderScale());

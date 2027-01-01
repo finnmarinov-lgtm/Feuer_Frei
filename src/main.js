@@ -103,6 +103,7 @@ async function boot() {
   text.textContent = 'Baue Arena …';
   await nextFrame();
   const input = new Input(renderer.canvas);
+  input.centerPointer = settings.centerPointer;
   input.setKeys(settings.keys);
   const audio = new Audio();
   audio.setVolume(settings.volume);
@@ -919,6 +920,7 @@ function setupMenus(game, input, audio) {
     bind('set-scale', 'renderScale', (v) => v, (v) => (v === 'auto' ? v : Number(v))),
     bind('set-cross', 'crosshairColor', (v) => v, String),
     bind('set-adstoggle', 'adsToggle', () => ''),
+    bind('set-center', 'centerPointer', () => ''),
     bind('set-fullscreen', 'fullscreen', () => ''),
     bind('set-radar', 'radar', () => ''),
     bind('set-winter', 'winter', () => ''),

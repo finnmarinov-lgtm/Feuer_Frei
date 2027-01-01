@@ -54,6 +54,9 @@ const DEFAULTS = {
   sounds: true,
   fullscreen: true,
   adsToggle: false,
+  // versteckten Mauszeiger in der Mitte halten (engine/input.js, _request): hilft gegen Fenster, die immer obenauf
+  // liegen; dafür wirkt die Zeigerbeschleunigung von Windows, deshalb normalerweise aus
+  centerPointer: false,
   // Touch-Steuerung: 'auto' (an auf Handy und Tablet), 'an' oder 'aus'; Empfindlichkeit beim Wischen
   touch: 'auto',
   touchSens: 1,

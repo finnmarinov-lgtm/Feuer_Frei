@@ -98,6 +98,8 @@ export class Input {
     // seit wann gefangen (ms), und ob sie gerade neu gefangen wird (recatch)
     this.lockAt = 0;
     this.catching = false;
+    // versteckten Zeiger in der Mitte halten (Einstellung, siehe _request)
+    this.centerPointer = false;
     this.onLockChange = null;
     this.onEscape = null;
     this.enabled = false;
@@ -325,9 +327,14 @@ export class Input {
     await this._request();
   }
 
+  /**
+   * Ohne Beschleunigung (unadjustedMovement) zählt jede Mausbewegung gleich, aber Chrome lässt den versteckten Zeiger
+   * unter Windows dabei frei weiterwandern, bis er zum Beispiel auf dem Fenster einer Sprech-App liegt und wieder
+   * auftaucht. Mit „Zeiger in der Mitte halten“ holt Chrome ihn selbst zurück, bevor er den Rand erreicht.
+   */
   async _request() {
     try {
-      await this.canvas.requestPointerLock({ unadjustedMovement: true });
+      await this.canvas.requestPointerLock({ unadjustedMovement: !this.centerPointer });
     } catch {
       try {
         await this.canvas.requestPointerLock();

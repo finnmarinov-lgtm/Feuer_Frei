@@ -160,6 +160,8 @@ const EN = {
   'Touch-Empfindlichkeit': 'Touch sensitivity',
   '(Umsehen per Wischen)': '(looking around by swiping)',
   'Zielen per Klick umschalten (statt Taste halten)': 'Toggle aiming with a click (instead of holding)',
+  'Zeiger in der Mitte halten': 'Keep the cursor centred',
+  '(falls beim Spielen der Mauszeiger auftaucht; das Zielen fühlt sich dann etwas anders an)': '(if the cursor shows up while playing; aiming will feel slightly different)',
   'Vollbild beim Start (schützt Strg+W)': 'Fullscreen on start (protects Ctrl+W)',
   'Radar anzeigen (kleine Karte oben links)': 'Show radar (small map, top left)',
   'Schnee im Hof (von Dezember bis Februar)': 'Snow in the Yard (December to February)',
