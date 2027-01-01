@@ -35,6 +35,11 @@ export class BuyMenu {
     this.items = {};
     this._build();
     $('buy-close').addEventListener('click', () => this.g.closeBuyMenu());
+    this.readyBtn = $('buy-ready');
+    this.readyBtn.addEventListener('click', () => {
+      this.g.closeBuyMenu();
+      this.g.match.ready?.();
+    });
   }
 
   _build() {
@@ -45,6 +50,8 @@ export class BuyMenu {
       // Pistolen: nur die zwei aus der Ausrüstung (Charakter im Hauptmenü)
       const pistolen = cat.items.some((id) => WEAPONS[id]?.slot === 'secondary');
       col.innerHTML = `<h3>${cat.title}${pistolen ? '<small class="buy-hint">Auswahl: Charakter im Hauptmenü</small>' : ''}</h3>`;
+      // Ausrüstung, Granaten, Werfer: lange Namen, der Preis steht darunter statt daneben
+      if (!cat.items.some((id) => ['primary', 'secondary'].includes(WEAPONS[id]?.slot))) col.classList.add('lang');
       col.style.setProperty('--n', pistolen ? 2 : cat.items.length);
       for (const id of cat.items) {
         const b = document.createElement('button');
@@ -117,6 +124,7 @@ export class BuyMenu {
   // Browser neu rechnen und die Übersetzung erneut laufen)
   tick() {
     if (!this.open) return;
+    if (this.readyBtn.hidden === !!this.g.match.canReady) this.readyBtn.hidden = !this.g.match.canReady;
     const text = this._timeText();
     if (this.time._v !== text) {
       this.time._v = text;

@@ -80,12 +80,24 @@ export class Radar {
   /** neue Partie: nichts mehr als gesehen merken */
   reset() {
     this.seen.clear();
+    this.located = null;
     this.spotT = 0;
   }
 
   /** Gegner, den die Spähdrohne des eigenen Teams gerade erfasst hat */
   spotted(f) {
     this.seen.set(f, { t: this.time, x: f.root.position.x, z: f.root.position.z });
+  }
+
+  /** Gegner irgendwo in diesem Kreis (grobe Ortung, duel.js), life: so lange zu sehen */
+  locate(x, z, r, life) {
+    this.located = { x, z, r, life, t: this.time };
+  }
+
+  /** ist gerade ein Gegner im Blick (oder durch einen Schuss verraten)? */
+  seesNow() {
+    for (const s of this.seen.values()) if (this.time - s.t < 0.5) return true;
+    return false;
   }
 
   // Weltkoordinaten -> Pixel: Norden (-z) ist oben, Westen links. Große Karten (Insel, MAP.radarSpan:
@@ -377,6 +389,7 @@ export class Radar {
       this._zones(c, m);
       this._bomb(c, m);
       this._banana(c, m);
+      this._locate(c);
       this._players(c, m);
       this._pings(c);
     } else {
@@ -402,6 +415,31 @@ export class Radar {
       c.fill();
       c.lineWidth = 1.5;
       c.strokeStyle = 'rgba(255, 60, 40, 0.95)';
+      c.stroke();
+    }
+  }
+
+  // grobe Ortung: Kreis, in den eine Welle hineinläuft, danach verblasst er langsam
+  _locate(c) {
+    const o = this.located;
+    if (!o) return;
+    const age = this.time - o.t;
+    if (age > o.life + 0.3) {
+      this.located = null;
+      return;
+    }
+    const x = this._sx(o.x), y = this._sy(o.z), r = Math.max(7, o.r * this.k);
+    const a = 1 - 0.55 * Math.min(1, age / o.life);
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fillStyle = `rgba(255, 70, 50, ${(0.34 * a).toFixed(2)})`;
+    c.fill();
+    c.lineWidth = 2 * this.u;
+    c.strokeStyle = `rgba(255, 96, 74, ${a.toFixed(2)})`;
+    c.stroke();
+    if (age < 0.7) {
+      c.beginPath();
+      c.arc(x, y, r * (1 + 2.2 * (1 - age / 0.7)), 0, Math.PI * 2);
       c.stroke();
     }
   }

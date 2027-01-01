@@ -34,7 +34,7 @@ export class TouchControls {
 
     this.el = {
       move: $('t-move'), look: $('t-look'), base: $('t-stick'), knob: $('t-knob'),
-      use: $('t-use'), special: $('t-special'), specialIcon: $('t-special-icon'), buy: $('t-buy'), chat: $('t-chat'), ping: $('t-ping'),
+      use: $('t-use'), special: $('t-special'), specialIcon: $('t-special-icon'), buy: $('t-buy'), ready: $('t-ready'), chat: $('t-chat'), ping: $('t-ping'),
       crouch: $('t-crouch'), slots: $('t-slots'), rotate: $('rotate-hint'),
     };
     this._bind();
@@ -342,6 +342,7 @@ export class TouchControls {
       this.el.use.textContent = useLabel;
     }
     this._toggle(this.el.buy, m.canBuy);
+    this._toggle(this.el.ready, !!m.canReady);
     this._toggle(this.el.chat, g.mode === 'duel');
     // Markieren gibt es im Team-Spiel und als eigenes Ziel im Battle Royale (Stelle in der Bildmitte)
     this._toggle(this.el.ping, (!!m.teamMode || !!m.royale) && !m.spectator);

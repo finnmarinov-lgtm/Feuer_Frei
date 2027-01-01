@@ -60,6 +60,11 @@ export const DUEL = {
   freezeTime: 12,
   firstFreezeTime: 15,
   buyWindow: 20,
+  // gegen die KI: „Bereit“ kürzt die Kaufzeit auf so viele Sekunden (der kurze Countdown bleibt)
+  readyTime: 3,
+  // gegen die KI: so lange ohne Gegner gesucht, dann grobe Ortung auf dem Radar: nach after Sekunden, danach alle every,
+  // höchstens off Meter daneben (der Kreis ist radius groß, der Gegner steht also immer darin)
+  locate: { after: 6, every: 4, off: 7, radius: 8 },
   roundTimeBase: 60,
   roundTimePerLife: 30,
   roundEndTime: 5,

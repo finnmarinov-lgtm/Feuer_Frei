@@ -11,12 +11,13 @@ import { angaben, geld, t } from '../i18n.js';
 
 // Geräusche um das Fadenkreuz (hud.sound): Reichweite in Metern und wie lange ein Zeichen steht (Sekunden).
 // Schritte hört man nur aus der Nähe, Schüsse und Explosionen weit.
-const SOUND_MARKS = { shot: { range: 150, life: 1.4 }, step: { range: 22, life: 0.7 }, boom: { range: 220, life: 2 } };
-// eigene Zeichen (viewBox 24 x 24): Patrone, zwei Schuhabdrücke, Explosionsstern
+const SOUND_MARKS = { shot: { range: 150, life: 1.4 }, step: { range: 22, life: 0.7 }, boom: { range: 220, life: 2 }, radar: { range: 400, life: 2.2 } };
+// eigene Zeichen (viewBox 24 x 24): Patrone, zwei Schuhabdrücke, Explosionsstern, Ring mit Punkt (grobe Ortung)
 const SOUND_ICONS = {
   shot: 'M12 1.5c1.4 0 2.8 2.4 2.8 5.6V9H9.2V7.1C9.2 3.9 10.6 1.5 12 1.5zM9.2 10.2h5.6v9.6H9.2zM8.6 21h6.8v1.8H8.6z',
   step: 'M8 9.5c1.8 0 2.9 1.9 2.9 4.3 0 2.3-1 4-2.7 4S5.3 16.3 5.3 14c0-2.5.9-4.5 2.7-4.5zM6.4 19h3.4v3H6.4zM16 2c1.8 0 2.9 1.9 2.9 4.3 0 2.3-1 4-2.7 4s-2.9-1.5-2.9-3.8C13.3 4 14.2 2 16 2zM14.4 11.5h3.4v3h-3.4z',
   boom: 'M12 2L13.7 7.8 19.1 4.9 16.2 10.3 22 12 16.2 13.7 19.1 19.1 13.7 16.2 12 22 10.3 16.2 4.9 19.1 7.8 13.7 2 12 7.8 10.3 4.9 4.9 10.3 7.8z',
+  radar: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2.6a7.4 7.4 0 1 1 0 14.8 7.4 7.4 0 0 1 0-14.8zM12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z',
 };
 const _fwd = new THREE.Vector3();
 const TARGET_NAME = Object.fromEntries(LOCKER.map((l) => [l.id, l.name]));
@@ -81,7 +82,7 @@ export class Hud {
       usebar: $('usebar'), usebarLabel: $('usebar-label'), usebarFill: $('usebar-fill'), useprompt: $('useprompt'),
       waypoint: $('waypoint'), waypointText: $('waypoint-text'), bombBadge: $('bomb-badge'),
       special: $('special'), specialList: $('special-list'), specialHint: $('special-hint'),
-      streakMenu: $('streak-menu'), scanned: $('scanned'), nukeWarn: $('nuke-warn'),
+      streakMenu: $('streak-menu'), scanned: $('scanned'), located: $('located'), readyHint: $('ready-hint'), nukeWarn: $('nuke-warn'),
       flight: $('flight-hud'), flNose: $('fl-nose'), flAim: $('fl-aim'), flGoal: $('fl-goal'), flGoalText: $('fl-goal-text'),
       flState: $('fl-state'), flSpeed: $('fl-speed'), flAlt: $('fl-alt'), flHp: $('fl-hp'), flTime: $('fl-time'), flHint: $('fl-hint'), flSight: $('fl-sight'),
       heli: $('heli-hud'), hcCross: $('hc-cross'), hcState: $('hc-state'), hcSpeed: $('hc-speed'), hcAlt: $('hc-alt'),
@@ -129,7 +130,7 @@ export class Hud {
     this.planes = new Map();
     // Kampfhubschrauber ebenso
     this.helis = new Map();
-    this.scanT = 0;
+    this.scanT = this.locateT = 0;
     this.roundEndT = 0;
     this.cineOn = false;
     this.refreshKeys();
@@ -166,6 +167,7 @@ export class Hud {
     const input = this.g.input;
     const key = (a) => escapeHtml(input.label(a));
     this.el.buyhint.querySelector('kbd').textContent = input.label('buy');
+    this.el.readyHint.querySelector('kbd').textContent = input.label('ready');
     this.el.special.querySelector('kbd').textContent = input.label('special');
     this.el.chatMenu.innerHTML = '<div class="head">Schnellnachricht</div>' +
       QUICK_CHAT.map((t, i) => `<div data-chat="${i}"><kbd>${key('slot' + (i + 1))}</kbd>${escapeHtml(t)}</div>`).join('');
@@ -449,7 +451,7 @@ export class Hud {
     this.helis.clear();
     this.toggleStreaks(false);
     this.el.scanned.hidden = true;
-    this.scanT = 0;
+    this.scanT = this.locateT = 0;
     this.roundEndT = 0;
     this.flight(null);
     this.cine(false);
@@ -487,6 +489,12 @@ export class Hud {
   scanned() {
     this.scanT = 1.3;
     this.g.audio.play('scanned');
+  }
+
+  /** grobe Ortung des Gegners: Richtung am Fadenkreuz, beim ersten Mal auch als Text */
+  located(pos, first) {
+    this.sound('radar', pos);
+    if (first) this.locateT = 2.2;
   }
 
   /** Gegner (oder Klappziel), den die eigene Spähdrohne gerade gesehen hat: Zeichen an der Stelle */
@@ -1465,6 +1473,7 @@ export class Hud {
     const canBuy = m.canBuy;
     const hideHint = !canBuy || g.buyMenu.open;
     if (el.buyhint.hidden !== hideHint) el.buyhint.hidden = hideHint;
+    this._show(el.readyHint, !!m.canReady && !g.buyMenu.open);
     if (canBuy) this._text(el.buyhintTime, Number.isFinite(m.buyTimeLeft) ? `noch ${Math.ceil(m.buyTimeLeft)} s` : 'jederzeit, alles gratis');
 
     // Fadenkreuz spreizt sich mit der echten Streuung
@@ -1555,6 +1564,8 @@ export class Hud {
     }
     if (this.scanT > 0) this.scanT -= dt;
     this._show(el.scanned, this.scanT > 0);
+    if (this.locateT > 0) this.locateT -= dt;
+    this._show(el.located, this.locateT > 0 && this.scanT <= 0);
     // Atombombe fällt: wer noch am Boden ist, sieht die Sekunden bis zum Einschlag
     const left = g.nuke.left;
     this._show(el.nukeWarn, left > 0 && !(g.aerial && !g.heli.flying));

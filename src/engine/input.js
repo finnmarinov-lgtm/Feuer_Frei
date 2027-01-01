@@ -21,6 +21,7 @@ export const ACTIONS = [
   { id: 'slot6', label: 'Raketenwerfer · 6. Schnellnachricht (bei offener Liste)', keys: ['Digit6'] },
   { id: 'lastWeapon', label: 'Letzte Waffe', keys: ['KeyQ'] },
   { id: 'buy', label: 'Kaufmenü (im Spawn, in der Kaufzeit)', keys: ['KeyB'] },
+  { id: 'ready', label: 'Bereit: Runde sofort starten (gegen KI)', keys: ['Enter'] },
   { id: 'use', label: 'Bombe legen / entschärfen (halten)', keys: ['KeyE'] },
   { id: 'special', label: 'Abschussserie (Drohne, Luftschlag, Atombombe)', keys: ['KeyX'] },
   { id: 'inspect', label: 'Waffe begutachten · im Hubschrauber: Flares', keys: ['KeyF'] },

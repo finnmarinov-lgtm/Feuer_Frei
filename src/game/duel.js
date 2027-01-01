@@ -368,6 +368,7 @@ export class Duel extends Match {
     g.hud.onWeaponChange();
     g.hud.onMoney(0);
     this.lastBeep = Math.ceil(this.timer);
+    this.searchT = 0;
   }
 
   _goLive() {
@@ -696,6 +697,45 @@ export class Duel extends Match {
     }
   }
 
+  /** Kaufzeit abkürzen: nur gegen die KI, im Netz müssten alle fertig sein */
+  get canReady() {
+    return this.phase === 'freeze' && !this.online && !this.royale && this.timer > DUEL.readyTime;
+  }
+
+  ready() {
+    if (!this.canReady) return;
+    this.timer = DUEL.readyTime;
+    this.g.hud.message('Gleich geht’s los', '', 1.2);
+  }
+
+  /**
+   * Gegen die KI im Kampf: Wer den Gegner lange nicht findet (im Hafen suchte man oft 15 bis 50 Sekunden), bekommt eine
+   * grobe Ortung: ein Kreis auf dem Radar und die Richtung am Fadenkreuz. Wer ihn sieht, braucht sie nicht: Die Wartezeit läuft
+   * dann zügig zurück (ein kurzes Aufblitzen setzt sie nicht gleich auf null). Nach einem Abschuss zählt sie schon weiter,
+   * während der Gegner auf den Wiedereinstieg wartet.
+   */
+  _tickLocate(dt) {
+    const g = this.g;
+    if (this.online || this.royale || this.bombMode) return;
+    const radar = g.hud.radar;
+    const L = DUEL.locate;
+    const f = g.foes.find((x) => x.alive && !x.hidden && !x.pilot);
+    this.searchT ||= 0;
+    if (!g.player.alive || g.airborne || g.settings.radar === false) this.searchT = 0;
+    else if (f && radar.seesNow()) this.searchT = Math.max(0, this.searchT - 3 * dt);
+    else if (!f) this.searchT = Math.min(L.after - 2.5, this.searchT + dt);
+    else this.searchT += dt;
+    if (!f || this.searchT === 0 || radar.seesNow()) radar.located = null;
+    if (this.searchT === 0) this.located = false;
+    if (!f || this.searchT < L.after) return;
+    this.searchT = L.after - L.every;
+    const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * L.off;
+    const x = f.root.position.x + Math.cos(a) * r, z = f.root.position.z + Math.sin(a) * r;
+    radar.locate(x, z, L.radius, L.every);
+    g.hud.located({ x, z }, !this.located);
+    this.located = true;
+  }
+
   tick(dt) {
     const g = this.g;
     this._tickConnection(dt);
@@ -730,6 +770,7 @@ export class Duel extends Match {
       this.timer = Math.max(0, this.timer - dt);
       this.buyTimer -= dt;
       this._tickRespawn(dt);
+      this._tickLocate(dt);
       if (this.bombMode) this._tickBomb(dt);
       this._tickBanana(dt);
       // liegt die Bombe, zählt nur noch ihre Zeit

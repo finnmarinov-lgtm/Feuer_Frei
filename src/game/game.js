@@ -1057,6 +1057,11 @@ export class Game {
         if (this.buyMenu.open) this.closeBuyMenu();
         else this.openBuyMenu();
       }
+      // gegen die KI: fertig mit Kaufen, die Runde kann losgehen
+      if (input.consume('ready') && this.match.canReady) {
+        this.closeBuyMenu();
+        this.match.ready();
+      }
       // Kaufmenü zu, sobald Kaufen nicht mehr geht (Kaufzeit vorbei, tot): Sonst stand man wehrlos
       // davor, am Handy sogar ganz ohne Touch-Knöpfe (Testlauf 07.11.2026)
       if (this.buyMenu.open && (!this.match.canBuy || !this.player.alive)) this.closeBuyMenu();

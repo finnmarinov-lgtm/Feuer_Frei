@@ -256,7 +256,9 @@ body.radar.royale #tasks-hud { top: calc(202px * var(--g)); }
 /* Gefahr: Einschlag, Spähdrohne, außerhalb der Zone */
 #nuke-warn { position: absolute; left: 50%; top: calc(50% + 94px * var(--g)); transform: translateX(-50%); display: flex; align-items: baseline; gap: calc(14px * var(--g)); font-size: calc(27px * var(--g)); font-weight: 700; white-space: nowrap; text-shadow: var(--saum-gross); }
 #nuke-warn b { min-width: 0.6em; font-size: calc(67px * var(--g)); line-height: 0.86; color: var(--hud-rot); font-variant-numeric: tabular-nums; }
-#scanned, #zone-warn { position: absolute; left: 50%; top: calc(122px * var(--g)); transform: translateX(-50%); font-size: calc(24px * var(--g)); font-weight: 700; line-height: 1.1; color: var(--hud-rot); white-space: nowrap; }
+#scanned, #zone-warn, #located, #ready-hint { position: absolute; left: 50%; top: calc(122px * var(--g)); transform: translateX(-50%); font-size: calc(24px * var(--g)); font-weight: 700; line-height: 1.1; color: var(--hud-rot); white-space: nowrap; }
+#located { color: #fff; text-shadow: var(--saum-gross); }
+#ready-hint { color: #fff; font-size: calc(18px * var(--g)); font-weight: 600; }
 #scanned { animation: blink 0.45s infinite alternate; }
 @keyframes blink { from { opacity: 1; } to { opacity: 0.3; } }
 /* eigener Abschuss: Name und Medaillen unter dem Fadenkreuz (hud.killNote, game/medaillen.js) */
@@ -455,6 +457,8 @@ body.cine #round-end { top: auto; bottom: 11vh; }
 .buy-money { font-size: calc(30px * var(--g)); font-weight: 700; line-height: 1; color: var(--gut); font-variant-numeric: tabular-nums; }
 .buy-time { flex: 1; font-size: calc(16px * var(--g)); color: var(--matt); font-variant-numeric: tabular-nums; }
 .buy-head .close { align-self: center; width: calc(44px * var(--g)); height: calc(44px * var(--g)); padding: 0; border: 0; border-radius: 4px; background: var(--blau-hell); color: #fff; font-size: calc(17px * var(--g)); cursor: pointer; }
+.buy-head .ready { align-self: center; height: calc(44px * var(--g)); padding: 0 calc(22px * var(--g)); border: 0; border-radius: 4px; background: var(--orange); color: var(--tief); font: 700 calc(18px * var(--g))/1 var(--schrift); cursor: pointer; }
+.buy-head .ready[hidden] { display: none; }
 .buy-head .close:hover { background: var(--blau-heller); }
 /* Gruppen nebeneinander, jede so breit wie ihre Waren: Reihen aus vier, fünf und sechs Bildern */
 .buy-grid { display: flex; flex-wrap: wrap; gap: calc(10px * var(--g)) calc(22px * var(--g)); }
@@ -466,6 +470,9 @@ body.cine #round-end { top: auto; bottom: 11vh; }
 .buy-item .shop { padding: calc(3px * var(--g)) 0; }
 .buy-item :is(.n, .p) { font-size: calc(16px * var(--g)); font-weight: 700; line-height: 1.3; }
 .buy-item .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lang .buy-item { grid-template-rows: auto auto auto auto 1fr; }
+.lang .buy-item :is(.n, .p) { grid-column: 1 / -1; letter-spacing: -0.01em; }
+.lang .buy-item .p { color: var(--matt); }
 .buy-item .p { font-variant-numeric: tabular-nums; }
 .buy-item :is(.t, .stat, .why) { grid-column: 1 / -1; }
 .buy-item :is(.t, .stat) { color: var(--matt); }
@@ -473,7 +480,7 @@ body.cine #round-end { top: auto; bottom: 11vh; }
 .buy-item .stat:empty { display: none; }
 .buy-item .why { font-weight: 600; color: var(--warnung); }
 .buy-item:hover, .buy-item:focus-visible { background: var(--blau-heller); outline: 0; }
-.buy-item:focus-visible, #buymenu .close:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px #fff; }
+.buy-item:focus-visible, #buymenu .close:focus-visible, #buymenu .ready:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px #fff; }
 /* gekauft: der orange Haken aus den Menüs */
 .buy-item.owned::before { content: '✓'; position: absolute; right: 0; top: 0; display: grid; place-items: center; width: calc(26px * var(--g)); height: calc(23px * var(--g)); border-radius: 0 4px 0 0; background: var(--orange); color: var(--tief); font-size: calc(14px * var(--g)); font-weight: 700; line-height: 1; clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%); }
 .buy-item.owned .why { color: #fff; }
@@ -518,6 +525,7 @@ body.heli .t-flare { display: grid; }
 .t-special.on { background: #fff; color: var(--tief); }
 .t-use { right: 118px; bottom: 196px; width: auto; height: 48px; padding: 0 20px; border: 0; border-radius: 4px; background: var(--orange); color: var(--tief); font-size: 18px; }
 .t-use.on { background: #fff; }
+.t-ready { left: 108px; top: 104px; width: auto; height: 40px; padding: 0 16px; border: 0; border-radius: 4px; background: var(--orange); color: var(--tief); font-size: 17px; }
 .t-buy { left: 14px; top: 104px; width: auto; height: 40px; padding: 0 16px; border: 0; border-radius: 4px; background: var(--blau); font-size: 17px; }
 .t-chat { left: 14px; top: 152px; width: 42px; height: 42px; }
 .t-pause { right: 10px; top: 8px; width: 42px; height: 42px; }
@@ -573,11 +581,13 @@ body.touch #streak-menu svg { stroke-width: 0; }
 /* Rundenmeldungen unter der Anzeigetafel; die Aufgaben darunter so lange ausblenden */
 body.touch :is(#center-msg, #round-end) { top: 92px; transform: translateX(-50%) scale(0.62); transform-origin: top center; }
 body.touch #round-end.gross { top: 24%; transform: translateX(-50%); }
-body.touch:has(#center-msg.show, #round-end:not([hidden]), #scanned:not([hidden]), #zone-warn:not([hidden])) #tasks-hud { visibility: hidden; }
+body.touch:has(#center-msg.show, #round-end:not([hidden]), #scanned:not([hidden]), #located:not([hidden]), #zone-warn:not([hidden])) #tasks-hud { visibility: hidden; }
 body.touch #task-toast { top: 88px; transform: scale(0.75); transform-origin: top center; }
 body.touch:has(#task-toast:not([hidden])) :is(#center-msg, #round-end) { top: 134px; }
 body.touch #nuke-warn { top: calc(50% + 24px); transform: translateX(-50%) scale(0.5); transform-origin: top center; }
-body.touch :is(#scanned, #zone-warn) { top: 88px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
+body.touch #ready-hint { display: none; }
+body.touch .nur-maus, body:not(.touch) .nur-touch { display: none; }
+body.touch :is(#scanned, #zone-warn, #located) { top: 88px; transform: translateX(-50%) scale(0.72); transform-origin: top center; }
 body.touch :is(#protect, #useprompt, #usebar, #special-hint) { bottom: 100px; transform: translateX(-50%) scale(0.78); transform-origin: bottom center; }
 body.touch #protect { bottom: 134px; }
 body.touch #spectate { bottom: 12vh; transform: translateX(-50%) scale(0.72); transform-origin: bottom center; }
