@@ -14,14 +14,19 @@ const SETS = {
 };
 /** Dateiname einer Fassung (1 bis SETS[set]) */
 const fileOf = (set, i) => (SETS[set] === 1 ? set : `${set}-${i}`);
-const SAMPLES = [
-  'atom-alarm', 'atom-anlauf', 'atom-knall', 'nachladen',
-  'pistole-magazin-raus', 'pistole-magazin-rein', 'pistole-verschluss',
-  ...Object.entries(SETS).flatMap(([set, n]) => Array.from({ length: n }, (_, i) => fileOf(set, i + 1))),
-  // Schleifen; die Umgebung der Karten kommt erst, wenn man dort spielt (siehe ambience)
+// Reihenfolge beim Laden: erst das Menü, dann von jedem Geräusch eine Fassung (danach klingt schon alles nach Aufnahme),
+// dann Nachladen, Schleifen und Atombombe, zuletzt die übrigen Fassungen. Auf schwachen Rechnern dauert das einige Sekunden
+const MENUE = ['menue-klick', 'menue-zurueck', 'muenzeRein', 'muenzenFertig'];
+const SAMPLES = [...new Set([
+  ...MENUE.map((n) => fileOf(n, 1)),
+  ...Object.keys(SETS).map((n) => fileOf(n, 1)),
+  'nachladen', 'pistole-magazin-raus', 'pistole-magazin-rein', 'pistole-verschluss',
+  // die Umgebung der Karten kommt erst, wenn man dort spielt (siehe ambience)
   ...Object.keys(SCHLEIFE).filter((n) => !n.startsWith('umgebung')),
-];
-// so viele Dateien laden gleichzeitig: die wichtigen stehen in SAMPLES vorn
+  'atom-alarm', 'atom-anlauf', 'atom-knall',
+  ...Object.entries(SETS).flatMap(([set, n]) => Array.from({ length: n }, (_, i) => fileOf(set, i + 1))),
+])];
+// so viele Dateien laden gleichzeitig
 const LOADERS = 6;
 // Atombombe: alles aus EINER Aufnahme (Finn, 26.12.2026: „nur einen nehmen, am besten den, den ich dir geschickt habe“).
 // atom-alarm.mp3 ist ihre Sirene: dreht hoch, hält, läuft aus, dreht wieder hoch; ALARM_LOOP (Sekunden) wiederholt sich
