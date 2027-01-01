@@ -438,6 +438,8 @@ export class Hud {
     this.el.tags.innerHTML = '';
     this.tags.clear();
     this.el.pings.innerHTML = '';
+    // das Zielkästchen hing mit in dieser Ebene: beim nächsten Aufschalten neu anlegen (sonst fehlt es ab der zweiten Partie)
+    this.lockEl = null;
     this.pings.clear();
     this.spots.clear();
     this.planes.clear();
