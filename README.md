@@ -717,6 +717,25 @@ Finns Wunsch vom 25.12.2026: Grafik überall so gut wie möglich, vor allem Bäu
 
 Fünf Explosionen mit Rauch zugleich kosten je nach Stufe 1,5 bis 2,5 ms statt 1,9 bis 2,9 ms. Auf einer RTX 4060 brauchte Hoch 2,8 bis 4,8 ms, Ultra 7,4 bis 11,2 ms (Insel am meisten; ob Ultra dort dauerhaft über 100 Bilder schafft, ist noch nicht ungestört gemessen). Zu laden sind 28,4 statt 25,5 MB.
 
+### Hände und Waffen in der Ich-Ansicht (seit 01.01.2027)
+
+Finns Wunsch: bessere Hände in der Ich-Ansicht und echtere Waffen, zuerst die Raketenwerfer. Zielen, Schaden, Nachladen und Netz-Protokoll sind unverändert.
+
+- **Hände:** Statt Klötzen eine Hand im Einsatzhandschuh mit fünf einzelnen Fingern, Knöchelschutz, Nähten und Klettverschluss, dazu ein Ärmel mit Falten (er trägt weiter den Spieler-Skin). `blender/hand.py` baut Form und Haut (`haende.glb`), `blender/griffe.py` legt die Finger an jede Waffe an und schreibt die Winkel nach `src/weapons/griffe.js`. Das Spiel rechnet daraus beim Laden feste Netze (`src/weapons/haende.js`), beim Spielen kostet das nichts. Ändert sich die Form einer Waffe, `griffe.py` für sie neu laufen lassen: `blender --background --python blender/griffe.py -- wolf`.
+- **Nashorn und Habicht** sind neu nach RPG-7 und FIM-92 gebaut, mit gemalter Haut (`blender/werfer.py`, `waffen_bau.py`, `waffen_haut.py`). Die Rakete im Flug ist dieselbe wie im Rohr.
+- **Wolf, Luchs und Keiler** haben nach AKM, M4 und Remington 870 gerundete Gehäuse, Nieten, Hebel, Auswurffenster und geformte Schäfte bekommen (`blender/waffen_fein.py`).
+- **Zwei Fassungen:** Teile mit der Endung `Fein` sieht nur der Schütze selbst (ab Mittel), Teile mit `Grob` alle anderen, dazu Niedrig und Sehr niedrig (`src/weapons/fassung.js`). Neue Teile dürfen nicht mit `Hand`, `Wrist` oder `Sleeve` anfangen.
+
+| Ich-Ansicht | Zeichenaufrufe | Dreiecke ab Mittel | Dreiecke Niedrig |
+|---|---|---|---|
+| Nashorn | 16 → 7 | 10.068 → 28.998 | 10.068 → 5.192 |
+| Habicht | 14 → 7 | 7.068 → 27.278 | 7.068 → 4.816 |
+| Wolf | 9 → 9 | 6.068 → 22.970 | 6.068 → 5.844 |
+| Luchs | 13 → 13 | 6.542 → 21.524 | 6.542 → 6.318 |
+| Keiler | 14 → 13 | 6.236 → 21.302 | 6.236 → 6.012 |
+
+Bei den übrigen Waffen kommen ab Mittel nur die Hände dazu (rund 5.000 Dreiecke je Arm). Zu laden sind rund 2 MB mehr. Bilder pro Sekunde sind nicht gemessen.
+
 ### Umgebung, Wasser und Licht (seit 22.12.2026)
 
 - **Rundblick** (`src/world/panorama.js`): Berge, Orte, Wälder und Inseln sieht man jetzt auch vom Boden aus. Die Landschaft wird beim Laden der Karte einmal in alle vier Richtungen aufgenommen, und der Himmel zeigt diese Aufnahme. Beim Spielen kostet das nur einen Blick in eine weitere Textur. Beim Laufen verschiebt sich der Hintergrund mit. Was näher als 95 m steht (Häuser, Palmen hinter den Mauern), ist echt gebaut (`landscape.js`, Gruppe `near`).
