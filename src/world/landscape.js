@@ -6,7 +6,7 @@ import { paintLand, PAINT } from './landpaint.js';
 import { CLOSE } from './panorama.js';
 import { SNOW, SNOW_COLOR } from './shade.js';
 import { baumTextur, baumVorlagen } from './baumvorlagen.js';
-import { autoNetz, bodenOrt, bodenTextur, BUESCHE, felsGruppe, mastNetz, umlandPlan } from './umland.js';
+import { autoNetz, bodenOrt, bodenTextur, BUESCHE, buschNetz, FELSEN, felsGruppe, mastNetz, umlandPlan } from './umland.js';
 
 // Umgebung rund um die Karte, wie man sie aus dem Bomber und aus der Ferne sieht: Gelände bis zu den
 // Bergen am Horizont, Orte mit Straßenraster, Felder, Haine, Wälder, Wadis oder ein Fluss, Flugplatz oder
@@ -30,7 +30,8 @@ const MOUNT0 = 820;
 const MOUNT1 = 1300;
 // fein gemalter Ausschnitt des Luftbilds rund um die Karte (halbe Breite in Metern, Bildpunkte)
 const NAHBILD = { half: 360, size: 2048 };
-// Gestrüpp im Boden
+// blanke Erde und trockenes Gras; Gestrüpp im Boden
+const ERDFARBE = { wueste: [0.42, 0.285, 0.175], gruen: [0.25, 0.235, 0.105], kueste: [0.37, 0.305, 0.18] };
 const BUSCHFARBE = { wueste: [0.105, 0.098, 0.045], gruen: [0.045, 0.062, 0.022], kueste: [0.05, 0.066, 0.028] };
 // Täler: flacher Grund beiderseits der Mitte, dann steigen die Hänge über diese Breite an (Meter)
 const VALE = { road: [ROAD / 2 + 14, 95], bed: [22, 115] };
@@ -83,6 +84,7 @@ uniform sampler2D uRelief;
 uniform float uReliefDa;
 uniform vec4 uOverRect;
 uniform vec3 uBusch;
+uniform vec3 uErde;
 uniform float uSnow;
 varying vec3 vBase;
 varying vec3 vLight;
@@ -108,12 +110,14 @@ void main() {
   float dicht = clamp(vOrt.y * 0.85 + (g1.r - 0.6) * 1.5, 0.0, 1.0) * (1.0 - smoothstep(0.3, 0.8, paint));
   float busch = smoothstep(1.02 - 0.72 * dicht, 1.2 - 0.72 * dicht, g0.g) + 0.6 * smoothstep(1.0 - 0.6 * dicht, 1.25 - 0.6 * dicht, g1.g);
   busch = min(1.0, busch) * (1.0 - smoothstep(0.3, 0.5, steep));
+  // magere Stellen: trockenes Gras und blanke Erde
+  vec3 grund = mix(vBase, uErde * (0.8 + 0.5 * g1.g), smoothstep(0.1, 0.9, 0.3 - 0.6 * vOrt.x + 2.6 * (g1.r - 0.6) + 1.3 * (g0.r - 0.6)) * (1.0 - smoothstep(0.1, 0.3, steep)) * 0.8);
   // Felder und Wege etwas gedeckter als gemalt (sonst leuchten sie in der Sonne)
   float grau = dot(over.rgb, vec3(0.25, 0.65, 0.1));
-  vec3 albedo = mix(vBase, mix(vec3(1.06, 1.0, 0.86) * grau, over.rgb, 0.7) * 1.55, paint) * grain;
+  vec3 albedo = mix(grund, mix(vec3(1.06, 1.0, 0.86) * grau, over.rgb, 0.7) * 1.55, paint) * grain;
   // im Winter ist, was herausschaut, feuchte Erde und welkes Gras
   albedo = mix(albedo, uBusch * (0.55 + 0.8 * g2.r), busch * 0.85) * mix(vec3(1.0), vec3(0.56, 0.53, 0.53), uSnow);
-  float licht = 1.0 + (g0.b - 0.5) * mix(0.34, 0.8, uSnow) + (g2.b - 0.5) * 0.45;
+  float licht = 1.0 + (g0.b - 0.5) * mix(0.2, 0.8, uSnow) + (g2.b - 0.5) * 0.4;
   float absatz = 0.0;
   if (steep > 0.12) {
     // Fels: Schichten und Fugen auf der Wand abgebildet statt von oben (dort gezogen)
@@ -485,6 +489,7 @@ export class Landscape {
           uNah: { value: CLEAR },
           uNahR: { value: 0 },
           uBusch: { value: new THREE.Vector3(0.08, 0.08, 0.035) },
+          uErde: { value: new THREE.Vector3(0.3, 0.24, 0.13) },
           uRelief: { value: CLEAR },
           uReliefDa: { value: 0 },
           uOverRect: { value: new THREE.Vector4(-PAINT.half, -PAINT.half, 1 / (2 * PAINT.half), 1 / (2 * PAINT.half)) },
@@ -616,6 +621,7 @@ export class Landscape {
     this.plan = plan;
     Object.assign(plan, { umland: umlandPlan(kind, K, plan, api) });
     this.mats.land.uniforms.uBusch.value.fromArray(BUSCHFARBE[kind]);
+    this.mats.land.uniforms.uErde.value.fromArray(ERDFARBE[kind]);
     this.vales = new Vales([
       ...plan.roads.map((pts) => ({ pts, flat: VALE.road[0], side: VALE.road[1], deep: false })),
       ...plan.beds.map((b) => ({ pts: b.pts, flat: b.width / 2 + VALE.bed[0], side: VALE.bed[1], deep: true })),
@@ -1052,8 +1058,17 @@ export class Landscape {
       const loop = [[-tw, tw], [tw, tw], [tw, -tw], [-tw, -tw]];
       for (let i = 0; i < 4; i++) {
         const [pu, pv] = loop[i], [qu, qv] = loop[(i + 1) % 4];
-        const v = sp.tower / 3.4;
-        B.walls.poly([T(pu, 0, pv), T(qu, 0, qv), T(qu, sp.tower, qv), T(pu, sp.tower, pv)], sp.wall, m, [[0, 0], [1, 0], [1, v], [0, v]]);
+        S.poly([T(pu, 0, pv), T(qu, 0, qv), T(qu, sp.tower, qv), T(pu, sp.tower, pv)], sp.wall, m);
+        // Schallfenster unter dem Dach, darunter ein schmales Licht, Gesimse
+        const loch = (b, y0r, y1r, c, vor = 0.05) => {
+          const F = (k, y) => T(((pu + qu) / 2) * (1 + vor / tw) + ((qu - pu) / 2) * k, y, ((pv + qv) / 2) * (1 + vor / tw) + ((qv - pv) / 2) * k);
+          S.poly([F(-b, y0r), F(b, y0r), F(b, y1r), F(-b, y1r)], c, m);
+        };
+        const dunkel = [0.045, 0.05, 0.06], sims = sp.wall.map((x) => x * 0.72);
+        loch(0.3, sp.tower - 5.6, sp.tower - 1.8, dunkel);
+        loch(0.12, sp.tower * 0.5, sp.tower * 0.5 + 2, dunkel);
+        loch(1, sp.tower - 7, sp.tower - 6.5, sims, 0.08);
+        loch(1, sp.tower - 0.6, sp.tower, sims, 0.08);
         S.poly([T(pu, sp.tower, pv), T(qu, sp.tower, qv), T(0, sp.tower + 9, 0)], sp.roof.map((x) => x * 0.7), m);
       }
       const corners = loop.map(([u, v]) => [tx + u * c - v * s, tz + u * s + v * c]);
@@ -1115,7 +1130,7 @@ export class Landscape {
     const laub = (name, map) => this._mat(name, { map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, userData: { simple: { laub: 0.5 } } }, 'instance');
     // auf Blättern bleibt weniger Schnee liegen als auf Dächern: Kronen sind gepudert, nicht grau
     const duenn = (m) => {
-      m.uniforms.uSnow = { get value() { return SNOW.value * 0.15; } };
+      m.uniforms.uSnow = { get value() { return SNOW.value * 0.1; } };
       return m;
     };
     return (this.plantMats ||= {
@@ -1248,40 +1263,44 @@ export class Landscape {
       this.group.add(mesh);
       return mesh;
     };
-    // Felsen: fein ab Mittel, darunter ohne Geröll
+    // Felsen: fein ab Hoch; darunter zwei einfache Formen ohne Geröll und nur die nächsten (so viele Aufrufe und Dreiecke wie
+    // früher die runden Brocken)
     const ton = { wueste: [1.2, 0.97, 0.76], gruen: [0.9, 0.89, 0.84], kueste: [1, 0.93, 0.82] }[this.kind];
-    for (let art = 0; art < 4; art++) {
-      const teil = U.felsen.filter((f) => f.art === art);
-      const lage = (f) => {
-        p.set(f.x, this.meshY(f.x, f.z) - 0.35 * f.g, f.z);
-        q.setFromAxisAngle(up, f.rot);
-        s.set(f.g * f.q, f.g, f.g / f.q);
-        color.setRGB(ton[0] * f.ton, ton[1] * f.ton, ton[2] * f.ton);
-      };
-      add(felsGruppe(art, true), this.mats.fels, teil, 'Felsen grob', lage, 0, 1);
-      add(felsGruppe(art, false), this.mats.fels, teil, 'Felsen', lage, 2);
+    const stein = (f) => {
+      p.set(f.x, this.meshY(f.x, f.z) - 0.35 * f.g, f.z);
+      q.setFromAxisAngle(up, f.rot);
+      s.set(f.g * f.q, f.g, f.g / f.q);
+      color.setRGB(ton[0] * f.ton, ton[1] * f.ton, ton[2] * f.ton);
+    };
+    const nah = [...U.felsen].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+    for (const art of [0, 1]) {
+      const teil = nah.filter((f) => f.art % 2 === art);
+      add(felsGruppe(art ? 1 : 0, true), this.mats.fels, teil, 'Felsen grob', stein, 0, 2).userData.anzahl = FELSEN.map((n) => Math.min(teil.length, n >> 1));
     }
-    // Büsche: das Bild eines kleinen Baums, der Stamm steckt im Boden. Nach Nähe sortiert: schwache Rechner zeigen nur den Anfang
+    for (let art = 0; art < 4; art++) add(felsGruppe(art, false), this.mats.fels, U.felsen.filter((f) => f.art === art), 'Felsen', stein, 3);
+    // Büsche nach Nähe sortiert: schwache Rechner zeigen nur den Anfang, alle in einem Aufruf und jeden mit sechs statt 24 Dreiecken
     const { arten } = baumVorlagen(this.assets), fern = this._plantMats().fern;
     const formen = this.kind === 'gruen' ? arten.laub : [arten.olive[0], arten.laub[0]];
+    const lage = (b) => {
+      p.set(b.x, this.meshY(b.x, b.z) - 0.05, b.z);
+      q.setFromAxisAngle(up, b.rot);
+      s.set(b.w * 0.56, b.h * 0.86, b.w * 0.5);
+      const t = b.ton * 0.76;
+      color.setRGB(t * (1 + 0.16 * b.warm), t, t * (1 - 0.14 * b.warm));
+    };
+    add(buschNetz(formen[0].fern, true), fern, U.buesche.slice(0, BUESCHE[2]), 'Büsche grob', lage, 0, 2).userData.anzahl = BUESCHE.map((n) => Math.min(n, BUESCHE[2], U.buesche.length));
     formen.forEach((sorte, k) => {
-      const mesh = add(sorte.fern, fern, U.buesche.filter((_, i) => i % formen.length === k), 'Büsche', (b) => {
-        const w = b.w / sorte.breit, h = (b.h * 1.3) / sorte.hoehe;
-        p.set(b.x, this.meshY(b.x, b.z) - b.h * 0.34, b.z);
-        q.setFromAxisAngle(up, b.rot);
-        s.set(w, h, w);
-        const t = b.ton * (k ? 0.72 : 0.8);
-        color.setRGB(t * (1 + 0.16 * b.warm), t, t * (1 - 0.14 * b.warm));
-      });
-      mesh.userData.anzahl = BUESCHE.map((n) => Math.min(mesh.instanceMatrix.count, Math.floor(n / formen.length)));
+      const teil = U.buesche.filter((_, i) => i % formen.length === k);
+      add(buschNetz(sorte.fern, false), fern, teil, 'Büsche', lage, 3).userData.anzahl = BUESCHE.map((n) => Math.min(teil.length, Math.floor(n / formen.length)));
     });
-    const B = { solid: new Builder() };
-    for (const b of U.mauern) this._kasten(b, B.solid);
-    if (B.solid.pos.length) {
-      const o = new THREE.Mesh(B.solid.geometry(), this.mats.solid);
-      o.name = 'Mauern';
+    for (const [teil, ab] of [[U.mauern, 1], [U.hoefe, 2]]) {
+      const B = new Builder();
+      for (const b of teil) this._kasten(b, B);
+      if (!B.pos.length) continue;
+      const o = new THREE.Mesh(B.geometry(), this.mats.solid);
+      o.name = ab > 1 ? 'Hofmauern' : 'Feldmauern';
       o.frustumCulled = false;
-      o.userData.ab = 1;
+      o.userData.ab = ab;
       this.group.add(o);
     }
     const stell = (a) => {
@@ -1290,7 +1309,7 @@ export class Landscape {
       s.setScalar(1);
       color.setRGB(...a.c);
     };
-    if (U.autos.length) add(autoNetz(), this.mats.kleinteil, U.autos, 'Autos', stell, 1);
+    if (U.autos.length) add(autoNetz(), this.mats.kleinteil, U.autos, 'Autos', stell, 2);
     if (U.masten.length) add(mastNetz(), this.mats.kleinteil, U.masten, 'Masten', stell, 1);
   }
 

@@ -251,7 +251,7 @@ export function paintLand(P, kind, sun, api, ausschnitt = PAINT) {
     g.stroke();
     g.beginPath();
     g.lineWidth = 1.3;
-    for (const m of U.mauern) {
+    for (const m of [...U.mauern, ...U.hoefe]) {
       const c = Math.cos(m.yaw) * m.w * 0.5, s = Math.sin(m.yaw) * m.w * 0.5, h = (m.h - 1) * 0.5;
       g.moveTo(m.x - c + sx * h, m.z - s + sz * h);
       g.lineTo(m.x + c + sx * h, m.z + s + sz * h);

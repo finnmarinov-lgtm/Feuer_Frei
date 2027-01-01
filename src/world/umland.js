@@ -13,8 +13,9 @@ import { seeded } from './zufall.js';
 
 export const HOCH = 8;
 
-// so viele Büsche zeigt jede Grafikstufe (die nächsten zuerst)
+// so viele Büsche und Felsgruppen zeigt jede Grafikstufe (die nächsten zuerst)
 export const BUESCHE = [450, 900, 2200, 4200, 6000];
+export const FELSEN = [110, 140, 240, 1e4, 1e4];
 
 // ---------- Körnung des Bodens ----------
 
@@ -46,14 +47,15 @@ export function bodenTextur(sun) {
   const w1 = r(9, 22), w2 = r(26, 64), w3 = r(60, 150);
   const busch = new Float32Array(N), wehe = new Float32Array(N);
   for (let i = 0; i < N; i++) wehe[i] = 1.5 * (1 - Math.abs(w1[i] * 2 - 1)) + 0.6 * w2[i] + 0.3 * w3[i] + 0.35 * a2[i];
-  for (let k = 0; k < 1500; k++) {
+  for (let k = 0; k < 2600; k++) {
     const cx = rand() * n, cy = rand() * n, dicht = a1[(Math.floor(cy) % n) * n + (Math.floor(cx) % n)];
     if (rand() > dicht * 1.5 - 0.2) continue;
-    const R = 2 + rand() * rand() * 9, hoch = 0.45 + 0.55 * rand(), e = Math.ceil(R * 1.4);
+    const R = 1.6 + rand() ** 3 * 6, hoch = 0.45 + 0.55 * rand(), e = Math.ceil(R * 1.5), q = rand() * 3;
     for (let y = -e; y <= e; y++) {
       for (let x = -e; x <= e; x++) {
         const i = ((Math.floor(cy) + y + n) % n) * n + ((Math.floor(cx) + x + n) % n);
-        const d = Math.hypot(x, y) / (R * (0.7 + 0.6 * a3[i]));
+        // unrund und zerzaust
+        const d = Math.hypot(x, y) / (R * (0.45 + 0.6 * a3[i] + 0.5 * a4[i] + 0.16 * Math.sin(3 * Math.atan2(y, x) + q * 2)));
         if (d < 1) busch[i] = Math.max(busch[i], hoch * (1 - d * d * d));
       }
     }
@@ -129,7 +131,7 @@ const KASTEN = (w, h, d) => {
 /**
  * Felsgruppe wie an trockenen Berghängen: Bänke aus gekipptem Kalk, auseinandergebrochene Blöcke und Geröll davor. Maße in
  * Metern, Fuß auf y = 0. art 0 Felsbank, 1 Blockhaufen, 2 Grat aus stehenden Platten, 3 ein großer Block mit Geröll.
- * grob: ohne Geröll und mit weniger Kanten (Sehr niedrig und Niedrig).
+ * grob: weniger Blöcke mit weniger Kanten, ohne Geröll (bis Mittel).
  */
 export function felsGruppe(art, grob) {
   const rand = seeded(913 + art * 77), zw = (a, b) => a + rand() * (b - a);
@@ -137,8 +139,9 @@ export function felsGruppe(art, grob) {
   // ein Block: Kasten mit abgeschlagenen Ecken, gekippt und gedreht
   const block = (x, y, z, w, h, d, { kipp = 0, quer = 0, dreh = zw(0, 6.3), kanten = 6, hell = 1 } = {}) => {
     let f = KASTEN(w, h, d);
+    if (grob) kanten = 3;
     for (let k = 0; k < kanten; k++) {
-      const a = (k / kanten) * Math.PI * 2 + zw(0, 0.9), ny = k % 2 ? zw(0.35, 1) : zw(-0.25, 0.35), q = Math.hypot(1, ny);
+      const a = (k / kanten) * Math.PI * 2 + zw(0, 0.9), ny = k % 2 ? zw(0.35, 1) : zw(-0.05, 0.4), q = Math.hypot(1, ny);
       const n = [Math.cos(a) / q, ny / q, Math.sin(a) / q];
       const reich = Math.abs(n[0]) * w / 2 + Math.abs(n[1]) * h / 2 + Math.abs(n[2]) * d / 2;
       f = kappen(f, n, reich * zw(0.62, 0.86));
@@ -168,32 +171,56 @@ export function felsGruppe(art, grob) {
   };
   if (art === 0) {
     const kipp = 0.2;
-    for (let k = 0; k < 4; k++) block(zw(-1.5, 1.5) + (k % 2) * 3.4, 0.5 + k * 0.95, 1.6 - k * 1.25, 8.5 - k * 1.3, 1.25, 4.4 - k * 0.5, { kipp, dreh: zw(-0.16, 0.16), quer: 0.05, kanten: grob ? 5 : 8, hell: 0.9 + k * 0.05 });
+    for (let k = 0; k < (grob ? 3 : 4); k++) block(zw(-1.5, 1.5) + (k % 2) * 3.4, 0.15 + k * 0.85, 1.6 - k * 1.25, 8.5 - k * 1.3, 1.5, 4.4 - k * 0.5, { kipp, dreh: zw(-0.16, 0.16), quer: 0.05, kanten: 7, hell: 0.9 + k * 0.05 });
     block(-5.2, 0.7, 2.2, 3, 2, 2.6, { kipp: 0.3 });
     block(5.6, 0.6, 2.9, 2.4, 1.7, 2.2, { kipp: -0.25 });
   } else if (art === 1) {
-    for (let k = 0; k < 7; k++) {
+    for (let k = 0; k < (grob ? 5 : 7); k++) {
       const a = k * 2.3 + zw(0, 0.8), r = k ? 1.4 + k * 0.55 : 0, g = k < 3 ? zw(2.6, 3.7) : zw(1.4, 2.5);
-      block(Math.cos(a) * r, g * 0.34, Math.sin(a) * r, g * zw(0.9, 1.4), g, g * zw(0.8, 1.2), { kipp: zw(-0.4, 0.4), quer: zw(-0.35, 0.35), kanten: grob ? 5 : 7 });
+      block(Math.cos(a) * r, g * 0.34, Math.sin(a) * r, g * zw(0.9, 1.4), g, g * zw(0.8, 1.2), { kipp: zw(-0.4, 0.4), quer: zw(-0.35, 0.35), kanten: 6 });
     }
   } else if (art === 2) {
     for (let k = 0; k < 6; k++) {
       const h = [2.6, 4.2, 5.4, 4.6, 3.3, 2][k];
-      block((k - 2.5) * 2.3, h * 0.33, zw(-0.5, 0.5) + Math.sin(k) * 0.6, 2.9, h, zw(1.5, 2.3), { kipp: 0.34, dreh: zw(-0.2, 0.2), quer: zw(-0.12, 0.12), kanten: grob ? 5 : 8 });
+      block((k - 2.5) * 2.3, h * 0.33, zw(-0.5, 0.5) + Math.sin(k) * 0.6, 2.9, h, zw(1.5, 2.3), { kipp: 0.34, dreh: zw(-0.2, 0.2), quer: zw(-0.12, 0.12), kanten: 7 });
     }
     block(-2.2, 0.4, 2.8, 2.7, 1.3, 1.9);
   } else {
-    block(0, 1.35, 0, 5.2, 4.1, 4.2, { kipp: 0.16, quer: -0.1, kanten: grob ? 7 : 11 });
+    block(0, 1.35, 0, 5.2, 4.1, 4.2, { kipp: 0.16, quer: -0.1, kanten: 10 });
     block(3.5, 0.5, 1.4, 2.5, 1.9, 2, { kipp: 0.4 });
     block(-2.9, 0.4, 2.3, 1.9, 1.5, 1.6, { kipp: -0.3 });
   }
   if (!grob) {
-    for (let k = 0; k < 15; k++) {
+    for (let k = 0; k < 11; k++) {
       const a = zw(0, 6.3), r = zw(3.2, 7.5), g = zw(0.35, 0.95) * (1.25 - r / 12);
-      block(Math.cos(a) * r, g * 0.25, Math.sin(a) * r * 0.8 + 0.8, g * 1.5, g, g * 1.2, { kipp: zw(-0.4, 0.4), kanten: 2, hell: 0.95 });
+      block(Math.cos(a) * r, g * 0.25, Math.sin(a) * r * 0.8 + 0.8, g * 1.5, g, g * 1.2, { kipp: zw(-0.4, 0.4), kanten: 1, hell: 0.95 });
     }
   }
   return netz({ position: pos, normal: nor, color: col, uv });
+}
+
+/**
+ * Busch: runde Kuppel (Radius 1, Höhe 1) mit dem Bild einer Baumkrone von oben, aus dem Fernbild des Baums (baumvorlagen.js,
+ * letzte Karte); der ausgefranste Rand der Krone wird zum Saum am Boden. Flache Karten sahen von schräg oben aus wie Schirme.
+ */
+export function buschNetz(fern, grob) {
+  const t = fern.attributes.uv, [u0, v0, u1, v1] = [t.getX(8), t.getY(8), t.getX(10), t.getY(10)];
+  const n = grob ? 6 : 8, ringe = grob ? [[1, 0.02, 0.55]] : [[0.6, 0.74, 0.95], [1, 0.02, 0.5]];
+  const P = { position: [], normal: [], color: [], uv: [] };
+  const ecke3 = (k, r) => {
+    // ungleich gewachsen: Zweige stehen vor und zurück, dazwischen ist es dunkel
+    const wirr = r < 0 ? 0 : Math.sin((k % n) * 2.4 + r * 1.7), [q0, y, c0] = r < 0 ? [0.12, 1, 1.15] : ringe[r], q = q0 * (1 + 0.16 * wirr), c = c0 * (1 + 0.28 * wirr);
+    const a = (k / n) * Math.PI * 2, x = Math.cos(a) * q, z = Math.sin(a) * q, l = Math.hypot(x * 0.8, 0.7, z * 0.8);
+    P.position.push(x, y * (1 + 0.16 * wirr), z);
+    P.normal.push((x * 0.8) / l, 0.7 / l, (z * 0.8) / l);
+    P.color.push(c, c, c);
+    P.uv.push(u0 + (u1 - u0) * (0.5 + x * 0.48), v0 + (v1 - v0) * (0.5 + z * 0.48));
+  };
+  for (let k = 0; k < n; k++) {
+    for (const [i, r] of [[0, -1], [k + 1, 0], [k, 0]]) ecke3(i, r);
+    for (let r = 0; r + 1 < ringe.length; r++) for (const [i, s] of [[k, r], [k + 1, r], [k + 1, r + 1], [k, r], [k + 1, r + 1], [k, r + 1]]) ecke3(i, s);
+  }
+  return netz(P);
 }
 
 function netz(teile) {
@@ -296,12 +323,12 @@ class Belegung {
 const ecke = (o, u, v) => [o.x + u * Math.cos(o.yaw) - v * Math.sin(o.yaw), o.z + u * Math.sin(o.yaw) + v * Math.cos(o.yaw)];
 
 /**
- * Lage der Kleinteile aus dem fertigen Plan P: { felsen, buesche, mauern, autos, masten }. Gleicher Startwert für alle,
+ * Lage der Kleinteile aus dem fertigen Plan P: { felsen, buesche, mauern, hoefe, autos, masten }. Gleicher Startwert für alle,
  * also bei jedem dieselbe Gegend. api wie in planLand.
  */
 export function umlandPlan(kind, K, P, api) {
   const rand = seeded(K.seed * 613 + 5), zw = (a, b) => a + rand() * (b - a);
-  const B = new Belegung(), U = { felsen: [], buesche: [], mauern: [], autos: [], masten: [] };
+  const B = new Belegung(), U = { felsen: [], buesche: [], mauern: [], hoefe: [], autos: [], masten: [] };
   const wueste = kind === 'wueste', gruen = kind === 'gruen';
   const felder = [...P.fields, ...P.districts.flatMap((d) => d.fields)].filter((f) => !f.forest);
   const wald = P.districts.flatMap((d) => d.fields).filter((f) => f.forest);
@@ -333,8 +360,8 @@ export function umlandPlan(kind, K, P, api) {
     // Klippen und Blöcke an der Wasserlinie
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let x = 86; x < 1000; x += zw(7, 17)) {
       let z = 20;
-      while (z < 1200 && api.land(sx * x, sz * z) > 0.42) z += 2;
-      if (rand() < 0.86) fels(sx * x, sz * (z + zw(-5, 2)), zw(0.45, 1.1));
+      while (z < 1200 && api.land(sx * x, sz * z) > 0.9) z += 1;
+      if (rand() < 0.86) fels(sx * x, sz * (z + zw(-2.5, 2.5)), zw(0.45, 1.2), rand() < 0.5 ? 1 : 3);
     }
   }
 
@@ -370,7 +397,7 @@ export function umlandPlan(kind, K, P, api) {
   // Macchia und Dornpolster in Flecken
   for (let k = 0, i = 0; k < 30000 && i < (gruen ? 900 : 5200); k++) {
     const a = rand() * 6.3, d = 45 + rand() ** 0.75 * 900, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (!frei(x, z) || fbm(x / 110, z / 110, K.seed + 207) < (wueste ? 0.42 : 0.36) + 0.22 * rand()) continue;
+    if (!frei(x, z) || fbm(x / 110, z / 110, K.seed + 207) < (wueste ? 0.42 : 0.25) + 0.24 * rand()) continue;
     busch(x, z, zw(0.6, kind === 'kueste' ? 2.6 : 1.7));
     i++;
   }
@@ -379,12 +406,12 @@ export function umlandPlan(kind, K, P, api) {
   // ---------- Mauern ----------
   const stein = wueste ? [0.36, 0.28, 0.2] : gruen ? [0.3, 0.29, 0.26] : [0.4, 0.37, 0.31];
   // in Stücken, damit sie dem Boden folgen; lift negativ: der Fuß steckt im Boden
-  const mauer = (ax, az, bx, bz, h, d, c, luecke = 0) => {
+  const mauer = (ax, az, bx, bz, h, d, c, luecke = 0, wohin = U.mauern) => {
     const len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 11)), yaw = Math.atan2(bz - az, bx - ax);
     for (let k = 0; k < n; k++) {
       if (rand() < luecke) continue;
       const t = (k + 0.5) / n, hh = h * zw(0.82, 1.12);
-      U.mauern.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, w: len / n + 0.15, d, h: hh + 1, lift: -1, yaw, c: c.map((v) => v * zw(0.88, 1.1)) });
+      wohin.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, w: len / n + 0.15, d, h: hh + 1, lift: -1, yaw, c: c.map((v) => v * zw(0.88, 1.1)) });
     }
   };
   if (!gruen) for (const f of felder) {
@@ -396,14 +423,14 @@ export function umlandPlan(kind, K, P, api) {
     }
   }
   for (const t of P.towns) {
-    const putz = K.walls[t.id % K.walls.length].map((v) => v * 0.86);
+    const putz = K.walls[t.id % K.walls.length].map((v) => v * 0.68);
     for (const b of t.blocks) {
       if (b.type !== 'lots') continue;
       // Hofmauern hinter den Häusern: eine längs durch den Block, dazwischen Quermauern
-      mauer(...ecke(b, -b.hu + 0.3, 0), ...ecke(b, b.hu - 0.3, 0), gruen ? 1.2 : 2.2, 0.3, putz, 0.04);
+      mauer(...ecke(b, -b.hu + 0.3, 0), ...ecke(b, b.hu - 0.3, 0), gruen ? 1.2 : 2.2, 0.3, putz, 0.04, U.hoefe);
       for (let u = -b.hu + zw(7, 13); u < b.hu - 5; u += zw(9, 15)) {
         const e = b.hv * zw(0.35, 0.6);
-        mauer(...ecke(b, u, -e), ...ecke(b, u, e), gruen ? 1.1 : 2.1, 0.28, putz);
+        mauer(...ecke(b, u, -e), ...ecke(b, u, e), gruen ? 1.1 : 2.1, 0.28, putz, 0, U.hoefe);
       }
       // Autos am Straßenrand
       for (const s of [-1, 1]) for (let u = -b.hu + 4; u < b.hu - 4; u += 5.6) {
