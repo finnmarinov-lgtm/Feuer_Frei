@@ -480,7 +480,7 @@ Die Tabelle zeigt die Standardbelegung. **Eigene Tastenbelegung:** In den Einste
 
 **Mauszeiger mitten im Spiel sichtbar** (gemeldet 26.12.2026): Kleine Fenster, die immer obenauf liegen (Sprech-App, Overlays), können dem Browser den versteckten Zeiger wegnehmen, wenn er im Hintergrund darüber gerät. Das Spiel fängt die Maus dann ohne Pause neu (`recatch` in `src/engine/input.js`), blendet den Zeiger beim Spielen überall aus, und ein Klick irgendwohin holt eine verlorene Maus zurück. Klicks, die auf so einem Fenster landen, kann eine Webseite nicht verhindern: Am sichersten liegt es auf einem anderen Bildschirm.
 
-**Zeiger in der Mitte halten** (unter *Einstellungen › Allgemein*, normalerweise aus, seit 01.01.2027): Mit `unadjustedMovement` zentriert Chrome unter Windows den versteckten Zeiger nicht, er wandert also bis zum Rand und auf solche Fenster. Mit dem Schalter fordert das Spiel die normale Mausart an. Dann holt Chrome den Zeiger selbst zurück, sobald er in die äußeren 15 % des Fensters kommt, dafür wirkt die Zeigerbeschleunigung von Windows beim Zielen.
+**Zeiger in der Mitte halten** (unter *Einstellungen › Allgemein*, normalerweise aus, seit 01.01.2027): Mit `unadjustedMovement` zentriert Chrome unter Windows den versteckten Zeiger nicht, er wandert also bis zum Rand und auf solche Fenster. Mit dem Schalter fordert das Spiel die normale Mausart an. Dann holt Chrome den Zeiger selbst zurück, sobald er in die äußeren 15 % des Fensters kommt, dafür wirkt die Zeigerbeschleunigung von Windows beim Zielen. Der Weg zurück in die Mitte kommt dabei manchmal als Mausbewegung an und ließ das Bild springen; `_warped` in `src/engine/input.js` verwirft deshalb Bewegungen über 25 % des Fensters.
 
 | Taste | Aktion |
 |---|---|

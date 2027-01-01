@@ -100,6 +100,8 @@ export class Input {
     this.catching = false;
     // versteckten Zeiger in der Mitte halten (Einstellung, siehe _request)
     this.centerPointer = false;
+    // gerade erst gefangen: die erste Bewegung zählt dann nicht (_warped)
+    this.fresh = false;
     this.onLockChange = null;
     this.onEscape = null;
     this.enabled = false;
@@ -122,6 +124,7 @@ export class Input {
       if (!this.locked) return;
       // Ausreißer mancher Browser bei Pointer Lock verwerfen
       if (Math.abs(e.movementX) > 1500 || Math.abs(e.movementY) > 1500) return;
+      if (this.centerPointer && this._warped(e)) return;
       this.mouseX += e.movementX;
       this.mouseY += e.movementY;
     });
@@ -168,6 +171,7 @@ export class Input {
         return;
       }
       this.locked = locked;
+      this.fresh = true;
       document.documentElement.classList.toggle('maus-weg', locked);
       this.lockAt = performance.now();
       if (!locked) this.releaseAll();
@@ -178,8 +182,10 @@ export class Input {
     // sobald er darüber gerät: Windows zeigt ihn dann wieder an, und Klicks landen dort. Pointer Lock meldet das nicht.
     // Kommt der Zeiger zurück oder das Fenster wieder nach vorn, wird die Maus neu gefangen (Finn, 26.12.2026)
     window.addEventListener('focus', () => this.recatch());
-    document.documentElement.addEventListener('mouseenter', () => this.recatch());
-    document.documentElement.addEventListener('mouseleave', () => this.recatch());
+    // (bleibt der Zeiger in der Mitte, ist das nicht nötig und würde nur die Sicht verrücken)
+    const back = () => this.centerPointer || this.recatch();
+    document.documentElement.addEventListener('mouseenter', back);
+    document.documentElement.addEventListener('mouseleave', back);
   }
 
   _key(e, isDown) {
@@ -344,6 +350,19 @@ export class Input {
     }
   }
 
+  /**
+   * Zeiger in der Mitte halten: Chrome rechnet die Bewegung dann aus zwei Zeigerpositionen aus. Setzt es den Zeiger vom
+   * Rand in die Mitte zurück, kommt dieser Weg manchmal als Mausbewegung an, hin und gleich wieder her (Finn, 01.01.2027:
+   * „springt die ganze Zeit hin und her“). Er ist immer mindestens 35 % des Fensters lang, so weit kommt keine Hand in
+   * einem Bild. Auch die erste Bewegung nach dem Fangen zählt nicht, da steht der Zeiger noch woanders.
+   */
+  _warped(e) {
+    const first = this.fresh;
+    this.fresh = false;
+    return first || Math.abs(e.movementX) > Math.min(innerWidth, outerWidth || innerWidth) * 0.25
+      || Math.abs(e.movementY) > Math.min(innerHeight, outerHeight || innerHeight) * 0.25;
+  }
+
   /** Maus loslassen und sofort wieder fangen: Der versteckte Zeiger springt dabei in die Mitte zurück. Ohne Pause */
   recatch() {
     if (!this.locked || this.touch || this.catching || performance.now() - this.lockAt < 1500) return;
@@ -353,6 +372,7 @@ export class Input {
 
   _caught() {
     this.catching = false;
+    this.fresh = true;
     this.lockAt = performance.now();
   }
 
