@@ -1,4 +1,4 @@
-"""Fluggeräte für die Abschussserien: F-22 (Luftschlag, siehe f22.py), C-130 (Absprung, siehe hercules.py), Bomber (Nurflügler, den
+"""Fluggeräte für die Abschussserien: F-22 (Luftschlag, siehe f22.py), C-130 (Absprung, siehe hercules.py), Bomber (nach der B-52, den
 man selbst fliegt, siehe bomber.py), Kampfhubschrauber (siehe apache.py), Atombombe mit Fallschirm und Spähdrohne. Vorne = +Y, oben = +Z, Einheit Meter.
 
 Alle Teile ohne Textur: Im Spiel werden sie zu einem einzigen Zeichenaufruf zusammengefasst (Farbe je
