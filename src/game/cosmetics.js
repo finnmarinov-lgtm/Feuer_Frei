@@ -4,7 +4,7 @@ import { LOADOUT, PISTOLS, STREAKS } from '../config.js';
 
 // Skins und Aufgaben: Jede Waffe (und das Messer) hat drei Skins, dazu gibt es Spieler-Skins.
 // Freigeschaltet wird jeder Skin durch eine Aufgabe (Abschüsse, Kopfschüsse, Bomben, Siege …).
-// Weitere Skins gibt es nur aus Kisten (siehe "Kisten" unten); die kosten Münzen, die man beim
+// Weitere Skins gibt es nur aus Kisten (siehe "Kisten" unten); die kosten Marken, die man beim
 // Spielen verdient.
 // Der Fortschritt zählt im 1 gegen 1 (gegen die KI oder einen Freund), manche Aufgaben im Training.
 // Alles steht im Browser-Speicher; welche Skins man trägt, steht in den Einstellungen (looks).
@@ -48,7 +48,7 @@ export const LOCKER = [
 
 // ---------- Kisten ----------
 // Skins, die es nur aus Kisten gibt (Oberflächen mit tier in finishes.js). Eine Kiste kostet
-// Münzen; die verdient man beim Spielen (COIN_FOR). Echtes Geld gibt es nirgends.
+// Marken; die verdient man beim Spielen (COIN_FOR). Echtes Geld gibt es nirgends.
 export const CASE_SKINS = {
   natter: ['mint', 'rosa', 'karbon', 'plasma', 'diamant'],
   kobra: ['schwarz', 'titan', 'rubin', 'blutmond', 'diamant'],
@@ -64,25 +64,25 @@ export const CASE_SKINS = {
 for (const l of LOCKER) l.skins.push(...CASE_SKINS[l.id]);
 const LOCKER_BY_ID = Object.fromEntries(LOCKER.map((l) => [l.id, l]));
 
-/** Seltenheitsstufen von häufig nach selten: chance = Anteil beim Öffnen, refund = Münzen für ein Doppeltes */
+/** Seltenheitsstufen von häufig nach selten: chance = Anteil beim Öffnen, refund = Marken für ein Doppeltes */
 export const TIERS = {
   selten: { name: 'Selten', chance: 0.5, refund: 50 },
   episch: { name: 'Episch', chance: 0.26, refund: 100 },
   // Atombombe und die Waffe, die es nicht einfach so zu kaufen gibt (beide für immer); hat man beide schon,
-  // gibt es dafür Münzen
+  // gibt es dafür Marken
   spezial: { name: 'Spezial', chance: 0.12, refund: 150 },
   legendaer: { name: 'Legendär', chance: 0.1, refund: 250 },
   jackpot: { name: 'Jackpot', chance: 0.02, refund: 0 },
 };
 /**
  * price = Preis einer Kiste, start = Startguthaben (eine Kiste geschenkt), account = Geschenk fürs
- * Konto (zählt, solange man angemeldet ist), jackpotCoins = Münzen zusätzlich zum Diamant-Skin,
- * jackpotAll = Münzen, wenn man schon alle Diamant-Skins hat
+ * Konto (zählt, solange man angemeldet ist), jackpotCoins = Marken zusätzlich zum Diamant-Skin,
+ * jackpotAll = Marken, wenn man schon alle Diamant-Skins hat
  */
 export const CASE = { price: 250, start: 250, account: 1000, jackpotCoins: 1000, jackpotAll: 2500 };
 // Spezial: weight = wie oft im Verhältnis zu den anderen. 'serie': Abschussserie, 'waffe': Waffe, beide für immer
 // freigeschaltet (Finns Wunsch vom 11.12.2026; vorher gab es Serien als Gutschein zum einmaligen Einsetzen).
-// Was man schon hat, kommt nicht noch einmal; hat man alles, gibt es Münzen.
+// Was man schon hat, kommt nicht noch einmal; hat man alles, gibt es Marken.
 const SPECIALS = [
   { kind: 'waffe', target: 'hornisse', weight: 60 },
   { kind: 'serie', target: 'atombombe', weight: 40 },
@@ -94,17 +94,17 @@ export const CASE_ITEMS = [
   ...SPECIALS.map((s) => ({ ...s, skin: 'standard', tier: 'spezial', id: `${s.kind === 'waffe' ? 'w' : 's'}:${s.target}` })),
 ];
 const CASE_IDS = new Set(CASE_ITEMS.filter((i) => i.kind === 'skin').map((i) => i.id));
-// Münzen fürs Spielen, nach Zähler (Anfang des Namens); Training (targets) gibt nichts
+// Marken fürs Spielen, nach Zähler (Anfang des Namens); Training (targets) gibt nichts
 const COIN_FOR = [['kill:', 10], ['head:', 5], ['plant', 15], ['defuse', 15], ['wins', 100], ['banane', 100000], ['drohne', 15], ['nuke', 250]];
 /**
  * Abschüsse und Siege zählen je nach Gegner verschieden viel: gegen die KI nach ihrer Stärke,
  * gegen Menschen doppelt (mit dem Grundwert aus COIN_FOR malgenommen)
  */
 export const COIN_RATE = { anfaenger: 0.5, leicht: 1, mittel: 1.5, schwer: 2.5, mensch: 2 };
-/** Münzen für einen Zähler bei diesem Faktor (für Anzeigen) */
+/** Marken für einen Zähler bei diesem Faktor (für Anzeigen) */
 export const coinsFor = (key, rate = 1) => Math.round(coinFor(key) * rate);
 const coinFor = (key) => COIN_FOR.find(([start]) => key === start || (start.endsWith(':') && key.startsWith(start)))?.[1] || 0;
-// Zähler im Fortschritt: verdiente und ausgegebene Münzen, geöffnete Kisten. Beide Münz-Zähler
+// Zähler im Fortschritt: verdiente und ausgegebene Marken, geöffnete Kisten. Beide Marken-Zähler
 // wachsen nur, so führt das Konto sie wie alle Zähler zusammen (der größere Wert gilt).
 const PLUS = 'm:plus';
 const MINUS = 'm:minus';
@@ -259,7 +259,7 @@ export const stat = (key) => state.stats[key] || 0;
 export const isDone = (task) => state.done.includes(task.id);
 
 /**
- * Zähler erhöhen; meldet Fortschritt und neu geschaffte Aufgaben. rate = Faktor für die Münzen
+ * Zähler erhöhen; meldet Fortschritt und neu geschaffte Aufgaben. rate = Faktor für die Marken
  * (COIN_RATE: Stärke des Gegners)
  */
 export function count(key, n = 1, rate = 1) {
@@ -339,7 +339,7 @@ export function streakUnlocked(id) {
   return state.done.includes(`s:${id}`) || (state.stats[`g:${id}`] || 0) > 0;
 }
 
-// ---------- Münzen und Kisten ----------
+// ---------- Erkennungsmarken (im Code coins) und Kisten ----------
 
 let gain = 0;
 // Geschenk fürs Konto: Es wird nirgends gespeichert, sondern zählt einfach mit, solange man
@@ -364,11 +364,11 @@ export function setAccountBonus(on, name = '') {
   accountBonus = on ? CASE.account + (ACCOUNT_GIFTS[String(name || '').toLowerCase()] || 0) : 0;
 }
 
-/** Münzen auf dem Konto */
+/** Marken auf dem Konto */
 export const coins = () => Math.max(0, (accountBonus ? CASE.start + accountBonus : noStart ? 0 : CASE.start)
   + (state.stats[PLUS] || 0) - (state.stats[MINUS] || 0));
 
-/** beim Spielen verdiente Münzen seit dem letzten Aufruf (für die Auswertung nach der Partie) */
+/** beim Spielen verdiente Marken seit dem letzten Aufruf (für die Auswertung nach der Partie) */
 export function takeCoinGain() {
   const g = gain;
   gain = 0;
@@ -408,17 +408,17 @@ export function rollItem(rng = Math.random) {
 }
 
 /**
- * Kiste öffnen: zieht den Preis ab und würfelt. Liefert null, wenn die Münzen nicht reichen, sonst
- * { item, fresh, refund, bonus }: fresh = neuer Skin, Waffe oder Serie; refund = Münzen für ein Doppeltes;
- * bonus = Münzen aus dem Jackpot. Der Jackpot gibt immer einen Diamant-Skin, den man noch nicht hat (hat
- * man alle: item = irgendeiner davon, fresh = false und dafür mehr Münzen).
+ * Kiste öffnen: zieht den Preis ab und würfelt. Liefert null, wenn die Marken nicht reichen, sonst
+ * { item, fresh, refund, bonus }: fresh = neuer Skin, Waffe oder Serie; refund = Marken für ein Doppeltes;
+ * bonus = Marken aus dem Jackpot. Der Jackpot gibt immer einen Diamant-Skin, den man noch nicht hat (hat
+ * man alle: item = irgendeiner davon, fresh = false und dafür mehr Marken).
  */
 export function openCase(rng = Math.random) {
   if (coins() < CASE.price) return null;
   state.stats[MINUS] = (state.stats[MINUS] || 0) + CASE.price;
   state.stats[OPENED] = (state.stats[OPENED] || 0) + 1;
   const tier = rollTier(rng);
-  // eine Waffe oder Serie, die man schon hat, kommt nicht noch einmal (hat man alle: Münzen statt dessen)
+  // eine Waffe oder Serie, die man schon hat, kommt nicht noch einmal (hat man alle: Marken statt dessen)
   const all = CASE_ITEMS.filter((i) => i.tier === tier);
   const special = all.filter((i) => i.kind === 'skin' || !ownsCaseItem(i));
   const pool = special.length ? special : all;

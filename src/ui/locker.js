@@ -1,6 +1,7 @@
 import { LOCKER, TASKS, TIERS, cleanLoadout, cleanLooks, isDone, skinOf, stat, streakUnlocked, taskFor, unlockTask, unlocked, weaponUnlocked } from '../game/cosmetics.js';
 import { PISTOLS, STREAKS, STREAK_IDS, WEAPONS } from '../config.js';
 import { FINISHES } from '../weapons/finishes.js';
+import { geld } from '../i18n.js';
 import { streakIcon, weaponIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9,7 +10,7 @@ const NAME = Object.fromEntries(LOCKER.map((l) => [l.id, l.name]));
 // so viele Abschüsse braucht eine Serie (Atombombe: im Team mehr)
 const killsText = (id) => {
   const k = STREAKS[id].kills;
-  return typeof k === 'number' ? `${k} Abschüsse` : `${k.duel} Abschüsse · im Team ${k.team}`;
+  return typeof k === 'number' ? `${k} Abschüsse` : `${k.duel} Abschüsse, im Team ${k.team}`;
 };
 
 /** Fortschritt einer Aufgabe als Balken mit Zahl */
@@ -150,7 +151,7 @@ export class Locker {
       const [target, skin] = t.reward;
       const done = isDone(t);
       return `<button class="trow ${done ? 'done' : ''}" data-target="${target}" data-skin="${skin}">`
-        + `<span class="what">${esc(t.text)}</span><span class="rew">${t.weapon ? `Neue Waffe · ${esc(WEAPONS[t.weapon].name)}` : `${esc(NAME[target])} · ${esc(FINISHES[skin].name)}`}</span>`
+        + `<span class="what">${esc(t.text)}</span><span class="rew">${t.weapon ? `Neue Waffe: ${esc(WEAPONS[t.weapon].name)}` : `${esc(NAME[target])}: ${esc(FINISHES[skin].name)}`}</span>`
         + (done ? '<span class="ok">✓ geschafft</span>' : progressHtml(t)) + '</button>';
     }).join('');
     this._preview();
@@ -170,7 +171,7 @@ export class Locker {
       const label = skin === 'standard' ? (target === 'spieler' ? 'Standard (Teamfarbe)' : 'Standard') : FINISHES[skin].name;
       if (small) {
         const why = open ? (skin === worn ? 'Ausgerüstet' : 'Anklicken zum Ausrüsten') : task ? task.text : 'Nur aus Kisten';
-        return `<button data-skin="${skin}" class="${cls}" title="${esc(label)} · ${esc(why)}"><i class="swatch sw-${skin}"></i><b>${esc(label)}</b></button>`;
+        return `<button data-skin="${skin}" class="${cls}" title="${esc(label)}: ${esc(why)}"><i class="swatch sw-${skin}"></i><b>${esc(label)}</b></button>`;
       }
       let body;
       if (skin === worn) body = '<span class="state">✓ Ausgerüstet</span>';
@@ -189,7 +190,7 @@ export class Locker {
     $('lo-pistols').innerHTML = PISTOLS.map((id) => {
       const open = weaponUnlocked(id);
       const t = unlockTask(id);
-      const sub = open ? `<span>${esc(WEAPONS[id].type)}</span> · <span data-roh>${WEAPONS[id].price} $</span>` : `<span>Gesperrt: aus Kisten oder</span> <span>${esc(t.text)}</span>`;
+      const sub = open ? `<span>${esc(WEAPONS[id].type)}</span> <span data-roh>${geld(WEAPONS[id].price)}</span>` : `<span>Gesperrt: aus Kisten oder</span> <span>${esc(t.text)}</span>`;
       const skin = skinOf(looks, id);
       return card(`pistole:${id}`, l.pistols.includes(id), `<i class="swatch sw-${skin}">${weaponIcon(id)}</i>`, WEAPONS[id].name, sub, open ? '' : 'locked');
     }).join('');

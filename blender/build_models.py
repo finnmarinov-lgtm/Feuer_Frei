@@ -1092,7 +1092,7 @@ HAUT_MODELS = ('nashorn', 'habicht')
 
 def exportiere(name):
     return export(f'{name}.glb', jpeg=name in ('props', 'natter', 'karambit', 'butterfly', 'f22'),
-                  compact=name in ('f22', 'transport', 'bomber') + HAUT_MODELS)
+                  compact=name in ('f22', 'transport', 'bomber', 'heli') + HAUT_MODELS)
 
 
 for name, fn, view in BUILDS:

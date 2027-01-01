@@ -161,7 +161,7 @@ class Zone {
         this.state = 'shrink';
         this.from = { ...this.cur };
         this.t = this.phase.shrink;
-        this.g.audio.play('beep', { freq: 440 });
+        this.g.audio.play('zoneWarn', { freq: 440 });
         this.g.hud.message('Die Zone wird kleiner', 'Ab in den neuen Kreis (weiß auf dem Radar)', 2.4);
       }
       return;
@@ -275,7 +275,7 @@ export class RoyaleMatch extends TeamMatch {
   }
 
   get roundLabel() {
-    return `Battle Royale · ${this.roster.size} Spieler`;
+    return `Battle Royale, ${this.roster.size} Spieler`;
   }
 
   get roundTime() {

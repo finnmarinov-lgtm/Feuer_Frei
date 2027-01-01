@@ -12,7 +12,8 @@ import { t } from '../i18n.js';
 // Beim Zielen für den Luftschlag wird die Karte groß: darauf schiebt man das Zielkreuz (Maus) oder
 // tippt das Ziel an (Handy). Laufende Luftschläge stehen als roter Kreis darauf.
 
-// Größe in CSS-Pixeln (Seitenverhältnis wie die Karten, 3 : 2) und Rand um die Karte in Metern;
+// Größe in CSS-Pixeln (Seitenverhältnis wie die Karten, 3 : 2; auf großen Bildschirmen mal --g aus hud.css)
+// und Rand um die Karte in Metern;
 // beim Luftschlag bis zu BIG-mal so groß (höchstens ein Teil des Fensters)
 const W = 216;
 const H = 150;
@@ -68,6 +69,9 @@ export class Radar {
     this.h = H;
     this.u = 1;
     this.big = false;
+    // Größe der Anzeige (--g in hud.css) und das Fenster, zu dem sie gehört
+    this.g1 = 1;
+    this.g1Key = 0;
     // so oft wird es gezeichnet (Sekunden); groß beim Zielen in jedem Bild
     this.every = 1 / 30;
     this.drawT = 0;
@@ -121,15 +125,26 @@ export class Radar {
     return { x: (px - this.ox) / this.k, z: (py - this.oz) / this.k };
   }
 
+  // so groß wie die übrige Anzeige (--g in hud.css); nur bei neuer Fenstergröße nachgesehen
+  _scale() {
+    const key = window.innerWidth * 20000 + window.innerHeight * 2 + (this.g.input.touch ? 1 : 0);
+    if (key !== this.g1Key) {
+      this.g1Key = key;
+      this.g1 = parseFloat(getComputedStyle(document.body).getPropertyValue('--g')) || 1;
+    }
+    return this.g1;
+  }
+
   // groß beim Zielen für den Luftschlag, sonst klein; liefert true, wenn sich etwas geändert hat
   _resize(big) {
-    const s = big ? Math.max(1, Math.min(BIG, (window.innerWidth * 0.62) / W, (window.innerHeight * 0.66) / H)) : 1;
+    const g = this._scale();
+    const s = big ? Math.max(g, Math.min(BIG * g, (window.innerWidth * 0.62) / W, (window.innerHeight * 0.66) / H)) : g;
     const w = Math.round(W * s), h = Math.round(H * s);
     if (big === this.big && w === this.w && h === this.h) return false;
     this.big = big;
     this.w = w;
     this.h = h;
-    this.u = big ? Math.min(1.6, Math.sqrt(s)) : 1;
+    this.u = big ? Math.max(g, Math.min(1.6 * g, Math.sqrt(s))) : g;
     this.el.classList.toggle('big', big);
     this.el.style.width = big ? `${w}px` : '';
     this.el.style.height = big ? `${h}px` : '';
@@ -207,20 +222,23 @@ export class Radar {
     // Pflanzen und Felsen (Insel): Büsche als grüne Flecken, Bäume und Felsen als Punkte
     const flora = a.floraSpec;
     if (flora) {
+      // was der Panzer umgefahren hat, ist weg (Boxen und Requisiten tragen dafür selbst eine Marke, weg)
+      const weg = new Set(a.breakables.list.filter((b) => b.down).map((b) => `${b.x},${b.z}`));
+      const steht = ([x, z]) => !weg.has(`${x},${z}`);
       c.fillStyle = BUSH;
-      for (const [x, z, s] of flora.bushes) {
+      for (const [x, z, s] of flora.bushes.filter(steht)) {
         c.beginPath();
         c.arc(this._sx(x), this._sy(z), Math.max(1.2, 1.3 * s * k), 0, Math.PI * 2);
         c.fill();
       }
       c.fillStyle = TREE;
-      for (const [x, z] of flora.trees) {
+      for (const [x, z] of flora.trees.filter(steht)) {
         c.beginPath();
         c.arc(this._sx(x), this._sy(z), Math.max(1.2, 1.1 * k), 0, Math.PI * 2);
         c.fill();
       }
       c.fillStyle = LOW;
-      for (const [x, z, w, , d] of flora.rocks) {
+      for (const [x, z, w, , d] of flora.rocks.filter(steht)) {
         c.beginPath();
         c.arc(this._sx(x), this._sy(z), Math.max(1.2, 0.4 * (w + d) * k), 0, Math.PI * 2);
         c.fill();
@@ -229,7 +247,7 @@ export class Radar {
     const layers = { low: [], stair: [], wall: [] };
     for (const box of a.boxes) {
       // unsichtbare Wände nur für Spieler, Boden, Sockel und alles über Kopfhöhe (Dächer) zählen nicht
-      if (box.collider === 'none' || box.collider === 'clip' || box.mat === 'ground') continue;
+      if (box.collider === 'none' || box.collider === 'clip' || box.mat === 'ground' || box.weg) continue;
       const y0 = box.min[1], y1 = box.max[1];
       if (y1 <= 0.35 || y0 >= 2.2) continue;
       layers[box.collider === 'stair' ? 'stair' : y1 < 1.4 ? 'low' : 'wall'].push(box);
@@ -238,7 +256,7 @@ export class Radar {
     for (const box of layers.low) rect(box.min[0], box.min[2], box.max[0], box.max[2]);
     // Kisten und Fässer (niedrige Deckung)
     for (const p of a.props) {
-      if (p.top < 0.6) continue;
+      if (p.top < 0.6 || p.weg) continue;
       c.save();
       c.translate(this._sx(p.x), this._sy(p.z));
       c.beginPath();
@@ -254,6 +272,20 @@ export class Radar {
     for (const box of layers.stair) rect(box.min[0], box.min[2], box.max[0], box.max[2]);
     c.fillStyle = WALL;
     for (const box of layers.wall) rect(box.min[0], box.min[2], box.max[0], box.max[2]);
+    // vom Panzer verschobene Container stehen jetzt woanders
+    for (const b of a.breakables.list) {
+      if (!b.heim || b.down) continue;
+      c.save();
+      c.translate(this._sx(b.x), this._sy(b.z));
+      c.rotate(-b.yaw);
+      c.fillRect(-b.hx * k, -b.hz * k, 2 * b.hx * k, 2 * b.hz * k);
+      c.restore();
+    }
+  }
+
+  /** die Karte beim nächsten Bild neu malen (der Panzer hat etwas umgefahren) */
+  neuMalen() {
+    this.mapId = null;
   }
 
   // Gegner entdecken: wen sieht man selbst oder ein Mitspieler (Blickfeld, freie Sicht, kein Rauch)?
@@ -443,7 +475,7 @@ export class Radar {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
-    c.font = `700 ${big ? Math.round(9.5 * this.u) : 12}px Rajdhani, sans-serif`;
+    c.font = `600 ${big ? Math.round(10 * this.u) : Math.round(13 * this.u)}px Bahnschrift, 'Segoe UI', Roboto, sans-serif`;
     const write = (text, x, y) => {
       c.lineWidth = 3.5;
       c.strokeStyle = 'rgba(0, 0, 0, 0.75)';
@@ -458,13 +490,13 @@ export class Radar {
     const g = this.g;
     const f = g.drop.busy ? g.drop.mapPos : g.heli.flying ? g.heli.rpos : g.player.feet;
     const at = MAP.places.find((p) => Math.hypot(p.x - f.x, p.z - f.z) < p.r);
-    if (at) write(t(at.name), this.w / 2, this.h - 10);
+    if (at) write(t(at.name), this.w / 2, this.h - 11 * this.u);
   }
 
   // Zielkreuz auf der großen Karte
   _pointer(c, at) {
     const sx = this._sx(at.x), sy = this._sy(at.z);
-    for (const [w, color] of [[4.5, 'rgba(0, 0, 0, 0.7)'], [2, '#f2b33d']]) {
+    for (const [w, color] of [[4.5, 'rgba(0, 0, 0, 0.7)'], [2, '#ffffff']]) {
       c.beginPath();
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         c.moveTo(sx + dx * 4, sy + dy * 4);

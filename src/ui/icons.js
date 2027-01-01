@@ -68,6 +68,17 @@ export function weaponIcon(key, title = '') {
   return `<svg class="wicon" viewBox="0 0 48 20" aria-label="${title}"><title>${title}</title><path d="${d}" fill-rule="evenodd"/></svg>`;
 }
 
+// Kaufmenü: Plattenträger mit Magazintaschen und Gefechtshelm mit Schienen, in den Farben der Spielfigur
+const SHOP_BILD = {
+  vest: '<path fill="#4b4832" d="M34 33h52v19c-8 3-44 3-52 0z"/><path fill="#5a563c" d="M43 5h9l3 17H40zM77 5h-9l-3 17h15z"/>'
+    + '<path fill="#77724f" d="M41 17c5 3 9 4 12 4h14c3 0 7-1 12-4l4 15v27c-8 4-38 4-46 0V32z"/><path fill="#8a855f" d="M41 17c5 3 9 4 12 4h14c3 0 7-1 12-4l1.500 5.500c-9 4.500-32 4.500-41 0z"/>'
+    + '<path stroke="#565238" stroke-width="2" d="M39.500 27.500h41M38.500 32.500h43"/><path fill="#23231c" d="M42 36h9v4h-9zM55.500 36h9v4h-9zM69 36h9v4h-9z"/>'
+    + '<path fill="#67633f" d="M40.500 39h12v18h-12zM54 39h12v19H54zM67.500 39h12v18h-12z"/><path fill="#817c57" d="M40.500 39h12v6h-12zM54 39h12v6H54zM67.500 39h12v6h-12z"/>',
+  helmet: '<path fill="none" stroke="#3b3a29" stroke-width="2.600" d="M45 41c3 9 9 15 17 17M76 41c-1 8-5 14-14 17"/><path fill="#77724f" d="M33 41C30 20 43 6 62 6c17 0 28 10 29 25l1 7c0 2-1 3-3 3h-9l-5-9H56l-6 11H37c-3 0-4-1-4-2z"/>'
+    + '<path fill="#8f8a63" d="M38 25C42 13 51 8 62 8c11 0 19 4 23 12-13-6-32-6-47 5z"/><path fill="#33332a" d="M46 29l28-4 5 6H57l-7 10-6-1zM85 17h6v13h-6z"/><path fill="#5a563c" d="M50 30.500l21-3 2 2H55l-5 7z"/>',
+};
+export const shopIcon = (id) => `<svg class="shop" viewBox="0 0 124 64" aria-hidden="true">${SHOP_BILD[id]}</svg>`;
+
 // Kopfschuss: Kopf mit Fadenkreuz
 export const HEADSHOT_ICON = '<svg class="hs" viewBox="0 0 20 20" aria-label="Kopfschuss"><title>Kopfschuss</title>'
   + '<path d="M10 4a6 6 0 1 1-.1 0zm0 3a3 3 0 1 0 .1 0z" fill-rule="evenodd"/><path d="M9 0h2v5H9zM9 15h2v5H9zM0 9h5v2H0zM15 9h5v2h-5z"/></svg>';

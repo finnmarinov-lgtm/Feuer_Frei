@@ -1,5 +1,5 @@
 import { seeded } from './zufall.js';
-import { blechSeite, drehkoerper, hafenZeug, hallenDach, kirche, kisteAussen, kraut, leuchtturm, scheunenSeite } from './orte.js';
+import { blechSeite, brunnen, drehkoerper, hafenZeug, hallenDach, kirche, kisteAussen, kraut, leuchtturm, scheunenSeite } from './orte.js';
 import { auxNach, bahn, balken, flaeche, gegend, kasten, mal, misch, plus, seite, tafel, vier } from './hausbau.js';
 
 // Häuser der Insel nach Vorbildern aus Korsika, Sardinien und Kreta (seit 26.12.2026; vorher glatte Kästen): Kalkputz, der
@@ -20,15 +20,17 @@ export const STEIN = [1.12, 1.08, 1.02], HOLZ = [1, 0.95, 0.9], EISEN = [0.55, 0
 const WEISS = [0.93, 0.92, 0.88];
 const DACH = [[1.1, 1.02, 0.96], [1.0, 0.9, 0.84], [1.16, 1.08, 1.0], [0.96, 0.92, 0.9]];
 
-export function haeuserBauen(arena, { haeuser, daecher, kisten }) {
+export function haeuserBauen(arena, { haeuser, daecher, kisten, brunnen: brunnenNr }) {
   const M = arena.byMat;
   const neu = () => ({ pos: [], nrm: [], uv: [], col: [], idx: [] });
   const acc = (key) => (M[key] ||= neu());
   acc('kalk').aux ||= [];
   auxNach(M.kalk);
-  haeuser.forEach((h, i) => haus(acc, h, i));
-  daecher.forEach((r, i) => dach(arena, acc, r, i));
-  for (const k of kisten) kisteAussen(acc, k);
+  // grp: Schuppen, Hütten, Container und Brunnen kann der Panzer umwerfen, dazu gehört alles, was hier an ihnen entsteht
+  haeuser.forEach((h, i) => arena.anGruppe(h.grp, () => haus(arena, acc, h, i), { stoff: h.mat, farbe: h.o.zier?.haut === 'bruch' ? STEIN : h.tint }));
+  daecher.forEach((r, i) => arena.anGruppe(r.grp, () => dach(arena, acc, r, i), { dachfarbe: r.color }));
+  for (const k of kisten) arena.anGruppe(k[8], () => kisteAussen(acc, k));
+  arena.anGruppe(brunnenNr, () => brunnen(acc('teile_dorf')));
   hafenZeug(acc('teile_sued'), acc('klein_sued'));
   kirche(acc, haeuser.find((h) => h.o.boden));
   leuchtturm(acc);
@@ -62,7 +64,7 @@ export function haeuserFertig(arena) {
 
 // ---------- Wände ----------
 
-function haus(acc, h, nr) {
+function haus(arena, acc, h, nr) {
   const r = seeded(311 + nr * 17);
   const o = h.o, z = o.zier || {};
   const R = { x0: h.x0, x1: h.x1, z0: h.z0, z1: h.z1 };
@@ -159,7 +161,7 @@ function haus(acc, h, nr) {
       if (stil.ecken) ecksteine(t, F, 0.02, oben ? h.h - 0.27 : h.h, s);
     }
     if (wohn) {
-      seitenZier(t, k, F, loecher, h, r, s, z, oben);
+      seitenZier(t, k, F, loecher, h, r, s, z, oben, arena);
       stube(acc(`innen_${G}`), I, li, h, r, s);
     }
     if (h.mat === 'sheet') blechSeite(acc, t, k, acc(`innen_${G}`), F, I, loecher, h, r, s);
@@ -341,7 +343,7 @@ function ecksteine(t, F, y0, y1, s) {
 }
 
 /** was an einer Hauswand hängt: Lampe, Hausnummer, Schild, Markise, Ranken, Fallrohr, Klimagerät */
-function seitenZier(t, k, F, loecher, h, r, s, z, oben) {
+function seitenZier(t, k, F, loecher, h, r, s, z, oben, arena) {
   // Regenrinnen gibt es nur an der Traufe, nicht am Giebel
   const traufe = h.kind !== 'gable' || (h.achse === 'x') === (s === 'n' || s === 's');
   const P = F.p;
@@ -357,7 +359,12 @@ function seitenZier(t, k, F, loecher, h, r, s, z, oben) {
       kasten(t, 'bohle', F, m - g - 0.03, m + g + 0.03, y - 0.03, y + 0.39, 0, 0.04, mal(HOLZ, 0.5));
       tafel(t, 'schilder', [P(m - g, y, 0.045), P(m + g, y, 0.045), P(m + g, y + 0.36, 0.045), P(m - g, y + 0.36, 0.045)], [1, 1, 1], { aus: [0, 0.75 - i * 0.25, 1, 1 - i * 0.25] });
     }
-    if (z.markise) markise(t, F, m - 1.9, m + 1.9, h.h - 0.5);
+    if (z.markise) {
+      // hängt in Turmhöhe: Streift der Panzer am Haus entlang, reißt er sie ab
+      const p = P(m - 1.9, 0, 0), q = P(m + 1.9, 0, 1.25), kl = (i) => Math.min(p[i], q[i]), gr = (i) => Math.max(p[i], q[i]);
+      arena.gruppe('markise', 'markise', [kl(0), 2.2, kl(2)], [gr(0), h.h - 0.5, gr(2)]);
+      arena.anGruppe('markise', () => markise(t, F, m - 1.9, m + 1.9, h.h - 0.5));
+    }
     if (z.ranke) ranken(t, F, a, b, h.h, r);
   }
   if (z.klima === s) {

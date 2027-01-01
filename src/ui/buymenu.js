@@ -1,5 +1,6 @@
 import { SHOP, WEAPONS, ARMOR } from '../config.js';
 import { geld } from '../i18n.js';
+import { shopIcon } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const fmtMoney = geld;
@@ -20,7 +21,7 @@ const INFO = {
   smoke: '16 Sekunden Sichtschutz',
   brand: '7 Sekunden Feuer am Boden',
   nashorn: 'Explodiert beim Aufschlag',
-  habicht: 'Schaltet auf Bomber, Hubschrauber und Drohnen auf',
+  habicht: 'Schaltet auf alles auf, was fliegt',
 };
 
 export class BuyMenu {
@@ -41,19 +42,20 @@ export class BuyMenu {
     for (const cat of SHOP) {
       const col = document.createElement('div');
       col.className = 'buy-col';
-      col.innerHTML = `<h3>${cat.title}</h3>`;
       // Pistolen: nur die zwei aus der Ausrüstung (Charakter im Hauptmenü)
-      if (cat.items.some((id) => WEAPONS[id]?.slot === 'secondary')) col.innerHTML += '<small class="buy-hint">Auswahl: Charakter im Hauptmenü</small>';
+      const pistolen = cat.items.some((id) => WEAPONS[id]?.slot === 'secondary');
+      col.innerHTML = `<h3>${cat.title}${pistolen ? '<small class="buy-hint">Auswahl: Charakter im Hauptmenü</small>' : ''}</h3>`;
+      col.style.setProperty('--n', pistolen ? 2 : cat.items.length);
       for (const id of cat.items) {
         const b = document.createElement('button');
         b.className = 'buy-item';
         const def = WEAPONS[id];
         const name = def ? def.name : ARMOR[id].name;
-        const type = def ? def.type : 'Ausrüstung';
         const dmg = def?.pellets ? `${def.damage}×${def.pellets}` : def?.damage;
-        const stat = def?.damage ? `${dmg} Schaden · ${def.rpm}/min · ${def.mag} Schuss` : INFO[id];
-        b.innerHTML = `<span class="n">${name}</span><span class="t">${type}${def?.damage ? ' · ' + INFO[id] : ''}</span>
-          <span class="p"></span><span class="stat">${stat}</span><span class="why"></span>`;
+        const stat = def?.damage ? `<span>${dmg} Schaden</span><span>${def.rpm}/min</span><span>${def.mag} Schuss</span>` : '';
+        // das Bild lädt main.js nach dem Menüstart; Weste und Helm sind gezeichnet
+        b.innerHTML = `${def ? `<img data-bild="./assets/menue/waffe-${id}.webp" width="320" height="132" alt="" decoding="async">` : shopIcon(id)}<span class="n">${name}</span><span class="p"></span>
+          <span class="t">${INFO[id]}</span><span class="stat">${stat}</span><span class="why"></span>`;
         b.addEventListener('click', () => {
           this.g.match.buy(id);
           this.refresh();
@@ -98,7 +100,8 @@ export class BuyMenu {
       b.classList.toggle('blocked', !!why && !owned);
       const price = m.priceOf(id);
       b.querySelector('.p').textContent = price ? fmtMoney(price) : 'gratis';
-      b.querySelector('.why').textContent = why && !owned ? why : '';
+      // gekauft, sonst der Grund, warum es gerade nicht geht (beim Geld gleich, wie viel fehlt)
+      b.querySelector('.why').textContent = owned ? 'gekauft' : why === 'Zu wenig Geld' ? `Dir fehlen ${fmtMoney(price - m.money)}` : why || '';
     }
   }
 

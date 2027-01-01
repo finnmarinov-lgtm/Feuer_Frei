@@ -145,8 +145,9 @@ export const ruine = (X, links, rechts) => (acc, b, tint) => {
   const Y = [0, 0.35, 1.2, h - 0.45, h].filter((y, i, a) => i < 1 || y > a[i - 1] + 0.05), m = (a0 + a1) / 2;
   for (let j = 0; j < Y.length - 1; j++) {
     for (const [s0, s1] of [[a0, m], [m, a1]]) for (const v of [true, false]) wand(s0, s1, Y[j], Y[j + 1], v ? c1 : c0, v);
-    if (Y[j + 1] > rechts) ende(a1, c0, c1, Y[j], Y[j + 1], true);
-    if (Y[j + 1] > links) ende(a0, c0, c1, Y[j], Y[j + 1], false);
+    // auch wo der Nachbar davorsteht: Fällt er unter dem Panzer um, sähe man sonst in die Mauer hinein
+    ende(a1, c0, c1, Y[j], Y[j + 1], true);
+    ende(a0, c0, c1, Y[j], Y[j + 1], false);
   }
   deckel(a0, a1, c0, c1, h, 0.7);
   // einzelne Steine stehen zwei bis fünf Zentimeter vor: Das gibt Kanten und Schatten
@@ -359,7 +360,7 @@ export function scheunenSeite(acc, t, k, drin, F, I, loecher, h, r, s) {
 // ---------- Kirche ----------
 
 /** Brunnen auf dem Dorfplatz: Abdeckung des Beckens, Säule mit Schale (Kollision bleibt der alte Kasten) */
-function brunnen(t) {
+export function brunnen(t) {
   const stein = [1.02, 0.98, 0.92];
   for (const [R, tief] of [[{ x0: -2.2, x1: 2.2, z0: -7.2, z1: -2.8 }, 0.4]]) {
     for (const s of ['n', 's', 'w', 'e']) {
@@ -415,7 +416,6 @@ function kirchenschiff(t, loecher) {
 export function kirche(acc, schiff) {
   kirchenschiff(acc('innen_dorf'), schiff.loecher);
   const t = acc('teile_dorf'), W = [0.95, 0.9, 0.8];
-  brunnen(t);
   const S = { x0: -5, x1: 5, z0: -33, z1: -17 };
   const F = seite(S, 's'), P = F.p, m = 5;
   // Lisenen an den Ecken und Längsseiten, darüber ein Gesims

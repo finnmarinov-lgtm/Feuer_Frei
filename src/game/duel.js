@@ -184,7 +184,7 @@ export class Duel extends Match {
   }
 
   get roundLabel() {
-    return `Runde ${this.round} · Sieg bei ${this.cfg.wins}`;
+    return `Runde ${this.round}, Sieg bei ${this.cfg.wins}`;
   }
 
   /** Waffen-Modus dieser Partie (Alle, Nur Pistolen, Scharfschützen) */
@@ -358,7 +358,7 @@ export class Duel extends Match {
     if (this.isHost) bananaNav(g);
     if (this.bombMode) {
       g.hud.message(
-        this.attacking ? `Runde ${r} · Du greifst an` : `Runde ${r} · Du verteidigst`,
+        this.attacking ? `Runde ${r}: Du greifst an` : `Runde ${r}: Du verteidigst`,
         `${this.attacking ? 'Leg die Bombe auf dem Platz des Gegners' : 'Halte deinen Bombenplatz'} · Kaufzeit: ${g.hint('buy')}`,
         3.5,
       );
@@ -621,7 +621,7 @@ export class Duel extends Match {
       if (!this.bananaSent) g.audio.play('banana');
       g.hud.message('Goldene Banane!', had ? 'Den goldenen Spieler-Skin hast du schon' : 'Goldener Spieler-Skin freigeschaltet', 3.5);
       g.hud.notice('Du hast die goldene Banane!');
-      g.hud.notice(`+${coinsFor('banane').toLocaleString(locale())} Münzen`);
+      g.hud.notice(`+${coinsFor('banane').toLocaleString(locale())} Marken`);
     } else {
       const who = this.name(by);
       g.hud.message(`${who} hat die goldene Banane!`, 'Sie taucht nur ganz selten auf', 2.5);
@@ -1191,6 +1191,8 @@ export class Duel extends Match {
     // erst die Rückmeldung sagt, wie viel Schaden ankam
     this.stats.damage += ev.n;
     if (point && ev.n > 0) this.g.hud.damageNumber(point, ev.n, ev.z === 'head', !!ev.a);
+    // die Weste hat den Treffer abgefangen: harte Platte statt Körper
+    if (ev.a === 1 && !ev.k) this.g.audio.play('hitVest');
     // Weste des Gegners gerade zerbrochen (Feld fehlt bei älteren Fassungen)
     if (ev.a === 2 && !ev.k) {
       this.g.hud.vestCracked(point);
@@ -1222,8 +1224,11 @@ export class Duel extends Match {
     }
     g.effects.muzzleFlash(_muzzle);
     let sound = true;
+    const foe = g.foes.includes(r);
     for (const e of ev.e || []) {
       unpack(e, _p);
+      // dicht am Ohr vorbei: Zischen (nur bei Gegnern, siehe WHIZZ in audio.js)
+      if (foe) g.audio.passBy(_muzzle, _p);
       if (e.length > 3) {
         _n.set(e[4] / 100, e[5] / 100, e[6] / 100).normalize();
         const surface = SURFACES[e[3]];

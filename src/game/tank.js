@@ -3,6 +3,7 @@ import { KILLERS, TANK, TICK } from '../config.js';
 import { flattenParts } from '../engine/merge.js';
 import { GROUP, STATIC, groups } from '../engine/physics.js';
 import { MAP } from '../world/map.js';
+import { Umfahren } from './umfahren.js';
 
 // Kampfpanzer auf der Insel (Battle Royale und Training, Finns Wunsch vom 11.12.2026: „vielleicht auch ein oder
 // zwei Panzer, die man fahren kann“). Mit E steigt man ein und aus. W und S fahren vor und zurück, A und D drehen
@@ -53,7 +54,8 @@ const _ao = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
 const _mat = new THREE.Matrix4();
-const _hits = [];
+// Ausweichrichtungen beim Drehen (quer, längs)
+const WEICHEN = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 // Laufwerk: Mitte der Kettenglieder 3 cm außerhalb der Räder, Teilung wie beim Leopard 2 (18,4 cm); der Weg der
 // Kette ist in Schritten von etwa 1 cm vorberechnet. Weiter weg als GEAR_FAR stehen die Glieder still (man sähe
@@ -275,6 +277,8 @@ export class Tanks {
     this.gunAim = new THREE.Vector3();
     this.moveShape = null;
     this.exitShape = null;
+    // was er umwirft, wegschiebt und zerdrückt
+    this.um = new Umfahren(game, this);
   }
 
   get driving() {
@@ -315,11 +319,7 @@ export class Tanks {
   build() {
     this.clear();
     if (!MAP.tanks?.length) return;
-    // der gefällte Baum schlägt auf
-    this.g.arena.breakables.onLand = (b) => {
-      this.g.audio.play('treeLand', { position: _c.set(b.x + b.dx * b.h * 0.6, 0.5, b.z + b.dz * b.h * 0.6) });
-      this.g.shake(Math.max(0, 0.25 - this.g.camera.position.distanceTo(_c) / 120));
-    };
+    this.um.build();
     this._prepare();
     if (!this.template) return;
     const R = this.g.physics.R;
@@ -375,8 +375,8 @@ export class Tanks {
   /** neue Partie, Ende der Partie: aussteigen, alle wieder heil an ihren Plätzen */
   reset() {
     this.leave(true);
-    // umgefahrene Bäume und Mauern stehen wieder
-    this.g.arena.breakables.restore();
+    // alles Umgefahrene steht wieder
+    this.um.heil();
     for (const t of this.list) this._respawn(t);
   }
 
@@ -509,6 +509,7 @@ export class Tanks {
     this.sight = 0;
     this.t = 0;
     this.hitT = this.fireT = 0;
+    this.turnV = this.spin = 0;
     // der Körper sitzt im Panzer: keine Kollision, Füße in der Mitte
     p.collider.setEnabled(false);
     p.vel.set(0, 0, 0);
@@ -574,6 +575,7 @@ export class Tanks {
         if (t.respawnT <= 0) this._respawn(t);
       }
     }
+    this.um.tick(dt);
     const t = this.mine;
     if (t) {
       if (!this.g.player.alive) this.leave(true);
@@ -627,7 +629,11 @@ export class Tanks {
     // Turm und Kanone zum Punkt unter dem Fadenkreuz
     this._aimPoint(this.aim, t, t.pos);
     const dx = this.aim.x - t.pos.x, dz = this.aim.z - t.pos.z;
+    const before = t.turret;
     t.turret = wrap(turnTo(t.turret, Math.atan2(-dx, -dz) - t.yaw, TANK.turretSpeed * dt));
+    // wie schnell er sich dreht (0 bis 1), für den Klang des Turmantriebs
+    this.turnV += (Math.abs(wrap(t.turret - before)) / (TANK.turretSpeed * dt) - this.turnV) * 0.3;
+    this.spin = Math.abs(clamp(turn, -1, 1));
     // Höhe vom Drehpunkt der Kanone aus (knapp 2 m über dem Boden), die Neigung der Wanne abgezogen
     const lean = t.pitch * Math.cos(t.turret) - t.roll * Math.sin(t.turret);
     const want = Math.atan2(this.aim.y - (t.pos.y + 1.95), Math.max(1, Math.hypot(dx, dz))) - lean;
@@ -652,107 +658,95 @@ export class Tanks {
     // im Stand dreht er auf der Stelle, schnell etwas langsamer; der Turm hält dabei seine Richtung (stabilisiert)
     const rate = TANK.turn * (1 - 0.35 * clamp(Math.abs(t.speed) / TANK.speed, 0, 1));
     const yaw = t.yaw + turn * rate * dt;
-    // was dabei im Weg steht, wird umgefahren (Bäume, Mauern, Kisten, Zäune, Büsche)
-    if (turn) this._plow(t, t.pos.x, t.pos.z, yaw, 0);
-    if (turn && this._free(t, t.pos.x, t.pos.z, yaw)) {
-      t.turret = wrap(t.turret - (yaw - t.yaw));
-      t.yaw = wrap(yaw);
+    // was dabei im Weg steht, wird umgefahren oder weggeschoben (umfahren.js)
+    t.dreht = turn !== 0;
+    if (turn) {
+      this.um.stossen(t, t.pos.x, t.pos.z, yaw, 0, dt);
+      const alt = t.yaw;
+      if (this._drehen(t, yaw)) t.turret = wrap(t.turret - (t.yaw - alt));
     }
     const step = t.speed * dt;
     if (step) {
       const fx = -Math.sin(t.yaw) * step, fz = -Math.cos(t.yaw) * step;
-      this._plow(t, t.pos.x + fx, t.pos.z + fz, t.yaw, Math.sign(step));
+      this.um.stossen(t, t.pos.x + fx, t.pos.z + fz, t.yaw, Math.sign(step), dt);
       if (this._free(t, t.pos.x + fx, t.pos.z + fz, t.yaw)) {
         t.pos.x += fx;
         t.pos.z += fz;
-      } else if (Math.abs(fx) > 0.002 && this._free(t, t.pos.x + fx, t.pos.z, t.yaw)) {
-        t.pos.x += fx;
-        t.speed *= 1 - 2 * dt;
-      } else if (Math.abs(fz) > 0.002 && this._free(t, t.pos.x, t.pos.z + fz, t.yaw)) {
-        t.pos.z += fz;
-        t.speed *= 1 - 2 * dt;
-      } else {
-        if (Math.abs(t.speed) > 3) {
-          this.g.audio.play('land', { position: t.pos, volume: 1.4 });
-          this.g.shake(0.25);
-        }
-        t.speed = 0;
-      }
+      } else this._gleiten(t, fx, fz, turn, dt);
     }
+    if ((step || turn) && !this._free(t, t.pos.x, t.pos.z, t.yaw)) this._befreien(t);
+    this.um.raeumen(t);
     this._settle(t, dt);
   }
 
-  /** Umfahren: alles Umwerfbare an dieser Stelle fällt in Fahrtrichtung (dir: 1 vor, -1 zurück, 0 beim Drehen) */
-  _plow(t, x, z, yaw, dir) {
-    const br = this.g.arena.breakables;
-    for (const b of br.touching(x, z, yaw, BODY.x + 0.14, BODY.z + 0.14, _hits)) {
-      if (b.kind === 'prop' && this._carries(b)) continue;
-      // beim Drehen und im Rückwärtsgang vom Panzer weg, sonst nach vorne
-      let dx = -Math.sin(yaw) * dir, dz = -Math.cos(yaw) * dir;
-      if (!dir) {
-        dx = b.x - x;
-        dz = b.z - z;
-      }
-      this._topple(b, dx, dz);
-      const heavy = { tree: 0.72, wall: 0.8, sand: 0.88, prop: 0.94 }[b.kind] ?? 1;
-      t.speed *= heavy;
-      if (heavy < 0.9) this.g.shake(0.22);
-    }
-  }
-
-  // liegt auf der Kiste eine Munitions- oder Beutekiste? Dann bleibt sie stehen
-  _carries(b) {
-    for (const l of [this.g.ammo.list, this.g.loot.list]) {
-      for (const c of l || []) {
-        const p = c.root?.position || c.pos || c;
-        if (Math.abs(p.x - b.x) < b.hx + 0.3 && Math.abs(p.z - b.z) < b.hz + 0.3) return true;
+  /** auf der Stelle drehen; steht eine Ecke an einer Wand, weicht er ein Stück aus. false: zu eng */
+  _drehen(t, yaw) {
+    const { x, z } = t.pos, s = Math.sin(yaw), c = Math.cos(yaw);
+    for (const d of [0, 0.05, 0.12, 0.24, 0.38]) {
+      for (const [u, v] of d ? WEICHEN : WEICHEN.slice(0, 1)) {
+        const nx = x + (u * c + v * s) * d, nz = z + (v * c - u * s) * d;
+        if (!this._free(t, nx, nz, yaw)) continue;
+        t.pos.x = nx;
+        t.pos.z = nz;
+        t.yaw = wrap(yaw);
+        return true;
       }
     }
     return false;
   }
 
-  /** ein Ding umwerfen, mit Klang, Staub und Splittern */
-  _topple(b, dx, dz) {
-    const g = this.g;
-    const br = g.arena.breakables;
-    if (b.down) return;
-    br.knock(b, dx, dz);
-    // was darauf steht, geht mit (Kistenstapel)
-    if (b.kind === 'prop') for (const o of br.list) if (!o.down && o.kind === 'prop' && o.y > b.y && Math.hypot(o.x - b.x, o.z - b.z) < 0.9) br.knock(o, dx, dz);
-    const fx = g.effects;
-    _c.set(b.x, (b.y || 0) + Math.min(1, b.h * 0.5), b.z);
-    const near = g.camera.position.distanceTo(_c) < 90;
-    if (b.kind === 'bush') {
-      if (near) this._bits(_c, b, 8, [0.1, 0.16, 0.05]);
-      g.audio.play('bushCrush', { position: _c });
+  /** an einer Hauswand entlang: seitlich weiter, und der Bug dreht sich dabei zur Wand hin parallel */
+  _gleiten(t, fx, fz, turn, dt) {
+    const len = Math.hypot(fx, fz), dir = Math.sign(t.speed);
+    for (const [ax, az] of Math.abs(fx) > Math.abs(fz) ? [[fx, 0], [0, fz]] : [[0, fz], [fx, 0]]) {
+      // fast senkrecht davor: Da geht es nicht weiter
+      if (Math.abs(ax + az) < 0.17 * len || !this._free(t, t.pos.x + ax, t.pos.z + az, t.yaw)) continue;
+      t.pos.x += ax;
+      t.pos.z += az;
+      t.speed *= 1 - 0.8 * dt;
+      const w = wrap(Math.atan2(-ax * dir, -az * dir) - t.yaw);
+      // wer selbst dagegen lenkt, behält das Steuer
+      if (Math.abs(w) > 0.01 && turn * w >= 0) {
+        const alt = t.yaw;
+        if (this._drehen(t, t.yaw + clamp(w, -0.55 * dt, 0.55 * dt))) t.turret = wrap(t.turret - (t.yaw - alt));
+      }
       return;
     }
-    const wood = b.kind === 'tree' || b.kind === 'fence' || b.surface === 'wood';
-    g.audio.play(b.kind === 'tree' ? 'treeFall' : wood || b.kind === 'straw' ? 'woodBreak' : b.surface === 'metal' ? 'tankHatch' : 'wallBreak', { position: _c });
-    if (!near) return;
-    const col = wood ? [0.3, 0.2, 0.11] : b.kind === 'straw' ? [0.6, 0.48, 0.22] : b.kind === 'sand' ? [0.45, 0.38, 0.25] : [0.62, 0.55, 0.44];
-    this._bits(_c, b, wood ? 12 : 18, col);
-    if (b.kind === 'tree') return;
-    for (let i = 0; i < 7; i++) {
-      _o.set(b.x + (Math.random() - 0.5) * 2 * b.hx, 0.3 + Math.random() * 0.6, b.z + (Math.random() - 0.5) * 2 * b.hz);
-      const k = 0.5 + Math.random() * 0.15;
-      fx.dust.spawn(_o, _v.set((Math.random() - 0.5) * 1.6, 0.5 + Math.random() * 0.7, (Math.random() - 0.5) * 1.6), {
-        color: [k * 1.06, k, k * 0.88], life: 1.6, size0: 0.7, size1: 2.6, alpha: 0.4, drag: 1.6, gravity: -0.05,
-      });
+    // nur eine Ecke im Weg (höchstens 0,75 m breit): an ihr vorbei
+    const c = Math.cos(t.yaw), s = Math.sin(t.yaw);
+    for (const d of [0.25, 0.5, 0.75]) {
+      for (const k of [d, -d]) {
+        if (!this._free(t, t.pos.x + c * k + fx, t.pos.z - s * k + fz, t.yaw)) continue;
+        const q = Math.sign(k) * Math.min(d, 1.6 * dt);
+        if (!this._free(t, t.pos.x + c * q, t.pos.z - s * q, t.yaw)) continue;
+        t.pos.x += c * q;
+        t.pos.z -= s * q;
+        t.speed = dir * Math.min(Math.abs(t.speed), 2);
+        return;
+      }
+    }
+    if (Math.abs(t.speed) > 3) {
+      this.g.audio.play('tankBump', { position: t.pos });
+      this.g.shake(0.25);
+    }
+    t.speed = 0;
+  }
+
+  /** er steckt in etwas Festem (eine Wand, an der er sich geneigt hat): ein kleines Stück zum nächsten freien Platz */
+  _befreien(t) {
+    for (let r = 0.1; r < 1.9; r += 0.15) {
+      for (let i = 0; i < 12; i++) {
+        const a = t.yaw + (i * Math.PI) / 6, dx = Math.sin(a), dz = Math.cos(a);
+        if (!this._free(t, t.pos.x + dx * r, t.pos.z + dz * r, t.yaw)) continue;
+        const s = Math.min(r, 0.06);
+        t.pos.x += dx * s;
+        t.pos.z += dz * s;
+        return;
+      }
     }
   }
 
-  // Splitter aus der Mitte, in Umfallrichtung geschleudert
-  _bits(p, b, n, color) {
-    for (let i = 0; i < n; i++) {
-      _o.set(p.x + (Math.random() - 0.5) * 2 * b.hx, p.y + (Math.random() - 0.5) * 0.6, p.z + (Math.random() - 0.5) * 2 * b.hz);
-      _v.set(b.dx * 2.5 + (Math.random() - 0.5) * 4, 1.5 + Math.random() * 3, b.dz * 2.5 + (Math.random() - 0.5) * 4);
-      const k = 0.7 + Math.random() * 0.5;
-      this.g.effects.chips.spawn(_o, _v, { color: [color[0] * k, color[1] * k, color[2] * k], life: 0.9 + Math.random() * 0.5, size0: 0.09 + Math.random() * 0.12, gravity: 9.8, drag: 0.4, spin: 9 });
-    }
-  }
-
-  /** passt der Panzer an diese Stelle (feste Welt, der andere Panzer, nicht über den Rand der Insel)? */
+  /** passt der Panzer an diese Stelle (feste Welt, Container, der andere Panzer, nicht über den Rand der Insel)? */
   _free(t, x, z, yaw) {
     if (!this._onMap(x, z)) return false;
     // der Kasten neigt sich mit der Wanne (am Hang läge er sonst vorne im Boden)
@@ -761,11 +755,7 @@ export class Tanks {
     _o.x += x;
     _o.y += t.pos.y;
     _o.z += z;
-    if (this.g.physics.overlaps(this.moveShape, _o, STATIC, _q)) return false;
-    for (const o of this.list) {
-      if (o !== t && Math.hypot(o.pos.x - x, o.pos.z - z) < 6.8) return false;
-    }
-    return true;
+    return !this.g.physics.overlaps(this.moveShape, _o, STATIC, _q, this.um.fest) && !this.um.sperrt(t, x, z, yaw);
   }
 
   _onMap(x, z) {
@@ -840,11 +830,15 @@ export class Tanks {
     for (const b of bots.values()) {
       const f = b.body.feet;
       if (!b.body.alive || (b.crushT ?? 0) > now || Math.abs(f.y - t.pos.y) > 1.5 || this._edge(t, f) > 0.45) continue;
-      const r = m.remoteOf?.(b.key);
-      if (!r) continue;
-      b.crushT = now + 1;
-      m.sendHit(500, 'body', KILLERS.panzer, _p.copy(f).setY(f.y + 1), r);
+      this._ueberrollt(b);
     }
+  }
+
+  _ueberrollt(b) {
+    const m = this.g.match, f = b.body.feet, r = m.remoteOf?.(b.key);
+    if (!r || !b.body.alive || (b.crushT ?? 0) > this.g.time) return;
+    b.crushT = this.g.time + 1;
+    m.sendHit(500, 'body', KILLERS.panzer, _p.copy(f).setY(f.y + 1), r);
   }
 
   // Punkt unter dem Fadenkreuz: Strahl aus der Kamera (ohne Panzer, sonst träfe er den eigenen Turm)
@@ -891,12 +885,7 @@ export class Tanks {
   blast(center, radius, damage, armorPen, falloff, owner, weapon) {
     const g = this.g;
     // schwere Treffer (Raketen, Panzergranaten, Luftschlag) reißen auch Mauern und Bäume um, vom Einschlag weg
-    if (weapon !== 'brand' && weapon !== 'he' && damage >= 80) {
-      for (const b of g.arena.breakables.near(center, Math.min(2.2, radius * 0.35), _hits)) {
-        if (b.kind === 'prop' && this._carries(b)) continue;
-        this._topple(b, b.x - center.x || 0.01, b.z - center.z);
-      }
-    }
+    if (weapon !== 'brand' && weapon !== 'he' && damage >= 80) this.um.sprengen(center, radius, weapon);
     for (const t of this.list) {
       if (t.wreck) continue;
       const d = this._box(t, center);
@@ -916,7 +905,7 @@ export class Tanks {
     _c.copy(t.pos);
     _c.y += 1.6;
     g.effects.explosion(_c, t.pos.y, 1.6);
-    g.audio.play('explosion', { position: _c, volume: 1.4 });
+    g.audio.play('explosion', { position: _c, volume: 1.4, heavy: true });
     g.shake(Math.max(0, 1 - g.player.feet.distanceTo(_c) / 40));
     t.root.traverse((o) => {
       if (!o.isMesh) return;
@@ -938,6 +927,7 @@ export class Tanks {
     if (!this.list.length) return;
     const br = this.g.arena.breakables;
     br.update(dt);
+    this.um.folgen(dt);
     if (br.shadowDirty) {
       br.shadowDirty = false;
       this.g.renderer.needsShadowBake = true;
@@ -951,7 +941,9 @@ export class Tanks {
     const t = this.mine;
     if (!t) return;
     const g = this.g;
-    this.engine?.set(0.55 + 0.45 * clamp(Math.abs(t.speed) / TANK.speed, 0, 1));
+    // auf der Stelle drehen: Der Motor zieht an und die Ketten rasseln auch dann
+    this.engine?.set(0.55 + 0.45 * clamp(Math.max(Math.abs(t.speed) / TANK.speed, this.spin * 0.4), 0, 1));
+    this.engine?.turn(this.turnV);
     // wohin das Rohr gerade zeigt (für den kleinen Kreis)
     const mz = t.parts.muzzle;
     if (mz) {

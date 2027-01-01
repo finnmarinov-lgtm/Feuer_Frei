@@ -291,6 +291,9 @@ export class Drop {
     g.player.collider.setEnabled(false);
     this._planBots(match);
     this.engine = g.audio.loop('transport', { position: this.planePos, ref: 70 });
+    // dazu das Dröhnen im Laderaum, bis man springt
+    this.cabin?.stop();
+    this.cabin = g.audio.loop('transport');
     this._startEscort();
   }
 
@@ -457,6 +460,8 @@ export class Drop {
     this.open = 0;
     this.edgeT = 0;
     g.audio.play('jumpOut');
+    this.cabin?.stop();
+    this.cabin = null;
     this.wind = g.audio.loop('wind');
     if (forced) g.hud.message('Raus mit dir!', 'Das Flugzeug ist über die Insel hinweg', 1.8);
   }
@@ -760,6 +765,8 @@ export class Drop {
     this.root.visible = false;
     for (const e of this.escort || []) this._dropEscort(e);
     this.engine?.stop();
+    this.cabin?.stop();
+    this.cabin = null;
     this.engine = null;
     this.jumpers = [];
   }

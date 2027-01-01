@@ -254,6 +254,12 @@ export class SupplyDrops {
     );
   }
 
+  /** der Panzer schiebt sie weg (umfahren.js) */
+  move(d, x, y, z) {
+    d.pos.set(x, y, z);
+    d.collider?.setTranslationWrtParent({ x, y: y + TALL / 2, z });
+  }
+
   /** geöffnet (loot.js): Plane herunter */
   opened(d) {
     d.root.getObjectByName('Zu').visible = false;

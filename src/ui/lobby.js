@@ -136,7 +136,7 @@ export class Lobby {
     if (!navigator.share) $('btn-share').hidden = true;
     for (const seg of document.querySelectorAll('#lobby-opts .seg')) {
       seg.addEventListener('click', (e) => {
-        const raw = e.target.dataset?.v;
+        const raw = e.target.closest('[data-v]')?.dataset.v;
         if (!raw || this.role !== 'host' || this.rejoin) return;
         if (this.pubRoom && PUBLIC_LOCKED.includes(seg.dataset.opt)) return;
         const v = ['mode', 'map', 'arms', 'level'].includes(seg.dataset.opt) ? raw : Number(raw);
@@ -993,13 +993,13 @@ export class Lobby {
       const tags = [];
       if (e.key === this.key) tags.push('Du');
       if (e.host) tags.push('Host');
-      if (e.bot) tags.push(`KI · ${level}`);
+      if (e.bot) tags.push(`KI, ${level}`);
       if (e.away) tags.push('lädt neu …');
       const kick = host && e.key !== this.key && (e.bot || !this.pubRoom)
         ? `<button class="x" data-act="kick" data-key="${escapeHtml(e.key)}" title="${e.bot ? 'KI entfernen' : 'Aus der Lobby werfen'}">✕</button>`
         : '';
       const cls = [e.key === this.key ? 'me' : '', e.bot ? 'bot' : '', e.away ? 'away' : ''].join(' ');
-      return `<li class="${cls}"><span>${escapeHtml(e.name)}</span><small>${tags.join(' · ')}</small>${kick}</li>`;
+      return `<li class="${cls}"><span>${escapeHtml(e.name)}</span><small>${tags.join(', ')}</small>${kick}</li>`;
     });
     if (list.length < MAX_TEAM) rows.push('<li class="free">frei</li>');
     const btns = [];
@@ -1051,7 +1051,7 @@ export class Lobby {
     go.disabled = !this.startable || this.countdown > 0;
     const duel = this._duelRoster();
     go.textContent = this.startable ? `${duel ? '1 gegen 1' : this.sizeLabel} starten` : 'Starten';
-    $('lobby-title').textContent = this.startable && !rejoining ? (duel ? '1 gegen 1' : `Mehrspieler · ${this.sizeLabel}`) : 'Mehrspieler';
+    $('lobby-title').textContent = this.startable && !rejoining ? (duel ? '1 gegen 1' : `Mehrspieler, ${this.sizeLabel}`) : 'Mehrspieler';
 
     let status;
     const waited = (performance.now() - this.enteredAt) / 1000;
@@ -1081,7 +1081,7 @@ export class Lobby {
       const peers = this.roster.filter((e) => !e.bot && e.key !== this.key && e.peer);
       const server = peers.filter((e) => net.modeOf(e.peer) === 'server').length;
       const who = pub ? 'Mitspieler' : peers.length === 1 ? 'Freund' : 'Freunde';
-      info = `${peers.length} ${who} verbunden${server ? ` · ${server} über Server` : ''}`;
+      info = `${peers.length} ${who} verbunden${server ? `, ${server} über Server` : ''}`;
     } else if (!host && waited > 12) info = 'Noch keine Lobby gefunden. Stimmt der Code, und ist der Host noch in der Lobby?';
     else if (host && this.pubRoom) info = 'Du bist Host im offenen Raum. Ab zwei Spielern startet die Partie von selbst, allein kannst du mit KI starten.';
     else if (host && pub) info = 'Deine Lobby steht jetzt in der Liste der offenen Lobbys. Bis zu 8 Spieler (4 gegen 4), zu zweit wird es ein 1 gegen 1.';
@@ -1116,7 +1116,7 @@ export class Lobby {
       const live = !!l?.live;
       const full = !live && n >= 2 * MAX_TEAM;
       const what = [l ? MAPS[l.map].name : '', r.opts.mode === 'bombe' ? 'Bombe' : 'Kampf', live ? 'Spiel läuft' : 'immer offen'].filter(Boolean);
-      return `<li class="fixed${live ? ' live' : ''}"><div class="who"><b>${r.name}</b><small>${what.join(' · ')}</small></div>`
+      return `<li class="fixed${live ? ' live' : ''}"><div class="who"><b>${r.name}</b><small>${what.join(', ')}</small></div>`
         + `<span class="count" title="Spieler in der Lobby">${n}/${2 * MAX_TEAM}</span>`
         + `<button data-code="${r.code}"${full ? ' disabled' : ''}>${live ? 'Zuschauen' : full ? 'Voll' : 'Beitreten'}</button></li>`;
     });
@@ -1131,7 +1131,7 @@ export class Lobby {
         if (l.arms !== 'alle') what.push(ARMS[l.arms].name);
         if (l.live) what.push('Spiel läuft');
         const label = l.live ? 'Zuschauen' : full ? 'Voll' : 'Beitreten';
-        return `<li class="${l.live ? 'live' : ''}"><div class="who"><b>${escapeHtml(l.host)}</b><small>${what.join(' · ')}</small></div>`
+        return `<li class="${l.live ? 'live' : ''}"><div class="who"><b>${escapeHtml(l.host)}</b><small>${what.join(', ')}</small></div>`
           + `<span class="count" title="Spieler in der Lobby">${l.n}/${2 * MAX_TEAM}</span>`
           + `<button data-code="${l.code}"${full ? ' disabled' : ''}>${label}</button></li>`;
       });

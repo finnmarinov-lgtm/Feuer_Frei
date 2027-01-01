@@ -290,6 +290,27 @@ export class LootCrates {
     this.lids.instanceMatrix.needsUpdate = true;
   }
 
+  /** Kiste woanders hinstellen (der Panzer schiebt sie weg, umfahren.js) */
+  move(c, x, y, z) {
+    c.heim ||= c.pos.clone();
+    c.pos.set(x, y, z);
+    c.ring.position.set(x, y + 0.035, z);
+    c.icon.position.set(x, y + (c.high || 1.15), z);
+    if (c.supply) {
+      this.g.supply.move(c.supply, x, y, z);
+      return;
+    }
+    c.base.setPosition(x, y, z);
+    this.bodies.setMatrixAt(c.i, c.base);
+    this.bodies.instanceMatrix.needsUpdate = true;
+    if (!c.looted) {
+      this.glows.setMatrixAt(c.i, c.base);
+      this.glows.instanceMatrix.needsUpdate = true;
+    }
+    c.shown = -1;
+    this._lid(c);
+  }
+
   /** nächste volle Kiste im Umkreis maxD (filter(c) muss passen), für die KI */
   nearest(pos, maxD, filter = null) {
     let best = null, bestD = maxD;

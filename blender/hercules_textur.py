@@ -925,7 +925,7 @@ def malen(m):
 INNERE = ('innen', 'spant', 'boden', 'schott', 'rahmen', 'sitz', 'lehne', 'tor')
 
 
-def ao_backen(o, skin, N, proben=96):
+def ao_backen(o, skin, N, proben=96, weite=2.2):
     """Umgebungsverdeckung auf dieselbe Haut (Cycles, CPU)"""
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
@@ -935,7 +935,7 @@ def ao_backen(o, skin, N, proben=96):
     sc.render.threads_mode, sc.render.threads = 'FIXED', 6
     w = sc.world or bpy.data.worlds.new('W')
     sc.world = w
-    w.light_settings.distance = 2.2
+    w.light_settings.distance = weite
     im = bpy.data.images.new('ao', N, N, alpha=False, float_buffer=True)
     im.colorspace_settings.name = 'Non-Color'
     k = skin.node_tree.nodes.new('ShaderNodeTexImage')
@@ -997,15 +997,16 @@ def sichern(name, a, guete, ort=ORT):
     print(f'HAUT {name}.webp {w} x {h}: {os.path.getsize(pfad) / 1024:.0f} KB')
 
 
-def neu_malen(netz, o, skin, N, ort=ORT, bilder=BILDER, malen=malen, innere=INNERE, schatten=SCHATTEN, ohne_ao=()):
+def neu_malen(netz, o, skin, N, ort=ORT, bilder=BILDER, malen=malen, innere=INNERE, schatten=SCHATTEN, ohne_ao=(), tiefe=1.0, weite=2.2):
     """malen: was wo hinkommt; innere: Felder im Inneren (schatten = deren Helligkeit); ohne_ao: Felder ohne gebackene
-    Schatten, etwa beweglicher Teile, die nicht in o stecken"""
+    Schatten, etwa beweglicher Teile, die nicht in o stecken; tiefe: Stärke des Reliefs von Fugen und Nieten, weite: so weit
+    reichen die gebackenen Schatten (Meter), beides für kleinere Modelle mit feinerer Haut"""
     ganz = netz.objekt('alles', skin, N) if ohne_ao else o
     m = Maler(netz, ganz, N)
     if ganz is not o:
         bpy.data.objects.remove(ganz, do_unlink=True)
     malen(m)
-    ao = ao_backen(o, skin, N // 2)
+    ao = ao_backen(o, skin, N // 2, weite=weite)
     for name in ohne_ao:
         f = netz.felder[name]
         ao[f['y'] // 2:(f['y'] + f['h']) // 2 + 1, f['x'] // 2:(f['x'] + f['w']) // 2 + 1] = 1
@@ -1025,7 +1026,7 @@ def neu_malen(netz, o, skin, N, ort=ORT, bilder=BILDER, malen=malen, innere=INNE
     rau = np.clip(m.rau + 0.25 * fuge + (rausch(m.P[..., 0] * 4, m.P[..., 1] * 4, m.P[..., 2] * 4) - 0.5) * 0.16 * (m.rau > 0.3), 0.04, 1)
 
     # Relief aus der Höhe, mit dem Maßstab jedes Felds
-    h = m.hoch - 0.006 * weich(fuge) + 0.0035 * m.niet
+    h = m.hoch - 0.006 * tiefe * weich(fuge) + 0.0035 * tiefe * m.niet
     ausdehnen(m.da, col, h, rau, m.met, licht)
     k = np.full((N, N), 50.0, f32)
     for f in netz.felder.values():

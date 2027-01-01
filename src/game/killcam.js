@@ -542,7 +542,7 @@ export class KillCam {
     if (m.spectator) {
       const r = view === 'live' ? this.eyes : null;
       g.hud.spectate({
-        view, tag: 'Zuschauer', who: r ? `${r.name} · ${TEAM_NAMES[r.team] ?? ''}` : 'Gerade lebt niemand',
+        view, tag: 'Zuschauer', who: r ? `${r.name}, ${TEAM_NAMES[r.team] ?? ''}` : 'Gerade lebt niemand',
         hint: this._candidates().length > 1 ? `${key}: nächster Spieler` : '', left: '',
       });
       return;
@@ -551,7 +551,7 @@ export class KillCam {
     let tag = '', who = '', hint = '', info = '';
     if (view === 'replay') {
       tag = 'Kill-Cam';
-      who = `${killer} · ${this.label}`;
+      who = `${killer}, ${this.label}`;
       hint = `${key}: ${team ? 'Zuschauen' : 'Gegner-Sicht'}`;
       // Lebenspunkte und Leben des Schützen, als er einen erwischt hat
       if (this.killerHp !== null) {
@@ -577,7 +577,7 @@ export class KillCam {
     }
     let left = '';
     const lives = m.lives[m.me] ?? 0;
-    if (m.royale) left = m.phase === 'live' && m.outT > 0 ? `Platz ${m.place} · Auswertung in ${Math.ceil(m.outT)} s` : m.againT > 0 ? `Absprung in ${Math.ceil(m.againT)} s` : '';
+    if (m.royale) left = m.phase === 'live' && m.outT > 0 ? `Platz ${m.place}, Auswertung in ${Math.ceil(m.outT)} s` : m.againT > 0 ? `Absprung in ${Math.ceil(m.againT)} s` : '';
     else if (m.phase === 'live' && m.respawnT > 0 && lives > 0) left = `Zurück in ${Math.ceil(m.respawnT)} s`;
     else if (m.phase === 'live' && lives <= 0) left = 'Keine Leben mehr in dieser Runde';
     g.hud.spectate({ view, tag, who, hint, left, info });

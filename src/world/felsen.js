@@ -316,7 +316,18 @@ export function buildRocks(arena, list) {
     if (c) arena._collider(c);
     const mitte = [x, h * 0.5 - sink, z];
     const alle = ebenen(pts, mitte);
-    felsen.push({ x, z, w, h, d, yaw, ton, mitte, nr: felsen.length, ebenen: alle, grob: grob(alle) });
+    // Der Panzer zerdrückt ihn (breakables.js); die Ecken dazu kommen mit den Netzen der Grafikstufen
+    let ding = null;
+    if (arena.map?.tanks) {
+      let hx = 0, hz = 0, top = 0;
+      for (let i = 0; i < pts.length; i += 3) {
+        hx = Math.max(hx, Math.abs(pts[i] - x));
+        top = Math.max(top, pts[i + 1]);
+        hz = Math.max(hz, Math.abs(pts[i + 2] - z));
+      }
+      ding = arena.breakables.add({ kind: 'fels', x, z, hx, hz, h: top, y: 0, colliders: c ? [c] : [], parts: [] });
+    }
+    felsen.push({ x, z, w, h, d, yaw, ton, mitte, nr: felsen.length, ebenen: alle, grob: grob(alle), ding });
   }
 
   const einfach = new THREE.MeshStandardMaterial({ name: 'rock', map: T.diff, normalMap: T.nor, vertexColors: true, roughness: 0.93, metalness: 0 });
@@ -326,16 +337,19 @@ export function buildRocks(arena, list) {
   const bauen = (art) => {
     const vorher = new Set(arena.group.children);
     const G = new Gebiete(arena, { rock: art === 'einfach' ? einfach : fein });
-    const u = seeded(77);
+    const u = seeded(77), stellen = [];
     for (const f of felsen) {
       const o = G.at(f.x, f.z, 'rock');
+      const from = o.pos.length / 3;
       if (art === 'einfach') einfachesNetz(o, f, f.ton);
       else {
         feinesNetz(o, f, art === 'mittel' ? 4 : art === 'fein' ? 7 : 10, f.ton);
         steinchen(o, f, u, f.ton);
       }
+      if (f.ding) stellen.push([f.ding, o, from, o.pos.length / 3]);
     }
     G.build();
+    for (const [ding, o, from, to] of stellen) arena.breakables.nachtragen(ding, { mesh: o.mesh, from, to });
     return arena.group.children.filter((m) => !vorher.has(m));
   };
   arena.onDetail((level) => {

@@ -7,7 +7,7 @@ import { TEAM_NAMES, otherTeam } from '../game/sides.js';
 import { medalIcon, medalName } from '../game/medaillen.js';
 import { Radar } from './radar.js';
 import { opticSvg } from './optik.js';
-import { geld, t } from '../i18n.js';
+import { angaben, geld, t } from '../i18n.js';
 
 // Geräusche um das Fadenkreuz (hud.sound): Reichweite in Metern und wie lange ein Zeichen steht (Sekunden).
 // Schritte hört man nur aus der Nähe, Schüsse und Explosionen weit.
@@ -21,7 +21,7 @@ const SOUND_ICONS = {
 const _fwd = new THREE.Vector3();
 const TARGET_NAME = Object.fromEntries(LOCKER.map((l) => [l.id, l.name]));
 const _tk = new THREE.Vector3();
-const skinName = (t) => (t.weapon ? `Neue Waffe · ${WEAPONS[t.weapon].name}` : `${TARGET_NAME[t.reward[0]]} · ${FINISHES[t.reward[1]].name}`);
+const skinName = (t) => (t.weapon ? `Neue Waffe: ${WEAPONS[t.weapon].name}` : `${TARGET_NAME[t.reward[0]]}: ${FINISHES[t.reward[1]].name}`);
 
 const $ = (id) => document.getElementById(id);
 const fmtMoney = geld;
@@ -29,17 +29,17 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 
 /** Verbindungsart und Ping als kurzer Text */
 export function netText(net) {
-  if (net.bot) return `KI-Gegner · ${net.levelName}`;
+  if (net.bot) return `KI-Gegner, ${net.levelName}`;
   // Team-Spiel: alle zusammen (der langsamste Weg zählt)
   if (!net.partner && net.group) {
     if (!net.group.size) return 'Nur mit KI';
     const lost = [...net.group].filter((id) => net.lostPeer(id)).length;
     if (lost) return `${lost} Mitspieler ohne Verbindung`;
-    const ms = net.ping ? ` · ${Math.round(net.ping)} ms` : '';
+    const ms = net.ping ? `, ${Math.round(net.ping)} ms` : '';
     return net.mode === 'server' ? `Teils über Server${ms}` : `Direkt verbunden${ms}`;
   }
   if (net.lost) return 'Verbindung unterbrochen …';
-  const ms = net.ping ? ` · ${Math.round(net.ping)} ms` : '';
+  const ms = net.ping ? `, ${Math.round(net.ping)} ms` : '';
   if (net.mode === 'direkt') return `Direkt verbunden${ms}`;
   if (net.mode === 'server') return `Über Server${ms}`;
   return 'Verbindung unterbrochen …';
@@ -58,6 +58,9 @@ const _q = new THREE.Vector3();
 // so lange (Sekunden) steht eine Markierung; ein Gegner ist schneller woanders
 const PING_TIME = 6;
 const PING_FOE_TIME = 4;
+
+// Steuerungshinweise der Fahrzeuge: jeder Teil für sich, damit er beim Umbrechen zusammenbleibt
+const hinweise = (html) => html.split(' · ').map((teil) => `<span>${teil}</span>`).join('');
 
 export class Hud {
   constructor(game) {
@@ -108,14 +111,14 @@ export class Hud {
       this.tasksT = 0;
       if (done) this._toast(task);
     });
-    // Tagesaufgaben: ebenso kurz links oben, geschafft als Einblendung mit den Münzen
+    // Tagesaufgaben: ebenso kurz links oben, geschafft als Einblendung mit den Marken
     this.daily = null;
     onDaily((a) => {
       this.daily = { a, t: a.fresh ? 5 : 4, flash: 0.6 };
       this.tasksT = 0;
-      if (a.fresh) this._toastText('Tagesaufgabe geschafft!', `${a.text} · +${a.coins} Münzen`);
+      if (a.fresh) this._toastText('Tagesaufgabe geschafft!', `${a.text} · +${a.coins} Marken`);
     });
-    // Abschussserien: je ein Symbol mit Ring (Fortschritt), das leuchtet, wenn sie bereit ist
+    // Abschussserien: je ein Symbol mit Strich (Fortschritt), gelb, sobald sie bereit ist
     this.el.specialList.innerHTML = STREAK_IDS.map((id) => `<span class="sk" data-id="${id}" title="${STREAKS[id].name}">${streakIcon(id)}<em data-roh></em></span>`).join('');
     this.streakEls = [...this.el.specialList.children];
     this.streaksOpen = false;
@@ -345,7 +348,7 @@ export class Hud {
   _toastText(title, sub) {
     const el = this.el.toast;
     el.querySelector('.title').textContent = title;
-    el.querySelector('.sub').textContent = sub;
+    el.querySelector('.sub').innerHTML = angaben(sub);
     el.hidden = false;
     el.classList.remove('show');
     void el.offsetWidth;
@@ -700,9 +703,9 @@ export class Hud {
     if (el.flHint._key !== key) {
       el.flHint._key = key;
       const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
-      el.flHint.innerHTML = touch
+      el.flHint.innerHTML = hinweise(touch
         ? '<span>Wischen lenkt</span> · <span>Stick: Schub und Kurve</span> · <span>roter Knopf wirft ab</span>'
-        : `<span>Maus lenkt</span> · ${k('forward')}${k('back')} <span>Schub</span> · <kbd>${t('Linksklick')}</kbd> <span>Abwurf</span> · <kbd>${t('Rechtsklick')}</kbd> <span>Visier</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+        : `<span>Maus lenkt</span> · ${k('forward')}${k('back')} <span>Schub</span> · <kbd>${t('Linksklick')}</kbd> <span>Abwurf</span> · <kbd>${t('Rechtsklick')}</kbd> <span>Visier</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`);
     }
   }
 
@@ -747,9 +750,9 @@ export class Hud {
     if (el.hcHint._key !== key) {
       el.hcHint._key = key;
       const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
-      el.hcHint.innerHTML = touch
+      el.hcHint.innerHTML = hinweise(touch
         ? '<span>Wischen zielt</span> · <span>Stick fliegt</span> · <span>Pfeile: hoch und runter</span> · <span>Feuerknopf schießt</span> · <span>Raketen-Knopf feuert Raketen</span> · <span>Flare-Knopf wirft Täuschkörper</span>'
-        : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · ${k('reload')} <span>Raketen</span> · ${k('inspect')} <span>Flares</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+        : `<span>Maus zielt</span> · ${k('forward')}${k('left')}${k('back')}${k('right')} <span>fliegen</span> · ${k('jump')}${k('sprint')} <span>hoch, runter</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · ${k('reload')} <span>Raketen</span> · ${k('inspect')} <span>Flares</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`);
     }
   }
 
@@ -783,7 +786,7 @@ export class Hud {
         chute: `<span>Maus lenkt</span> · ${k('forward')} <span>schneller</span> · ${k('back')} <span>langsamer</span> · ${k('left')}${k('right')} <span>drehen</span>`,
       };
       hints.pull = hints.sky;
-      el.drHint.innerHTML = hints[state];
+      el.drHint.innerHTML = hinweise(hints[state]);
     }
     const left = Math.ceil(d.leftInPlane);
     this._text(el.drTitle, d.second ? 'Zweite Chance' : 'C-130 Hercules');
@@ -830,9 +833,9 @@ export class Hud {
     if (el.tkHint._key !== key) {
       el.tkHint._key = key;
       const k = (a, prefer) => `<kbd>${escapeHtml(g.input.label(a, prefer))}</kbd>`;
-      el.tkHint.innerHTML = touch
+      el.tkHint.innerHTML = hinweise(touch
         ? '<span>Stick fährt</span> · <span>Wischen zielt</span> · <span>Feuerknopf schießt</span> · <span>Knopf „Aussteigen“</span>'
-        : `${k('forward')}${k('back')} <span>fahren</span> · ${k('left')}${k('right')} <span>lenken</span> · <span>Maus zielt</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('use')} <span>aussteigen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`;
+        : `${k('forward')}${k('back')} <span>fahren</span> · ${k('left')}${k('right')} <span>lenken</span> · <span>Maus zielt</span> · <kbd>${t('Linksklick')}</kbd> <span>schießen</span> · <kbd>${t('Rechtsklick')}</kbd> <span>heranholen</span> · ${k('use')} <span>aussteigen</span> · ${k('crouch', 'KeyC')} <span>umsehen (halten)</span>`);
     }
   }
 
@@ -913,7 +916,7 @@ export class Hud {
       const y = Math.min(h - 70, Math.max(50, (-_p.y * 0.5 + 0.5) * h));
       this._set(mk.el.style, 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`);
       this._set(mk.el.style, 'opacity', String(Math.min(1, mk.t / 0.6)));
-      this._text(mk.text, `${mk.label} · ${Math.round(d)} m`);
+      this._text(mk.text, `${mk.label}, ${Math.round(d)} m`);
     }
   }
 
@@ -922,7 +925,7 @@ export class Hud {
   }
 
   // Waffenleiste unten rechts (Finns Wunsch: „nach unten“ und „so ähnlich wie in Fortnite“):
-  // je Platz die Taste, ein Bildchen und der Name, der gewählte Platz steht etwas höher
+  // je Platz ein Bildchen, die Taste und der Name, unter dem gewählten ein dicker Strich
   onWeaponChange() {
     const g = this.g;
     const inv = g.weapons.inv;
@@ -946,7 +949,7 @@ export class Hud {
     this.el.weapon.textContent = this.g.weaponName(w.def);
     const hasAmmo = !!w.def.mag;
     this.el.mag.textContent = hasAmmo ? w.mag : (w.count ?? 1) > 1 ? `×${w.count}` : '';
-    this.el.reserve.textContent = hasAmmo ? `/ ${w.reserve}` : '';
+    this.el.reserve.textContent = hasAmmo ? w.reserve : '';
     this.el.ammo.classList.toggle('empty', hasAmmo && w.mag === 0);
   }
 
@@ -1081,7 +1084,7 @@ export class Hud {
 
   message(title, sub, duration = 2.5) {
     this.el.center.querySelector('.title').textContent = title;
-    this.el.center.querySelector('.sub').textContent = sub || '';
+    this.el.center.querySelector('.sub').innerHTML = sub ? angaben(sub) : '';
     this.el.center.classList.add('show');
     this.centerT = duration;
   }
@@ -1091,7 +1094,7 @@ export class Hud {
     const r = this.el.roundEnd;
     r.className = won ? 'win' : draw ? 'draw' : 'loss';
     r.querySelector('.title').textContent = won ? 'Runde gewonnen' : draw ? 'Unentschieden' : 'Runde verloren';
-    r.querySelector('.sub').textContent = reason + (last ? ' · Gleich kommt die Auswertung' : '');
+    r.querySelector('.sub').innerHTML = angaben(reason + (last ? ' · Gleich kommt die Auswertung' : ''));
     r.querySelector('.bonus').textContent = `+${fmtMoney(bonus)} ${won ? 'Siegprämie' : 'Niederlagenbonus'}`;
     this.roundEndT = wait;
     r.hidden = wait > 0;
@@ -1103,7 +1106,7 @@ export class Hud {
     const r = this.el.roundEnd;
     r.className = won ? 'win gross' : 'loss';
     r.querySelector('.title').textContent = title;
-    r.querySelector('.sub').textContent = won ? sub : `${sub} · Gleich kommt die Auswertung`;
+    r.querySelector('.sub').innerHTML = angaben(won ? sub : `${sub} · Gleich kommt die Auswertung`);
     r.querySelector('.bonus').textContent = '';
     this.roundEndT = wait;
     r.hidden = wait > 0;
@@ -1132,14 +1135,14 @@ export class Hud {
     const acc = s.shots ? Math.round((s.hits / s.shots) * 100) : 0;
     const hs = s.kills ? Math.round((s.heads / s.kills) * 100) : 0;
     const html = m.royale ? this._royaleBoard(m, acc, hs) : m.teamMode ? this._board(m, acc, hs) : m.duel
-      ? `<h3>1 gegen 1 · ${escapeHtml(m.names[m.them])} · Runde ${m.round}</h3>
+      ? `<h3>1 gegen 1 <small>Runde ${m.round} gegen ${escapeHtml(m.names[m.them])}</small></h3>
       <div class="row"><span>Rundensiege</span><b>${m.wins[m.me]} : ${m.wins[m.them]}</b></div>
       <div class="row"><span>Ausgeschaltet / Tode</span><b>${s.kills} / ${s.deaths}</b></div>
       <div class="row"><span>Treffergenauigkeit</span><b>${acc} %</b></div>
       <div class="row"><span>Kopfschüsse</span><b>${hs} %</b></div>
       <div class="row"><span>Schaden</span><b>${s.damage}</b></div>
       <div class="row"><span>Verbindung</span><b>${netText(m.net)}</b></div>`
-      : `<h3>Freies Training · ${fmtTime(m.time || 0)}</h3>
+      : `<h3>Freies Training <small data-roh>${fmtTime(m.time || 0)}</small></h3>
       <div class="row"><span>Ziele umgelegt</span><b>${s.kills}</b></div>
       <div class="row"><span>Treffergenauigkeit</span><b>${acc} %</b></div>
       <div class="row"><span>Kopfschüsse</span><b>${hs} %</b></div>
@@ -1157,11 +1160,11 @@ export class Hud {
   _royaleBoard(m, acc, hs) {
     const rows = m.boardRows();
     const alive = rows.filter((r) => !r.out).length;
-    const body = rows.map((r) => `<tr class="${r.me ? 'me' : ''}${r.out ? ' dead' : ''}"><td class="n">${r.out ? r.place : '·'}</td>`
+    const body = rows.map((r) => `<tr class="${r.me ? 'me' : ''}${r.out ? ' dead' : ''}"><td class="n">${r.out ? r.place : ''}</td>`
       + `<td>${escapeHtml(r.me ? `${r.name} (Du)` : r.name)}</td><td class="n">${r.kills}</td></tr>`).join('');
-    return `<h3>Battle Royale · noch ${alive} von ${rows.length}</h3>
+    return `<h3>Battle Royale <small>noch ${alive} von ${rows.length}</small></h3>
       <table class="board royale-board"><tbody><tr><th class="n">Platz</th><th>Spieler</th><th class="n">Abschüsse</th></tr>${body}</tbody></table>
-      <div class="row"><span>Treffergenauigkeit · Kopfschüsse</span><b>${acc} % · ${hs} %</b></div>
+      <div class="row"><span>Treffergenauigkeit / Kopfschüsse</span><b>${acc} % / ${hs} %</b></div>
       <div class="row"><span>Kisten geöffnet</span><b>${m.stats.crates || 0}</b></div>`;
   }
 
@@ -1188,15 +1191,15 @@ export class Hud {
     const table = (team) => {
       const list = rows.filter((r) => r.team === team);
       const body = list.map((r) => {
-        const tags = [r.host ? 'Host' : '', r.left ? 'weg' : ''].filter(Boolean).join(' · ');
+        const tags = [r.host ? 'Host' : '', r.left ? 'weg' : ''].filter(Boolean).join(', ');
         const ping = r.ping ? `${r.ping} ms` : r.bot ? 'KI' : '';
         return `<tr class="${r.me ? 'me' : ''}${r.alive ? '' : ' dead'}"><td>${escapeHtml(r.me ? `${r.name} (Du)` : r.name)}${tags ? `<small>${tags}</small>` : ''}</td>`
           + `<td class="n">${r.kills}</td><td class="n">${r.deaths}</td><td class="n">${ping}</td></tr>`;
       }).join('');
-      return `<tbody class="t-${team}"><tr><th class="tname">${TEAM_NAMES[team]} · ${m.wins[team]}</th><th class="n">Abschüsse</th><th class="n">Tode</th><th class="n">Ping</th></tr>${body}</tbody>`;
+      return `<tbody class="t-${team}"><tr><th class="tname">${TEAM_NAMES[team]} <b data-roh>${m.wins[team]}</b></th><th class="n">Abschüsse</th><th class="n">Tode</th><th class="n">Ping</th></tr>${body}</tbody>`;
     };
-    return `<h3>Team-Spiel · Runde ${m.round}</h3><table class="board">${table(mine)}${table(otherTeam(mine))}</table>
-      <div class="row"><span>Treffergenauigkeit · Kopfschüsse</span><b>${acc} % · ${hs} %</b></div>
+    return `<h3>Team-Spiel <small>Runde ${m.round}</small></h3><table class="board">${table(mine)}${table(otherTeam(mine))}</table>
+      <div class="row"><span>Treffergenauigkeit / Kopfschüsse</span><b>${acc} % / ${hs} %</b></div>
       <div class="row"><span>Verbindung</span><b>${netText(m.net)}</b></div>`;
   }
 
@@ -1275,7 +1278,7 @@ export class Hud {
     // eigener Spawn-Schutz mit Restzeit
     const guarded = m.phase === 'live' && m.protectT > 0 && this.g.player.alive;
     if (el.protect.hidden !== !guarded) el.protect.hidden = !guarded;
-    if (guarded) this._text(el.protect, `Spawn-Schutz · ${m.protectT.toFixed(1).replace('.', ',')} s`);
+    if (guarded) this._text(el.protect, `Spawn-Schutz: ${m.protectT.toFixed(1).replace('.', ',')} s`);
   }
 
   _show(el, on) {
@@ -1353,14 +1356,14 @@ export class Hud {
         const x = Math.min(w - 40, Math.max(40, (_p.x * 0.5 + 0.5) * w));
         const y = Math.min(h - 60, Math.max(60, (-_p.y * 0.5 + 0.5) * h));
         this._set(el.waypoint.style, 'transform', `translate(${Math.round(x)}px, ${Math.round(y)}px)`);
-        this._text(el.waypointText, `${label} · ${Math.round(d)} m`);
+        this._text(el.waypointText, `${label}, ${Math.round(d)} m`);
         el.waypoint.classList.toggle('armed', !!m.bomb);
       }
     }
     this._show(el.waypoint, visible);
   }
 
-  // Abschussserien: Ring für jede Serie, die man gerade sammelt (in einer Partie die aus der Ausrüstung, im
+  // Abschussserien: Strich unter jeder Serie, die man gerade sammelt (in einer Partie die aus der Ausrüstung, im
   // Training alle), füllt sich mit den Abschüssen und leuchtet, wenn sie bereit ist. Dazu der Hinweis beim
   // Zielen für den Luftschlag
   _special(m) {
@@ -1373,7 +1376,7 @@ export class Hud {
       this._show(e, ids.includes(id));
       any ||= ready;
       const k = ready ? 1 : ids.includes(id) ? Math.min(1, m.streak / m.needFor(id)) : 0;
-      this._setVar(e, '--k', `${Math.round(k * 360)}deg`);
+      this._setVar(e, '--p', `${Math.round(k * 100)}%`);
       if (e._ready !== ready) {
         e._ready = ready;
         e.classList.toggle('ready', ready);
@@ -1391,10 +1394,10 @@ export class Hud {
     const kind = `${touch}${map}`;
     if ((targeting || map) && el.specialHint._touch !== kind) {
       el.specialHint._touch = kind;
-      el.specialHint.innerHTML = map ? (touch ? 'Karte: Ziel antippen · daneben tippen schließt'
-        : `<kbd>Linksklick</kbd> Ziel setzen · <kbd>Rechtsklick</kbd> Ziel löschen · <kbd>${escapeHtml(this.g.input.label('map'))}</kbd> schließen`) : touch
-        ? 'Luftschlag: Ziel auf der Karte antippen · roter Knopf bestätigt · Flugzeug bricht ab'
-        : `Luftschlag: Ziel mit der Maus auf der Karte wählen · <kbd>Linksklick</kbd> bestätigen · <kbd>Rechtsklick</kbd> oder <kbd>${escapeHtml(this.g.input.label('special'))}</kbd> abbrechen`;
+      el.specialHint.innerHTML = map ? (touch ? angaben('Karte: Ziel antippen · daneben tippen schließt')
+        : hinweise(`<kbd>Linksklick</kbd> Ziel setzen · <kbd>Rechtsklick</kbd> Ziel löschen · <kbd>${escapeHtml(this.g.input.label('map'))}</kbd> schließen`)) : touch
+        ? angaben('Luftschlag: Ziel auf der Karte antippen · roter Knopf bestätigt · Flugzeug bricht ab')
+        : hinweise(`Luftschlag: Ziel mit der Maus auf der Karte wählen · <kbd>Linksklick</kbd> bestätigen · <kbd>Rechtsklick</kbd> oder <kbd>${escapeHtml(this.g.input.label('special'))}</kbd> abbrechen`);
     }
   }
 
@@ -1443,6 +1446,10 @@ export class Hud {
     this._text(el.health, String(Math.ceil(p.health)));
     el.health.parentElement.classList.toggle('hurt', p.health <= 25);
     this._text(el.armor, String(Math.ceil(p.armor)));
+    if (el.armor._leer !== p.armor <= 0) {
+      el.armor._leer = p.armor <= 0;
+      el.armor.parentElement.classList.toggle('leer', el.armor._leer);
+    }
     if (el.helmet.hidden !== !p.helmet) el.helmet.hidden = !p.helmet;
     // eigene Leben in dieser Runde (nur bei mehreren Leben): volle Punkte = übrig
     const lives = m.duel && m.cfg?.lives > 1 && !m.spectator;
@@ -1453,7 +1460,7 @@ export class Hud {
     const canBuy = m.canBuy;
     const hideHint = !canBuy || g.buyMenu.open;
     if (el.buyhint.hidden !== hideHint) el.buyhint.hidden = hideHint;
-    if (canBuy) this._text(el.buyhintTime, Number.isFinite(m.buyTimeLeft) ? `· noch ${Math.ceil(m.buyTimeLeft)} s` : '· jederzeit, alles gratis');
+    if (canBuy) this._text(el.buyhintTime, Number.isFinite(m.buyTimeLeft) ? `noch ${Math.ceil(m.buyTimeLeft)} s` : 'jederzeit, alles gratis');
 
     // Fadenkreuz spreizt sich mit der echten Streuung
     const def = ws.active?.def;
