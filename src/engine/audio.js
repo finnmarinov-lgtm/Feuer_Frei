@@ -1,18 +1,33 @@
-// Die meisten Geräusche werden per WebAudio erzeugt. Als Datei kommen dazu (public/assets/sounds, Herkunft in
-// public/lizenzen/klaenge.txt): Alarm und Explosion der Atombombe (eine Aufnahme), das Nachladen und seit
-// 25.12.2026 Schüsse, Explosionen, Schritte und das Nachladen der Pistolen (SETS). Bis sie geladen sind (oder wenn das
-// Laden scheitert), klingt es wie vorher.
+import { SATZ, KLANG, SCHLEIFE, SCHLEIFE_AB, MOTOR, UMGEBUNG } from './klaenge.js';
+
+// Alle Geräusche kommen aus Aufnahmen (public/assets/sounds, Herkunft in public/lizenzen/klaenge.txt): Alarm und
+// Explosion der Atombombe (eine Aufnahme), das Nachladen, seit 25.12.2026 Schüsse, Explosionen, Schritte und das
+// Nachladen der Pistolen (SETS), seit 27.12.2026 auch alles andere (Tabelle in klaenge.js). Bis sie geladen sind (oder
+// wenn das Laden scheitert), klingt es wie früher: per WebAudio erzeugt. Nur die Glocke im Uhrturm (sie spielt ein
+// Lied), das Pfeifen im Ohr und die Ersatzklänge sind weiter erzeugt.
 // Mehrere Fassungen je Geräusch (Name-1 bis Name-n), damit es sich nicht wiederholt: siehe _pick()
 const SETS = {
   'schuss-gewehr': 4, 'schuss-pistole': 3,
   'explosion-nah': 3, 'explosion-fern': 3,
   'schritt-beton': 6, 'schritt-holz': 6, 'schritt-kies': 4, 'schritt-gras': 3, 'schritt-schnee': 3,
+  ...SATZ,
 };
-const SAMPLES = [
-  'atom-alarm', 'atom-anlauf', 'atom-knall', 'nachladen',
-  'pistole-magazin-raus', 'pistole-magazin-rein', 'pistole-verschluss',
-  ...Object.entries(SETS).flatMap(([set, n]) => Array.from({ length: n }, (_, i) => `${set}-${i + 1}`)),
-];
+/** Dateiname einer Fassung (1 bis SETS[set]) */
+const fileOf = (set, i) => (SETS[set] === 1 ? set : `${set}-${i}`);
+// Reihenfolge beim Laden: erst das Menü, dann von jedem Geräusch eine Fassung (danach klingt schon alles nach Aufnahme),
+// dann Nachladen, Schleifen und Atombombe, zuletzt die übrigen Fassungen. Auf schwachen Rechnern dauert das einige Sekunden
+const MENUE = ['menue-klick', 'menue-zurueck', 'muenzeRein', 'muenzenFertig'];
+const SAMPLES = [...new Set([
+  ...MENUE.map((n) => fileOf(n, 1)),
+  ...Object.keys(SETS).map((n) => fileOf(n, 1)),
+  'nachladen', 'pistole-magazin-raus', 'pistole-magazin-rein', 'pistole-verschluss',
+  // die Umgebung der Karten kommt erst, wenn man dort spielt (siehe ambience)
+  ...Object.keys(SCHLEIFE).filter((n) => !n.startsWith('umgebung')),
+  'atom-alarm', 'atom-anlauf', 'atom-knall',
+  ...Object.entries(SETS).flatMap(([set, n]) => Array.from({ length: n }, (_, i) => fileOf(set, i + 1))),
+])];
+// so viele Dateien laden gleichzeitig
+const LOADERS = 6;
 // Atombombe: alles aus EINER Aufnahme (Finn, 26.12.2026: „nur einen nehmen, am besten den, den ich dir geschickt habe“).
 // atom-alarm.mp3 ist ihre Sirene: dreht hoch, hält, läuft aus, dreht wieder hoch; ALARM_LOOP (Sekunden) wiederholt sich
 // ohne Naht, solange der Bomber fliegt. atom-anlauf.mp3 sind die 6,6 s vor dem Knall, wie sie in der Aufnahme stehen
@@ -66,7 +81,7 @@ const GUN = {
 // Schuss aus einer Aufnahme: rate = Abspieltempo (unter 1 tiefer und schwerer, über 1 heller und kürzer), len = so
 // lange klingt er (Sekunden; bei Dauerfeuer kurz, sonst liegen zu viele übereinander), gain = Lautstärke (mal GUN.gain;
 // so gemessen, dass jeder Schuss gut 4 dB über dem früheren erzeugten liegt und die Reihenfolge der Waffen gleich
-// bleibt), boom = Anteil des erzeugten tiefen Schlags aus GUN. Ohne Eintrag (Raketenwerfer) bleibt der erzeugte Klang.
+// bleibt), boom = Anteil des erzeugten tiefen Schlags aus GUN.
 const SHOT = {
   pistol: { set: 'schuss-pistole', rate: 1, len: 0.6, gain: 0.4 },
   heavy: { set: 'schuss-pistole', rate: 0.78, len: 0.85, gain: 0.5, boom: 0.6 },
@@ -76,15 +91,16 @@ const SHOT = {
   rifle2: { set: 'schuss-gewehr', rate: 1.13, len: 0.9, gain: 0.65 },
   sniper: { set: 'schuss-gewehr', rate: 0.8, len: 2.3, gain: 0.95, boom: 0.7 },
   shotgun: { set: 'schuss-gewehr', rate: 0.68, len: 1.7, gain: 0.9, boom: 0.9 },
-  chopper: { set: 'schuss-gewehr', rate: 0.76, len: 0.8, gain: 0.67, boom: 0.4 },
+  rocket: { set: 'schuss-rakete', rate: 1, len: 1, gain: 0.7, boom: 0.5 },
+  chopper: { set: 'heli-mg', rate: 1, len: 0.42, gain: 0.7, boom: 0.3 },
 };
 
-// Schritte aus Aufnahmen je Untergrund (Metall bleibt erzeugt). 'sand' ist der Boden der Karte: Kies, Gras, Beton oder
+// Schritte aus Aufnahmen je Untergrund. 'sand' ist der Boden der Karte: Kies, Gras, Beton oder
 // Schnee, das sagt Audio.floor (siehe game.js)
-const STEP = { stone: 'schritt-beton', bell: 'schritt-beton', wood: 'schritt-holz', kies: 'schritt-kies', gras: 'schritt-gras', schnee: 'schritt-schnee' };
+const STEP = { stone: 'schritt-beton', bell: 'schritt-beton', wood: 'schritt-holz', kies: 'schritt-kies', gras: 'schritt-gras', schnee: 'schritt-schnee', metal: 'schritt-metall', tank: 'schritt-metall' };
 // Lautstärke je Untergrund, gemessen: überall ähnlich laut und nur wenig lauter als die früheren erzeugten Schritte,
 // denn wie weit man Schritte hört, gehört zum Spiel
-const STEP_GAIN = { 'schritt-beton': 0.17, 'schritt-holz': 0.26, 'schritt-kies': 0.17, 'schritt-gras': 0.42, 'schritt-schnee': 0.11 };
+const STEP_GAIN = { 'schritt-beton': 0.17, 'schritt-holz': 0.26, 'schritt-kies': 0.17, 'schritt-gras': 0.42, 'schritt-schnee': 0.11, 'schritt-metall': 0.15 };
 
 // ab hier (Meter) klingt eine Explosion fern: nur noch das Grollen statt des harten Knalls, dazwischen beides
 const FAR = [25, 70];
@@ -92,6 +108,25 @@ const FAR = [25, 70];
 const BOOM = { near: 1.6, far: 0.75, bigNear: 1, bigFar: 1 };
 // Nachladen der Pistolen
 const PISTOL_GAIN = { raus: 0.8, rein: 1.5, verschluss: 0.7 };
+// Einschlag einer Kugel je Material (sonst Stein)
+const IMPACT = { stone: 'impactStone', metal: 'impactMetal', tank: 'tankHit', wood: 'impactWood', sand: 'impactSand' };
+// Querschläger: nach so vielen Treffern auf Stein oder Metall im Schnitt einer, höchstens alle gap Sekunden
+const RICOCHET = { every: { impactStone: 9, impactMetal: 5 }, gap: 0.5 };
+// Kugel am Ohr vorbei: höchstens near Meter entfernt, der Schütze mindestens far Meter weg, höchstens alle gap Sekunden
+const WHIZZ = { near: 2.6, far: 5, gap: 0.12 };
+// Klänge, die es früher nicht gab: Ersatz, solange ihre Aufnahme noch lädt
+const REPLACE = { hitVest: 'hitBody', tankBump: 'land', metalBreak: 'tankHatch', zoneWarn: 'beep', muenzenFertig: 'buy' };
+// Fassung je Seltenheit (Kisten)
+const TIER = { selten: 1, episch: 2, spezial: 3, legendaer: 4 };
+// Marken fliegen in den Zähler: höchstens alle gap Sekunden eine, damit nie mehr als sechs zugleich klingen
+const COIN_GAP = 0.035;
+// Dauerton der Zielerfassung: jeder Aufruf von lockTone verlängert ihn um so viele Sekunden
+const LOCK_HOLD = 0.2;
+// Lautstärke des Suchkopfs (Knurren beim Suchen, Dauerton bei fester Erfassung) und des drehenden Panzerturms
+const SEEKER = { search: 0.085, locked: 0.051 };
+const TURRET = { aussen: 0.63, innen: 0.75 };
+// Schall ist 343 m/s schnell: Was heranfliegt, klingt höher, was wegfliegt, tiefer (Dopplereffekt)
+const SOUND_SPEED = 343;
 
 export class Audio {
   constructor() {
@@ -139,17 +174,20 @@ export class Audio {
     this._loadSamples();
   }
 
-  // Aufnahmen einmal laden (klein: zusammen etwa 820 KB)
+  // Aufnahmen einmal laden (zusammen etwa 2,2 MB), ein paar auf einmal
   _loadSamples() {
     this.samples ||= {};
-    for (const name of SAMPLES) {
-      if (this.samples[name]) continue;
-      fetch(`${import.meta.env.BASE_URL}assets/sounds/${name}.mp3`)
-        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`))))
-        .then((b) => this.ctx.decodeAudioData(b))
-        .then((buf) => { this.samples[name] = buf; })
-        .catch(() => {});
-    }
+    const rest = SAMPLES.filter((n) => !this.samples[n]);
+    const next = () => (rest.length ? this._load(rest.shift()).then(next) : null);
+    for (let i = 0; i < LOADERS; i++) next();
+  }
+
+  _load(name) {
+    return fetch(`${import.meta.env.BASE_URL}assets/sounds/${name}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status}`))))
+      .then((b) => this.ctx.decodeAudioData(b))
+      .then((buf) => { this.samples[name] = buf; })
+      .catch(() => {});
   }
 
   /** ist die Aufnahme da? */
@@ -164,7 +202,7 @@ export class Audio {
   _pick(set, key = set) {
     const last = (this._last ||= {});
     const free = [];
-    for (let i = 1; i <= SETS[set]; i++) if (this.hasSample(`${set}-${i}`)) free.push(`${set}-${i}`);
+    for (let i = 1; i <= SETS[set]; i++) if (this.hasSample(fileOf(set, i))) free.push(fileOf(set, i));
     if (!free.length) return null;
     const other = free.length > 1 ? free.filter((n) => n !== last[key]) : free;
     return (last[key] = other[Math.floor(Math.random() * other.length)]);
@@ -215,14 +253,14 @@ export class Audio {
   }
 
   // Explosion aus Aufnahmen: nah der harte Knall mit Grollen darunter, weit weg nur noch das Grollen. big: Bombe,
-  // Flugzeug (tiefer und länger)
-  _boom(o, t, pos, big) {
+  // Flugzeug (tiefer und länger); heavy: Granate des Panzers (etwas tiefer)
+  _boom(o, t, pos, big, heavy = false) {
     const near = this._pick('explosion-nah');
     const far = big ? (this.hasSample('explosion-fern-1') ? 'explosion-fern-1' : null) : this._pick('explosion-fern');
     if (!near || !far) return false;
     const k = Math.min(1, Math.max(0, (this._dist(pos) - FAR[0]) / (FAR[1] - FAR[0])));
     const pitch = 0.94 + Math.random() * 0.12;
-    if (k < 1) this._hit(o, t, near, { rate: (big ? 0.62 : 0.88) * pitch, gain: (1 - k) * (big ? BOOM.bigNear : BOOM.near), release: 0.3 });
+    if (k < 1) this._hit(o, t, near, { rate: (big ? 0.62 : heavy ? 0.74 : 0.88) * pitch, gain: (1 - k) * (big ? BOOM.bigNear : BOOM.near), release: 0.3 });
     this._hit(o, t, far, { rate: (big ? 0.85 : 1) * pitch, len: big ? 6 : 2.6, gain: big ? BOOM.bigFar : BOOM.far * (1 + k), release: big ? 1.5 : 0.8 });
     // tiefer Druck, den kleine Lautsprecher kaum zeigen, Kopfhörer schon
     if (big) this._tone(o, t, { freq: 55, freqEnd: 18, gain: 1.2, attack: 0.01, decay: 1.8 });
@@ -552,11 +590,15 @@ export class Audio {
   }
 
   /**
-   * Dauergeräusch: 'bomber' (Triebwerke), 'heli' (Kampfhubschrauber), 'drone' (Rotoren), 'rocket' (Raketenmotor), 'tank' (Panzer), 'fire' (Flammen). position = Ort in der Welt
-   * (sonst überall gleich laut), ref = Abstand, ab dem es leiser wird. Liefert { move, set, stop }.
+   * Dauergeräusch: 'bomber' (Triebwerke), 'heli' (Kampfhubschrauber), 'drone' (Rotoren), 'rocket' (Raketenmotor),
+   * 'tank' (Panzer), 'transport' (C-130), 'wind' (Fahrtwind), 'zone', 'fire' (Flammen). position = Ort in der Welt (sonst
+   * sitzt man selbst darin: überall gleich laut), ref = Abstand, ab dem es leiser wird. Liefert { move, set, turn, stop }.
    */
   loop(name, { position = null, ref = 5 } = {}) {
     if (!this.ctx) return null;
+    const rec = this._loopSample(name, position, ref);
+    if (rec) return rec;
+    if (name === 'zone') return null;
     const ctx = this.ctx;
     const t = ctx.currentTime;
     const out = ctx.createGain();
@@ -746,6 +788,8 @@ export class Audio {
         out.gain.setTargetAtTime(vol * (0.7 + 0.4 * k), ctx.currentTime, 0.2);
         extra?.(k, ctx.currentTime);
       },
+      /** Turm dreht sich (nur bei der Aufnahme zu hören) */
+      turn: () => {},
       stop: () => {
         if (stopped) return;
         stopped = true;
@@ -755,6 +799,244 @@ export class Audio {
         setTimeout(() => head.disconnect(), 900);
       },
     };
+  }
+
+  /** eine Schleife (SCHLEIFE) endlos abspielen: Quelle und Regler, ab Zeit t */
+  _ring(name, dest, t, gain, rate) {
+    const ctx = this.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.samples[name];
+    src.loop = true;
+    src.loopStart = SCHLEIFE_AB;
+    src.loopEnd = SCHLEIFE_AB + SCHLEIFE[name];
+    src.playbackRate.value = rate;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(dest);
+    // nicht immer an derselben Stelle: Zwei Hubschrauber liefen sonst im Gleichschritt
+    src.start(t, SCHLEIFE_AB + Math.random() * SCHLEIFE[name]);
+    return { src, g };
+  }
+
+  // Dauergeräusch aus Aufnahmen (MOTOR in klaenge.js); null, solange eine davon fehlt
+  _loopSample(name, position, ref) {
+    const M = MOTOR[name];
+    const seat = position ? 'aussen' : 'innen';
+    const parts = M && (M.spuren || M.je[seat]);
+    if (!parts || !parts.every(([n]) => this.hasSample(n)) || (M.turm && !this.hasSample(M.turm))) return null;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const vol = M.vol[seat];
+    const out = ctx.createGain();
+    out.gain.value = 0.0001;
+    // Klangfarbe: mit der Entfernung dumpfer (die Luft schluckt die Höhen), beim Fahrtwind mit dem Tempo heller
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.Q.value = 0.4;
+    out.connect(tone);
+    let head = tone;
+    let panner = null;
+    let dist = 0;
+    const dull = () => Math.max(700, 18000 * Math.exp(-dist / M.fern));
+    if (position) {
+      dist = this._dist(position);
+      tone.frequency.value = dull();
+      panner = ctx.createPanner();
+      panner.panningModel = this.hrtf ? 'HRTF' : 'equalpower';
+      panner.distanceModel = 'inverse';
+      panner.refDistance = ref;
+      panner.rolloffFactor = 1.1;
+      panner.positionX.value = position.x;
+      panner.positionY.value = position.y;
+      panner.positionZ.value = position.z;
+      tone.connect(panner);
+      head = panner;
+    } else {
+      tone.frequency.value = M.hell ? M.hell(M.k) : 20000;
+    }
+    head.connect(this.loopBus);
+    let k = M.k, doppler = 1, movedAt = t, stopped = false;
+    const tracks = parts.map(([n, gain, rate]) => ({ gain, rate, ...this._ring(n, out, t, gain(k), rate(k)) }));
+    const turret = M.turm ? this._ring(M.turm, out, t, 0, 0.8) : null;
+    const pitch = (now) => { for (const x of tracks) x.src.playbackRate.setTargetAtTime(x.rate(k) * doppler, now, 0.15); };
+    out.gain.setTargetAtTime(vol, t, 0.25);
+    return {
+      /** Ort nachführen */
+      move: (p) => {
+        if (!panner || stopped) return;
+        const now = ctx.currentTime;
+        panner.positionX.setTargetAtTime(p.x, now, 0.03);
+        panner.positionY.setTargetAtTime(p.y, now, 0.03);
+        panner.positionZ.setTargetAtTime(p.z, now, 0.03);
+        // Klangfarbe und Dopplereffekt: 10-mal pro Sekunde reicht
+        const dt = now - movedAt;
+        if (dt < 0.1) return;
+        const d = this._dist(p);
+        const speed = (d - dist) / dt;
+        dist = d;
+        movedAt = now;
+        tone.frequency.setTargetAtTime(dull(), now, 0.1);
+        // ein Sprung der Kamera (Kill-Cam) ist keine Bewegung
+        doppler = Math.abs(speed) < 300 && dt < 0.5 ? Math.min(1.3, Math.max(0.78, SOUND_SPEED / (SOUND_SPEED + speed))) : 1;
+        pitch(now);
+      },
+      /** Drehzahl (um 0,7 normal) oder Tempo: höher und lauter */
+      set: (v) => {
+        if (stopped) return;
+        k = v;
+        const now = ctx.currentTime;
+        for (const x of tracks) x.g.gain.setTargetAtTime(x.gain(k), now, 0.2);
+        if (M.hell) tone.frequency.setTargetAtTime(M.hell(k), now, 0.2);
+        pitch(now);
+      },
+      /** Turm: v = wie schnell er sich dreht (0 bis 1) */
+      turn: (v) => {
+        if (stopped || !turret) return;
+        const now = ctx.currentTime;
+        turret.g.gain.setTargetAtTime(v > 0.02 ? TURRET[seat] * (0.35 + 0.65 * v) : 0, now, v > 0.02 ? 0.05 : 0.09);
+        turret.src.playbackRate.setTargetAtTime(0.7 + 0.4 * v, now, 0.12);
+      },
+      stop: () => {
+        if (stopped) return;
+        stopped = true;
+        const now = ctx.currentTime;
+        out.gain.setTargetAtTime(0.0001, now, 0.12);
+        for (const x of tracks) x.src.stop(now + 0.7);
+        turret?.src.stop(now + 0.7);
+        setTimeout(() => head.disconnect(), 900);
+      },
+    };
+  }
+
+  /**
+   * Umgebung der Karte (leise Schleife: Wind, Wasser, Halle): map = MAP.id oder null für aus, level = Anteil (im
+   * Flugzeug hört man sie kaum), winter: ohne Vögel und Grillen. Darf in jedem Bild aufgerufen werden.
+   */
+  ambience(map, level = 1, winter = false) {
+    if (!this.ctx) return;
+    const entry = UMGEBUNG[map];
+    const now = this.ctx.currentTime;
+    const a = this._ambience;
+    if (a && a.map === map) {
+      const v = entry[1] * level;
+      if (Math.abs(v - a.level) > 0.001) {
+        a.level = v;
+        a.g.gain.setTargetAtTime(v, now, 0.8);
+      }
+      return;
+    }
+    if (a) {
+      this._ambience = null;
+      a.g.gain.setTargetAtTime(0, now, 0.4);
+      a.src.stop(now + 2.5);
+    }
+    if (!entry) return;
+    const [name, gain] = entry;
+    if (!this.hasSample(name)) {
+      this._asked ||= new Set();
+      if (this._asked.has(name)) return;
+      this._asked.add(name);
+      this._load(name);
+      return;
+    }
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = winter ? 1400 : 20000;
+    f.connect(this.loopBus);
+    const r = this._ring(name, f, now, 0, 1);
+    r.g.gain.setTargetAtTime(gain * level, now, 1.2);
+    this._ambience = { map, level: gain * level, ...r };
+  }
+
+  /** außerhalb der Zone (Battle Royale): Rauschen und Brummen, solange man draußen ist */
+  zone(on) {
+    if (!on === !this._zone) return;
+    if (on) this._zone = this.loop('zone');
+    else {
+      this._zone.stop();
+      this._zone = null;
+    }
+  }
+
+  /** Kugel von from nach to: Fliegt sie dicht am Ohr vorbei, zischt es dort */
+  passBy(from, to) {
+    if (!this.ctx || this.lx == null || this.ctx.currentTime - (this._whizzAt ?? -1) < WHIZZ.gap) return;
+    const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < WHIZZ.far) return;
+    const along = ((this.lx - from.x) * dx + (this.ly - from.y) * dy + (this.lz - from.z) * dz) / len;
+    // sie muss an einem vorbei sein und nicht vorher oder in einem einschlagen
+    if (along < WHIZZ.far || along > len - 0.6) return;
+    const p = { x: from.x + (dx * along) / len, y: from.y + (dy * along) / len, z: from.z + (dz * along) / len };
+    const d = this._dist(p);
+    if (d > WHIZZ.near) return;
+    this._whizzAt = this.ctx.currentTime;
+    this.play('whizz', { position: p, volume: 1 - 0.6 * (d / WHIZZ.near) });
+  }
+
+  // Klang aus der Tabelle KLANG abspielen; false, solange die Aufnahme fehlt. set: andere Fassungen als die der
+  // Tabelle (genaue Datei), rate: Abspieltempo, len: höchstens so lange
+  _record(name, t, pos, vol, { file = null, rate = 1, len = Infinity, release = 0.05 } = {}) {
+    const K = KLANG[name];
+    const at = file ? (this.hasSample(file) ? file : null) : this._pick(K.set);
+    if (!at) return false;
+    const o = this._out(K.lokal ? null : pos, vol, K.hall ?? 0, K.ref ?? 2.5, !!K.air);
+    return this._hit(o, t, at, { rate: K.fest ? rate : rate * (0.96 + Math.random() * 0.08), len, gain: K.gain, release });
+  }
+
+  // Alles, was aus Aufnahmen kommt: true, wenn der Klang läuft (sonst spielt play() den erzeugten)
+  _recorded(name, opt, t, pos, vol) {
+    switch (name) {
+      case 'impact': {
+        let s = opt.surface || 'stone';
+        if (s === 'bell') return false;
+        // der Boden jeder Karte zählt als 'sand': in Halle und Hafen ist er aus Beton
+        if (s === 'sand' && this.floor(pos) === 'stone') s = 'stone';
+        const key = IMPACT[s] || 'impactStone';
+        if (!this._record(key, t, pos, vol)) return false;
+        const every = RICOCHET.every[key];
+        if (every && Math.random() * every < 1 && t - (this._ricochetAt ?? -1) > RICOCHET.gap) {
+          this._ricochetAt = t;
+          this._record('ricochet', t + 0.01, pos, vol);
+        }
+        return true;
+      }
+      // Tonhöhe über das Abspieltempo: die Aufnahmen sind auf 880 und 2.800 Hz gestimmt
+      case 'beep': return this._record(name, t, pos, vol, { rate: (opt.freq || 880) / 880 });
+      case 'bombBeep': return this._record(name, t, pos, vol, { rate: (opt.freq || 2800) / 2800 });
+      case 'medal': return this._record(name, t, pos, vol, { file: `medaille-${Math.min(5, Math.max(2, opt.n || 2)) - 1}` });
+      case 'caseWin': return this._record(name, t, pos, vol, { file: `kiste-gewinn-${TIER[opt.tier] || 1}` });
+      // Vorbeiflug: am lautesten nach 2 s der Aufnahme, im Spiel nach gut der Hälfte der Dauer
+      case 'jet': return this._record(name, t, pos, vol, { rate: Math.min(1.25, Math.max(0.85, 2 / ((opt.duration || 2.6) * 0.55))) });
+      // Marke fliegt in den Zähler (pitch: Tonhöhe, 1 = normal)
+      case 'muenzeRein':
+        if (t - (this._coinAt ?? -1) < COIN_GAP) return true;
+        this._coinAt = t;
+        return this._record(name, t, pos, vol, { rate: opt.pitch || 1 });
+      case 'lockTone': return this._seeker(t, !!opt.locked, vol);
+      default: return !!KLANG[name] && this._record(name, t, pos, vol);
+    }
+  }
+
+  // Suchkopf der Lenkrakete: knurrt beim Suchen, fester Dauerton, sobald aufgeschaltet
+  _seeker(t, locked, vol) {
+    if (!locked) {
+      if (!this.hasSample('suchkopf-suche')) return false;
+      return this._hit(this._out(null, vol, 0), t, 'suchkopf-suche', { gain: SEEKER.search });
+    }
+    if (!this.hasSample('suchkopf-fest')) return false;
+    let s = this._seek;
+    if (!s || s.end < t) {
+      const o = this._out(null, vol, 0);
+      s = this._seek = this._ring('suchkopf-fest', o, t, 0, 1);
+      s.g.gain.setTargetAtTime(SEEKER.locked, t, 0.008);
+    }
+    s.end = t + LOCK_HOLD;
+    s.g.gain.cancelScheduledValues(t);
+    s.g.gain.setTargetAtTime(SEEKER.locked, t, 0.008);
+    s.g.gain.setTargetAtTime(0, s.end - 0.05, 0.012);
+    s.src.stop(s.end);
+    return true;
   }
 
   /** Schuss; mit position (Gegner) räumlich und mit mehr Hall */
@@ -785,7 +1067,8 @@ export class Audio {
     const t = this.ctx.currentTime + (opt.delay || 0);
     const pos = opt.position || null;
     const vol = opt.volume ?? 1;
-    switch (name) {
+    if (this._recorded(name, opt, t, pos, vol)) return;
+    switch (REPLACE[name] || name) {
       case 'dry': {
         const o = this._out(pos, 0.5 * vol, 0.1);
         this._noise(o, t, { type: 'bandpass', freq: 3200, q: 4, gain: 1, decay: 0.03 });
@@ -991,7 +1274,7 @@ export class Audio {
       }
       case 'explosion': {
         const o = this._out(pos, 1.6 * vol, 1.2);
-        if (this._boom(o, t, pos, false)) break;
+        if (this._boom(o, t, pos, false, opt.heavy)) break;
         this._noise(o, t, { type: 'lowpass', freq: 1400, freqEnd: 120, q: 0.7, gain: 1.4, decay: 1.4 });
         this._noise(o, t, { type: 'bandpass', freq: 1600, q: 0.6, gain: 1, decay: 0.12 });
         this._tone(o, t, { freq: 70, freqEnd: 28, gain: 1.4, decay: 0.8 });

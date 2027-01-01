@@ -30,7 +30,7 @@ const stoff = (b) => {
   if (['mast', 'turm', 'kasten', 'poller'].includes(b.kind) || b.surface === 'metal' || b.stoff === 'sheet') return 'metall';
   return { bush: 'laub', straw: 'stroh', sand: 'sand', markise: 'tuch' }[b.kind] || 'stein';
 };
-const KLANG = { holz: 'woodBreak', metall: 'tankHatch', stroh: 'woodBreak', laub: 'bushCrush', tuch: 'bushCrush', sand: 'wallBreak', stein: 'wallBreak' };
+const KLANG = { holz: 'woodBreak', metall: 'metalBreak', stroh: 'woodBreak', laub: 'bushCrush', tuch: 'bushCrush', sand: 'wallBreak', stein: 'wallBreak' };
 const SPLITTER = { holz: [0.3, 0.2, 0.11], metall: [0.24, 0.26, 0.23], stroh: [0.6, 0.48, 0.22], laub: [0.1, 0.16, 0.05], tuch: [0.4, 0.36, 0.3], sand: [0.45, 0.38, 0.25], stein: [0.62, 0.55, 0.44] };
 
 /** ein großer Brocken: hält eine Rakete aus, und ein geschobener Container bleibt davor stehen */
@@ -245,7 +245,7 @@ export class Umfahren {
     this._darauf(b);
     _c.set(b.x, (b.y || 0) + Math.min(1, b.h * 0.5), b.z);
     const m = stoff(b), haus = b.kind === 'haus', near = g.camera.position.distanceTo(_c) < 90;
-    g.audio.play(b.kind === 'tree' ? 'treeFall' : ['turm', 'mast', 'kasten'].includes(b.kind) || (haus && m === 'metall') ? 'metalCrush' : KLANG[m], { position: _c });
+    g.audio.play(b.kind === 'tree' ? 'treeFall' : ['turm', 'mast', 'kasten'].includes(b.kind) || (haus && m === 'metall') ? 'metalBreak' : KLANG[m], { position: _c });
     if (haus) g.audio.play('collapse', { position: _c });
     if (!near) return;
     this._splitter(_c, b, haus || b.kind === 'turm' ? 34 : b.kind === 'bush' ? 8 : m === 'holz' ? 12 : 18, SPLITTER[m]);

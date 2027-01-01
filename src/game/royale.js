@@ -161,7 +161,7 @@ class Zone {
         this.state = 'shrink';
         this.from = { ...this.cur };
         this.t = this.phase.shrink;
-        this.g.audio.play('beep', { freq: 440 });
+        this.g.audio.play('zoneWarn', { freq: 440 });
         this.g.hud.message('Die Zone wird kleiner', 'Ab in den neuen Kreis (weiß auf dem Radar)', 2.4);
       }
       return;

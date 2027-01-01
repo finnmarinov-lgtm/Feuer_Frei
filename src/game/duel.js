@@ -1191,6 +1191,8 @@ export class Duel extends Match {
     // erst die Rückmeldung sagt, wie viel Schaden ankam
     this.stats.damage += ev.n;
     if (point && ev.n > 0) this.g.hud.damageNumber(point, ev.n, ev.z === 'head', !!ev.a);
+    // die Weste hat den Treffer abgefangen: harte Platte statt Körper
+    if (ev.a === 1 && !ev.k) this.g.audio.play('hitVest');
     // Weste des Gegners gerade zerbrochen (Feld fehlt bei älteren Fassungen)
     if (ev.a === 2 && !ev.k) {
       this.g.hud.vestCracked(point);
@@ -1222,8 +1224,11 @@ export class Duel extends Match {
     }
     g.effects.muzzleFlash(_muzzle);
     let sound = true;
+    const foe = g.foes.includes(r);
     for (const e of ev.e || []) {
       unpack(e, _p);
+      // dicht am Ohr vorbei: Zischen (nur bei Gegnern, siehe WHIZZ in audio.js)
+      if (foe) g.audio.passBy(_muzzle, _p);
       if (e.length > 3) {
         _n.set(e[4] / 100, e[5] / 100, e[6] / 100).normalize();
         const surface = SURFACES[e[3]];

@@ -1,0 +1,104 @@
+# spielname | aufnahme | delta dB gegen frueher (oder =name:delta fuer neue) | hall | ref | extra (luft lokal tempo=a..b)
+dry|abzug-leer|3|0.1
+magDrop|magazin-faellt|2|0.25
+pump|pumpe|2|0.2
+shellIn|patrone-rein|3|0.1
+bolt|repetieren|3|0.15
+draw|ziehen|2|0.1
+scope|zielfernrohr|2|0.05||lokal
+slide|rutschen|-1|0.12
+mantle|hochziehen|0|0.12
+land|landen|0|0.15
+swing|messer-schwung|3|0.1
+knifeCatch|messer-fang|3|0.1
+knifeHit|messer-treffer|0|0.3
+pin|granate-stift|0|0.05
+throw|granate-wurf|3|0.1
+bounce|granate-aufprall|0|0.2
+flashbang|blendgranate|-1|1||luft
+smoke|rauchgranate|0|0.3||luft
+ignite|brandgranate|0|0.5|5|luft
+hitBody|treffer-koerper|1|0.05||lokal
+hitVest|treffer-weste|=hitBody:0|0.05||lokal
+hitHead|treffer-kopf|-2|0.25||lokal
+headshotKill|kopf-abschuss|0|0.2||lokal fest
+kill|abschuss|2|0.1||lokal fest
+hurt|verletzt|6|0.1||lokal
+vestBreak|weste-bruch|2|0.12||lokal
+shield|schutz|1|0.1||lokal
+impactStone|einschlag-stein|3|0.2||luft
+impactMetal|einschlag-metall|2|0.2||luft
+impactWood|einschlag-holz|5|0.2||luft
+impactSand|einschlag-erde|2|0.15||luft
+ricochet|querschlaeger|=impactMetal:-4|0.6|4|luft
+whizz|vorbeizischen|=hitBody:5|0.05|2
+rocketLaunch|rakete-start|3|0.6|14|luft
+flare|taeuschkoerper|0|0.6|14|luft
+lockWarn|warn-erfasst|1|0||lokal fest
+missileWarn|warn-rakete|1|0||lokal fest
+heliAlarm|heli-absturz|8|0||lokal fest
+planeHit|rumpf-treffer|1|0.2||lokal
+bombRelease|bombe-los|0|0.3||lokal
+tankFire|panzer-schuss|0|1.2|40|luft
+tankHit|panzer-treffer|2|0.25|6|luft
+tankHatch|panzer-luke|2|0.3|4|luft
+tankBump|panzer-anstoss|=tankHatch:3|0.3|5|luft
+treeFall|baum-bruch|-1|0.5|9|luft
+treeLand|baum-aufschlag|1|0.5|9|luft
+wallBreak|mauer-bruch|6|0.5|9|luft
+woodBreak|holz-bruch|4|0.35|6|luft
+metalBreak|metall-bruch|=wallBreak:0|0.4|8|luft
+bushCrush|busch|-2|0.2|5|luft
+jet|jet|3|0.6||lokal fest
+cannon|bordkanone|-3|1.1|60|luft fest
+cannonHit|kanonen-einschlag|2|0.6|8|luft
+droneUp|drohne-start|0|0.2|5|luft fest
+droneDown|drohne-absturz|1|0.8|10|luft
+scan|drohne-suchlauf|-3|0.7|16|fest
+scanned|entdeckt|3|0.05||lokal fest
+jumpOut|absprung|2|0||lokal
+chute|fallschirm|1|0.2|10|luft
+airWarn|luftwarnung|2|0||lokal fest
+radio|funk|3|0.05||lokal fest
+zoneWarn|zone-warnung|=roundStart:2|0.3||lokal fest
+ammoLid|munition-deckel|6|0.12
+ammoPickup|munition-nehmen|4|0.15||lokal
+ammoBack|munition-neu|0|0.2
+healStart|heilen-start|1|0.1||lokal
+healDone|heilen-fertig|5|0.15||lokal fest
+plateStart|platte-start|6|0.1||lokal
+plateIn|platte-rein|2|0.12||lokal
+coverUp|deckung-auf|1|0.15||lokal
+coverFall|deckung-faellt|1|0.25||luft
+buy|kaufen|-1|0||lokal fest
+deny|nein|1|0||lokal fest
+beep|piep|0|0||lokal fest
+chat|chat|0|0.05||lokal fest
+ping|ping|0|0.05||lokal fest
+pingFoe|ping-gegner|3|0.05||lokal fest
+roundStart|runde-start|3|0.2||lokal fest
+roundWin|runde-gewonnen|4|0.15||lokal fest
+roundLose|runde-verloren|4|0.15||lokal fest
+specialReady|serie-bereit|3|0.15||lokal fest
+nukeReady|atombombe-bereit|3|0.4||lokal fest
+medal|medaille|3|0.2||lokal fest
+firework|feuerwerk|1|1|30|luft
+plantKey|bombe-taste|3|0.1|3
+bombBeep|bombe-piep|0|0.25|6|fest
+bombPlanted|bombe-gelegt|2|0.2||lokal fest
+defuseTick|entschaerfen-tick|8|0.1|3
+bombDefused|entschaerft|0|0.3|8|fest
+ding|ziel-treffer|-1|0.5||luft
+dingHead|ziel-kopf|-1|0.5||luft
+targetUp|ziel-hoch|3|0.3||luft
+targetDown|ziel-runter|0|0.4||luft
+bananaSpawn|banane-da|0|0.3||lokal fest
+banana|banane|0|0.2||lokal fest
+caseTick|kiste-tick|11|0||lokal
+caseOpen|kiste-auf|10|0.15||lokal fest
+caseWin|kiste-gewinn|0|0.2||lokal fest
+jackpot|jackpot|-1|0.25||lokal fest
+menuClick|menue-klick|=buy:-8|0||lokal
+menuBack|menue-zurueck|=buy:-9|0||lokal
+muenzeRein|muenzeRein|=buy:-5|0||lokal
+muenzenFertig|muenzenFertig|=buy:2|0.1||lokal fest

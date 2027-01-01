@@ -30,6 +30,7 @@ import { Online } from './net/online.js';
 import { geld, locale, setSprache, sprache, starteUebersetzung, t } from './i18n.js';
 import { starteFehleranzeige, zeigeFehler, zeigeGrafikAusfall } from './ui/fehler.js';
 import { initBewertung } from './ui/bewertung.js';
+import { initKlicks } from './ui/klicks.js';
 
 starteUebersetzung();
 starteFehleranzeige();
@@ -89,6 +90,7 @@ async function boot() {
   input.setKeys(settings.keys);
   const audio = new Audio();
   audio.setVolume(settings.volume);
+  initKlicks(audio);
   const game = new Game({ renderer, physics, assets, input, audio, settings });
   onShow = (name) => {
     // Hauptmenü: die eigene Figur mit ihrem Skin groß in der Mitte (im Feld #menu-figur)
