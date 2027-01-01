@@ -1,15 +1,15 @@
-# Baut die Klaenge des Spiels (alles ausser Schuessen, Explosionen, Schritten, Nachladen und Atomalarm):
+# Baut die Klaenge des Spiels (alles ausser Gewehrschuessen, Explosionen, Schritten, Nachladen und Atomalarm):
 #   python bauen.py              alle          python bauen.py panzer-motor 'heli-*'   nur diese
 # Braucht Python mit earshot 1.0.0 (rechnet nur auf diesem Rechner) und ffmpeg. Schreibt nach public/assets/sounds.
 # teil_a.py: Panzer, Hubschrauber, Raketen, Flugzeuge, Drohne; teil_b.py: Waffen, Granaten, Messer, Treffer, Einschlaege, Bewegung;
-# teil_c.py: Absprung, Ausruestung, Runde, Bombe, Funk, Kisten, Oberflaeche, Training; teil_e.py: Umgebung.
+# teil_p.py: Schuesse der Pistolen und Maschinenpistolen; teil_c.py: Absprung, Ausruestung, Runde, Bombe, Funk, Kisten, Oberflaeche, Training; teil_e.py: Umgebung.
 # Danach python tabelle.py: schreibt src/engine/klaenge.js. gemessen.json: wie laut der frueher erzeugte und der neue Klang
 # im Browser sind (gewichtet wie LUFS, lauteste Zehntelsekunde); daraus und aus dem Abstand in tabelle.txt folgt die Lautstaerke im Spiel.
 import sys, os, subprocess, json, time, importlib
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 from dsp import *
 from klang import K
-for t in ('teil_a', 'teil_b', 'teil_c', 'teil_d', 'teil_e'):
+for t in ('teil_a', 'teil_b', 'teil_c', 'teil_p', 'teil_e'):
     if os.path.exists(t + '.py'): importlib.import_module(t)
 Z = '../../public/assets/sounds'; RAND = 0.15
 def lies(f, d): return json.load(open(f, encoding='utf8')) if os.path.exists(f) else d

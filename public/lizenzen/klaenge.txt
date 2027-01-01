@@ -18,11 +18,14 @@ Lizenz: https://pixabay.com/service/license-summary/
 Klänge aus earshot (seit 25.12.2026)
 
 Schüsse, Explosionen, Schritte und das Nachladen der Pistolen sind mit dem Programm earshot 1.0.0 erzeugt
-(MIT-Lizenz). Laut Anbieter sind sie neue Fassungen gemeinfreier Aufnahmen (der Pistolenschuss ist ganz berechnet)
+(MIT-Lizenz). Laut Anbieter sind sie neue Fassungen gemeinfreier Aufnahmen
 und auch kommerziell frei nutzbar, ohne Nennung. Alle in Mono, gekürzt und in der Lautstärke angeglichen.
 
 schuss-gewehr-1 bis -4    "gunshot/rifle": Wolf, Luchs, Adler, Keiler, Hubschrauber (je Waffe höher oder tiefer)
-schuss-pistole-1 bis -3   "shot/pistol": Natter, Kobra, Hornisse, Falke
+schuss-natter-1 bis -4    Natter (seit 01.01.2027), zusammengesetzt aus "gunshot/rifle", "cap_gun/shot", "whip/crack", "balloon/burst",
+                          "lock/latch" und "stapler/desk" (Schlitten), "nail/drop" (Hülse) und einem berechneten Druckstoß
+schuss-kobra-1 bis -4     Kobra, dieselben Teile tiefer und länger
+schuss-mp-1 bis -4        Falke und Hornisse, dieselben Teile kürzer (Hornisse etwas höher)
 pistole-magazin-raus, pistole-magazin-rein, pistole-verschluss   "gun/reload", in drei Stücke geschnitten
 explosion-nah-1 bis -3    "explosion/near"
 explosion-fern-1 bis -3   "explosion/far": Grollen, allein bei Explosionen weit weg
