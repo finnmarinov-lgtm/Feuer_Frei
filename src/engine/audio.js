@@ -115,7 +115,7 @@ const RICOCHET = { every: { impactStone: 9, impactMetal: 5 }, gap: 0.5 };
 // Kugel am Ohr vorbei: höchstens near Meter entfernt, der Schütze mindestens far Meter weg, höchstens alle gap Sekunden
 const WHIZZ = { near: 2.6, far: 5, gap: 0.12 };
 // Klänge, die es früher nicht gab: Ersatz, solange ihre Aufnahme noch lädt
-const REPLACE = { hitVest: 'hitBody', tankBump: 'land', metalBreak: 'tankHatch', zoneWarn: 'beep', muenzenFertig: 'buy' };
+const REPLACE = { hitVest: 'hitBody', tankBump: 'land', metalBreak: 'metalCrush', zoneWarn: 'beep', muenzenFertig: 'buy' };
 // Fassung je Seltenheit (Kisten)
 const TIER = { selten: 1, episch: 2, spezial: 3, legendaer: 4 };
 // Marken fliegen in den Zähler: höchstens alle gap Sekunden eine, damit nie mehr als sechs zugleich klingen

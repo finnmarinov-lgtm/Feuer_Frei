@@ -278,7 +278,7 @@ export class Umfahren {
   _schlag(b) {
     const { g } = this, weit = b.kind === 'tree' || b.kind === 'mast' || b.kind === 'turm' ? 0.6 : 0.2;
     _c.set(b.x + b.dx * b.h * weit, 0.5, b.z + b.dz * b.h * weit);
-    g.audio.play(b.kind === 'mast' || b.kind === 'turm' ? 'metalCrush' : 'treeLand', { position: _c });
+    g.audio.play(b.kind === 'mast' || b.kind === 'turm' ? 'metalBreak' : 'treeLand', { position: _c });
     const d = g.camera.position.distanceTo(_c);
     g.shake(Math.max(0, (b.kind === 'haus' ? 0.45 : 0.25) - d / 120));
     if (b.kind === 'haus') shadeWeg(b.x - b.hx, b.x + b.hx, b.z - b.hz, b.z + b.hz);
