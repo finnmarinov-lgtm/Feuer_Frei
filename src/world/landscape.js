@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP } from './map.js';
 import { simpleMaterial, LIGHT } from './simple.js';
 import { KIND, planLand, ROAD, WOOD, woodAt, smooth, mix, mix3, clamp01, noise, fbm } from './landplan.js';
@@ -7,6 +6,7 @@ import { paintLand, PAINT } from './landpaint.js';
 import { CLOSE } from './panorama.js';
 import { SNOW, SNOW_COLOR } from './shade.js';
 import { baumTextur, baumVorlagen } from './baumvorlagen.js';
+import { autoNetz, bodenOrt, bodenTextur, BUESCHE, felsGruppe, mastNetz, umlandPlan } from './umland.js';
 
 // Umgebung rund um die Karte, wie man sie aus dem Bomber und aus der Ferne sieht: Gelände bis zu den
 // Bergen am Horizont, Orte mit Straßenraster, Felder, Haine, Wälder, Wadis oder ein Fluss, Flugplatz oder
@@ -28,6 +28,10 @@ const FLAT1 = 300;
 // Ring der Berge: von hier an steigen sie an, ab hier sind sie ganz da
 const MOUNT0 = 820;
 const MOUNT1 = 1300;
+// fein gemalter Ausschnitt des Luftbilds rund um die Karte (halbe Breite in Metern, Bildpunkte)
+const NAHBILD = { half: 360, size: 2048 };
+// Gestrüpp im Boden
+const BUSCHFARBE = { wueste: [0.105, 0.098, 0.045], gruen: [0.045, 0.062, 0.022], kueste: [0.05, 0.066, 0.028] };
 // Täler: flacher Grund beiderseits der Mitte, dann steigen die Hänge über diese Breite an (Meter)
 const VALE = { road: [ROAD / 2 + 14, 95], bed: [22, 115] };
 
@@ -46,11 +50,13 @@ uniform vec3 uAmbX;
 uniform vec3 uAmbY;
 uniform vec3 uAmbZ;
 uniform vec3 uGlare;
+attribute vec2 aOrt;
 varying vec3 vBase;
 varying vec3 vLight;
-varying vec2 vXZ;
-varying float vSteep;
-varying float vY;
+varying vec3 vPos;
+varying vec3 vN;
+// Schneedecke und Gestrüpp an dieser Stelle (umland.js, bodenOrt)
+varying vec2 vOrt;
 void main() {
   #include <begin_vertex>
   #include <project_vertex>
@@ -59,9 +65,9 @@ void main() {
   float toSun = max(0.0, dot(n, uSunDir));
   vLight = max(vec3(0.0), uAmb0 + uAmbX * n.x + uAmbY * n.y + uAmbZ * n.z + uGlare * toSun) + uSunColor * toSun;
   vBase = color;
-  vXZ = position.xz;
-  vSteep = 1.0 - n.y;
-  vY = position.y;
+  vPos = position;
+  vN = n;
+  vOrt = aOrt;
 }`;
 // durchsichtig: kein Luftbild
 const CLEAR = new THREE.DataTexture(new Uint8Array(4), 1, 1);
@@ -71,82 +77,77 @@ const GROUND_FRAG = /* glsl */ `
 #include <fog_pars_fragment>
 uniform sampler2D uGrain;
 uniform sampler2D uOver;
+uniform sampler2D uNah;
+uniform float uNahR;
 uniform sampler2D uRelief;
 uniform float uReliefDa;
 uniform vec4 uOverRect;
+uniform vec3 uBusch;
 uniform float uSnow;
 varying vec3 vBase;
 varying vec3 vLight;
-varying vec2 vXZ;
-varying float vSteep;
-varying float vY;
+varying vec3 vPos;
+varying vec3 vN;
+varying vec2 vOrt;
 void main() {
-  // zwei Größen, gegeneinander verdreht: sonst sieht man aus der Luft die Kacheln
-  float grain = texture2D(uGrain, vXZ / 34.0).r * (0.55 + 0.72 * texture2D(uGrain, vXZ.yx / 211.0 + 0.3).r) * (0.42 + 0.94 * texture2D(uGrain, vXZ / 5.3 + 0.7).r);
-  vec4 over = texture2D(uOver, (vXZ - uOverRect.xy) * uOverRect.zw);
+  vec2 xz = vPos.xz;
+  float steep = 1.0 - vN.y;
+  // drei Größen, die mittlere verdreht: sonst sieht man aus der Luft die Kacheln. Was R, G, B und A bedeuten: umland.js
+  vec4 g0 = texture2D(uGrain, xz / 68.0), g1 = texture2D(uGrain, xz.yx / 422.0 + 0.3), g2 = texture2D(uGrain, xz / 10.6 + 0.7);
+  float grain = g0.r * (0.55 + 0.72 * g1.r) * (0.42 + 0.94 * g2.r);
+  vec4 over = texture2D(uOver, (xz - uOverRect.xy) * uOverRect.zw);
+  if (uNahR > 0.0) {
+    // rund um die Karte dasselbe Bild noch einmal, viermal so fein
+    vec2 q = xz / uNahR;
+    vec4 nah = texture2D(uNah, q * 0.5 + 0.5);
+    over = mix(over, nah, smoothstep(0.99, 0.93, max(abs(q.x), abs(q.y))));
+  }
   // an steilen Hängen wäre das Luftbild lang gezogen (Streifen): dort nur die Farbe des Geländes
-  float paint = over.a * (1.0 - smoothstep(0.25, 0.45, vSteep));
+  float paint = over.a * (1.0 - smoothstep(0.25, 0.45, steep));
+  // Gestrüpp: je dichter es hier wächst, desto mehr Büschel schauen heraus, in der Ferne als Flecken
+  float dicht = clamp(vOrt.y * 0.85 + (g1.r - 0.6) * 1.5, 0.0, 1.0) * (1.0 - smoothstep(0.3, 0.8, paint));
+  float busch = smoothstep(1.02 - 0.72 * dicht, 1.2 - 0.72 * dicht, g0.g) + 0.6 * smoothstep(1.0 - 0.6 * dicht, 1.25 - 0.6 * dicht, g1.g);
+  busch = min(1.0, busch) * (1.0 - smoothstep(0.3, 0.5, steep));
   // Felder und Wege etwas gedeckter als gemalt (sonst leuchten sie in der Sonne)
   float grau = dot(over.rgb, vec3(0.25, 0.65, 0.1));
   vec3 albedo = mix(vBase, mix(vec3(1.06, 1.0, 0.86) * grau, over.rgb, 0.7) * 1.55, paint) * grain;
-  if (vSteep > 0.12) {
-    // Fels: Klüfte auf der Wand abgebildet statt von oben (dort gezogen), dazu waagerechte Bänder
-    float kluft = texture2D(uGrain, vec2((vXZ.x + vXZ.y) / 190.0, vY / 120.0)).r;
-    float band = texture2D(uGrain, vec2((vXZ.x - vXZ.y) / 1900.0, vY / 74.0 + kluft * 0.09)).r;
-    albedo *= mix(1.0, (0.35 + 1.05 * kluft) * (0.42 + 0.95 * band), smoothstep(0.12, 0.34, vSteep));
+  // im Winter ist, was herausschaut, feuchte Erde und welkes Gras
+  albedo = mix(albedo, uBusch * (0.55 + 0.8 * g2.r), busch * 0.85) * mix(vec3(1.0), vec3(0.56, 0.53, 0.53), uSnow);
+  float licht = 1.0 + (g0.b - 0.5) * 0.8 + (g2.b - 0.5) * 0.45;
+  float absatz = 0.0;
+  if (steep > 0.12) {
+    // Fels: Schichten und Fugen auf der Wand abgebildet statt von oben (dort gezogen)
+    vec2 w = abs(vN.xz) + 0.001;
+    w = w * w / dot(w, w);
+    float s = dot(vec2(texture2D(uGrain, vec2(xz.y / 260.0, vPos.y / 130.0)).a, texture2D(uGrain, vec2(xz.x / 260.0 + 0.4, vPos.y / 130.0 + 0.27)).a), w);
+    float wand = smoothstep(0.12, 0.34, steep);
+    absatz = (s - 0.5) * wand;
+    licht = mix(licht, 0.62 + 0.76 * s, wand);
   }
-  if (uReliefDa > 0.0 && dot(vXZ, vXZ) > 360000.0) {
-    // Berge aus der Luft: Farbe, Rinnen und Grate aus Blender (blender/fernsicht.py relief=1)
-    vec4 re = texture2D(uRelief, vXZ / 3600.0 + 0.5);
+  if (uReliefDa > 0.0 && dot(xz, xz) > 360000.0) {
+    // Berge aus der Luft: Farbe, Rinnen und Grate aus Blender (blender/fernsicht.py relief=1). An Wänden ist das Bild von
+    // oben gezogen: dort nur seine mittlere Farbe (gröbere Zwischengröße), die Zeichnung kommt von den Schichten.
+    vec4 re = texture2D(uRelief, xz / 3600.0 + 0.5, 4.5 * smoothstep(0.3, 0.55, steep));
     vec3 berg = re.rgb * re.rgb;
     // im Winter ohne das satte Rostbraun
-    berg = mix(berg, dot(berg, vec3(0.3, 0.6, 0.1)) * vec3(1.42, 1.28, 1.16), uSnow * 0.5);
+    berg = mix(berg, dot(berg, vec3(0.3, 0.6, 0.1)) * vec3(1.14, 1.08, 1.04), uSnow * 0.65);
     albedo = mix(albedo, berg * (0.7 + 0.48 * grain), re.a * uReliefDa);
   }
-  // Schnee: an steilen Felsen bleibt nichts liegen, dazwischen schaut der Boden durch, Felder und Wege bleiben aus der Luft erkennbar
-  albedo = mix(albedo, ${SNOW_COLOR} * (0.7 + 0.4 * smoothstep(0.42, 0.78, grain)), uSnow * smoothstep(0.42, 0.2, vSteep + (0.6 - grain) * 0.35) * (0.96 - 0.42 * paint));
+  albedo *= licht;
+  // Schnee: verweht, an steilen Felsen nur auf den Absätzen; dazwischen schauen Erde und Gestrüpp heraus. Gepflastertes und
+  // Höfe (Deckkraft fast 1) sind geräumt und zertreten, in den Feldern stehen die Furchen heraus.
+  float dicke = 0.47 + 0.42 * vOrt.x + 2.1 * (g1.r - 0.6) + 1.5 * (g0.r - 0.6) + 0.7 * (g2.r - 0.6) + 0.5 * (g0.b - 0.5) - 0.35 * busch;
+  float decke = smoothstep(0.0, 0.62, dicke + 0.3 * paint) * (1.0 - 0.8 * busch);
+  decke *= 1.0 - paint * (0.36 + 0.4 * smoothstep(0.11, 0.05, grau) + 0.3 * smoothstep(0.955, 0.995, paint));
+  decke *= smoothstep(0.46, 0.24, steep + (0.6 - grain) * 0.3 - absatz * 0.55);
+  float glanz = clamp(0.5 + (g0.b - 0.5) * 0.9 + (g2.b - 0.5) * 0.4, 0.0, 1.0);
+  vec3 schnee = ${SNOW_COLOR} * mix(vec3(0.55, 0.63, 0.78), vec3(1.13, 1.1, 1.05), glanz);
+  albedo = mix(albedo, schnee, uSnow * decke);
   gl_FragColor = vec4(albedo * vLight, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
 }`;
-
-function hash2(x, y, s) {
-  let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
-
-/** graue, kachelbare Körnung für den Boden: macht ihn aus der Nähe nicht glatt, aus der Ferne verschwindet sie */
-function grainTexture() {
-  const n = 256;
-  const data = new Uint8Array(n * n * 4);
-  const wrapNoise = (x, y, f, s) => {
-    const X = (x / n) * f, Y = (y / n) * f;
-    const ix = Math.floor(X), iy = Math.floor(Y);
-    const fx = X - ix, fy = Y - iy;
-    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
-    const h = (a, b) => hash2(((a % f) + f) % f, ((b % f) + f) % f, s);
-    return mix(mix(h(ix, iy), h(ix + 1, iy), u), mix(h(ix, iy + 1), h(ix + 1, iy + 1), u), v);
-  };
-  for (let y = 0; y < n; y++) {
-    for (let x = 0; x < n; x++) {
-      const v = 0.42 * wrapNoise(x, y, 8, 1) + 0.28 * wrapNoise(x, y, 23, 2) + 0.18 * wrapNoise(x, y, 61, 3) + 0.12 * wrapNoise(x, y, 128, 4);
-      const c = Math.round(255 * clamp01(0.62 + 0.62 * (v - 0.5)));
-      const i = (y * n + x) * 4;
-      data[i] = data[i + 1] = data[i + 2] = c;
-      data[i + 3] = 255;
-    }
-  }
-  const t = new THREE.DataTexture(data, n, n);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = 4;
-  t.needsUpdate = true;
-  return t;
-}
 
 function canvasTexture(w, h, draw) {
   const c = document.createElement('canvas');
@@ -437,45 +438,6 @@ function hull(points) {
 // Bäume der Landschaft: welche Vorlage aus baumvorlagen.js
 const SORTE = { palm: 'palme', leaf: 'laub', fir: 'tanne', olive: 'olive', pine: 'pinie' };
 
-/**
- * Felsbrocken der Luftansicht (1 m groß, steht auf y = 0): eine Kugel, von schrägen Bruchflächen beschnitten, die Kanten
- * leicht verwittert, in den Fugen und am Fuß dunkler. Vorher waren es nackte Zwanzigflächner.
- */
-function brocken(seed, detail) {
-  const rand = () => ((seed = (seed * 16807 + 11) % 2147483647) / 2147483647);
-  for (let i = 0; i < 5; i++) rand();
-  // Bruchflächen: Richtung und Abstand von der Mitte; oben und an den Seiten steile Wände, dazwischen Schrägen
-  const flach = Array.from({ length: 15 }, (_, k) => {
-    const a = k * 2.4 + rand(), y = k < 2 ? 0.75 + 0.25 * rand() : -0.35 + 1.05 * rand(), s = Math.sqrt(Math.max(0, 1 - y * y));
-    return [Math.cos(a) * s, y, Math.sin(a) * s, 0.31 + 0.15 * rand()];
-  });
-  const roh = new THREE.IcosahedronGeometry(1, detail);
-  roh.deleteAttribute('normal');
-  roh.deleteAttribute('uv');
-  const g = mergeVertices(roh, 1e-4), P = g.attributes.position, col = [];
-  for (let i = 0; i < P.count; i++) {
-    const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-    let a = 0.56, b = 0.56;
-    for (const [nx, ny, nz, h] of flach) {
-      const d = x * nx + y * ny + z * nz;
-      if (d < 0.2) continue;
-      const w = h / d;
-      if (w < a) [a, b] = [w, a];
-      else if (w < b) b = w;
-    }
-    // Kanten runden, dazu Schichten und grobe Körnung
-    const kante = Math.max(0, 1 - (b - a) / 0.05);
-    const k = a - 0.018 * kante * kante + 0.012 * Math.sin(y * 21 + 3 * Math.sin(x * 4 + z * 5)) + 0.01 * Math.sin(x * 17.3 + seed) * Math.sin(z * 15.1 + y * 9);
-    P.setXYZ(i, x * k, y * k + 0.42, z * k);
-    const hell = (0.72 + 0.28 * Math.min(1, Math.max(0, (y * k + 0.42) * 2.2))) * (1 + 0.16 * kante + 0.13 * Math.sin(y * 26 + x * 7) * Math.sin(z * 11));
-    col.push(hell, hell * 0.985, hell * 0.96);
-  }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  roh.dispose();
-  return g;
-}
-
 export class Landscape {
   constructor(scene, sunDir, assets) {
     this.scene = scene;
@@ -507,7 +469,7 @@ export class Landscape {
       }
       return m;
     };
-    this.grain = grainTexture();
+    this.grain = bodenTextur(sunDir);
     this._mat = mat;
     this.mats = {
       land: new THREE.ShaderMaterial({
@@ -518,6 +480,9 @@ export class Landscape {
           uSnow: SNOW,
           uGrain: { value: this.grain },
           uOver: { value: CLEAR },
+          uNah: { value: CLEAR },
+          uNahR: { value: 0 },
+          uBusch: { value: new THREE.Vector3(0.08, 0.08, 0.035) },
           uRelief: { value: CLEAR },
           uReliefDa: { value: 0 },
           uOverRect: { value: new THREE.Vector4(-PAINT.half, -PAINT.half, 1 / (2 * PAINT.half), 1 / (2 * PAINT.half)) },
@@ -531,7 +496,8 @@ export class Landscape {
       roofs: mat('Landschaft Dächer', { vertexColors: true, map: roofTexture(), side: THREE.DoubleSide }, 'mid'),
       solid: mat('Landschaft Bauten', { vertexColors: true }, 'mid'),
       things: mat('Landschaft Dinge', {}, 'instance'),
-      fels: mat('Landschaft Felsen', { vertexColors: true }, 'instance'),
+      fels: mat('Landschaft Felsen', { vertexColors: true, map: assets.textures.kalkfels.diff }, 'instance'),
+      kleinteil: mat('Landschaft Kleinteile', { vertexColors: true }, 'instance'),
       road: mat('Landschaft Straßen', { vertexColors: true, map: roadTexture(), side: THREE.DoubleSide }),
       shadow: new THREE.MeshBasicMaterial({
         name: 'Landschaft Schatten', color: 0x0c0a12, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide,
@@ -641,8 +607,13 @@ export class Landscape {
       map: MAP.id,
       size: MAP.size || [66, 46],
     };
+    this.api = api;
+    this.nah?.dispose();
+    this.nah = null;
     const plan = planLand(kind, K, api);
     this.plan = plan;
+    Object.assign(plan, { umland: umlandPlan(kind, K, plan, api) });
+    this.mats.land.uniforms.uBusch.value.fromArray(BUSCHFARBE[kind]);
     this.vales = new Vales([
       ...plan.roads.map((pts) => ({ pts, flat: VALE.road[0], side: VALE.road[1], deep: false })),
       ...plan.beds.map((b) => ({ pts: b.pts, flat: b.width / 2 + VALE.bed[0], side: VALE.bed[1], deep: true })),
@@ -654,6 +625,7 @@ export class Landscape {
     this._buildings(plan, this.group);
     this._plants(plan, this.group);
     this._things(K, plan, this.group);
+    this._umland(plan.umland);
     this._freeze(this.group);
     const close = this._part((x, z) => Math.hypot(x, z) < CLOSE);
     this._nearGround();
@@ -701,7 +673,7 @@ export class Landscape {
     const [mw, md] = MAP.size || [66, 46];
     const R = Math.hypot(mw, md) / 2;
     const r0 = Math.min(mw, md) / 2 - 2, rings = 11, segs = 72;
-    const pos = [], col = [], idx = [];
+    const pos = [], col = [], idx = [], ort = [], o2 = [0, 0];
     const K = KIND[this.kind];
     for (let j = 0; j <= rings; j++) {
       const r = r0 + (Math.max(CLOSE + 40, R + 40) - r0) * (j / rings);
@@ -710,6 +682,7 @@ export class Landscape {
         const x = Math.cos(a) * r, z = Math.sin(a) * r, h = this.height(x, z);
         pos.push(x, h, z);
         col.push(...this.groundColor(K, x, z, h, 0));
+        ort.push(...bodenOrt(K, x, z, o2));
         if (j < rings && k < segs) {
           const i = j * (segs + 1) + k, n = i + segs + 1;
           idx.push(i, i + 1, n, i + 1, n + 1, n);
@@ -719,6 +692,7 @@ export class Landscape {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setAttribute('aOrt', new THREE.Float32BufferAttribute(ort, 2));
     g.setIndex(idx);
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, this.mats.land);
@@ -748,7 +722,7 @@ export class Landscape {
 
   /** Texturen schon beim Laden auf die Grafikkarte (sonst ruckelt es beim Einsteigen) */
   prepare(renderer) {
-    for (const t of [this.over, this.grain, this.mats.walls.uniforms.map?.value, this.mats.roofs.uniforms.map?.value, this.mats.road.uniforms.map?.value]) {
+    for (const t of [this.over, this.nah, this.grain, this.mats.walls.uniforms.map?.value, this.mats.roofs.uniforms.map?.value, this.mats.road.uniforms.map?.value]) {
       if (t) renderer.initTexture(t);
     }
   }
@@ -760,7 +734,7 @@ export class Landscape {
       return Math.sign(u) * Math.abs(u) ** 1.55 * (SIZE / 2);
     };
     this._at = at;
-    const pos = [], col = [], idx = [];
+    const pos = [], col = [], idx = [], ort = [], o2 = [0, 0];
     const hs = new Float32Array((N + 1) * (N + 1));
     for (let j = 0; j <= N; j++) {
       for (let i = 0; i <= N; i++) {
@@ -780,6 +754,7 @@ export class Landscape {
         const w = at(Math.min(N, i + 1)) - at(Math.max(0, i - 1)) || 1;
         const steep = Math.hypot(hx, hz) / w;
         col.push(...this.groundColor(K, x, z, h, steep));
+        ort.push(...bodenOrt(K, x, z, o2));
       }
     }
     for (let j = 0; j < N; j++) {
@@ -791,6 +766,7 @@ export class Landscape {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('aOrt', new THREE.Float32BufferAttribute(ort, 2));
     geo.setIndex(idx);
     geo.computeVertexNormals();
     const land = new THREE.Mesh(geo, this.mats.land);
@@ -876,14 +852,7 @@ export class Landscape {
     this._sz = -this.sun.z / sy;
     for (const h of plan.houses) this._house(h, B);
     for (const sp of plan.specials) this._special(sp, B);
-    for (const b of plan.solids) {
-      // y: feste Höhe; lift: so hoch über dem Boden (Teile übereinander, etwa bei Fahrzeugen)
-      const ground = this.meshY(b.x, b.z) - 0.2;
-      const y0 = b.y ?? ground + (b.lift || 0);
-      const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
-      const T = (u, y, v) => [b.x + u * c - v * s, y, b.z + u * s + v * c];
-      box(B.solid, T, 0, 0, b.w / 2, b.d / 2, y0, y0 + b.h, b.c, [b.mx ?? b.x, b.base ?? (b.lift ? ground : y0), b.mz ?? b.z]);
-    }
+    for (const b of plan.solids) this._kasten(b, B.solid);
     for (const p of plan.piers) {
       const T = (u, y, v) => [p.x + u, y, p.z + v];
       box(B.solid, T, 0, 0, p.hu, p.hv, -15, p.top, [0.4, 0.39, 0.37], [p.x, p.top, p.z]);
@@ -1103,9 +1072,14 @@ export class Landscape {
   _plantMats() {
     const v = baumVorlagen(this.assets);
     const laub = (name, map) => this._mat(name, { map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, userData: { simple: { laub: 0.5 } } }, 'instance');
+    // auf Blättern bleibt weniger Schnee liegen als auf Dächern: Kronen sind gepudert, nicht grau
+    const duenn = (m) => {
+      m.uniforms.uSnow = { get value() { return SNOW.value * 0.15; } };
+      return m;
+    };
     return (this.plantMats ||= {
-      laub: laub('Landschaft Laub', baumTextur(v, 'zweige', true)),
-      fern: laub('Landschaft Bäume', baumTextur(v, 'fern', false)),
+      laub: duenn(laub('Landschaft Laub', baumTextur(v, 'zweige', true))),
+      fern: duenn(laub('Landschaft Bäume', baumTextur(v, 'fern', false))),
       rinde: this._mat('Landschaft Rinde', { map: this.assets.textures.baeume.diff, vertexColors: true }, 'instance'),
     });
   }
@@ -1117,6 +1091,26 @@ export class Landscape {
     // verdeckt ist, wird dann nicht gerechnet (auf Intel ein Zehntel der Bildzeit)
     for (const o of this.near.children) if (!o.material?.transparent) o.renderOrder = 8;
     for (const o of this.near.children) if (o.userData.baum) o.visible = (o.userData.baum === 'fern') === level < 2;
+    for (const o of this.group.children) {
+      const { ab, bis = 4, anzahl } = o.userData;
+      if (ab !== undefined) o.visible = level >= ab && level <= bis;
+      if (anzahl) o.count = anzahl[level];
+    }
+    this._nahbild();
+  }
+
+  /** Luftbild rund um die Karte noch einmal fein, ab Mittel; gemalt beim Laden oder wenn jemand die Stufe höher stellt */
+  _nahbild() {
+    const u = this.mats.land.uniforms, da = this.level >= 2 && this.plan && MAP.land !== 'meer';
+    if (!da) {
+      this.nah?.dispose();
+      this.nah = null;
+      u.uNah.value = CLEAR;
+    } else if (!this.nah) {
+      this.nah = paintLand(this.plan, this.kind, this.sun, this.api, NAHBILD);
+      u.uNah.value = this.nah;
+    }
+    u.uNahR.value = da ? NAHBILD.half : 0;
   }
 
   _plants(plan, into) {
@@ -1171,10 +1165,6 @@ export class Landscape {
       });
       into.add(mesh);
     };
-    const rocks = plan.rocks.map((r) => ({
-      x: r.x, y: this.meshY(r.x, r.z) - r.h * 0.3, z: r.z, w: r.w, h: r.h, d: r.d, yaw: r.rot,
-      c: [0.27 * r.tint, 0.19 * r.tint, 0.125 * r.tint],
-    }));
     // Schiffe: Rumpf, Aufbau und Ladung aus Kästen (die festgemachten am Hafen und weitere draußen)
     let seed = K.seed * 31 + 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -1198,8 +1188,78 @@ export class Landscape {
       ship(x, z, 46 + rand() * 70, yaw);
     }
     add(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), plain, 'Schiffe');
-    // drei verschiedene Brocken im Wechsel
-    for (let k = 0; k < 3; k++) add(brocken(5 + k * 17, this.level < 2 ? 2 : 5), rocks.filter((_, i) => i % 3 === k), 'Felsen');
+  }
+
+  // ---------- Felsgruppen, Büsche, Mauern, Autos, Masten (umland.js) ----------
+  _umland(U) {
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), color = new THREE.Color();
+    // ab, bis: Grafikstufen, auf denen es zu sehen ist (setDetail)
+    const add = (geo, mat, list, name, lage, ab = 0, bis = 4) => {
+      const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+      mesh.name = name;
+      Object.assign(mesh.userData, { ab, bis });
+      list.forEach((t, i) => {
+        lage(t);
+        m.compose(p, q, s);
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, color);
+      });
+      this.group.add(mesh);
+      return mesh;
+    };
+    // Felsen: fein ab Mittel, darunter ohne Geröll
+    const ton = { wueste: [1.2, 0.97, 0.76], gruen: [0.9, 0.89, 0.84], kueste: [1, 0.93, 0.82] }[this.kind];
+    for (let art = 0; art < 4; art++) {
+      const teil = U.felsen.filter((f) => f.art === art);
+      const lage = (f) => {
+        p.set(f.x, this.meshY(f.x, f.z) - 0.35 * f.g, f.z);
+        q.setFromAxisAngle(up, f.rot);
+        s.set(f.g * f.q, f.g, f.g / f.q);
+        color.setRGB(ton[0] * f.ton, ton[1] * f.ton, ton[2] * f.ton);
+      };
+      add(felsGruppe(art, true), this.mats.fels, teil, 'Felsen grob', lage, 0, 1);
+      add(felsGruppe(art, false), this.mats.fels, teil, 'Felsen', lage, 2);
+    }
+    // Büsche: das Bild eines kleinen Baums, der Stamm steckt im Boden. Nach Nähe sortiert: schwache Rechner zeigen nur den Anfang
+    const { arten } = baumVorlagen(this.assets), fern = this._plantMats().fern;
+    const formen = [arten.olive[0], arten.laub[0]];
+    formen.forEach((sorte, k) => {
+      const mesh = add(sorte.fern, fern, U.buesche.filter((_, i) => i % 2 === k), 'Büsche', (b) => {
+        const w = b.w / sorte.breit, h = (b.h * 1.3) / sorte.hoehe;
+        p.set(b.x, this.meshY(b.x, b.z) - b.h * 0.34, b.z);
+        q.setFromAxisAngle(up, b.rot);
+        s.set(w, h, w);
+        const t = b.ton * (k ? 0.72 : 0.8);
+        color.setRGB(t * (1 + 0.16 * b.warm), t, t * (1 - 0.14 * b.warm));
+      });
+      mesh.userData.anzahl = BUESCHE.map((n) => Math.min(mesh.instanceMatrix.count, n >> 1));
+    });
+    const B = { solid: new Builder() };
+    for (const b of U.mauern) this._kasten(b, B.solid);
+    if (B.solid.pos.length) {
+      const o = new THREE.Mesh(B.solid.geometry(), this.mats.solid);
+      o.name = 'Mauern';
+      o.frustumCulled = false;
+      o.userData.ab = 1;
+      this.group.add(o);
+    }
+    const stell = (a) => {
+      p.set(a.x, this.meshY(a.x, a.z) + (a.h ? 0 : 0.06), a.z);
+      q.setFromAxisAngle(up, -a.yaw);
+      s.setScalar(1);
+      color.setRGB(...a.c);
+    };
+    if (U.autos.length) add(autoNetz(), this.mats.kleinteil, U.autos, 'Autos', stell, 1);
+    if (U.masten.length) add(mastNetz(), this.mats.kleinteil, U.masten, 'Masten', stell, 1);
+  }
+
+  // Kasten auf dem Boden. y: feste Höhe; lift: so hoch über dem Boden (Teile übereinander, etwa bei Fahrzeugen)
+  _kasten(b, solid) {
+    const ground = this.meshY(b.x, b.z) - 0.2;
+    const y0 = b.y ?? ground + (b.lift || 0);
+    const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+    const T = (u, y, v) => [b.x + u * c - v * s, y, b.z + u * s + v * c];
+    box(solid, T, 0, 0, b.w / 2, b.d / 2, y0, y0 + b.h, b.c, [b.mx ?? b.x, b.base ?? (b.lift ? ground : y0), b.mz ?? b.z]);
   }
 
   /** alles abbauen (Karte ohne Landschaft) */
@@ -1211,6 +1271,7 @@ export class Landscape {
     this.over = null;
     this.mats.land.uniforms.uOver.value = CLEAR;
     this.plan = null;
+    this._nahbild();
     this.vales = null;
     this.hs = null;
   }

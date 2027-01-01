@@ -13,7 +13,7 @@ const PAL = {
   wueste: {
     gravel: '#5c4c3e', sheet: '#cdb189', bed: '#d6c09a', channel: '#e6d3ad', bank: '#55513a', scrub: '#3e3b25', around: '#6e5c48',
     street: '#5b5550', walk: '#9e927f', lot: '#a48d6c', plaza: '#c0b29a', park: '#4d6833', pitch: '#4a7330', line: '#e8e6dc',
-    track: '#c8b28e', grove: '#4b4330', yard: '#a7977c', apron: '#8e8c86', runway: '#38383a', shoulder: '#7d7462', taxi: '#4a4a4c',
+    track: '#c8b28e', grove: '#4b4330', schutt: '#7a6148', yard: '#a7977c', apron: '#8e8c86', runway: '#38383a', shoulder: '#7d7462', taxi: '#4a4a4c',
     dune: ['#d4ba90', '#8c6e4d'], court: '#bdb19c', hard: '#4f4c49', quay: '#8a8680',
   },
   gruen: {
@@ -34,12 +34,13 @@ const rgba = (hex, a) => {
 };
 
 /** api.hill(x, z): Hügelhöhe, api.land(x, z): 1 an Land, 0 im Meer; sun: Richtung zur Sonne */
-export function paintLand(P, kind, sun, api) {
-  const { half: H, size: S } = PAINT;
+export function paintLand(P, kind, sun, api, ausschnitt = PAINT) {
+  const H = PAINT.half, S = ausschnitt.size;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = S;
   const g = canvas.getContext('2d');
-  const k = S / (2 * H);
+  // der Ausschnitt malt dasselbe (gleicher Zufall), nur vergrößert
+  const k = S / (2 * ausschnitt.half);
   g.setTransform(k, 0, 0, k, S / 2, S / 2);
   g.lineCap = 'round';
   g.lineJoin = 'round';
@@ -193,6 +194,7 @@ export function paintLand(P, kind, sun, api) {
   const sx = -sun.x / sy, sz = -sun.z / sy;
   const ang = Math.atan2(sz, sx), len = Math.hypot(sx, sz);
   shadows(P.trees);
+  kleines(P.umland);
   g.restore();
 
   // ---------- rund um die Karte in der Mitte ----------
@@ -207,6 +209,7 @@ export function paintLand(P, kind, sun, api) {
   for (const t of P.tracks) if (t.some(([x, z]) => inner(x, z, 4))) stroke(t, 3.6, C.track, kind === 'gruen' ? 0.75 : 0.6);
   for (const p of P.pads) if (inner(p.x, p.z, Math.hypot(p.hu, p.hv))) pad(p);
   shadows(P.trees.filter((t) => inner(t.x, t.z, t.h * 2.5)));
+  kleines(P.umland);
   g.restore();
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -215,6 +218,43 @@ export function paintLand(P, kind, sun, api) {
   tex.anisotropy = 8;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
+
+  // Felsgruppen (Schutt ringsum), Büsche, Mauern, Masten: Schatten, und was um sie herum liegt
+  function kleines(U) {
+    if (!U) return;
+    for (const f of U.felsen) blob(f.x, f.z, 10 * f.g, C.schutt || '#6a5a46', 0.5);
+    const S = (list, hoehe, breite) => {
+      g.globalAlpha = 0.42;
+      g.fillStyle = '#0a0806';
+      g.beginPath();
+      for (const t of list) {
+        const h = hoehe(t), b = breite(t), cx = t.x + sx * h * 0.5, cz = t.z + sz * h * 0.5, rx = b + h * 0.5 * len;
+        g.moveTo(cx + rx * Math.cos(ang), cz + rx * Math.sin(ang));
+        g.ellipse(cx, cz, rx, b, ang, 0, Math.PI * 2);
+      }
+      g.fill();
+    };
+    S(U.felsen, (f) => 2.6 * f.g, (f) => 3.6 * f.g);
+    S(U.buesche, (b) => b.h * 0.8, (b) => b.w * 0.42);
+    S(U.autos, () => 0.9, () => 1.2);
+    g.globalAlpha = 0.34;
+    g.strokeStyle = '#0a0806';
+    g.lineWidth = 0.45;
+    g.beginPath();
+    for (const m of U.masten) {
+      g.moveTo(m.x, m.z);
+      g.lineTo(m.x + sx * 8, m.z + sz * 8);
+    }
+    g.stroke();
+    g.beginPath();
+    g.lineWidth = 1.3;
+    for (const m of U.mauern) {
+      const c = Math.cos(m.yaw) * m.w * 0.5, s = Math.sin(m.yaw) * m.w * 0.5, h = (m.h - 1) * 0.5;
+      g.moveTo(m.x - c + sx * h, m.z - s + sz * h);
+      g.lineTo(m.x + c + sx * h, m.z + s + sz * h);
+    }
+    g.stroke();
+  }
 
   // Schatten der Bäume (zur Sonne hin versetzt), dazu die Stämme von Palmen und Pinien als Strich
   function shadows(list) {
@@ -298,10 +338,30 @@ export function paintLand(P, kind, sun, api) {
       fill(pts, C.forest, 1);
       return;
     }
+    const R = Math.hypot(f.hu, f.hv), yaw = f.yaw + (f.rows ? Math.PI / 2 : 0);
     fill(pts, f.crop, f.vine ? 0.9 : 0.94);
-    const step = f.step ?? 2.7;
-    stripes(pts, f.x, f.z, f.yaw + (f.rows ? Math.PI / 2 : 0), Math.hypot(f.hu, f.hv), step, step * 0.42, f.vine ? '#3a4a22' : '#000000', f.vine ? 0.6 : 0.09);
-    if (C.border) stroke(pts, 1.4, C.border, 0.35, true);
+    // ungleicher Wuchs: nasse und magere Stellen (eigener Zufall je Feld, der große bleibt unberührt)
+    let w = Math.abs(Math.round(f.x * 131 + f.z * 977)) % 2147483 + 1;
+    const zufall = () => ((w = (w * 16807) % 2147483647) / 2147483647);
+    g.save();
+    path(pts);
+    g.clip();
+    for (let i = 0; i < 7; i++) {
+      const [bx, bz] = at(f.x, f.z, f.yaw, (zufall() * 2 - 1) * f.hu, (zufall() * 2 - 1) * f.hv);
+      blob(bx, bz, f.hv * (0.3 + zufall() * 0.7), zufall() < 0.5 ? '#1c1a0c' : '#d8c890', 0.08 + zufall() * 0.14);
+    }
+    g.restore();
+    // Furchen; breiter als in echt, sonst sieht man sie aus der Luft nicht. Dazu die Fahrgassen des Traktors
+    const step = f.step ?? 4.4;
+    stripes(pts, f.x, f.z, yaw, R, step, step * 0.42, f.vine ? '#3a4a22' : '#120c04', f.vine ? 0.6 : 0.24);
+    if (!f.vine) for (const v of [0, 1.9]) stripes(pts, f.x + v * Math.sin(yaw), f.z - v * Math.cos(yaw), yaw, R - (R % 19), 19, 0.6, '#1a1206', 0.34);
+    // Vorgewende: an den Enden quer gepflügt
+    for (const s of [-1, 1]) {
+      const e = f.rows ? rect(...at(f.x, f.z, f.yaw, 0, s * (f.hv - 2.2)), f.yaw, f.hu, 2.2) : rect(...at(f.x, f.z, f.yaw, s * (f.hu - 2.2), 0), f.yaw, 2.2, f.hv);
+      fill(e, '#3a2c18', 0.22);
+    }
+    // Feldrain: ausgefranster Streifen aus welkem Gras
+    stroke(pts, 1.5, C.border || C.scrub || C.macchia, 0.5, true);
     if (f.hedge !== undefined) stroke([pts[f.hedge], pts[(f.hedge + 1) % 4]], 3.2, C.hedge, 0.9);
   }
 
