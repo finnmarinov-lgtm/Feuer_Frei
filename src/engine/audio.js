@@ -7,7 +7,7 @@ import { SATZ, KLANG, SCHLEIFE, SCHLEIFE_AB, MOTOR, UMGEBUNG } from './klaenge.j
 // Lied), das Pfeifen im Ohr und die Ersatzklänge sind weiter erzeugt.
 // Mehrere Fassungen je Geräusch (Name-1 bis Name-n), damit es sich nicht wiederholt: siehe _pick()
 const SETS = {
-  'schuss-gewehr': 4, 'schuss-pistole': 3,
+  'schuss-gewehr': 4, 'schuss-natter': 4, 'schuss-kobra': 4, 'schuss-mp': 4,
   'explosion-nah': 3, 'explosion-fern': 3,
   'schritt-beton': 6, 'schritt-holz': 6, 'schritt-kies': 4, 'schritt-gras': 3, 'schritt-schnee': 3,
   ...SATZ,
@@ -81,18 +81,29 @@ const GUN = {
 // Schuss aus einer Aufnahme: rate = Abspieltempo (unter 1 tiefer und schwerer, über 1 heller und kürzer), len = so
 // lange klingt er (Sekunden; bei Dauerfeuer kurz, sonst liegen zu viele übereinander), gain = Lautstärke (mal GUN.gain;
 // so gemessen, dass jeder Schuss gut 4 dB über dem früheren erzeugten liegt und die Reihenfolge der Waffen gleich
-// bleibt), boom = Anteil des erzeugten tiefen Schlags aus GUN.
+// bleibt), boom = Anteil des erzeugten tiefen Schlags aus GUN, room = Nachhall der Karte (ROOM) statt des allgemeinen.
+// Pistolen und Maschinenpistolen seit 01.01.2027 neu (Finn): trockener Knall, Schlitten, Hülse, jede mit eigenem Klang
 const SHOT = {
-  pistol: { set: 'schuss-pistole', rate: 1, len: 0.6, gain: 0.4 },
-  heavy: { set: 'schuss-pistole', rate: 0.78, len: 0.85, gain: 0.5, boom: 0.6 },
-  hornet: { set: 'schuss-pistole', rate: 1.32, len: 0.26, gain: 0.33 },
-  smg: { set: 'schuss-pistole', rate: 1.14, len: 0.36, gain: 0.36 },
+  pistol: { set: 'schuss-natter', rate: 1, len: 0.6, gain: 0.54, room: true },
+  heavy: { set: 'schuss-kobra', rate: 1, len: 0.85, gain: 0.5, boom: 0.13, room: true },
+  hornet: { set: 'schuss-mp', rate: 1.2, len: 0.26, gain: 0.65, room: true },
+  smg: { set: 'schuss-mp', rate: 1, len: 0.36, gain: 0.68, room: true },
   rifle: { set: 'schuss-gewehr', rate: 1, len: 1.1, gain: 0.67 },
   rifle2: { set: 'schuss-gewehr', rate: 1.13, len: 0.9, gain: 0.65 },
   sniper: { set: 'schuss-gewehr', rate: 0.8, len: 2.3, gain: 0.95, boom: 0.7 },
   shotgun: { set: 'schuss-gewehr', rate: 0.68, len: 1.7, gain: 0.9, boom: 0.9 },
   rocket: { set: 'schuss-rakete', rate: 1, len: 1, gain: 0.7, boom: 0.5 },
   chopper: { set: 'heli-mg', rate: 1, len: 0.42, gain: 0.7, boom: 0.3 },
+};
+
+// Nachhall der Karte hinter Pistole und Maschinenpistole: tau = Ausklingen (s), bright/dark = Tiefpass am Anfang und am
+// Ende (Hz), echo = [ms, Stärke] einzelne Wände, die man heraushört, gain = Anteil. Draußen kurz und weit, mit einem
+// Echo von den Häusern (Hof), den Containern (Hafen) oder den Bergen (Insel), in der Lagerhalle dicht und lang.
+const ROOM = {
+  hof: { tau: 0.16, bright: 4200, dark: 900, echo: [[64, 0.9], [121, 0.7], [214, 0.45], [330, 0.2]], gain: 0.6 },
+  halle: { tau: 0.5, bright: 7000, dark: 1500, echo: [[17, 0.8], [31, 0.8], [52, 0.6], [83, 0.5]], gain: 1.1 },
+  hafen: { tau: 0.18, bright: 5200, dark: 1000, echo: [[48, 0.8], [97, 0.9], [178, 0.6], [290, 0.4], [430, 0.2]], gain: 0.6 },
+  insel: { tau: 0.2, bright: 2600, dark: 500, echo: [[180, 0.4], [420, 0.5], [690, 0.3]], gain: 0.5 },
 };
 
 // Schritte aus Aufnahmen je Untergrund. 'sand' ist der Boden der Karte: Kies, Gras, Beton oder
@@ -106,8 +117,8 @@ const STEP_GAIN = { 'schritt-beton': 0.17, 'schritt-holz': 0.26, 'schritt-kies':
 const FAR = [25, 70];
 // Lautstärke der Aufnahmen in einer Explosion (Knall, Grollen; big: Bombe und Flugzeug)
 const BOOM = { near: 1.6, far: 0.75, bigNear: 1, bigFar: 1 };
-// Nachladen der Pistolen
-const PISTOL_GAIN = { raus: 0.8, rein: 1.5, verschluss: 0.7 };
+// Nachladen der Pistolen: etwas leiser als beim Gewehr (bis 01.01.2027 waren Magazin raus und Verschluss 10 dB leiser)
+const PISTOL_GAIN = { raus: 1.6, rein: 1.75, verschluss: 1.3 };
 // Einschlag einer Kugel je Material (sonst Stein)
 const IMPACT = { stone: 'impactStone', metal: 'impactMetal', tank: 'tankHit', wood: 'impactWood', sand: 'impactSand' };
 // Querschläger: nach so vielen Treffern auf Stein oder Metall im Schnitt einer, höchstens alle gap Sekunden
@@ -413,6 +424,38 @@ export class Audio {
     return buf;
   }
 
+  /** Nachhall der Karte einrichten (einmal beim Start auf ihr): gerechnet, keine Datei */
+  _setRoom(map) {
+    this._roomMap = map;
+    const r = ROOM[map] || ROOM.hof;
+    const ctx = this.ctx;
+    const rate = ctx.sampleRate;
+    const len = Math.floor(rate * Math.max(r.tau * 4.5, r.echo.at(-1)[0] / 1000 + 0.15));
+    const buf = ctx.createBuffer(2, len, rate);
+    for (let c = 0; c < 2; c++) {
+      const ch = buf.getChannelData(c);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / rate / r.tau) * Math.min(1, i / (rate * 0.006)) * 0.3;
+      for (const [ms, g] of r.echo) {
+        const at = Math.floor(((ms + c * 5) * rate) / 1000);
+        for (let k = 0; k < rate * 0.03 && at + k < len; k++) ch[at + k] += (Math.random() * 2 - 1) * g * Math.exp(-k / rate / 0.007);
+      }
+      // je später, desto dumpfer: Luft und Wände schlucken die Höhen zuerst
+      let y = 0;
+      for (let i = 0; i < len; i++) {
+        const f = r.dark + (r.bright - r.dark) * Math.exp((-3 * i) / len);
+        y += (ch[i] - y) * (1 - Math.exp((-2 * Math.PI * f) / rate));
+        ch[i] = y;
+      }
+    }
+    // neuer Knoten statt neuem Inhalt: der Nachhall eines letzten Schusses klingt auf der alten Karte aus
+    const gain = ctx.createGain();
+    gain.gain.value = r.gain;
+    const room = ctx.createConvolver();
+    room.buffer = buf;
+    room.connect(gain).connect(this.master);
+    this.room = room;
+  }
+
   updateListener(pos, forward) {
     if (!this.ctx) return;
     // für die Luftdämpfung ferner Schüsse (_out mit air)
@@ -440,7 +483,7 @@ export class Audio {
   // Ziel-Knoten: mit Position räumlich (HRTF), sonst direkt. reverb = Anteil in den Hall,
   // ref = Abstand, ab dem es leiser wird (Schüsse tragen weiter als Schritte). air: je weiter weg, desto
   // dumpfer (die Luft schluckt die Höhen), so hört man auch die Entfernung.
-  _out(position, gain = 1, reverb = 0.5, ref = 2.5, air = false) {
+  _out(position, gain = 1, reverb = 0.5, ref = 2.5, air = false, hall = this.reverb) {
     const ctx = this.ctx;
     const g = ctx.createGain();
     g.gain.value = gain;
@@ -470,7 +513,7 @@ export class Audio {
     if (reverb > 0) {
       const r = ctx.createGain();
       r.gain.value = reverb;
-      head.connect(r).connect(this.reverb);
+      head.connect(r).connect(hall);
     }
     return g;
   }
@@ -914,6 +957,7 @@ export class Audio {
    */
   ambience(map, level = 1, winter = false) {
     if (!this.ctx) return;
+    if (map && map !== this._roomMap) this._setRoom(map);
     const entry = UMGEBUNG[map];
     const now = this.ctx.currentTime;
     const a = this._ambience;
@@ -1047,8 +1091,9 @@ export class Audio {
     const pitch = 0.95 + Math.random() * 0.1;
     // fremde Schüsse: wenig Hall (vorher 1,3), denn der Hall kommt von überall und hat die Richtung zugedeckt
     // (Finn, 14.12.2026: „hören, aus welcher Richtung die Schüsse kommen“), dafür etwas lauter und mit Luftdämpfung
-    const out = position ? this._out(position, p.gain * 1.3, 0.55, 14, true) : this._out(null, p.gain, 0.9);
     const s = SHOT[profile];
+    const hall = (s?.room && this.room) || this.reverb;
+    const out = position ? this._out(position, p.gain * 1.3, 0.55, 14, true, hall) : this._out(null, p.gain, 0.9, 2.5, false, hall);
     const name = s && this._pick(s.set, profile);
     if (name) {
       this._hit(out, t, name, { rate: s.rate * (0.97 + Math.random() * 0.06), len: s.len, gain: s.gain, release: s.len * 0.45 });
