@@ -184,6 +184,9 @@ const EN = {
   'Training beendet': 'Training finished',
   'Neuer Skin freigeschaltet!': 'New skin unlocked!',
   'Nochmal': 'Play again',
+  'Nochmal auf Anfänger': 'Play again on Beginner',
+  'Nochmal auf Leicht': 'Play again on Easy',
+  'Nochmal auf Mittel': 'Play again on Medium',
   'Hauptmenü': 'Main menu',
 
   // Kaufmenü und Anzeige im Spiel

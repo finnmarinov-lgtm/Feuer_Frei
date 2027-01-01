@@ -8,6 +8,7 @@ import { Audio } from './engine/audio.js';
 import { Game } from './game/game.js';
 import { Lobby } from './ui/lobby.js';
 import { TouchControls, wantsTouch } from './ui/touch.js';
+import { LEVELS } from './ai/bot.js';
 import { BotNet } from './ai/botnet.js';
 import { OfflineNet, royaleRoster } from './game/royale.js';
 import { parseCode } from './net/net.js';
@@ -745,6 +746,32 @@ function setupMenus(game, input, audio) {
     updateRematch();
   });
   $('btn-menu').addEventListener('click', toMenu);
+  // Klare Niederlage gegen die KI: eine Stufe leichter anbieten (wer neu ist, findet die Anfänger sonst kaum)
+  const STUFEN = ['anfaenger', 'leicht', 'mittel', 'schwer'];
+  const leichter = () => STUFEN[STUFEN.indexOf((game.match.royale ? royaleOpts : botOpts).level) - 1];
+  function showEasier(clear) {
+    const level = clear && !game.match.online ? leichter() : null;
+    $('btn-easier').hidden = !level;
+    if (level) $('btn-easier').textContent = `Nochmal auf ${LEVELS[level].name}`;
+  }
+  $('btn-easier').addEventListener('click', () => {
+    const level = leichter();
+    if (!level) return;
+    const royale = !!game.match.royale;
+    if (royale) royaleOpts.level = level;
+    else botOpts.level = level;
+    try {
+      localStorage.setItem(royale ? ROYALE_KEY : BOT_KEY, JSON.stringify(royale ? royaleOpts : botOpts));
+    } catch {
+      // egal
+    }
+    if (royale) {
+      startRoyale();
+      return;
+    }
+    toMenu();
+    $('btn-bot-start').click();
+  });
   // Zahnrad im Hauptmenü, in der Pause zwei Knöpfe: Einstellungen und gleich der Reiter Steuerung
   $('btn-settings').addEventListener('click', () => { settingsBack = 'menu'; openSettings('allgemein'); });
   $('btn-settings2').addEventListener('click', () => { settingsBack = 'pause'; openSettings('allgemein'); });
@@ -1125,6 +1152,7 @@ function setupMenus(game, input, audio) {
       r.rounds.map((x, i) => `<tr><td>${i + 1}</td><td class="${x.won ? 'win' : x.draw ? '' : 'loss'}">${x.won ? 'Gewonnen' : x.draw ? 'Unentschieden' : 'Verloren'}</td>` +
         `<td>${why[x.why] || ''}</td><td>${x.kills}</td><td>${x.deaths}</td></tr>`).join('');
     $('btn-again').textContent = m.online ? 'Zur Lobby' : 'Nochmal';
+    showEasier(!r.won && !r.forfeit && (r.score[0] === 0 || r.kills * 2 <= r.deaths));
     updateRematch();
     showNewSkins();
     show('results');
@@ -1217,6 +1245,7 @@ function setupMenus(game, input, audio) {
     $('res-board').hidden = false;
     $('res-rounds').hidden = true;
     $('btn-again').textContent = 'Nochmal';
+    showEasier(!r.won && r.place > r.players / 2);
     updateRematch();
     showNewSkins();
     show('results');
@@ -1228,6 +1257,7 @@ function setupMenus(game, input, audio) {
     input.enabled = false;
     window.removeEventListener('beforeunload', leaveGuard);
     $('btn-again').disabled = false;
+    $('btn-easier').hidden = true;
     $('res-status').textContent = '';
     $('res-gift').hidden = true;
     $('res-board').hidden = true;

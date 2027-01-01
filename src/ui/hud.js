@@ -429,6 +429,9 @@ export class Hud {
     for (const n of this.numbers) n.el.remove();
     this.numbers = [];
     this.el.killfeed.innerHTML = '';
+    // „+2.000 $“ vom Ende der letzten Partie nicht in die neue mitnehmen
+    this.moneyT = 0;
+    this.el.moneyDelta.classList.remove('show');
     this.noteT = this.crackT = 0;
     this.el.killNote.classList.remove('show');
     this.kills = [];
