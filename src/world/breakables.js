@@ -497,6 +497,16 @@ export class Breakables {
       }, 0.4);
       return;
     }
+    if (b.kind === 'wall' && b.h > 2.6) {
+      // hohe Ruinenmauer: sackt in sich zusammen und verschwindet unter ihrem Haufen aus Quadern (truemmer.js)
+      this._haufen(b, (p) => {
+        const top = Math.max(0, p.y) / b.h;
+        p.x += b.dx * 0.8 * top;
+        p.z += b.dz * 0.8 * top;
+        p.y = -0.3 + 0.2 * top;
+      }, 0.2 + 0.17 * Math.sqrt(b.h));
+      return;
+    }
     const low = b.kind === 'straw' ? 0.16 : b.kind === 'treppe' ? 0.2 : 0.13;
     const wide = Math.min(1.1, 0.35 + Math.max(0, b.h - 1.2) * 0.2);
     // Treppe und Brunnen haben viele Teile: Jedes fällt für sich, sonst wanderte alles von der Mitte weg

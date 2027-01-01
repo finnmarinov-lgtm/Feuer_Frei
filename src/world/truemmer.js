@@ -67,7 +67,14 @@ function haufen(b, k) {
   };
   const flaeche = 4 * b.hx * b.hz;
   if (b.kind === 'wall') {
-    if (b.h > 2.2) steine(6 + b.h * 1.6, 0.13, 0.3, mal(KALK, 0.92), 'ecke', 1.4, 0.9);
+    if (b.h > 2.6) {
+      // hohe Ruinenmauer: ein Haufen aus Quadern, in der Mitte am höchsten; die Mauer selbst ist darunter verschwunden
+      const laengs = b.hx > b.hz, halb = laengs ? b.hx : b.hz;
+      for (let i = 0; i < n(14 + b.h * 3.4); i++) {
+        const q = zufall(-1, 1) * Math.random(), u = zufall(-1, 1) * (halb + 0.15), v = q * 1.35, w = Math.random() * 0.7, g = zufall(0.14, 0.34);
+        stein(acc, b.x + (laengs ? u : v) + b.dx * w, b.z + (laengs ? v : u) + b.dz * w, g, g * zufall(1, 1.6), mal(KALK, zufall(0.72, 1.02)), 'ecke', (1 - Math.abs(q)) * zufall(0, 0.38));
+      }
+    } else if (b.h > 2.2) steine(6 + b.h * 1.6, 0.13, 0.3, mal(KALK, 0.92), 'ecke', 1.4, 0.9);
     else steine(6, 0.08, 0.2, mal(KALK, 1.05), 'ecke');
   } else if (b.kind === 'tafel') steine(5, 0.07, 0.17, BETON, 'gewaende', 2.4);
   else if (b.kind === 'pfosten') steine(6, 0.08, 0.2, BETON, 'gewaende', 2.6);
