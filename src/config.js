@@ -187,7 +187,7 @@ export const BANANA = {
 // danach für immer (Finn, 11.12.2026; vorher gab es Serien in Kisten als Gutschein zum einmaligen Einsetzen).
 export const STREAKS = {
   drohne: { id: 'drohne', name: 'Spähdrohne', kills: 2, info: 'Zeigt deinem Team 20 Sekunden lang alle Gegner auf der Karte' },
-  luftschlag: { id: 'luftschlag', name: 'Luftschlag', kills: 3, info: 'Eine F-22 feuert mit der Bordkanone in den Kreis' },
+  luftschlag: { id: 'luftschlag', name: 'Luftschlag', kills: 3, info: 'Eine F-22 feuert auf dein Ziel, Gegner sehen nicht wohin' },
   hubschrauber: {
     id: 'hubschrauber', name: 'Kampfhubschrauber', kills: 4,
     info: 'Du fliegst ihn selbst und schießt mit MG und Raketen genau dorthin, wohin du zielst',
@@ -306,14 +306,14 @@ export const NUKE = {
   trainTime: 8,
 };
 
-// Luftschlag (Abschussserie): Ziel wählen, nach kurzer Warnung feuert eine F-22 mit der Bordkanone in den
-// roten Kreis. In der Mitte tödlich, am Rand kaum noch Schaden.
+// Luftschlag (Abschussserie): Ziel wählen, nach kurzer Warnung feuert eine F-22 mit der Bordkanone auf
+// diese Stelle. In der Mitte tödlich, am Rand kaum noch Schaden.
 export const SPECIAL = {
   maxRange: 90,
   // Ziel auf der Karte: höher als das gibt es kein Ziel (Hausdächer, Mauerkronen, Containerstapel);
   // begehbar sind höchstens das Dach der Hafenmeisterei (3,6 m) und die Podeste im Hof (2,4 m)
   maxHeight: 4,
-  // Warnzeit bis zu den ersten Einschlägen: so lange hat man Zeit, aus dem roten Kreis zu laufen
+  // Warnzeit bis zu den ersten Einschlägen. Die Gegner hören nur den Alarm, wohin es geht, sehen sie nicht
   delay: 3.2,
   radius: 6,
   // Feuerstoß: so viele Granaten in so vielen Sekunden, gestreut um die Mitte (Anteil des Radius)

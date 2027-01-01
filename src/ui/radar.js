@@ -373,7 +373,6 @@ export class Radar {
       this.oz = this.h / 2 - p.z * this.k;
     }
     c.drawImage(this.bg, this.ox - this.bgOx, this.oz - this.bgOz, this.bw, this.bh);
-    this._strikes(c, as);
     this._fires(c);
     this._drones(c);
     this._ammo(c);
@@ -403,20 +402,6 @@ export class Radar {
     if (MAP.places) this._places(c, big);
     if (as.targeting) this._cursor(c, as);
     else if (big) this._pointer(c, g.mapView);
-  }
-
-  // laufende Luftschläge: roter Kreis, solange er auch in der Welt zu sehen ist
-  _strikes(c, as) {
-    for (const s of as.list) {
-      if (!s.marker.visible) continue;
-      c.beginPath();
-      c.arc(this._sx(s.point.x), this._sy(s.point.z), Math.max(4, SPECIAL.radius * this.k), 0, Math.PI * 2);
-      c.fillStyle = `rgba(255, 42, 26, ${(0.22 + 0.1 * Math.sin(this.time * 9)).toFixed(2)})`;
-      c.fill();
-      c.lineWidth = 1.5;
-      c.strokeStyle = 'rgba(255, 60, 40, 0.95)';
-      c.stroke();
-    }
   }
 
   // grobe Ortung: Kreis, in den eine Welle hineinläuft, danach verblasst er langsam

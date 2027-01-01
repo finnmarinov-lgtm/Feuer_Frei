@@ -5,10 +5,10 @@ import { MAP } from '../world/map.js';
 import { Raptor } from './f22.js';
 
 // Luftschlag (nach einer Abschussserie, Taste X): erst Ziel auf der großen Karte oben links wählen
-// (Zielkreuz mit der Maus schieben bzw. antippen, siehe ui/radar.js), dann steigt roter Rauch auf und ein
-// roter Kreis warnt alle: in der Mitte kräftig rot, nach außen immer blasser (genau so verteilt
-// sich auch der Schaden). Nach der Warnzeit kommt eine F-22 im Sturzflug und feuert mit der
-// Bordkanone ("Brrrrrt"): die Einschläge wandern in Flugrichtung durch den Kreis, in der Mitte am
+// (Zielkreuz mit der Maus schieben bzw. antippen, siehe ui/radar.js). Die Gegner hören nur den Alarm,
+// wohin es geht, verrät nichts: kein Kreis, kein Rauch (Finns Wunsch vom 01.01.2027, vorher lief jeder
+// einfach hinaus). Nach der Warnzeit kommt eine F-22 im Sturzflug und feuert mit der
+// Bordkanone ("Brrrrrt"): die Einschläge wandern in Flugrichtung durch den Zielkreis, in der Mitte am
 // dichtesten. Schaden rechnet jedes Spiel für den eigenen Spieler (wie bei Granaten), die
 // Klappziele trifft nur der eigene Luftschlag. Aus derselben Zahl (seed) entstehen bei beiden
 // Spielern dieselben Einschläge.
@@ -218,7 +218,7 @@ export class Airstrikes {
     const pass = SPECIAL.delay + SPECIAL.burst + PASS_AFTER;
     const strike = {
       point: point.clone(), fly, yaw, mine, owner, hits, pass,
-      t: 0, next: 0, fired: 0, smokeT: 0, jet: false, brrt: false,
+      t: 0, next: 0, fired: 0, jet: false, brrt: false,
       end: pass + 2.2,
     };
     hits.forEach((h, i) => {
@@ -226,17 +226,14 @@ export class Airstrikes {
       // abgefeuert etwas früher: so lange fliegt die Granate vom Jet bis zum Boden
       h.fire = h.at - this._muzzleAt(strike, h.at, _a).distanceTo(h.pos) / TRACER.speed;
     });
-    strike.marker = markerMesh(R, 0xff2a1a);
-    strike.marker.position.copy(point).y += 0.05;
-    strike.marker.visible = true;
-    g.scene.add(strike.marker);
     strike.jetModel = strikeJet(g.assets.models.f22);
     strike.plane = strike.jetModel.root;
     strike.plane.visible = false;
     strike.flash = strike.jetModel.flash;
     g.scene.add(strike.plane);
     this.list.push(strike);
-    // Warnung: wer im oder nahe am Kreis steht, bekommt Piepen und Hinweis
+    // Warnung: Gegner bekommen überall denselben Hinweis. Nur wer ihn selbst (oder im Team) gerufen hat
+    // und nahe am Ziel steht, hört zusätzlich das Piepen
     const p = g.player;
     const near = Math.hypot(p.feet.x - point.x, p.feet.z - point.z) < R + 5;
     if (mine) {
@@ -246,7 +243,7 @@ export class Airstrikes {
       g.audio.play('radio');
       g.hud.message('Luftschlag deines Teams', `${m.name(owner)} hat den Jet gerufen`, 2);
     } else {
-      g.hud.message('Luftschlag!', near ? 'Raus aus dem roten Kreis!' : 'Achte auf den roten Rauch', 2.2);
+      g.hud.message('Luftschlag!', 'Bleib in Bewegung oder such dir ein Dach!', 2.2);
       g.audio.play('airWarn');
     }
     if ((mine || friendly) && near) g.audio.play('airWarn', { delay: 0.6 });
@@ -287,11 +284,9 @@ export class Airstrikes {
   }
 
   _remove(s) {
-    this.g.scene.remove(s.plane, s.marker);
+    this.g.scene.remove(s.plane);
     s.jetModel.dispose();
     s.flash.material.dispose();
-    s.marker.geometry.dispose();
-    s.marker.material.dispose();
   }
 
   /** Zeitablauf, Schüsse und Einschläge (pro Simulationsschritt) */
@@ -361,29 +356,11 @@ export class Airstrikes {
     g.shake(Math.max(0, 0.45 - d / 40));
   }
 
-  /** Bild für Bild: Rauch, Warnkreis, Jet und Mündungsfeuer */
+  /** Bild für Bild: Zielkreis beim Aussuchen, Jet und Mündungsfeuer */
   update(dt) {
     this.updateAim();
-    const g = this.g;
     for (const s of this.list) {
-      // roter Rauch steigt am Ziel auf, bis die Kanone feuert
-      if (s.next === 0) {
-        s.smokeT -= dt;
-        if (s.smokeT <= 0) {
-          s.smokeT = 0.07;
-          _v.set((Math.random() - 0.5) * 0.6, 1.6 + Math.random() * 1.2, (Math.random() - 0.5) * 0.6);
-          g.effects.dust.spawn(s.point, _v, {
-            color: [0.85, 0.1, 0.06], life: 2.4 + Math.random(), size0: 0.3, size1: 1.8 + Math.random(),
-            alpha: 0.75, gravity: -0.3, drag: 0.9,
-          });
-        }
-      }
-      // Warnkreis pulsiert, nach dem Feuerstoß blendet er aus
-      const done = s.next >= s.hits.length;
-      const fade = done ? Math.max(0, 1 - (s.t - SPECIAL.delay - SPECIAL.burst) / 0.8) : 1;
-      s.marker.material.opacity = (0.84 + 0.14 * Math.sin(s.t * 9)) * fade;
-      s.marker.visible = fade > 0;
-      // Jet: im Sturzflug auf den Kreis zu, danach steil nach oben weg
+      // Jet: im Sturzflug auf das Ziel zu, danach steil nach oben weg
       const plane = s.plane;
       const d = this._planeAt(s, s.t, plane.position);
       plane.visible = d > -330 && d < 260;

@@ -1439,7 +1439,7 @@ export class Bot {
     this._event({ t: 'defused' });
   }
 
-  /** Gefahr: im Kreis eines Luftschlags, im Feuer oder zu nah an der Bombe kurz vor der Explosion */
+  /** Gefahr: im Ziel eines Luftschlags, im Feuer oder zu nah an der Bombe kurz vor der Explosion */
   _danger() {
     const b = this.body;
     for (const f of this.g.grenades.fires) {
@@ -1454,6 +1454,11 @@ export class Bot {
     }
     for (const s of this.g.airstrikes.list) {
       if (s.next >= s.hits.length) continue;
+      if (s.owner !== this.key) {
+        // der eines Mitspielers schadet ihr nicht; wohin der eines Gegners geht, weiß sie so wenig wie ein
+        // Mensch: Sie läuft erst los, wenn es neben ihr einschlägt und sie den Schreck überwunden hat
+        if (this.world.teamOf(s.owner) === this.team || s.t < SPECIAL.delay + this.L.reaction) continue;
+      }
       const dx = b.feet.x - s.point.x, dz = b.feet.z - s.point.z;
       const d = Math.hypot(dx, dz);
       if (d > SPECIAL.radius + 2.5) continue;
