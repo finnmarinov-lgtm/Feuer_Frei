@@ -86,34 +86,83 @@ export class NavGrid {
   }
 
   _build() {
-    const R = this.physics.R;
     // stehende Figur: Zylinder von 0,25 bis 1,75 m Höhe, etwas breiter als der Spieler
-    const shape = new R.Cylinder(0.75, 0.42);
-    const pos = { x: 0, y: 1.0, z: 0 };
-    for (let j = 0; j < this.nz; j++) {
-      for (let i = 0; i < this.nx; i++) {
-        pos.x = this.x0 + (i + 0.5) * CELL;
-        pos.z = this.z0 + (j + 0.5) * CELL;
-        if (this.inside && !this.inside(pos.x, pos.z)) {
-          this.walk[j * this.nx + i] = 0;
-          continue;
-        }
-        this.walk[j * this.nx + i] = this.physics.overlaps(shape, pos, SOLID) ? 0 : 1;
-      }
-    }
-    for (let j = 0; j < this.nz; j++) {
-      for (let i = 0; i < this.nx; i++) {
-        if (!this.walk[j * this.nx + i]) continue;
-        let near = 0;
-        for (let dj = -2; dj <= 2; dj++) {
-          for (let di = -2; di <= 2; di++) {
-            if (!this.isWalk(i + di, j + dj)) near = Math.max(near, 3 - Math.max(Math.abs(di), Math.abs(dj)));
-          }
-        }
-        this.extra[j * this.nx + i] = near * 0.35;
-      }
-    }
+    this.shape = new this.physics.R.Cylinder(0.75, 0.42);
+    for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) this.walk[j * this.nx + i] = this._frei(i, j);
+    for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) this._rand(i, j);
     this._regions();
+  }
+
+  // passt eine stehende Figur in dieses Feld?
+  _frei(i, j) {
+    const pos = { x: this.x0 + (i + 0.5) * CELL, y: 1.0, z: this.z0 + (j + 0.5) * CELL };
+    if (this.inside && !this.inside(pos.x, pos.z)) return 0;
+    return this.physics.overlaps(this.shape, pos, SOLID) ? 0 : 1;
+  }
+
+  // Zuschlag dicht an Hindernissen
+  _rand(i, j) {
+    if (!this.isWalk(i, j)) return;
+    let near = 0;
+    for (let dj = -2; dj <= 2; dj++) {
+      for (let di = -2; di <= 2; di++) {
+        if (!this.isWalk(i + di, j + dj)) near = Math.max(near, 3 - Math.max(Math.abs(di), Math.abs(dj)));
+      }
+    }
+    this.extra[j * this.nx + i] = near * 0.35;
+  }
+
+  /**
+   * Ein Stück neu prüfen, weil dort etwas umgefallen ist oder ein Container jetzt anders steht (game/tank.js). Kommt ein
+   * Durchgang dazu, wachsen die Gebiete zusammen (vater), ohne dass alles neu durchsucht werden muss. Für heilen() bleibt
+   * der Zustand vom Anfang aufgehoben.
+   */
+  neu(x0, x1, z0, z1) {
+    this.heil ||= { walk: this.walk.slice(), extra: this.extra.slice(), region: this.region.slice(), main: this.main };
+    const m = 0.5, i0 = Math.max(0, this.cellX(x0 - m)), i1 = Math.min(this.nx - 1, this.cellX(x1 + m));
+    const j0 = Math.max(0, this.cellZ(z0 - m)), j1 = Math.min(this.nz - 1, this.cellZ(z1 + m));
+    const offen = [];
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const k = j * this.nx + i, w = this._frei(i, j);
+        if (w === this.walk[k]) continue;
+        this.walk[k] = w;
+        if (w) offen.push([i, j, k]);
+        else this.region[k] = 0;
+      }
+    }
+    for (let j = Math.max(0, j0 - 2); j <= Math.min(this.nz - 1, j1 + 2); j++) for (let i = Math.max(0, i0 - 2); i <= Math.min(this.nx - 1, i1 + 2); i++) this._rand(i, j);
+    for (const [, , k] of offen) {
+      this.vater.push(this.vater.length);
+      this.region[k] = this.vater.length - 1;
+    }
+    for (const [i, j, k] of offen) {
+      for (const [di, dj] of DIRS) {
+        if (!this.isWalk(i + di, j + dj) || (di && dj && (!this.walk[j * this.nx + i + di] || !this.walk[(j + dj) * this.nx + i]))) continue;
+        const a = this._wurzel(this.region[k]), b = this._wurzel(this.region[(j + dj) * this.nx + i + di]);
+        // das große Gebiet behält seine Nummer
+        if (a !== b) this.vater[a === this.main ? b : a] = a === this.main ? a : b;
+      }
+    }
+  }
+
+  /** neue Partie: alles wieder wie nach dem Bauen; false, wenn der Zustand vom Anfang fehlt */
+  heilen() {
+    const h = this.heil;
+    if (!h) return false;
+    this.walk.set(h.walk);
+    this.extra.set(h.extra);
+    this.region.set(h.region);
+    this.main = h.main;
+    this.vater = Array.from({ length: this.zahl + 1 }, (_, i) => i);
+    this.heil = null;
+    return true;
+  }
+
+  _wurzel(l) {
+    const v = this.vater;
+    while (v[l] !== l) l = v[l] = v[v[l]];
+    return l;
   }
 
   /**
@@ -152,19 +201,22 @@ export class NavGrid {
         this.main = label;
       }
     }
+    // Gebiet -> Gebiet, in dem es aufgegangen ist (neu)
+    this.zahl = label;
+    this.vater = Array.from({ length: label + 1 }, (_, i) => i);
   }
 
   /** Gebiet an der Stelle (0 = nicht begehbar) */
   regionAt(x, z) {
     const i = this.cellX(x), j = this.cellZ(z);
-    return this.isWalk(i, j) ? this.region[j * this.nx + i] : 0;
+    return this.isWalk(i, j) ? this._wurzel(this.region[j * this.nx + i]) : 0;
   }
 
   /** kommt man von a überhaupt nach b (gleiches Gebiet, jeweils vom nächsten begehbaren Feld aus)? */
   reachable(ax, az, bx, bz) {
     const s = this.nearest(this.cellX(ax), this.cellZ(az));
     const e = this.nearest(this.cellX(bx), this.cellZ(bz));
-    return !!s && !!e && this.region[s[1] * this.nx + s[0]] === this.region[e[1] * this.nx + e[0]];
+    return !!s && !!e && this._wurzel(this.region[s[1] * this.nx + s[0]]) === this._wurzel(this.region[e[1] * this.nx + e[0]]);
   }
 
   isWalk(i, j) {
@@ -242,7 +294,7 @@ export class NavGrid {
     const start = s[1] * nx + s[0];
     const goal = e[1] * nx + e[0];
     // in ein anderes Gebiet führt kein Weg
-    if (this.region[start] !== this.region[goal]) return null;
+    if (this._wurzel(this.region[start]) !== this._wurzel(this.region[goal])) return null;
     const run = ++this.run;
     const { g, from, stamp, closed, walk, extra } = this;
     const heap = new Heap();

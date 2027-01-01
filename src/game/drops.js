@@ -304,6 +304,14 @@ export class Drops {
     this.spill([{ id: w.id, count: w.count ?? 1, mag: w.mag, reserve: w.reserve }], _v, _w);
   }
 
+  /** Stück woanders hinlegen (was darunter stand, ist umgefallen: umfahren.js) */
+  move(it, x, y, z) {
+    it.pos.set(x, y, z);
+    if (it.landed) it.root.position.copy(it.pos);
+    it.ring.position.set(x, y - LIFT + RING_Y, z);
+    it.beam?.position.set(x, y - LIFT, z);
+  }
+
   _remove(it) {
     const i = this.list.indexOf(it);
     if (i >= 0) this.list.splice(i, 1);

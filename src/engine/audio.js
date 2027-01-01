@@ -1431,6 +1431,29 @@ export class Audio {
         this._tone(o, t, { type: 'triangle', freq: 240, freqEnd: 120, gain: 0.4, decay: 0.12 });
         break;
       }
+      // Blech und Stahl werden zusammengedrückt: Kreischen, dumpfer Schlag, nachklingende Platten
+      case 'metalCrush': {
+        const o = this._out(pos, 1.05 * vol, 0.5, 9);
+        this._noise(o, t, { type: 'bandpass', freq: 950, freqEnd: 420, q: 1.4, gain: 1, decay: 0.26 });
+        this._noise(o, t, { type: 'lowpass', freq: 300, freqEnd: 90, q: 0.8, gain: 1, decay: 0.3 });
+        for (const d of [0.05, 0.16, 0.31]) this._noise(o, t + d, { type: 'bandpass', freq: 1700 + Math.random() * 1300, q: 9, gain: 0.5, decay: 0.14 });
+        this._tone(o, t + 0.04, { type: 'triangle', freq: 170, freqEnd: 105, gain: 0.35, decay: 0.45 });
+        break;
+      }
+      // Container schrammt über den Boden
+      case 'metalScrape': {
+        const o = this._out(pos, 0.6 * vol, 0.35, 8);
+        this._noise(o, t, { type: 'bandpass', freq: 620 + Math.random() * 260, freqEnd: 480, q: 2.2, gain: 0.8, attack: 0.09, decay: 0.36 });
+        this._noise(o, t, { type: 'bandpass', freq: 2100 + Math.random() * 700, q: 7, gain: 0.22, attack: 0.12, decay: 0.3 });
+        break;
+      }
+      // eine Hütte stürzt ein: Grollen und nachrutschender Schutt
+      case 'collapse': {
+        const o = this._out(pos, 1.25 * vol, 0.6, 11);
+        this._noise(o, t, { type: 'lowpass', freq: 260, freqEnd: 70, q: 0.7, gain: 1.2, attack: 0.12, decay: 1.1 });
+        for (let i = 0; i < 12; i++) this._noise(o, t + 0.1 + Math.random() * 1.1, { type: 'bandpass', freq: 500 + Math.random() * 1500, q: 2.5, gain: 0.45, decay: 0.07 });
+        break;
+      }
       case 'bushCrush': {
         const o = this._out(pos, 0.45 * vol, 0.2, 5);
         this._noise(o, t, { type: 'highpass', freq: 1900, q: 0.5, gain: 0.6, attack: 0.05, decay: 0.3 });

@@ -463,7 +463,7 @@ export class Arena {
     this.boxes = [];
     this.props = [];
     // was Panzer und Granaten umwerfen können (breakables.js), nur auf der Insel gefüllt
-    this.breakables = new Breakables();
+    this.breakables = new Breakables(this);
     scene.add(this.breakables.group);
     // Grafikstufe "Sehr niedrig": sparsame Oberflächen (simple.js)
     this.simple = false;
@@ -594,10 +594,15 @@ export class Arena {
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     this.boxes = defineLayout(this.map);
     // umwerfbare Stücke: grp -> { Maße, Ecken je Material, Kollision }
-    const groups = new Map();
+    const groups = (this.gruppen = new Map());
     const groupOf = (b) => {
       let g = groups.get(b.grp);
-      if (!g) groups.set(b.grp, (g = { kind: b.brk, min: [...b.min], max: [...b.max], parts: [], colliders: [] }));
+      if (!g) this.gruppe(b.grp, b.brk, [...b.min], [...b.max]);
+      g = groups.get(b.grp);
+      if (b.bund) g.bund = b.bund;
+      g.boxes.push(b);
+      // was unten im Weg steht: Wände, Stützen (nicht der freie Platz dazwischen)
+      if (b.collider !== 'none' && b.min[1] < 1.7 && !b.zier) g.fuss.push([(b.min[0] + b.max[0]) / 2, (b.min[2] + b.max[2]) / 2, (b.max[0] - b.min[0]) / 2, (b.max[2] - b.min[2]) / 2]);
       // Zierteil: fällt mit um, zählt aber nicht zur Größe
       if (!b.zier) for (let i = 0; i < 3; i++) {
         g.min[i] = Math.min(g.min[i], b.min[i]);
@@ -627,10 +632,10 @@ export class Arena {
       const c = this._collider(this.physics.addBox(center, half, surface, null, member));
       if (grp) grp.colliders.push(c);
     }
-    this._addRamps();
-    this._buildWater();
     // extras darf in dieselben Geometrien schreiben (haeuser.js), das spart Zeichenaufrufe
     this.byMat = byMat;
+    this._addRamps();
+    this._buildWater();
     this._buildRails();
     this.map.extras?.(this);
     this.byMat = null;
@@ -655,21 +660,45 @@ export class Arena {
       this.group.add(mesh);
       for (const g of groups.values()) for (const p of g.parts) if (p.mat === key) p.mesh = mesh;
     }
-    for (const { kind, min, max, parts, colliders } of groups.values()) {
+    if (this.map.tanks) this.breakables.truemmer.bauen();
+    for (const { kind, min, max, parts, colliders, boxes, fuss, bund, mehr } of groups.values()) {
       this.breakables.add({
-        kind, parts: parts.filter((p) => p.mesh && p.to > p.from), colliders, y: min[1], h: max[1] - min[1],
+        kind, parts: parts.filter((p) => p.mesh && p.to > p.from), colliders, y: min[1], h: max[1] - min[1], boxes, bund, ...mehr,
+        fuss: fuss.length > 1 && kind !== 'kasten' ? fuss : null,
         x: (min[0] + max[0]) / 2, z: (min[2] + max[2]) / 2, hx: (max[0] - min[0]) / 2, hz: (max[2] - min[2]) / 2,
       });
     }
+    this.gruppen = null;
     this.map.fertig?.(this);
     this._buildGround();
+  }
+
+  /** umwerfbares Ding anlegen (breakables.js): Nummer oder Name, Art, Ecken seines Kastens, mehr: weitere Angaben */
+  gruppe(id, kind, min, max, mehr = null) {
+    this.gruppen.set(id, { kind, min, max, parts: [], colliders: [], boxes: [], fuss: [], bund: 0, mehr });
+  }
+
+  /** was fn baut (Ecken in den großen Geometrien, Kollision), gehört zum umwerfbaren Ding id; ohne id nur bauen */
+  anGruppe(id, fn, mehr = null) {
+    const g = id && this.gruppen.get(id);
+    if (!g) return fn();
+    if (mehr) g.mehr = { ...g.mehr, ...mehr };
+    const vorher = new Map(Object.entries(this.byMat).map(([k, a]) => [k, a.pos.length / 3])), n = this.colliders.length;
+    const r = fn();
+    for (const [mat, a] of Object.entries(this.byMat)) {
+      const from = vorher.get(mat) || 0, to = a.pos.length / 3;
+      if (to > from) g.parts.push({ mat, from, to });
+    }
+    g.colliders.push(...this.colliders.slice(n));
+    return r;
   }
 
   // Eine Kapsel kann nicht auf einer Stufenkante stehen, deshalb laufen Spieler über eine flache Rampe
   _addRamps() {
     const t = 0.3;
     const zAxis = new THREE.Vector3(0, 0, 1);
-    for (const [xLow, xHigh, h, z0, z1] of this.map.ramps) {
+    // grp: Die Rampe gehört zu einer Treppe, die der Panzer umwerfen kann (Insel)
+    for (const [xLow, xHigh, h, z0, z1, grp] of this.map.ramps) this.anGruppe(grp, () => {
       for (const s of this.map.noMirror ? [1] : [1, -1]) {
         const x0 = xLow * s, x1 = xHigh * s;
         const len = Math.hypot(x1 - x0, h);
@@ -693,7 +722,7 @@ export class Arena {
           { x: 0.03, y: top / 2, z: (z1 - z0) / 2 }, 'stone', null, GROUP.CLIP,
         ));
       }
-    }
+    });
   }
 
   // schräge Handläufe an Treppen (nur zum Ansehen, die Treppe ist seitlich für Spieler zu)
@@ -842,14 +871,15 @@ export class Arena {
         q.setFromAxisAngle(up, yaw);
         const center = localCenter.clone().applyQuaternion(q).add(p.set(x, y, z));
         const round = /^barrel/i.test(name);
-        this.props.push({ x: center.x, z: center.z, hx: size.x / 2, hz: size.z / 2, yaw, top: center.y + size.y / 2, round });
+        const prop = { x: center.x, z: center.z, hx: size.x / 2, hz: size.z / 2, yaw, top: center.y + size.y / 2, round };
+        this.props.push(prop);
         const c = this._collider(round
           ? this.physics.addCylinder(center, size.y / 2, Math.max(size.x, size.z) / 2, surface)
           : this.physics.addBox(center, { x: size.x / 2, y: size.y / 2, z: size.z / 2 }, surface, q.clone()));
         if (this.map.tanks) {
           const r = (size.x + size.z) / 4;
           this.breakables.add({
-            kind: 'prop', surface, x: center.x, z: center.z, hx: r, hz: r, y, h: size.y, colliders: [c],
+            kind: 'prop', surface, x: center.x, z: center.z, hx: r, hz: r, y, h: size.y, colliders: [c], boxes: [prop],
             parts: meshes.map((mesh) => ({ mesh, index: i })),
           });
         }

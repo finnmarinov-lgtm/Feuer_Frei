@@ -120,9 +120,9 @@ export class Physics {
     return this.lineOfSight(a, p) && this.lineOfSight(p, q) && this.lineOfSight(q, b);
   }
 
-  /** prüft, ob eine Form an dieser Stelle (gedreht um rot) etwas Festes überlappt */
-  overlaps(shape, pos, filter = WORLD_ONLY, rot = NO_ROT) {
-    return !!this.world.intersectionWithShape(pos, rot, shape, undefined, filter);
+  /** prüft, ob eine Form an dieser Stelle (gedreht um rot) etwas Festes überlappt; nur: (Körper) => zählt er? */
+  overlaps(shape, pos, filter = WORLD_ONLY, rot = NO_ROT, nur = undefined) {
+    return !!this.world.intersectionWithShape(pos, rot, shape, undefined, filter, undefined, undefined, nur);
   }
 
   step() {

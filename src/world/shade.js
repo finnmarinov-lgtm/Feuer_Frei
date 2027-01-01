@@ -165,9 +165,45 @@ function blur(a, w, h, r) {
   return a;
 }
 
+// aufgehobene Stücke der Karte von oben: [Anfang, Bytes]
+let zurueck = [];
+
+/** Hier steht kein Haus mehr (der Panzer hat es umgefahren, breakables.js): kein Dach mehr darüber, kaum noch Schatten der Wände */
+export function shadeWeg(x0, x1, z0, z1) {
+  const t = SHADE.uShadeMap.value, R = SHADE.uShadeRect.value;
+  if (!t?.image?.data) return;
+  const { data, width: w, height: h } = t.image, m = 0.9;
+  const i0 = Math.max(0, Math.floor((x0 - m - R.x) * R.z * w)), i1 = Math.min(w, Math.ceil((x1 + m - R.x) * R.z * w));
+  const j0 = Math.max(0, Math.floor((z0 - m - R.y) * R.w * h)), j1 = Math.min(h, Math.ceil((z1 + m - R.y) * R.w * h));
+  for (let j = j0; j < j1; j++) {
+    const o = (j * w + i0) * 4;
+    zurueck.push([o, data.slice(o, o + (i1 - i0) * 4)]);
+    for (let i = 0; i < i1 - i0; i++) {
+      data[o + i * 4] *= 0.4;
+      data[o + i * 4 + 1] = 0;
+    }
+    // nur diese Zeilen an die Grafikkarte
+    t.addUpdateRange(o, (i1 - i0) * 4);
+  }
+  t.needsUpdate = true;
+}
+
+/** alles steht wieder (neue Partie) */
+export function shadeHeil() {
+  const t = SHADE.uShadeMap.value;
+  if (!zurueck.length || !t?.image?.data) return;
+  for (const [o, alt] of zurueck.reverse()) {
+    t.image.data.set(alt, o);
+    t.addUpdateRange(o, alt.length);
+  }
+  zurueck = [];
+  t.needsUpdate = true;
+}
+
 /** Karte von oben für die gerade gebaute Arena rechnen */
 export function buildShade(arena) {
   const map = arena.map;
+  zurueck = [];
   const [sw, sd] = map.size;
   const W = sw + 4, D = sd + 4;
   const px = Math.max(0.13, Math.max(W, D) / 1024);
