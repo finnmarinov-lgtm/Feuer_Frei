@@ -3,7 +3,8 @@
 Die Grundform in build_models.py bleibt für fremde Spieler, Boden und schwache Rechner stehen: ersetze() benennt die Teile, an
 deren Stelle es feinere gibt, in <Name>Grob um; alles Neue heißt <Name>Fein. Im Spiel wählt src/weapons/fassung.js aus. Visiere,
 Abzug, Leerobjekte und die Maße außen bleiben gleich, damit Zielen, Griffe und Nachladen stimmen. Die Materialien sind dieselben
-wie an der Grundform (Skins hängen an deren Namen, und neue kosteten Zeichenaufrufe).
+wie an der Grundform (Skins hängen an deren Namen, und neue kosteten Zeichenaufrufe). Kein Teil darf mit Hand, Wrist
+oder Sleeve anfangen: So heißen die Arme, und die nimmt das Spiel in Waffenkammer und fremder Hand heraus.
 """
 import math
 import bpy
@@ -35,8 +36,10 @@ def laengs(name, ringe, stoff, p=3.0, ecken=20, parent=None):
     liste = []
     a, b = ringe[0], ringe[-1]
     d = math.copysign(0.0025, b[0] - a[0])
+    # Stützring kurz hinter der Rundung: sonst verläuft ihre Schattierung über das ganze nächste Stück
+    stuetz = lambda q, r, s: (q[0] + s * 2, *(u + (v - u) * min(1, abs(s * 2 / (r[0] - q[0]))) for u, v in zip(q[1:], r[1:])))
     for y, x, u, o, w in ((a[0], a[1], a[2] + 0.003, a[3] - 0.003, a[4] - 0.003), (a[0] + d * 0.4, a[1], a[2] + 0.0009, a[3] - 0.0009, a[4] - 0.0009),
-                          (a[0] + d, *a[1:]), *ringe[1:-1], (b[0] - d, *b[1:]), (b[0] - d * 0.4, b[1], b[2] + 0.0009, b[3] - 0.0009, b[4] - 0.0009),
+                          (a[0] + d, *a[1:]), stuetz(a, ringe[1], d), *ringe[1:-1], stuetz(b, ringe[-2], -d), (b[0] - d, *b[1:]), (b[0] - d * 0.4, b[1], b[2] + 0.0009, b[3] - 0.0009, b[4] - 0.0009),
                           (b[0], b[1], b[2] + 0.003, b[3] - 0.003, b[4] - 0.003)):
         liste.append(((x, y, (u + o) / 2), w, (o - u) / 2, p))
     return loft(name + 'Fein', liste, stoff, segs=ecken, parent=parent)
@@ -109,11 +112,9 @@ def wolf(m):
     cyl('GasringFein', 0.0125, 0.0080, (0, 0.4160, 0.0720), gun, segs=20, bevel=0.0010, bsegs=1)
     cyl('PutzstockFein', 0.0022, 0.1900, (0, 0.5000, 0.0160), dark, segs=10, bevel=0.0006, bsegs=1)
     # Handschutz: unten mit Griffwulst, oben mit Lüftungsschlitz
-    laengs('HandschutzU', [(0.2000, 0, -0.0110, 0.0575, 0.0225), (0.2200, 0, -0.0180, 0.0580, 0.0245), (0.2600, 0, -0.0195, 0.0580, 0.0262), (0.3000, 0, -0.0200, 0.0580, 0.0272),
+    laengs('Vorderholz', [(0.2000, 0, -0.0110, 0.0575, 0.0225), (0.2200, 0, -0.0180, 0.0580, 0.0245), (0.2600, 0, -0.0195, 0.0580, 0.0262), (0.3000, 0, -0.0200, 0.0580, 0.0272),
                            (0.3400, 0, -0.0180, 0.0580, 0.0262), (0.3750, 0, -0.0140, 0.0580, 0.0245), (0.3990, 0, -0.0110, 0.0570, 0.0230)], wood, 3.6, 24)
-    laengs('HandschutzO', [(0.2340, 0, 0.0610, 0.0830, 0.0160), (0.2600, 0, 0.0600, 0.0850, 0.0172), (0.3200, 0, 0.0600, 0.0850, 0.0174), (0.3800, 0, 0.0600, 0.0840, 0.0168), (0.4000, 0, 0.0610, 0.0825, 0.0155)], wood, 3.0, 20)
-    for s in (-1, 1):
-        box(f'Trennfuge{s}Fein', (0.0030, 0.166, 0.0024), (0.0215 * s, 0.3000, 0.0592), bore, bevel=0)
+    laengs('Oberholz', [(0.2340, 0, 0.0610, 0.0830, 0.0160), (0.2600, 0, 0.0600, 0.0850, 0.0172), (0.3200, 0, 0.0600, 0.0850, 0.0174), (0.3800, 0, 0.0600, 0.0840, 0.0168), (0.4000, 0, 0.0610, 0.0825, 0.0155)], wood, 3.0, 20)
     quer('Schelle', spiegel([(0.0175, -0.0170), (0.0250, -0.0100), (0.0255, 0.0450), (0.0215, 0.0590)]), 0.3980, 0.4100, gun, 0.0018)
     # Kornträger
     profile('KorntraegerFein', [(0.5180, 0.0230), (0.5520, 0.0230), (0.5520, 0.0480), (0.5480, 0.0880), (0.5460, 0.0960), (0.5330, 0.0960), (0.5310, 0.0880), (0.5200, 0.0560), (0.5180, 0.0480)], 0.0190, gun, bevel=0.0018)
@@ -178,7 +179,7 @@ def luchs(m, alu):
         profile(f'Spannfluegel{s}Fein', [(-0.0810, 0.0600), (-0.0720, 0.0600), (-0.0720, 0.0660), (-0.0810, 0.0660)], 0.0120, dark, offset=0.0125 * s, bevel=0.0014)
     # achteckiger Handschutz mit Schlitzen
     acht = [(0.0115, 0.0140), (0.0212, 0.0245), (0.0212, 0.0530), (0.0130, 0.0650)]
-    quer('Handschutz', spiegel(acht), 0.1400, 0.3740, poly, 0.0011, 2)
+    quer('Laufschutz', spiegel(acht), 0.1400, 0.3740, poly, 0.0011, 2)
     for i in range(5):
         y = 0.1750 + i * 0.0400
         for s in (-1, 1):
@@ -186,7 +187,7 @@ def luchs(m, alu):
             box(f'Schraegschlitz{i}{s}Fein', (0.0062, 0.0270, 0.0010), (0.0169 * s, y, 0.0592), bore, bevel=0, rot=(0, math.radians(55.7) * s, 0))
     for s in (-1, 1):
         for y in (0.1480, 0.3640):
-            niete(f'Handschraube{y:.3f}{s}', 0.0212 * s, y, 0.0385, dark, 0.0030, 0.0006)
+            niete(f'Schutzschraube{y:.3f}{s}', 0.0212 * s, y, 0.0385, dark, 0.0030, 0.0006)
     # Gasabnahme vor dem Handschutz, Mündungsfeuerdämpfer mit Schlitzen
     quer('Gasblock', spiegel([(0.0090, 0.0235), (0.0115, 0.0260), (0.0115, 0.0480), (0.0070, 0.0560)]), 0.3760, 0.3960, dark, 0.0016)
     cyl('DaempferFein', 0.0108, 0.0420, (0, 0.5690, 0.0350), dark, segs=20, bevel=0.0012)
@@ -211,7 +212,7 @@ def luchs(m, alu):
     for i in range(3):
         y = 0.0840 + i * 0.0165
         profile(f'Sicke{i}Fein', [(y, -0.0300), (y + 0.0010, -0.0900), (y + 0.0062, -0.1560), (y + 0.0135, -0.1960), (y + 0.0195, -0.1950), (y + 0.0122, -0.1550), (y + 0.0070, -0.0900), (y + 0.0060, -0.0300)], 0.0262, dark, bevel=0.0008, segs=1, parent=mag)
-    profile('MagazinbodenFein', [(0.0830, -0.2060), (0.0840, -0.2130), (0.1430, -0.2030), (0.1410, -0.1965)], 0.0280, poly, bevel=0.0014, segs=1, parent=mag)
+    profile('MagazinbodenFein', [(0.0830, -0.2060), (0.0840, -0.2130), (0.1430, -0.2030), (0.1410, -0.1965)], 0.0280, dark, bevel=0.0014, segs=1, parent=mag)
 
 
 # ---------- Keiler, nach der Remington 870 ----------
@@ -254,5 +255,5 @@ def keiler(m, recv):
     laengs('Schaft', [(-0.0570, 0, -0.0100, 0.0290, 0.0165), (-0.0800, 0, -0.0180, 0.0270, 0.0172), (-0.1200, 0, -0.0400, 0.0235, 0.0184), (-0.1800, 0, -0.0700, 0.0190, 0.0196), (-0.2500, 0, -0.0950, 0.0130, 0.0205),
                       (-0.3390, 0, -0.1140, 0.0050, 0.0210)], wood, 2.7, 26)
     profile('GriffFein', [(-0.0300, -0.0110), (0.0260, -0.0130), (0.0210, -0.0300), (0.0150, -0.0520), (0.0100, -0.0850), (0.0050, -0.1130), (-0.0060, -0.1180), (-0.0330, -0.1180), (-0.0395, -0.1060), (-0.0340, -0.0750), (-0.0320, -0.0400)], 0.0320, wood, bevel=0.0095, segs=4, angle=25)
-    laengs('Gummikappe', [(-0.3390, 0, -0.1160, 0.0070, 0.0214), (-0.3430, 0, -0.1160, 0.0070, 0.0214), (-0.3440, 0, -0.1145, 0.0055, 0.0200), (-0.3460, 0, -0.1145, 0.0055, 0.0200), (-0.3470, 0, -0.1160, 0.0070, 0.0214),
-                          (-0.3510, 0, -0.1160, 0.0070, 0.0214), (-0.3580, 0, -0.1130, 0.0040, 0.0195)], rubber, 3.0, 22)
+    laengs('Gummikappe', [(-0.3390, 0, -0.1160, 0.0070, 0.0214), (-0.3450, 0, -0.1160, 0.0070, 0.0214), (-0.3456, 0, -0.1145, 0.0055, 0.0200), (-0.3474, 0, -0.1145, 0.0055, 0.0200), (-0.3480, 0, -0.1160, 0.0070, 0.0214),
+                          (-0.3520, 0, -0.1160, 0.0070, 0.0214), (-0.3580, 0, -0.1130, 0.0040, 0.0195)], rubber, 3.0, 22)

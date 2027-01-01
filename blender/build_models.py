@@ -1096,7 +1096,8 @@ HAUT_MODELS = ('nashorn', 'habicht')
 
 def exportiere(name):
     return export(f'{name}.glb', jpeg=name in ('props', 'natter', 'karambit', 'butterfly', 'f22'),
-                  compact=name in ('f22', 'transport', 'bomber', 'heli') + HAUT_MODELS)
+                  # kachelnde Texturkoordinaten (größer als 1) passen nicht ins kleine Format, da bleibt es bei den Normalen
+                  compact='normalen' if name in ('wolf', 'luchs', 'keiler') else name in ('f22', 'transport', 'bomber', 'heli') + HAUT_MODELS)
 
 
 for name, fn, view in BUILDS:

@@ -10,6 +10,8 @@ import { GERIPPE, GRIFFE } from './griffe.js';
 // so weit vor dem Handgelenk (zum Ellbogen hin) beginnt der Ärmel
 const AERMEL = 0.040;
 const LANG = 0.36;
+// so weit läuft der linke Ärmel über den Ellbogen hinaus: Beim Nachladen greift die Hand weit vor, sonst sähe man sein offenes Ende
+const UEBER = 0.24;
 const EINS = new THREE.Quaternion();
 const _v = new THREE.Vector3();
 const _a = new THREE.Vector3();
@@ -88,8 +90,8 @@ function handForm(vorlage, liste) {
 }
 
 /** Ärmel: beginnt am Handgelenk und läuft zum Ellbogen, auf dessen Länge gestreckt */
-function aermelForm({ q, t }, ellbogen) {
-  const lang = Math.max(1, (new THREE.Vector3(...ellbogen).distanceTo(t) - AERMEL) / LANG);
+function aermelForm({ q, t }, ellbogen, ueber) {
+  const lang = Math.max(1, (new THREE.Vector3(...ellbogen).distanceTo(t) + ueber - AERMEL) / LANG);
   return (p, n) => {
     if (p.z > 0.06) p.z = 0.06 + (p.z - 0.06) * lang;
     p.z += AERMEL;
@@ -118,7 +120,7 @@ export function armeAnlegen(model, id, haende) {
     const liste = knochen(g);
     for (const [name, vorlage, form] of [
       ['Hand', 'Hand', (v) => handForm(v, liste)],
-      ['Sleeve', 'Sleeve', () => aermelForm(liste[0], g.e)],
+      ['Sleeve', 'Sleeve', () => aermelForm(liste[0], g.e, s === 'L' ? UEBER : 0)],
     ]) {
       const key = `${id}|${s}|${name}`;
       let paar = fertig.get(key);

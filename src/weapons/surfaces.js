@@ -18,17 +18,18 @@ const WEAR = {
   olive: { color: [0.3, 0.32, 0.2], rough: 0.5, amount: 0.5 },
 };
 
-// Material (Name aus Blender) -> [Oberfläche, Wiederholungen pro 10 cm, Stärke des Reliefs, Kanten]
+// Material (Name aus Blender) -> [Oberfläche, Wiederholungen pro 10 cm, Stärke des Reliefs, Kanten, heller]
+// Waffenstahl seit 01.01.2027 mit flachem Relief und etwas heller: Vorher sah er aus wie knittriges schwarzes Leder
 const SURFACES = {
-  Gunmetal: ['abnutzung', 1, 0.6, WEAR.steel],
-  ShotgunReceiver: ['abnutzung', 1, 0.6, WEAR.steel],
-  GunDark: ['abnutzung', 1.4, 0.35, WEAR.steel],
+  Gunmetal: ['abnutzung', 1, 0.16, WEAR.steel, 1.6],
+  ShotgunReceiver: ['abnutzung', 1, 0.14, WEAR.steel, 1.9],
+  GunDark: ['abnutzung', 1.4, 0.14, WEAR.steel, 1.5],
   FuzeMetal: ['abnutzung', 1.5, 0.4, WEAR.steel],
-  Anodized: ['korn', 1.5, 0.25, WEAR.alu],
+  Anodized: ['korn', 1.5, 0.25, WEAR.alu, 1.35],
   Steel: ['gebuerstet', 1, 0.4, null],
   FlashBody: ['gebuerstet', 1, 0.3, null],
   Polymer: ['korn', 1.2, 0.5, WEAR.polymer],
-  HornetBody: ['abnutzung', 1.2, 0.45, WEAR.steel],
+  HornetBody: ['abnutzung', 1.2, 0.16, WEAR.steel, 1.4],
   FireBody: ['korn', 1.5, 0.3, WEAR.steel],
   GrenadeOlive: ['korn', 1.5, 0.3, WEAR.steel],
   SmokeBody: ['korn', 1.5, 0.3, WEAR.steel],
@@ -70,7 +71,8 @@ export function applySurfaces(models, sets) {
       // Teile mit eigener Textur (Natter, Messer) behalten sie
       if (!s || done.has(m) || m.map || m.normalMap || m.roughnessMap) return;
       done.add(m);
-      const [set, repeat, strength, wear] = s;
+      const [set, repeat, strength, wear, heller = 1] = s;
+      m.color.multiplyScalar(heller);
       m.map = tex(set, 'col', repeat);
       m.roughnessMap = m.metalnessMap = tex(set, 'arm', repeat);
       m.normalMap = tex(set, 'nor', repeat);

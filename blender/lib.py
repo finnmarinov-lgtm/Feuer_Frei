@@ -745,7 +745,7 @@ def triangle_count(obj):
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
 
 
-def _compact(path):
+def _compact(path, nur_normalen=False):
     """GLB kleiner machen: Normalen als Bytes, Texturkoordinaten als 16-Bit-Zahlen (KHR_mesh_quantization, kann
     three.js von sich aus). Halbiert große Modelle fast, zu sehen ist davon nichts."""
     import json
@@ -770,7 +770,7 @@ def _compact(path):
             d = np.pad(np.round(np.clip(q, -1, 1) * 127).astype('i1'), ((0, 0), (0, 1))).tobytes()
             a.update(componentType=5120, normalized=True)
             v['byteStride'] = 4
-        elif k.startswith('TEXCOORD'):
+        elif k.startswith('TEXCOORD') and not nur_normalen:
             q = np.frombuffer(d, '<f4')
             if q.min() >= 0 and q.max() <= 1:
                 d = np.round(q * 65535).astype('<u2').tobytes()
@@ -799,7 +799,7 @@ def export(filename, jpeg=False, compact=False):
                               export_apply=True, export_yup=True, export_cameras=False,
                               export_lights=False, **extra)
     if compact:
-        _compact(path)
+        _compact(path, compact == 'normalen')
     size = os.path.getsize(path)
     print(f'EXPORT {filename} {size / 1024:.0f} KB')
     return path
