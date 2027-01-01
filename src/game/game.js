@@ -341,6 +341,7 @@ export class Game {
     this.effects.setDetail(LEVEL[key]);
     figurenStufe(LEVEL[key]);
     this.grenades?.setFein(LEVEL[key] >= 2);
+    this.viewmodel?.setDetail(LEVEL[key]);
     this.audio.hrtf = !simple;
     this.hud.radar.every = simple ? 1 / 20 : 1 / 30;
     this._applyTextureFilter();
