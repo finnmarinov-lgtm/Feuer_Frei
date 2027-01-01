@@ -88,6 +88,18 @@ function laengswand(K, T, Z) {
 function giebel(K, T, Z) {
   const R = { x0: -17.3, x1: -16.7, z0: -20, z1: 20 }, A = seite(R, 'w'), I = seite(R, 'e');
   const TORE = [[-13, -9.5], [-1.8, 1.8], [9.5, 13]];
+  const ZARGE = mal(ZINK, 0.62), KASTEN = [0.5, 0.53, 0.55];
+  for (const [z0, z1] of TORE) {
+    for (const [z, k] of [[z0, 1], [z1, -1]]) {
+      const quer = (p, q) => (k > 0 ? [z + p, z + q] : [z - q, z - p]);
+      // Zarge aus Stahl über dem gelben Anfahrschutz, davor die Schiene, in der das Rolltor läuft
+      klotz(T, [-17.39, -16.61, 1.28, 4.32, ...quer(-0.12, 0.02)], ZARGE, 'platte', 'u');
+      for (const x of [-17.11, -16.95]) klotz(T, [x, x + 0.06, 0.01, 4.2, ...quer(0.02, 0.085)], STAHL, 'lackb', 'u');
+    }
+    // Schwelle: Stahlplatte über dem Wechsel von Asphalt zu Beton, davor die Regenrinne
+    klotz(T, [-17.4, -16.6, 0, 0.014, z0 + 0.04, z1 - 0.04], [0.1, 0.105, 0.11], 'platte', 'u');
+    tafel(T, 'rolltor', [[-17.72, 0.013, z1 - 0.02], [-17.5, 0.013, z1 - 0.02], [-17.5, 0.013, z0 + 0.02], [-17.72, 0.013, z0 + 0.02]], [0.045, 0.048, 0.05]);
+  }
   for (const [F, col, x] of [[A, AUSSEN, -17.3], [I, INNEN, -16.7]]) {
     const L = TORE.map(([a, b]) => [F.u(x, a), F.u(x, b)].sort((p, q) => p - q)).map(([a, b]) => [a, b, 0, 4.2]);
     const P = F.p, aussen = F === A;
@@ -106,13 +118,17 @@ function giebel(K, T, Z) {
         for (const u of [a - 0.15, b + 0.15]) balken(Z, 'lackb', P(u, 5.15, 0), P(u, 4.45, 0.85), 0.03, 0.03, STAHL, { enden: false });
         for (const u of [a - 0.9, b + 0.9]) wandlampe(T, F, u, 4.9);
       } else {
-        rohr(T, P(a - 0.1, 4.62, 0.34), P(b + 0.1, 4.62, 0.34), 0.32, [0.3, 0.36, 0.44], { n: 12, name: 'rolltor', skala: 1, enden: true });
-        for (const u of [a - 0.14, b + 0.1]) kasten(T, 'lackb', F, u, u + 0.04, 4.25, 5.0, 0, 0.7, STAHL, 'h');
+        // Rollkasten: schließt oben an die Öffnung an, daneben der Motor und unten der Schalter
+        kasten(T, 'platte', F, a - 0.2, b + 0.2, 4.2, 4.96, 0, 0.6, KASTEN, 'h');
+        for (const u of [a - 0.24, b + 0.2]) kasten(T, 'lackb', F, u, u + 0.04, 4.14, 5.02, 0, 0.66, STAHL, 'h');
+        kasten(T, 'lackb', F, b + 0.24, b + 0.56, 4.36, 4.78, 0.1, 0.44, mal(GELB, 0.8), '');
+        kasten(T, 'lackb', F, b + 0.42, b + 0.62, 1.32, 1.66, 0.04, 0.16, GELB, 'h');
+        kasten(Z, 'lackb', F, b + 0.5, b + 0.54, 1.66, 4.36, 0.04, 0.08, STAHL, 'h');
       }
-      // Warnstreifen auf den Rahmen (der Rahmen selbst steht in map.js)
+      // Warnstreifen auf dem Anfahrschutz (er selbst steht in map.js)
       for (const u of [a - 0.05, b + 0.05]) {
         const w = 0.125, h = 1.2, s = [u - 0.09, u + 0.09];
-        for (let k = 0; k < 2; k++) tafel(T, 'warn', [P(s[0], 0.05 + k * h, w), P(s[1], 0.05 + k * h, w), P(s[1], 0.05 + (k + 1) * h, w), P(s[0], 0.05 + (k + 1) * h, w)], [1, 1, 1], { aus: [0, 0, 0.15, 1] });
+        tafel(T, 'warn', [P(s[0], 0.05, w), P(s[1], 0.05, w), P(s[1], 0.05 + h, w), P(s[0], 0.05 + h, w)], [1, 1, 1], { aus: [0, 0, 0.15, 1] });
       }
     }
     const [a, b] = [L[1][0], L[1][1]], m = (a + b) / 2;
@@ -120,7 +136,9 @@ function giebel(K, T, Z) {
     kasten(T, 'lackb', F, m - 2.06, m + 2.06, 5.49, 6.11, 0, 0.045, STAHL, 'h');
     if (aussen) {
       bahn(T, 'holm', F.len, (s, t) => P(s, 8.95 + t * 0.32, 0.05), mal(AUSSEN, 0.6), { skala: 2 });
-      bahn(T, 'holm', F.len, (s, t) => P(s, 1.1 + t * 0.06, 0.085 - t * 0.08), mal(AUSSEN, 0.6), { skala: 2 });
+      // Tropfblech auf dem Sockel, nur neben den Toren: bis 01.01.2027 lief es quer durch die Öffnungen
+      const kanten = [0, ...L.flatMap(([a, b]) => [a - 0.14, b + 0.14]).sort((p, q) => p - q), F.len];
+      for (let i = 0; i < kanten.length; i += 2) bahn(T, 'holm', kanten[i + 1] - kanten[i], (s, t) => P(kanten[i] + s, 1.1 + t * 0.06, 0.085 - t * 0.08), mal(AUSSEN, 0.6), { skala: 2 });
       for (const z of [-19.3, -7.2, 7.2, 19.3]) rohr(Z, P(F.u(x, z), 0.05, 0.14), P(F.u(x, z), 9.0, 0.14), 0.055, mal(AUSSEN, 0.8), { n: 6 });
       // Lüftungsgitter im Giebel
       for (const z of [-15.5, 15.5]) kasten(T, 'rolltor', F, F.u(x, z) - 0.8, F.u(x, z) + 0.8, 6.6, 7.6, 0, 0.06, mal(AUSSEN, 0.8), 'h');

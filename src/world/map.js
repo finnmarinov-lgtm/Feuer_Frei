@@ -196,8 +196,9 @@ function halleLayout({ B, mirror, cap }) {
   for (const [z0, z1] of [[-13, -9.5], [-1.8, 1.8], [9.5, 13]]) {
     lm(-17.3, -16.7, 4.2, 9.2, z0, z1, 'sheet', { tint: T.clad });
     lm(-17.12, -16.88, 3.0, 4.2, z0 + 0.01, z1 - 0.01, 'sheet', { tint: T.door });
-    mirror(-17.42, -16.58, 0, 4.24, z0 - 0.14, z0 + 0.04, 'paint', { tint: T.yellow, collider: 'none' });
-    mirror(-17.42, -16.58, 0, 4.24, z1 - 0.04, z1 + 0.14, 'paint', { tint: T.yellow, collider: 'none' });
+    // Anfahrschutz an den Zargen; Zargen, Schienen und Schwelle baut hallenbau.js
+    mirror(-17.42, -16.58, 0, 1.28, z0 - 0.14, z0 + 0.04, 'paint', { tint: T.yellow, collider: 'none' });
+    mirror(-17.42, -16.58, 0, 1.28, z1 - 0.04, z1 + 0.14, 'paint', { tint: T.yellow, collider: 'none' });
   }
 
   // Dach mit drei offenen Lichtbändern: dort scheint die Sonne herein
