@@ -353,7 +353,7 @@ export function umlandPlan(kind, K, P, api) {
   for (const f of felder) {
     for (let s = 0; s < 4; s++) {
       const u = s % 2 === 0, len = u ? f.hu : f.hv, fest = s < 2 ? -1 : 1, n = noise(f.x / 60 + s * 7, f.z / 60, 31);
-      const hecke = gruen && n > 0.63, rain = n > (wueste ? 0.42 : 0.5);
+      const hecke = gruen && n > 0.57, rain = n > (wueste ? 0.42 : 0.5);
       if (!hecke && !rain) continue;
       for (let t = -len; t < len; t += hecke ? 2.3 : zw(3, 11)) {
         const [x, z] = u ? ecke(f, t, fest * (f.hv + 1.2)) : ecke(f, fest * (f.hu + 1.2), t);
@@ -368,9 +368,9 @@ export function umlandPlan(kind, K, P, api) {
     if (B.bei(x, z) !== 1 && land(x, z)) busch(x, z, zw(0.9, 2.4));
   }
   // Macchia und Dornpolster in Flecken
-  for (let k = 0, i = 0; k < 30000 && i < 5200; k++) {
+  for (let k = 0, i = 0; k < 30000 && i < (gruen ? 900 : 5200); k++) {
     const a = rand() * 6.3, d = 45 + rand() ** 0.75 * 900, x = Math.cos(a) * d, z = Math.sin(a) * d;
-    if (fbm(x / 110, z / 110, K.seed + 207) < 0.42 + 0.22 * rand() || !frei(x, z)) continue;
+    if (!frei(x, z) || fbm(x / 110, z / 110, K.seed + 207) < (wueste ? 0.42 : 0.36) + 0.22 * rand()) continue;
     busch(x, z, zw(0.6, kind === 'kueste' ? 2.6 : 1.7));
     i++;
   }

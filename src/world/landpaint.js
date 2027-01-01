@@ -111,6 +111,8 @@ export function paintLand(P, kind, sun, api, ausschnitt = PAINT) {
     return [-dz / l, dx / l];
   };
   const randomPoint = () => [range(-H, H), range(-H, H)];
+  // im Ausschnitt nur malen, was hineinragt (r: Umkreis)
+  const fein = ausschnitt !== PAINT, rein = (x, z, r) => !fein || Math.max(Math.abs(x), Math.abs(z)) < ausschnitt.half + r;
 
   // Rand frei lassen (dort endet das Luftbild unsichtbar), ebenso die Karte selbst
   g.save();
@@ -222,12 +224,13 @@ export function paintLand(P, kind, sun, api, ausschnitt = PAINT) {
   // Felsgruppen (Schutt ringsum), Büsche, Mauern, Masten: Schatten, und was um sie herum liegt
   function kleines(U) {
     if (!U) return;
-    for (const f of U.felsen) blob(f.x, f.z, 10 * f.g, C.schutt || '#6a5a46', 0.5);
+    for (const f of U.felsen) if (rein(f.x, f.z, 14)) blob(f.x, f.z, 10 * f.g, C.schutt || '#6a5a46', 0.5);
     const S = (list, hoehe, breite) => {
       g.globalAlpha = 0.42;
       g.fillStyle = '#0a0806';
       g.beginPath();
       for (const t of list) {
+        if (!rein(t.x, t.z, 6)) continue;
         const h = hoehe(t), b = breite(t), cx = t.x + sx * h * 0.5, cz = t.z + sz * h * 0.5, rx = b + h * 0.5 * len;
         g.moveTo(cx + rx * Math.cos(ang), cz + rx * Math.sin(ang));
         g.ellipse(cx, cz, rx, b, ang, 0, Math.PI * 2);
@@ -333,6 +336,7 @@ export function paintLand(P, kind, sun, api, ausschnitt = PAINT) {
   }
 
   function field(f) {
+    if (!rein(f.x, f.z, f.hu + f.hv)) return;
     const pts = rect(f.x, f.z, f.yaw, f.hu, f.hv);
     if (f.forest) {
       fill(pts, C.forest, 1);
@@ -346,7 +350,7 @@ export function paintLand(P, kind, sun, api, ausschnitt = PAINT) {
     g.save();
     path(pts);
     g.clip();
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < (fein ? 7 : 2); i++) {
       const [bx, bz] = at(f.x, f.z, f.yaw, (zufall() * 2 - 1) * f.hu, (zufall() * 2 - 1) * f.hv);
       blob(bx, bz, f.hv * (0.3 + zufall() * 0.7), zufall() < 0.5 ? '#1c1a0c' : '#d8c890', 0.08 + zufall() * 0.14);
     }

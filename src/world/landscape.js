@@ -113,13 +113,15 @@ void main() {
   vec3 albedo = mix(vBase, mix(vec3(1.06, 1.0, 0.86) * grau, over.rgb, 0.7) * 1.55, paint) * grain;
   // im Winter ist, was herausschaut, feuchte Erde und welkes Gras
   albedo = mix(albedo, uBusch * (0.55 + 0.8 * g2.r), busch * 0.85) * mix(vec3(1.0), vec3(0.56, 0.53, 0.53), uSnow);
-  float licht = 1.0 + (g0.b - 0.5) * 0.8 + (g2.b - 0.5) * 0.45;
+  float licht = 1.0 + (g0.b - 0.5) * mix(0.34, 0.8, uSnow) + (g2.b - 0.5) * 0.45;
   float absatz = 0.0;
   if (steep > 0.12) {
     // Fels: Schichten und Fugen auf der Wand abgebildet statt von oben (dort gezogen)
     vec2 w = abs(vN.xz) + 0.001;
     w = w * w / dot(w, w);
-    float s = dot(vec2(texture2D(uGrain, vec2(xz.y / 260.0, vPos.y / 130.0)).a, texture2D(uGrain, vec2(xz.x / 260.0 + 0.4, vPos.y / 130.0 + 0.27)).a), w);
+    // die Schichten sind verbogen und fallen zur Seite ein
+    float hoch = (vPos.y + dot(xz, vec2(0.05, -0.035))) / 130.0 + (g1.r - 0.6) * 0.3;
+    float s = dot(vec2(texture2D(uGrain, vec2(xz.y / 230.0, hoch)).a, texture2D(uGrain, vec2(xz.x / 230.0 + 0.4, hoch + 0.27)).a), w);
     float wand = smoothstep(0.12, 0.34, steep);
     absatz = (s - 0.5) * wand;
     licht = mix(licht, 0.62 + 0.76 * s, wand);
@@ -138,7 +140,7 @@ void main() {
   // Höfe (Deckkraft fast 1) sind geräumt und zertreten, in den Feldern stehen die Furchen heraus.
   float dicke = 0.47 + 0.42 * vOrt.x + 2.1 * (g1.r - 0.6) + 1.5 * (g0.r - 0.6) + 0.7 * (g2.r - 0.6) + 0.5 * (g0.b - 0.5) - 0.35 * busch;
   float decke = smoothstep(0.0, 0.62, dicke + 0.3 * paint) * (1.0 - 0.8 * busch);
-  decke *= 1.0 - paint * (0.36 + 0.4 * smoothstep(0.11, 0.05, grau) + 0.3 * smoothstep(0.955, 0.995, paint));
+  decke *= 1.0 - paint * (0.36 + mix(0.4 * smoothstep(0.11, 0.05, grau), 0.3, smoothstep(0.955, 0.995, paint)));
   decke *= smoothstep(0.46, 0.24, steep + (0.6 - grain) * 0.3 - absatz * 0.55);
   float glanz = clamp(0.5 + (g0.b - 0.5) * 0.9 + (g2.b - 0.5) * 0.4, 0.0, 1.0);
   vec3 schnee = ${SNOW_COLOR} * mix(vec3(0.55, 0.63, 0.78), vec3(1.13, 1.1, 1.05), glanz);
@@ -734,11 +736,13 @@ export class Landscape {
       return Math.sign(u) * Math.abs(u) ** 1.55 * (SIZE / 2);
     };
     this._at = at;
+    this.zs = K.ships ? this._kuestenzeilen(at) : null;
+    const zAt = (i, j) => (this.zs ? this.zs[j * (N + 1) + i] : at(j));
     const pos = [], col = [], idx = [], ort = [], o2 = [0, 0];
     const hs = new Float32Array((N + 1) * (N + 1));
     for (let j = 0; j <= N; j++) {
       for (let i = 0; i <= N; i++) {
-        const x = at(i), z = at(j);
+        const x = at(i), z = zAt(i, j);
         const h = this.height(x, z);
         hs[j * (N + 1) + i] = h;
         pos.push(x, h, z);
@@ -752,7 +756,8 @@ export class Landscape {
         const hx = hs[j * (N + 1) + Math.min(N, i + 1)] - hs[j * (N + 1) + Math.max(0, i - 1)];
         const hz = hs[Math.min(N, j + 1) * (N + 1) + i] - hs[Math.max(0, j - 1) * (N + 1) + i];
         const w = at(Math.min(N, i + 1)) - at(Math.max(0, i - 1)) || 1;
-        const steep = Math.hypot(hx, hz) / w;
+        const wz = this.zs ? zAt(i, Math.min(N, j + 1)) - zAt(i, Math.max(0, j - 1)) || 1 : w;
+        const steep = Math.hypot(hx / w, hz / wz);
         col.push(...this.groundColor(K, x, z, h, steep));
         ort.push(...bodenOrt(K, x, z, o2));
       }
@@ -774,11 +779,47 @@ export class Landscape {
     this.group.add(land);
   }
 
+  /**
+   * Hafen: Die Zeilen des Netzes laufen an der Küste entlang, am Ufer alle 5 m eine. Bis 01.01.2027 lagen sie gerade, und
+   * die Küste sah aus wie eine Säge.
+   */
+  _kuestenzeilen(at) {
+    const zs = new Float32Array((N + 1) * (N + 1)), M = N / 2, innen = 27, ufer = 7;
+    for (let i = 0; i <= N; i++) {
+      const x = at(i);
+      for (const s of [-1, 1]) {
+        let zc = 20;
+        while (Math.abs(x) > 46 && zc < 1600 && this._land(x, s * zc) > 0.5) zc += 2;
+        const a = zc - 18, b = zc + 16;
+        for (let k = 0; k <= M; k++) {
+          const z = k <= innen ? a * (k / innen) ** 1.25 : k <= innen + ufer ? a + ((b - a) * (k - innen)) / ufer : b + (SIZE / 2 - b) * ((k - innen - ufer) / (M - innen - ufer)) ** 1.6;
+          zs[(M + s * k) * (N + 1) + i] = s * z;
+        }
+      }
+    }
+    return zs;
+  }
+
   /** Höhe des Bodens, wie er gezeichnet ist (zwischen den Ecken des Netzes gerade) */
   meshY(x, z) {
     if (!this.hs || MAP.land === 'meer') return this.height(x, z);
     const inv = (v) => ((Math.sign(v) * (Math.min(1, Math.abs(v) / (SIZE / 2)) ** (1 / 1.55)) + 1) / 2) * N;
-    const i = Math.min(N - 1, Math.max(0, Math.floor(inv(x)))), j = Math.min(N - 1, Math.max(0, Math.floor(inv(z))));
+    const i = Math.min(N - 1, Math.max(0, Math.floor(inv(x))));
+    if (this.zs) {
+      // schräge Zeilen: erst die Zeile suchen, dann im Dreieck rechnen (Ecken a b oben, d e unten, Schräge von b nach d)
+      const W = N + 1, Z = this.zs, xa = this._at(i), f = clamp01((x - xa) / (this._at(i + 1) - xa)), q = Math.max(-SIZE / 2, Math.min(SIZE / 2, z));
+      const zeile = (k) => Z[k * W + i] + (Z[k * W + i + 1] - Z[k * W + i]) * f;
+      let j0 = 0, j1 = N;
+      while (j1 - j0 > 1) {
+        const k = (j0 + j1) >> 1;
+        if (zeile(k) <= q) j0 = k;
+        else j1 = k;
+      }
+      const a = j0 * W + i, b = a + 1, d = a + W, e = d + 1, h = this.hs;
+      if (q <= Z[d] + (Z[b] - Z[d]) * f) return h[a] + f * (h[b] - h[a]) + clamp01((q - Z[a] - f * (Z[b] - Z[a])) / (Z[d] - Z[a])) * (h[d] - h[a]);
+      return h[e] + (1 - f) * (h[d] - h[e]) + clamp01((q - Z[e] - (1 - f) * (Z[d] - Z[e])) / (Z[b] - Z[e])) * (h[b] - h[e]);
+    }
+    const j = Math.min(N - 1, Math.max(0, Math.floor(inv(z))));
     const x0 = this._at(i), x1 = this._at(i + 1), z0 = this._at(j), z1 = this._at(j + 1);
     const fx = clamp01((x - x0) / (x1 - x0)), fz = clamp01((z - z0) / (z1 - z0));
     const H = (a, b) => this.hs[b * (N + 1) + a];
@@ -1222,9 +1263,9 @@ export class Landscape {
     }
     // Büsche: das Bild eines kleinen Baums, der Stamm steckt im Boden. Nach Nähe sortiert: schwache Rechner zeigen nur den Anfang
     const { arten } = baumVorlagen(this.assets), fern = this._plantMats().fern;
-    const formen = [arten.olive[0], arten.laub[0]];
+    const formen = this.kind === 'gruen' ? arten.laub : [arten.olive[0], arten.laub[0]];
     formen.forEach((sorte, k) => {
-      const mesh = add(sorte.fern, fern, U.buesche.filter((_, i) => i % 2 === k), 'Büsche', (b) => {
+      const mesh = add(sorte.fern, fern, U.buesche.filter((_, i) => i % formen.length === k), 'Büsche', (b) => {
         const w = b.w / sorte.breit, h = (b.h * 1.3) / sorte.hoehe;
         p.set(b.x, this.meshY(b.x, b.z) - b.h * 0.34, b.z);
         q.setFromAxisAngle(up, b.rot);
@@ -1232,7 +1273,7 @@ export class Landscape {
         const t = b.ton * (k ? 0.72 : 0.8);
         color.setRGB(t * (1 + 0.16 * b.warm), t, t * (1 - 0.14 * b.warm));
       });
-      mesh.userData.anzahl = BUESCHE.map((n) => Math.min(mesh.instanceMatrix.count, n >> 1));
+      mesh.userData.anzahl = BUESCHE.map((n) => Math.min(mesh.instanceMatrix.count, Math.floor(n / formen.length)));
     });
     const B = { solid: new Builder() };
     for (const b of U.mauern) this._kasten(b, B.solid);
