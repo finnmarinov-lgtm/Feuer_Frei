@@ -15,7 +15,7 @@ export const HOCH = 8;
 
 // so viele Büsche und Felsgruppen zeigt jede Grafikstufe (die nächsten zuerst)
 export const BUESCHE = [450, 900, 2200, 4200, 6000];
-export const FELSEN = [110, 140, 240, 1e4, 1e4];
+export const FELSEN = [60, 100, 240, 1e4, 1e4];
 
 // ---------- Körnung des Bodens ----------
 

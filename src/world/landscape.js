@@ -95,15 +95,23 @@ void main() {
   vec2 xz = vPos.xz;
   float steep = 1.0 - vN.y;
   // drei Größen, die mittlere verdreht: sonst sieht man aus der Luft die Kacheln. Was R, G, B und A bedeuten: umland.js
-  vec4 g0 = texture2D(uGrain, xz / 68.0), g1 = texture2D(uGrain, xz.yx / 422.0 + 0.3), g2 = texture2D(uGrain, xz / 10.6 + 0.7);
+  vec4 g0 = texture2D(uGrain, xz / 68.0), g1 = texture2D(uGrain, xz.yx / 422.0 + 0.3);
+  #ifdef LEICHT
+  // Sehr niedrig und Niedrig: ohne die feinste Größe (aus der Luft fast nur ihr Mittelwert), das bezahlt den Rest
+  vec4 g2 = vec4(0.62, 0.0, 0.5, 0.5);
+  #else
+  vec4 g2 = texture2D(uGrain, xz / 10.6 + 0.7);
+  #endif
   float grain = g0.r * (0.55 + 0.72 * g1.r) * (0.42 + 0.94 * g2.r);
   vec4 over = texture2D(uOver, (xz - uOverRect.xy) * uOverRect.zw);
+  #ifndef LEICHT
   if (uNahR > 0.0) {
     // rund um die Karte dasselbe Bild noch einmal, viermal so fein
     vec2 q = xz / uNahR;
     vec4 nah = texture2D(uNah, q * 0.5 + 0.5);
     over = mix(over, nah, smoothstep(0.99, 0.93, max(abs(q.x), abs(q.y))));
   }
+  #endif
   // an steilen Hängen wäre das Luftbild lang gezogen (Streifen): dort nur die Farbe des Geländes
   float paint = over.a * (1.0 - smoothstep(0.25, 0.45, steep));
   // Gestrüpp: je dichter es hier wächst, desto mehr Büschel schauen heraus, in der Ferne als Flecken
@@ -1153,6 +1161,12 @@ export class Landscape {
       if (anzahl) o.count = anzahl[level];
     }
     this._nahbild();
+    const leicht = level < 2, land = this.mats.land;
+    if (leicht !== ('LEICHT' in land.defines)) {
+      if (leicht) land.defines.LEICHT = '';
+      else delete land.defines.LEICHT;
+      land.needsUpdate = true;
+    }
   }
 
   /** Luftbild rund um die Karte noch einmal fein, ab Mittel; gemalt beim Laden oder wenn jemand die Stufe höher stellt */
