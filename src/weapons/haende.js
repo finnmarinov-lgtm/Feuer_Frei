@@ -131,7 +131,7 @@ export function armeAnlegen(model, id, haende) {
       }
       const mesh = new THREE.Mesh(paar[0], haende.getObjectByName(`${vorlage}Fein`).material);
       mesh.name = name + s;
-      mesh.userData.formen = paar;
+      mesh.formen = paar;
       haengt.add(mesh);
       arme.push(mesh);
     }
@@ -151,6 +151,10 @@ export function haendeVorbereiten(haende) {
 
 /** ab Mittel die feinen Netze und Bilder, darunter die groben (so viele Dreiecke wie früher) */
 export function setzeStufe(netze, haende, level) {
-  for (const m of netze) m.geometry = m.userData.formen[level >= 2 ? 0 : 1];
+  for (const m of netze) {
+    const form = m.formen[level >= 2 ? 0 : 1];
+    m.visible = !!form;
+    if (form) m.geometry = form;
+  }
   for (const n of ['HandFein', 'SleeveFein']) skinDetail(haende?.getObjectByName(n)?.material, level);
 }

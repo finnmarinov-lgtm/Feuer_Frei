@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { KILLERS, MOVE, ROCKETS, WEAPONS } from '../config.js';
 import { sparkTexture } from '../effects/textures.js';
 import { MAP } from '../world/map.js';
+import { flugRakete } from './fassung.js';
 
 // Raketen der Werfer Nashorn (fliegt geradeaus) und Habicht (Lenkrakete gegen Bomber und Spähdrohnen), dazu die
 // Granate des Panzers (game/tank.js) und die Raketen des Kampfhubschraubers (game/heli.js, Typ 'hydra').
@@ -45,13 +46,31 @@ function shellMesh() {
   return root;
 }
 
+/** Leuchten am Heck: auch von weitem gut zu sehen */
+function heckLicht(z, groesse) {
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: sparkTexture(), color: 0xffb35c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  glow.name = 'Glow';
+  glow.position.z = z;
+  glow.scale.setScalar(groesse);
+  return glow;
+}
+
 /** Rakete im Flug: Körper, Spitze und Leitwerk entlang -Z (Spitze vorne), hinten ein Leuchten */
-function rocketMesh(type) {
+function rocketMesh(type, models) {
   if (type === 'panzer') return shellMesh();
   const s = ROCKETS[type].size;
   const lenk = type === 'lenk';
   // Rakete des Kampfhubschraubers: schlank, hellgrau
   const hydra = type === 'hydra';
+  // Nashorn und Habicht haben ihre Rakete im Modell des Werfers (weapons/fassung.js)
+  const modell = flugRakete(models, WEAPON[type], s);
+  if (modell) {
+    const heck = new THREE.Box3().setFromObject(modell).max.z;
+    modell.add(heckLicht(heck + 0.08 * s, 0.9 * s));
+    return modell;
+  }
   const root = new THREE.Group();
   const body = new THREE.MeshStandardMaterial({ color: lenk ? 0x59604f : hydra ? 0x8d918a : 0x4b5733, roughness: 0.55, metalness: 0.25 });
   const tip = new THREE.MeshStandardMaterial({ color: lenk ? 0x15181c : 0x5d6a3c, roughness: 0.4, metalness: 0.4 });
@@ -72,14 +91,7 @@ function rocketMesh(type) {
     f.rotation.z = a - Math.PI / 2;
     root.add(f);
   }
-  // Leuchten am Heck: auch von weitem gut zu sehen
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: sparkTexture(), color: 0xffb35c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  }));
-  glow.name = 'Glow';
-  glow.position.z = len / 2 + 0.08 * s;
-  glow.scale.setScalar(0.9 * s);
-  root.add(glow);
+  root.add(heckLicht(len / 2 + 0.08 * s, 0.9 * s));
   root.traverse((o) => {
     if (o.isMesh) o.castShadow = false;
   });
@@ -91,7 +103,7 @@ export class Rockets {
     this.g = game;
     this.list = [];
     this.nextId = 0;
-    this.templates = { gerade: rocketMesh('gerade'), lenk: rocketMesh('lenk'), panzer: rocketMesh('panzer'), hydra: rocketMesh('hydra') };
+    this.templates = { gerade: rocketMesh('gerade', game.assets?.models), lenk: rocketMesh('lenk', game.assets?.models), panzer: rocketMesh('panzer'), hydra: rocketMesh('hydra') };
   }
 
   /**

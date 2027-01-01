@@ -16,6 +16,7 @@ from lib import (reset, mat, textured_mat, box, cyl, cyl_between, sphere, dome, 
                  pbr_mat, tex_brushed, tex_grain, tex_stipple, text_mesh, AUTO_UV, weapon_surfaces)
 from fluggeraet import FLUGGERAETE
 from fahrzeuge import FAHRZEUGE
+import waffen_fein
 import werfer
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -118,6 +119,7 @@ def build_wolf():
     # Visierlinie: Oberkante Kimme -> Kornspitze
     empty('SightRear', (0, 0.2, 0.104))
     empty('SightFront', (0, 0.54, 0.11))
+    waffen_fein.wolf(m)
     parent_all(root)
     return root
 
@@ -271,6 +273,7 @@ def build_keiler():
     # Visierlinie: über Gehäuse und Schiene hinweg auf die Mitte des Korns
     empty('SightRear', (0, -0.05, 0.0788))
     empty('SightFront', (0, 0.655, 0.0788))
+    waffen_fein.keiler(m, recv)
     parent_all(root)
     return root
 
@@ -323,6 +326,7 @@ def build_luchs():
     # optische Achse durch das Rotpunktrohr
     empty('SightRear', (0, 0.005, 0.114))
     empty('SightFront', (0, 0.095, 0.114))
+    waffen_fein.luchs(m, alu)
     parent_all(root)
     return root
 

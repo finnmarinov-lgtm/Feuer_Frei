@@ -48,9 +48,10 @@ def riemen(n, pts, breit, schnallen):
 def optik_okular(n, ox, oz, hinten, vorn):
     """Okular mit Gummimuschel; die Glasscheibe mit dem Absehen setzt das Spiel an den Punkt SightRear (y = hinten)"""
     h = hinten
-    dreh(n, 'muschel', (ox, 0, oz), 'y', [(h + 0.0006, 0), (h + 0.0006, 0.0152), (h - 0.0046, 0.0166), (h - 0.0058, 0.0186), (h - 0.0050, 0.0212), (h - 0.002, 0.0224),
-                                          (h + 0.003, 0.0218), (h + 0.0055, 0.0200), (h + 0.0085, 0.0209), (h + 0.0115, 0.0196), (h + 0.0145, 0.0203), (h + 0.0175, 0.0190),
-                                          (h + 0.021, 0.0194), (h + 0.026, 0.0184), (h + 0.030, 0.0182), (h + 0.0305, 0.0160)], 36, 'gummi', 1.25, grob=14)
+    # hinten bündig mit der Glasscheibe und außen höchstens 20,3 mm: So verdeckt die Muschel beim Zielen nicht mehr als früher
+    dreh(n, 'muschel', (ox, 0, oz), 'y', [(h + 0.0006, 0), (h + 0.0006, 0.0152), (h - 0.0008, 0.0160), (h - 0.0014, 0.0178), (h - 0.0006, 0.0194), (h + 0.0015, 0.0203),
+                                          (h + 0.0045, 0.0201), (h + 0.0065, 0.0190), (h + 0.0090, 0.0200), (h + 0.0120, 0.0189), (h + 0.0148, 0.0198), (h + 0.0175, 0.0187),
+                                          (h + 0.021, 0.0192), (h + 0.026, 0.0184), (h + 0.030, 0.0182), (h + 0.0305, 0.0160)], 36, 'gummi', 1.25, grob=14)
     dreh(n, 'okular', (ox, 0, oz), 'y', [(h + 0.030, 0.0158), (vorn - 0.021, 0.0158), (vorn - 0.0205, 0.0176), (vorn - 0.0195, 0.0184), (vorn - 0.009, 0.0184), (vorn - 0.008, 0.0176),
                                          (vorn - 0.0075, 0.0162), (vorn, 0.0162)], 32, ('lack', dict(farbe=SCHWARZ, flecken=0)), 1.1, grob=12)
 
@@ -173,8 +174,8 @@ def bau_nashorn(n):
 
 def mal_nashorn():
     def rohr(F):
-        # Kopf der Schrift zeigt zum Schützen: Er schaut von hinten links oben auf das Rohr
-        druck(F, 'NH-7   40 MM   NR. 04271', F.y, F.v, 0.150, 0.016, 0.0072, WEISS, 0.7, 0.8)
+        # aufrecht für den Blick von links
+        druck(F, 'NH-7   40 MM   NR. 04271', -F.y, -F.v, -0.150, -0.016, 0.0072, WEISS, 0.7, 0.8)
         for y in (0.196, 0.284):
             einschnitt(F, F.y - y, 0.0005)
         a = stufe(0.30, 0.384, F.y) * (0.35 + 0.5 * r3(F, 30))                # Schmauch zur Mündung hin
@@ -259,8 +260,8 @@ def mal_nashorn():
         um = 2 * math.pi * 0.0424
         for v0 in (0.012, um / 2 + 0.012):                                    # zweimal, eine Schrift steht immer vorn
             v = (F.v - v0 + um / 2) % um - um / 2
-            druck(F, 'NH-85 HL', F.u, v, 0.026, 0.0, 0.0090, TINTE, 0.85, 0.3)
-            druck(F, 'LOS 14-26', F.u, v, 0.026, 0.0135, 0.0055, TINTE, 0.8, 0.4)
+            druck(F, 'NH-85 HL', -F.u, -v, -0.026, 0.0, 0.0090, TINTE, 0.85, 0.3)
+            druck(F, 'LOS 14-26', -F.u, -v, -0.026, -0.0135, 0.0055, TINTE, 0.8, 0.4)
         F.farbe(GELB, F.flaeche(np.abs(F.u - 0.090) - 0.0030) * 0.85 * stufe(0.7, 0.5, r3(F, 120)))
         einschnitt(F, F.u - 0.0060, 0.0006)
 
@@ -398,8 +399,8 @@ def mal_habicht():
         F.farbe(GELB, F.flaeche(np.abs(F.y - 0.600) - 0.0110) * stufe(0.72, 0.56, r3(F, 110)) * 0.9)
         F.farbe(rgb(98, 58, 34), F.flaeche(np.abs(F.y - 0.572) - 0.0110) * stufe(0.72, 0.56, r3(F, 110)) * 0.9)
         # für den Schützen lesbar (er schaut von hinten links oben)
-        druck(F, 'HB-92   FLUGABWEHR-LENKRAKETE', F.y, v, 0.235, 0.0100, 0.0085, WEISS, 0.8, 0.55)
-        druck(F, 'LOS 08-26   NR. 000317', F.y, v, 0.235, 0.0215, 0.0055, WEISS, 0.7, 0.6)
+        druck(F, 'HB-92   FLUGABWEHR-LENKRAKETE', -F.y, -v, -0.235, -0.0100, 0.0085, WEISS, 0.8, 0.55)
+        druck(F, 'LOS 08-26   NR. 000317', -F.y, -v, -0.235, -0.0215, 0.0055, WEISS, 0.7, 0.6)
         # großer Aufkleber links außen, für die anderen lesbar
         L = um * 0.27
         aufkleber(F, -F.y, -v, 0.055, -L, 0.150, 0.036, rgb(196, 190, 166), TINTE)
@@ -409,7 +410,7 @@ def mal_habicht():
         # Pfeil: diese Seite zum Ziel
         d = np.maximum(np.abs(v - 0.030) - 0.0045 * np.clip((0.526 - F.y) / 0.016, 0, 1) * 1.6, np.maximum(0.510 - F.y, F.y - 0.526))
         F.farbe(WEISS, F.flaeche(np.minimum(d, np.maximum(np.abs(v - 0.030) - 0.0016, np.maximum(0.488 - F.y, F.y - 0.511)))) * 0.8 * stufe(0.7, 0.52, r3(F, 110)))
-        druck(F, 'ZIEL', F.y, v, 0.474, 0.030, 0.0072, WEISS, 0.8, 0.5)
+        druck(F, 'ZIEL', -F.y, -v, -0.474, -0.030, 0.0072, WEISS, 0.8, 0.5)
         # Feuchteanzeige: kleines Fenster mit drei Feldern
         a, b = F.y + 0.085, v - 0.020
         k = np.hypot(a, b)
